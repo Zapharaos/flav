@@ -22,6 +22,7 @@ var sortableColumns = map[string]string{
 	"cookTimeMinutes": "cook_time_minutes",
 	"difficulty":      "difficulty",
 	"status":          "status",
+	"course":          "course",
 }
 
 // ListFilter holds every supported filter, sort and pagination option for the
@@ -30,6 +31,8 @@ type ListFilter struct {
 	Statuses     []string
 	Difficulties []string
 	PriceLevels  []string
+	Courses      []string
+	Diets        []string
 	CategoryIDs  []uuid.UUID
 	TagIDs       []uuid.UUID
 	UtensilIDs   []uuid.UUID
@@ -88,6 +91,9 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	if len(f.PriceLevels) > 0 {
 		conds = append(conds, sq.Eq{"price_level": f.PriceLevels})
 	}
+	if len(f.Courses) > 0 {
+		conds = append(conds, sq.Eq{"course": f.Courses})
+	}
 	if len(f.NutriScores) > 0 {
 		conds = append(conds, sq.Eq{"nutri_score": f.NutriScores})
 	}
@@ -119,6 +125,12 @@ func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	}
 	if len(f.UtensilIDs) > 0 {
 		conds = append(conds, linkSubquery("recipe_utensil_links", "utensil_id", f.UtensilIDs))
+	}
+	// Diet filters are ANDed: a recipe must carry every requested diet (e.g. vegan
+	// AND gluten-free), unlike categories/tags which match any.
+	for _, d := range f.Diets {
+		conds = append(conds, sq.Expr(
+			"id IN (SELECT recipe_id FROM "+dietLinkTable+" WHERE diet = ?)", d))
 	}
 
 	return conds

@@ -113,12 +113,14 @@ func recipeToInput(rec RecipeWithRelations) RecipeInput {
 		RestTimeMinutes: rec.RestTimeMinutes,
 		Difficulty:      rec.Difficulty,
 		PriceLevel:      rec.PriceLevel,
+		Course:          rec.Course,
 		NutriScore:      rec.NutriScore,
 		GreenScore:      rec.GreenScore,
 		Nutrition:       rec.Nutrition,
 		Status:          rec.Status,
 		SourceLink:      rec.SourceLink,
 		Note:            rec.Note,
+		Diets:           append([]string(nil), rec.Diets...),
 	}
 	if rec.Cuisine != nil {
 		in.Cuisine = rec.Cuisine.Name

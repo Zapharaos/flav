@@ -113,6 +113,8 @@ func GetRecipe(w http.ResponseWriter, r *http.Request) {
 //	@Param			status			query		string	false	"comma-separated statuses (draft, published, archived)"
 //	@Param			difficulty		query		string	false	"comma-separated difficulties (easy, medium, hard)"
 //	@Param			priceLevel		query		string	false	"comma-separated price levels (low, medium, high)"
+//	@Param			course			query		string	false	"comma-separated courses (aperitif, starter, main, dessert, side, drink, breakfast, snack)"
+//	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL (vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free)"
 //	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
 //	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
 //	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
@@ -263,6 +265,8 @@ func DeleteRecipe(w http.ResponseWriter, r *http.Request) {
 //	@Param			status			query		string	false	"comma-separated statuses (draft, published, archived)"
 //	@Param			difficulty		query		string	false	"comma-separated difficulties (easy, medium, hard)"
 //	@Param			priceLevel		query		string	false	"comma-separated price levels (low, medium, high)"
+//	@Param			course			query		string	false	"comma-separated courses (aperitif, starter, main, dessert, side, drink, breakfast, snack)"
+//	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL (vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free)"
 //	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
 //	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
 //	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
@@ -306,6 +310,8 @@ func parseRecipeFilter(r *http.Request) (recipes.ListFilter, error) {
 	f.Statuses = splitCSV(q.Get("status"))
 	f.Difficulties = splitCSV(q.Get("difficulty"))
 	f.PriceLevels = splitCSV(q.Get("priceLevel"))
+	f.Courses = splitCSV(q.Get("course"))
+	f.Diets = splitCSV(q.Get("diet"))
 	f.NutriScores = splitCSV(q.Get("nutriScore"))
 	f.GreenScores = splitCSV(q.Get("greenScore"))
 

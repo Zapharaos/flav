@@ -22,6 +22,7 @@ const (
 	utensilLinkTable    = "recipe_utensil_links"
 	categoryLinkTable   = "recipe_category_links"
 	tagLinkTable        = "recipe_tag_links"
+	dietLinkTable       = "recipe_diet_links"
 	stepTable           = "recipe_steps"
 	imageTable          = "recipe_images"
 )
@@ -31,7 +32,7 @@ const (
 var recipeFields = []string{
 	"id", "user_id", "title", "description", "cuisine_id",
 	"servings", "prep_time_minutes", "cook_time_minutes", "rest_time_minutes",
-	"difficulty", "price_level", "nutri_score", "green_score",
+	"difficulty", "price_level", "course", "nutri_score", "green_score",
 	"calories_kcal", "protein_g", "carbs_g", "fat_g",
 	"saturated_fat_g", "sugar_g", "fiber_g", "salt_g",
 	"status", "source_link", "note", "updated_at", "created_at",
@@ -94,7 +95,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 		Columns(recipeFields...).
 		Values(id, userID, input.Title, input.Description, cuisineID,
 			input.Servings, input.PrepTimeMinutes, input.CookTimeMinutes, input.RestTimeMinutes,
-			input.Difficulty, input.PriceLevel, input.NutriScore, input.GreenScore,
+			input.Difficulty, input.PriceLevel, input.Course, input.NutriScore, input.GreenScore,
 			input.CaloriesKcal, input.ProteinG, input.CarbsG, input.FatG,
 			input.SaturatedFatG, input.SugarG, input.FiberG, input.SaltG,
 			input.Status, input.SourceLink, input.Note, now, now).
@@ -112,6 +113,9 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 		return uuid.Nil, err
 	}
 	if err := setRefLinks(tx, tagLinkTable, id, userID, tagIDs, KindTag); err != nil {
+		return uuid.Nil, err
+	}
+	if err := setDietLinks(tx, id, input.Diets); err != nil {
 		return uuid.Nil, err
 	}
 	if err := replaceSteps(tx, id, input.Steps); err != nil {
@@ -254,6 +258,7 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 	setOptInt(&ub, "rest_time_minutes", patch.RestTimeMinutes)
 	setOptString(&ub, "difficulty", patch.Difficulty)
 	setOptString(&ub, "price_level", patch.PriceLevel)
+	setOptString(&ub, "course", patch.Course)
 	setOptString(&ub, "nutri_score", patch.NutriScore)
 	setOptString(&ub, "green_score", patch.GreenScore)
 	setOptFloatPtr(&ub, "calories_kcal", patch.CaloriesKcal)
@@ -301,6 +306,11 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 	}
 	if patch.Tags.Present {
 		if err := setRefLinks(tx, tagLinkTable, id, userID, tagIDs, KindTag); err != nil {
+			return err
+		}
+	}
+	if patch.Diets.Present {
+		if err := setDietLinks(tx, id, patch.Diets.Value); err != nil {
 			return err
 		}
 	}
@@ -401,6 +411,7 @@ func (r *PostgresRepository) attachRelations(list []Recipe) ([]RecipeWithRelatio
 			Steps:       []RecipeStep{},
 			Categories:  []Reference{},
 			Tags:        []Reference{},
+			Diets:       []string{},
 			Images:      []RecipeImage{},
 		}
 		ids[i] = list[i].ID
@@ -436,6 +447,10 @@ func (r *PostgresRepository) attachRelations(list []Recipe) ([]RecipeWithRelatio
 	if err != nil {
 		return nil, err
 	}
+	diets, err := r.getDiets(ids)
+	if err != nil {
+		return nil, err
+	}
 	cuisines, err := r.getReferencesByIDs(cuisineIDs)
 	if err != nil {
 		return nil, err
@@ -461,6 +476,9 @@ func (r *PostgresRepository) attachRelations(list []Recipe) ([]RecipeWithRelatio
 		if v, ok := images[rid]; ok {
 			result[i].Images = v
 		}
+		if v, ok := diets[rid]; ok {
+			result[i].Diets = v
+		}
 		if result[i].CuisineID != nil {
 			if c, ok := cuisines[*result[i].CuisineID]; ok {
 				cc := c
@@ -482,8 +500,8 @@ func (r *PostgresRepository) getIngredients(recipeIDs []uuid.UUID) (map[uuid.UUI
 	out := make(map[uuid.UUID][]RecipeIngredient)
 	rows, err := dbutils.NewStatement(r.conn).
 		Select("ri.recipe_id", "ri.id", "ri.ingredient_id", "i.name", "ri.position", "ri.quantity", "ri.unit", "ri.note").
-		From(recipeIngredientTbl + " ri").
-		Join(ingredientTable + " i ON i.id = ri.ingredient_id").
+		From(recipeIngredientTbl+" ri").
+		Join(ingredientTable+" i ON i.id = ri.ingredient_id").
 		Where(sq.Eq{"ri.recipe_id": recipeIDs}).
 		OrderBy("ri.recipe_id", "ri.position asc").
 		Query()
@@ -609,6 +627,32 @@ func (r *PostgresRepository) getImages(recipeIDs []uuid.UUID) (map[uuid.UUID][]R
 	return out, nil
 }
 
+// getDiets loads the controlled diet labels of each recipe into a recipeID→[]diet
+// map, ordered alphabetically for a stable response.
+func (r *PostgresRepository) getDiets(recipeIDs []uuid.UUID) (map[uuid.UUID][]string, error) {
+	out := make(map[uuid.UUID][]string)
+	rows, err := dbutils.NewStatement(r.conn).
+		Select("recipe_id", "diet").
+		From(dietLinkTable).
+		Where(sq.Eq{"recipe_id": recipeIDs}).
+		OrderBy("recipe_id", "diet asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var rid uuid.UUID
+		var diet string
+		if err := rows.Scan(&rid, &diet); err != nil {
+			return nil, err
+		}
+		out[rid] = append(out[rid], diet)
+	}
+	return out, rows.Err()
+}
+
 // getReferencesByIDs loads references by id into an id→Reference map (used to
 // resolve the single-valued cuisine of each recipe).
 func (r *PostgresRepository) getReferencesByIDs(ids []uuid.UUID) (map[uuid.UUID]Reference, error) {
@@ -675,6 +719,26 @@ func setUtensilLinks(tx *sql.Tx, recipeID uuid.UUID, utensilIDs []uuid.UUID) err
 			`INSERT INTO `+utensilLinkTable+` (recipe_id, utensil_id)
 			 VALUES ($1, $2) ON CONFLICT DO NOTHING`,
 			recipeID, uid,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setDietLinks replaces a recipe's controlled diet labels. Unknown values are
+// skipped defensively (the CHECK constraint is the ultimate backstop).
+func setDietLinks(tx *sql.Tx, recipeID uuid.UUID, diets []string) error {
+	if _, err := tx.Exec(`DELETE FROM `+dietLinkTable+` WHERE recipe_id=$1`, recipeID); err != nil {
+		return err
+	}
+	for _, d := range diets {
+		if !IsValidDiet(d) {
+			continue
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO `+dietLinkTable+` (recipe_id, diet) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+			recipeID, d,
 		); err != nil {
 			return err
 		}

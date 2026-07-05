@@ -102,6 +102,67 @@ func TestRepoCreateAndGet(t *testing.T) {
 	}
 }
 
+func TestRepoCourseAndDietFilter(t *testing.T) {
+	repo, uid := newTestRepo(t)
+
+	mk := func(title, course string, diets []string) uuid.UUID {
+		in := RecipeInput{Title: title, Course: course, Diets: diets}
+		in.Normalize()
+		id, err := repo.Create(uid, in)
+		if err != nil {
+			t.Fatalf("Create %s: %v", title, err)
+		}
+		return id
+	}
+
+	aID := mk("Main veg", CourseMain, []string{DietVegan, DietGlutenFree})
+	mk("Sweet", CourseDessert, []string{DietVegetarian})
+
+	// Round-trip: course stored, diets loaded sorted.
+	rec, _, _ := repo.Get(uid, aID)
+	if rec.Course != CourseMain {
+		t.Errorf("course = %q, want main", rec.Course)
+	}
+	if len(rec.Diets) != 2 || rec.Diets[0] != DietGlutenFree || rec.Diets[1] != DietVegan {
+		t.Errorf("diets = %v, want [gluten_free vegan]", rec.Diets)
+	}
+
+	countTitles := func(f ListFilter) int {
+		items, _, err := repo.List(uid, f)
+		if err != nil {
+			t.Fatalf("List: %v", err)
+		}
+		return len(items)
+	}
+
+	// Course filter keeps only the main.
+	if n := countTitles(ListFilter{Courses: []string{CourseMain}}); n != 1 {
+		t.Errorf("course=main → %d recipes, want 1", n)
+	}
+	// Single diet matches.
+	if n := countTitles(ListFilter{Diets: []string{DietVegan}}); n != 1 {
+		t.Errorf("diet=vegan → %d, want 1", n)
+	}
+	// Multiple diets are ANDed: vegan AND gluten_free → the main; vegan AND
+	// dairy_free → none (the main lacks dairy_free).
+	if n := countTitles(ListFilter{Diets: []string{DietVegan, DietGlutenFree}}); n != 1 {
+		t.Errorf("diet=vegan+gluten_free → %d, want 1", n)
+	}
+	if n := countTitles(ListFilter{Diets: []string{DietVegan, DietDairyFree}}); n != 0 {
+		t.Errorf("diet=vegan+dairy_free → %d, want 0", n)
+	}
+
+	// Patch replaces the diet set wholesale.
+	var patch RecipePatch
+	patch.Diets.Present, patch.Diets.Value = true, []string{DietVegan}
+	if err := repo.Patch(uid, aID, patch); err != nil {
+		t.Fatalf("Patch: %v", err)
+	}
+	if after, _, _ := repo.Get(uid, aID); len(after.Diets) != 1 || after.Diets[0] != DietVegan {
+		t.Errorf("diets after patch = %v, want [vegan]", after.Diets)
+	}
+}
+
 func TestRepoPatchStepsUpsert(t *testing.T) {
 	repo, uid := newTestRepo(t)
 	id, err := repo.Create(uid, sampleInput())

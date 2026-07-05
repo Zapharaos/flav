@@ -29,18 +29,54 @@ const (
 	StatusArchived  = "archived"
 )
 
+// Courses ("type de plat"). A single, closed classification; empty means unset.
+const (
+	CourseAperitif  = "aperitif"
+	CourseStarter   = "starter"
+	CourseMain      = "main"
+	CourseDessert   = "dessert"
+	CourseSide      = "side"
+	CourseDrink     = "drink"
+	CourseBreakfast = "breakfast"
+	CourseSnack     = "snack"
+)
+
+// Diets: a controlled, multi-valued dietary vocabulary (kept fixed, not free tags,
+// so dietary filtering is reliable).
+const (
+	DietVegan       = "vegan"
+	DietVegetarian  = "vegetarian"
+	DietPescatarian = "pescatarian"
+	DietMeat        = "meat"
+	DietFish        = "fish"
+	DietSeafood     = "seafood"
+	DietGlutenFree  = "gluten_free"
+	DietDairyFree   = "dairy_free"
+)
+
 var (
 	validDifficulties = map[string]struct{}{DifficultyEasy: {}, DifficultyMedium: {}, DifficultyHard: {}}
 	validPriceLevels  = map[string]struct{}{PriceLow: {}, PriceMedium: {}, PriceHigh: {}}
 	validStatuses     = map[string]struct{}{StatusDraft: {}, StatusPublished: {}, StatusArchived: {}}
 	// validScores accepts an empty value (unset) plus the A–E letters.
 	validScores = map[string]struct{}{"": {}, "A": {}, "B": {}, "C": {}, "D": {}, "E": {}}
+	// validCourses accepts an empty value (unset) plus the known courses.
+	validCourses = map[string]struct{}{
+		"": {}, CourseAperitif: {}, CourseStarter: {}, CourseMain: {}, CourseDessert: {},
+		CourseSide: {}, CourseDrink: {}, CourseBreakfast: {}, CourseSnack: {},
+	}
+	validDiets = map[string]struct{}{
+		DietVegan: {}, DietVegetarian: {}, DietPescatarian: {}, DietMeat: {},
+		DietFish: {}, DietSeafood: {}, DietGlutenFree: {}, DietDairyFree: {},
+	}
 )
 
 func IsValidDifficulty(s string) bool { _, ok := validDifficulties[s]; return ok }
 func IsValidPriceLevel(s string) bool { _, ok := validPriceLevels[s]; return ok }
 func IsValidStatus(s string) bool     { _, ok := validStatuses[s]; return ok }
 func IsValidScore(s string) bool      { _, ok := validScores[s]; return ok }
+func IsValidCourse(s string) bool     { _, ok := validCourses[s]; return ok }
+func IsValidDiet(s string) bool       { _, ok := validDiets[s]; return ok }
 
 var (
 	ErrNotFound          = errors.New("recipe-not-found")
@@ -51,19 +87,21 @@ var (
 	ErrScoreInvalid      = errors.New("recipe-score-invalid")
 	ErrTimeNegative      = errors.New("recipe-time-negative")
 	ErrReferenceNotOwned = errors.New("recipe-reference-not-found")
+	ErrCourseInvalid     = errors.New("recipe-course-invalid")
+	ErrDietInvalid       = errors.New("recipe-diet-invalid")
 )
 
 // Nutrition holds the per-serving nutritional values. Every field is nullable
 // (nil = unknown, distinct from an explicit 0).
 type Nutrition struct {
-	CaloriesKcal   *float64 `json:"caloriesKcal,omitempty" db:"calories_kcal"`
-	ProteinG       *float64 `json:"proteinG,omitempty" db:"protein_g"`
-	CarbsG         *float64 `json:"carbsG,omitempty" db:"carbs_g"`
-	FatG           *float64 `json:"fatG,omitempty" db:"fat_g"`
-	SaturatedFatG  *float64 `json:"saturatedFatG,omitempty" db:"saturated_fat_g"`
-	SugarG         *float64 `json:"sugarG,omitempty" db:"sugar_g"`
-	FiberG         *float64 `json:"fiberG,omitempty" db:"fiber_g"`
-	SaltG          *float64 `json:"saltG,omitempty" db:"salt_g"`
+	CaloriesKcal  *float64 `json:"caloriesKcal,omitempty" db:"calories_kcal"`
+	ProteinG      *float64 `json:"proteinG,omitempty" db:"protein_g"`
+	CarbsG        *float64 `json:"carbsG,omitempty" db:"carbs_g"`
+	FatG          *float64 `json:"fatG,omitempty" db:"fat_g"`
+	SaturatedFatG *float64 `json:"saturatedFatG,omitempty" db:"saturated_fat_g"`
+	SugarG        *float64 `json:"sugarG,omitempty" db:"sugar_g"`
+	FiberG        *float64 `json:"fiberG,omitempty" db:"fiber_g"`
+	SaltG         *float64 `json:"saltG,omitempty" db:"salt_g"`
 }
 
 // Recipe is a single recipe belonging to a user. TotalTimeMinutes is derived at
@@ -82,6 +120,7 @@ type Recipe struct {
 
 	Difficulty string `json:"difficulty" db:"difficulty"`
 	PriceLevel string `json:"priceLevel" db:"price_level"`
+	Course     string `json:"course" db:"course"`
 	NutriScore string `json:"nutriScore" db:"nutri_score"`
 	GreenScore string `json:"greenScore" db:"green_score"`
 
@@ -112,6 +151,7 @@ type RecipeWithRelations struct {
 	Steps       []RecipeStep       `json:"steps"`
 	Categories  []Reference        `json:"categories"`
 	Tags        []Reference        `json:"tags"`
+	Diets       []string           `json:"diets"`
 	Images      []RecipeImage      `json:"images"`
 }
 
@@ -130,6 +170,7 @@ type RecipeInput struct {
 
 	Difficulty string `json:"difficulty"`
 	PriceLevel string `json:"priceLevel"`
+	Course     string `json:"course"`
 	NutriScore string `json:"nutriScore"`
 	GreenScore string `json:"greenScore"`
 
@@ -144,6 +185,7 @@ type RecipeInput struct {
 	Steps       []StepInput       `json:"steps"`
 	Categories  []string          `json:"categories"`
 	Tags        []string          `json:"tags"`
+	Diets       []string          `json:"diets"`
 }
 
 // Normalize applies defaults (difficulty, price level, status) before validation.
@@ -176,10 +218,26 @@ func (in RecipeInput) IsValid() (bool, error) {
 	if !IsValidScore(in.NutriScore) || !IsValidScore(in.GreenScore) {
 		return false, ErrScoreInvalid
 	}
+	if !IsValidCourse(in.Course) {
+		return false, ErrCourseInvalid
+	}
+	if !areValidDiets(in.Diets) {
+		return false, ErrDietInvalid
+	}
 	if in.PrepTimeMinutes < 0 || in.CookTimeMinutes < 0 || in.RestTimeMinutes < 0 || in.Servings < 0 {
 		return false, ErrTimeNegative
 	}
 	return true, nil
+}
+
+// areValidDiets reports whether every entry is a known diet.
+func areValidDiets(diets []string) bool {
+	for _, d := range diets {
+		if !IsValidDiet(d) {
+			return false
+		}
+	}
+	return true
 }
 
 // RecipePatch is the partial-update payload. Every field is an Optional: an omitted
@@ -197,6 +255,7 @@ type RecipePatch struct {
 
 	Difficulty utils.Optional[string] `json:"difficulty" swaggertype:"string"`
 	PriceLevel utils.Optional[string] `json:"priceLevel" swaggertype:"string"`
+	Course     utils.Optional[string] `json:"course" swaggertype:"string"`
 	NutriScore utils.Optional[string] `json:"nutriScore" swaggertype:"string"`
 	GreenScore utils.Optional[string] `json:"greenScore" swaggertype:"string"`
 
@@ -218,6 +277,7 @@ type RecipePatch struct {
 	Steps       utils.Optional[[]StepInput]       `json:"steps" swaggertype:"array,object"`
 	Categories  utils.Optional[[]string]          `json:"categories" swaggertype:"array,string"`
 	Tags        utils.Optional[[]string]          `json:"tags" swaggertype:"array,string"`
+	Diets       utils.Optional[[]string]          `json:"diets" swaggertype:"array,string"`
 }
 
 // IsValid validates the subset of fields provided in a patch. NOT NULL enum columns
@@ -237,6 +297,12 @@ func (p RecipePatch) IsValid() (bool, error) {
 	}
 	if p.GreenScore.Present && !IsValidScore(p.GreenScore.Value) {
 		return false, ErrScoreInvalid
+	}
+	if p.Course.Present && !IsValidCourse(p.Course.Value) {
+		return false, ErrCourseInvalid
+	}
+	if p.Diets.Present && !areValidDiets(p.Diets.Value) {
+		return false, ErrDietInvalid
 	}
 	for _, v := range []utils.Optional[int]{p.Servings, p.PrepTimeMinutes, p.CookTimeMinutes, p.RestTimeMinutes} {
 		if v.Present && v.Value < 0 {
