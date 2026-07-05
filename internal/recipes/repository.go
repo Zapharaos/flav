@@ -61,6 +61,24 @@ type Repository interface {
 	UpdateUtensil(id uuid.UUID, name string) error // admin
 	DeleteUtensil(id uuid.UUID) error              // admin
 
+	// --- Shared-library supervision (admin) ---
+
+	// ListIngredientStats / ListUtensilStats list a library with per-entry recipe
+	// usage (and image) counts, filtered and paginated. Returns the page and the
+	// total match count.
+	ListIngredientStats(f LibraryFilter) ([]LibraryStat, int64, error)
+	ListUtensilStats(f LibraryFilter) ([]LibraryStat, int64, error)
+	// GetIngredientStat / GetUtensilStat return a single entry with its counts.
+	GetIngredientStat(id uuid.UUID) (LibraryStat, bool, error)
+	GetUtensilStat(id uuid.UUID) (LibraryStat, bool, error)
+	// CountIngredients / CountUtensils return the total number of library entries.
+	CountIngredients() (int64, error)
+	CountUtensils() (int64, error)
+	// MergeIngredients / MergeUtensils reassign all recipe references from the source
+	// entry to the target, then delete the source (deduplication).
+	MergeIngredients(sourceID, targetID uuid.UUID) error
+	MergeUtensils(sourceID, targetID uuid.UUID) error
+
 	// --- Recipe images ---
 
 	// CreateRecipeImage inserts image metadata, but only if the parent recipe exists,

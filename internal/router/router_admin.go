@@ -15,16 +15,25 @@ func (router *Router) buildAdmin() func(r chi.Router) {
 			r.Group(router.buildAdminUsers())
 		})
 
-		// Shared recipe libraries (ingredients, utensils).
+		// Shared recipe libraries (ingredients, utensils): supervision +
+		// moderation (rename, delete, merge, images).
 		r.Route("/ingredients", func(r chi.Router) {
+			r.Get("/", handlers.ListIngredientsAdmin)
+			r.Get("/count", handlers.GetIngredientsCount)
+			r.Get("/{id}", handlers.GetIngredientAdmin)
 			r.Put("/{id}", handlers.UpdateIngredient)
 			r.Delete("/{id}", handlers.DeleteIngredient)
+			r.Post("/{id}/merge", handlers.MergeIngredient)
 			r.Post("/{id}/images", handlers.UploadIngredientImage)
 			r.Delete("/{id}/images/{imageId}", handlers.DeleteIngredientImage)
 		})
 		r.Route("/utensils", func(r chi.Router) {
+			r.Get("/", handlers.ListUtensilsAdmin)
+			r.Get("/count", handlers.GetUtensilsCount)
+			r.Get("/{id}", handlers.GetUtensilAdmin)
 			r.Put("/{id}", handlers.UpdateUtensil)
 			r.Delete("/{id}", handlers.DeleteUtensil)
+			r.Post("/{id}/merge", handlers.MergeUtensil)
 		})
 	}
 }
@@ -39,6 +48,13 @@ func (router *Router) buildAdminSecurity() func(r chi.Router) {
 		// Role
 		r.Route("/role", func(r chi.Router) {
 			r.Group(router.buildAdminSecurityRole())
+		})
+
+		// Security audit trail (suspicious logins, per-user event history, country stats).
+		r.Route("/audit", func(r chi.Router) {
+			r.Get("/suspicious-logins", handlers.ListSuspiciousLoginsAdmin)
+			r.Get("/events", handlers.ListUserAuthEventsAdmin)
+			r.Get("/logins-by-country", handlers.GetLoginCountryStatsAdmin)
 		})
 	}
 }

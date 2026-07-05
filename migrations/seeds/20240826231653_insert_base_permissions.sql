@@ -29,10 +29,14 @@ values ('*', 'All permissions', 'all'),
        ('admin.permissions.delete', 'Delete permission', 'admin'),
        ('admin.permissions.read', 'Read permission', 'admin'),
        --
+       ('admin.audit.read', 'Read the security audit trail', 'admin'),
+       --
+       ('admin.ingredients.list', 'List/supervise shared ingredients', 'admin'),
        ('admin.ingredients.update', 'Rename a shared ingredient', 'admin'),
-       ('admin.ingredients.delete', 'Delete a shared ingredient', 'admin'),
+       ('admin.ingredients.delete', 'Delete or merge a shared ingredient', 'admin'),
+       ('admin.utensils.list', 'List/supervise shared utensils', 'admin'),
        ('admin.utensils.update', 'Rename a shared utensil', 'admin'),
-       ('admin.utensils.delete', 'Delete a shared utensil', 'admin')
+       ('admin.utensils.delete', 'Delete or merge a shared utensil', 'admin')
 
 ON CONFLICT (value) DO NOTHING;
 -- +goose StatementEnd
