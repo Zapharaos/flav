@@ -60,6 +60,8 @@ type CollectionShare struct {
 	OwnerID      uuid.UUID `json:"ownerId" db:"owner_id"`
 	SharedWithID uuid.UUID `json:"sharedWithId" db:"shared_with_id"`
 	Permission   string    `json:"permission" db:"permission"`
+	// IncludeNote reports whether this grant exposes recipes' private notes.
+	IncludeNote bool `json:"includeNote" db:"include_note"`
 	dbutils.ModelTimes
 
 	SharedWithEmail string `json:"sharedWithEmail" db:"shared_with_email"`

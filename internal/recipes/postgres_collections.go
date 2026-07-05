@@ -198,18 +198,20 @@ func (r *PostgresRepository) RemoveRecipeFromCollection(userID, collectionID, re
 // ShareCollection grants sharedWithID access to a collection owned by ownerID.
 // Re-sharing updates the level. Returns ErrCollectionNotFound when the collection
 // is missing / not owned by ownerID.
-func (r *PostgresRepository) ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string) error {
+func (r *PostgresRepository) ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string, includeNote bool) error {
 	now := utils.GetNowTZ()
 	// INSERT ... SELECT guards ownership: no row is produced unless the collection is
 	// owned by ownerID. No row → 0 affected → not found.
 	result, err := r.conn.Exec(
 		`INSERT INTO `+collectionShareTable+`
-		 (id, collection_id, owner_id, shared_with_id, permission, updated_at, created_at)
-		 SELECT $1, c.id, c.user_id, $2, $3, $4, $4
-		 FROM `+collectionTable+` c WHERE c.id = $5 AND c.user_id = $6
+		 (id, collection_id, owner_id, shared_with_id, permission, include_note, updated_at, created_at)
+		 SELECT $1, c.id, c.user_id, $2, $3, $4, $5, $5
+		 FROM `+collectionTable+` c WHERE c.id = $6 AND c.user_id = $7
 		 ON CONFLICT (collection_id, shared_with_id)
-		 DO UPDATE SET permission = EXCLUDED.permission, updated_at = EXCLUDED.updated_at`,
-		uuid.New(), sharedWithID, permission, now, collectionID, ownerID,
+		 DO UPDATE SET permission = EXCLUDED.permission,
+		               include_note = EXCLUDED.include_note,
+		               updated_at = EXCLUDED.updated_at`,
+		uuid.New(), sharedWithID, permission, includeNote, now, collectionID, ownerID,
 	)
 	if err != nil {
 		return err
@@ -238,7 +240,7 @@ func (r *PostgresRepository) UnshareCollection(ownerID, collectionID, sharedWith
 // to the owner (a non-owner gets an empty list).
 func (r *PostgresRepository) ListCollectionShares(ownerID, collectionID uuid.UUID) ([]CollectionShare, error) {
 	rows, err := r.conn.Query(
-		`SELECT s.id, s.collection_id, s.owner_id, s.shared_with_id, s.permission,
+		`SELECT s.id, s.collection_id, s.owner_id, s.shared_with_id, s.permission, s.include_note,
 		        s.updated_at, s.created_at,
 		        u.email AS shared_with_email,
 		        (u.first_name || ' ' || u.last_name) AS shared_with_name
@@ -308,6 +310,24 @@ func (r *PostgresRepository) GetSharedCollection(viewerID, collectionID uuid.UUI
 	list, total, err := r.pageRecipesWhere(where, filter)
 	if err != nil {
 		return SharedCollection{}, nil, 0, false, err
+	}
+
+	// Blank the private note on any recipe not exposed to this viewer (the note is
+	// visible only when a grant — this collection's, or another — set include_note).
+	if len(list) > 0 {
+		ids := make([]uuid.UUID, len(list))
+		for i := range list {
+			ids[i] = list[i].ID
+		}
+		meta, err := r.sharedRecipeMeta(viewerID, ids)
+		if err != nil {
+			return SharedCollection{}, nil, 0, false, err
+		}
+		for i := range list {
+			if !meta[list[i].ID].noteVisible {
+				list[i].Note = ""
+			}
+		}
 	}
 	return sc, list, total, true, nil
 }

@@ -20,18 +20,20 @@ const (
 // ShareRecipe grants sharedWithID access to a single recipe at the given
 // permission. The recipe must belong to ownerID and not be deleted, otherwise
 // ErrNotFound is returned. Re-sharing an already-shared recipe updates the level.
-func (r *PostgresRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string) error {
+func (r *PostgresRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string, includeNote bool) error {
 	now := utils.GetNowTZ()
 	// INSERT ... SELECT guards ownership: the row is only produced when the recipe
 	// exists, is owned by ownerID and is not deleted. No row → 0 affected → not found.
 	result, err := r.conn.Exec(
 		`INSERT INTO `+shareTable+`
-		 (id, recipe_id, owner_id, shared_with_id, permission, updated_at, created_at)
-		 SELECT $1, id, user_id, $2, $3, $4, $4
-		 FROM `+table+` WHERE id = $5 AND user_id = $6 AND deleted_at IS NULL
+		 (id, recipe_id, owner_id, shared_with_id, permission, include_note, updated_at, created_at)
+		 SELECT $1, id, user_id, $2, $3, $4, $5, $5
+		 FROM `+table+` WHERE id = $6 AND user_id = $7 AND deleted_at IS NULL
 		 ON CONFLICT (recipe_id, shared_with_id)
-		 DO UPDATE SET permission = EXCLUDED.permission, updated_at = EXCLUDED.updated_at`,
-		uuid.New(), sharedWithID, permission, now, recipeID, ownerID,
+		 DO UPDATE SET permission = EXCLUDED.permission,
+		               include_note = EXCLUDED.include_note,
+		               updated_at = EXCLUDED.updated_at`,
+		uuid.New(), sharedWithID, permission, includeNote, now, recipeID, ownerID,
 	)
 	if err != nil {
 		return err
@@ -61,7 +63,7 @@ func (r *PostgresRepository) UnshareRecipe(ownerID, recipeID, sharedWithID uuid.
 // owner (a non-owner gets an empty list).
 func (r *PostgresRepository) ListRecipeShares(ownerID, recipeID uuid.UUID) ([]RecipeShare, error) {
 	rows, err := r.conn.Query(
-		`SELECT s.id, s.recipe_id, s.owner_id, s.shared_with_id, s.permission,
+		`SELECT s.id, s.recipe_id, s.owner_id, s.shared_with_id, s.permission, s.include_note,
 		        s.updated_at, s.created_at,
 		        u.email AS shared_with_email,
 		        (u.first_name || ' ' || u.last_name) AS shared_with_name
@@ -80,15 +82,17 @@ func (r *PostgresRepository) ListRecipeShares(ownerID, recipeID uuid.UUID) ([]Re
 
 // ShareNotebook grants sharedWithID access to every recipe of ownerID (current
 // and future) at the given permission. Re-sharing updates the level.
-func (r *PostgresRepository) ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string) error {
+func (r *PostgresRepository) ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string, includeNote bool) error {
 	now := utils.GetNowTZ()
 	_, err := r.conn.Exec(
 		`INSERT INTO `+notebookShareTable+`
-		 (id, owner_id, shared_with_id, permission, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $5)
+		 (id, owner_id, shared_with_id, permission, include_note, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $6)
 		 ON CONFLICT (owner_id, shared_with_id)
-		 DO UPDATE SET permission = EXCLUDED.permission, updated_at = EXCLUDED.updated_at`,
-		uuid.New(), ownerID, sharedWithID, permission, now,
+		 DO UPDATE SET permission = EXCLUDED.permission,
+		               include_note = EXCLUDED.include_note,
+		               updated_at = EXCLUDED.updated_at`,
+		uuid.New(), ownerID, sharedWithID, permission, includeNote, now,
 	)
 	return err
 }
@@ -106,11 +110,11 @@ func (r *PostgresRepository) UnshareNotebook(ownerID, sharedWithID uuid.UUID) er
 // shared with.
 func (r *PostgresRepository) ListNotebookShares(ownerID uuid.UUID) ([]NotebookShare, error) {
 	rows, err := r.conn.Query(
-		`SELECT s.id, s.owner_id, s.shared_with_id, s.permission,
+		`SELECT s.id, s.owner_id, s.shared_with_id, s.permission, s.include_note,
 		        s.updated_at, s.created_at,
 		        u.email AS shared_with_email,
 		        (u.first_name || ' ' || u.last_name) AS shared_with_name
-		 FROM `+collectionShareTable+` s
+		 FROM `+notebookShareTable+` s
 		 JOIN users u ON u.id = s.shared_with_id
 		 WHERE s.owner_id = $1
 		 ORDER BY lower(u.email)`,
@@ -125,68 +129,78 @@ func (r *PostgresRepository) ListNotebookShares(ownerID uuid.UUID) ([]NotebookSh
 
 // --- Recipient-side access ----------------------------------------------------
 
-// recipeAccess resolves the owner and the viewer's effective permission on a
-// non-deleted recipe. found is false when the recipe does not exist or the viewer
-// has no access to it. The owner always gets permOwner.
-func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID uuid.UUID, perm string, found bool, err error) {
+// recipeAccess resolves the owner, the viewer's effective permission and whether the
+// viewer may see the recipe's private note on a non-deleted recipe. found is false
+// when the recipe does not exist or the viewer has no access to it. The owner always
+// gets permOwner and sees the note; a recipient sees the note only if at least one of
+// their grants was shared with include_note = true.
+func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID uuid.UUID, perm string, noteVisible, found bool, err error) {
 	err = r.conn.QueryRow(
 		`SELECT user_id FROM `+table+` WHERE id = $1 AND deleted_at IS NULL`, recipeID,
 	).Scan(&ownerID)
 	if err == sql.ErrNoRows {
-		return uuid.Nil, "", false, nil
+		return uuid.Nil, "", false, false, nil
 	}
 	if err != nil {
-		return uuid.Nil, "", false, err
+		return uuid.Nil, "", false, false, err
 	}
 	if ownerID == viewerID {
-		return ownerID, permOwner, true, nil
+		return ownerID, permOwner, true, true, nil
 	}
 
 	rows, err := r.conn.Query(
-		`SELECT permission FROM `+shareTable+` WHERE recipe_id = $1 AND shared_with_id = $2
+		`SELECT permission, include_note FROM `+shareTable+` WHERE recipe_id = $1 AND shared_with_id = $2
 		 UNION ALL
-		 SELECT permission FROM `+notebookShareTable+` WHERE owner_id = $3 AND shared_with_id = $2
+		 SELECT permission, include_note FROM `+notebookShareTable+` WHERE owner_id = $3 AND shared_with_id = $2
 		 UNION ALL
-		 SELECT cs.permission FROM `+collectionShareTable+` cs
+		 SELECT cs.permission, cs.include_note FROM `+collectionShareTable+` cs
 		     JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
 		     WHERE ci.recipe_id = $1 AND cs.shared_with_id = $2`,
 		recipeID, viewerID, ownerID,
 	)
 	if err != nil {
-		return uuid.Nil, "", false, err
+		return uuid.Nil, "", false, false, err
 	}
 	defer rows.Close()
 
 	best := ""
 	for rows.Next() {
 		var p string
-		if err := rows.Scan(&p); err != nil {
-			return uuid.Nil, "", false, err
+		var incl bool
+		if err := rows.Scan(&p, &incl); err != nil {
+			return uuid.Nil, "", false, false, err
 		}
 		if permissionRank(p) > permissionRank(best) {
 			best = p
 		}
+		if incl {
+			noteVisible = true
+		}
 	}
 	if err := rows.Err(); err != nil {
-		return uuid.Nil, "", false, err
+		return uuid.Nil, "", false, false, err
 	}
 	if best == "" {
-		return ownerID, "", false, nil
+		return ownerID, "", false, false, nil
 	}
-	return ownerID, best, true, nil
+	return ownerID, best, noteVisible, true, nil
 }
 
 // GetSharedRecipe returns a recipe the viewer can access (as owner or via a share)
-// together with the viewer's effective permission. found is false when there is no
-// such recipe or the viewer has no access.
+// together with the viewer's effective permission. The private note is blanked when
+// the viewer's grant does not expose it. found is false when there is no such recipe
+// or the viewer has no access.
 func (r *PostgresRepository) GetSharedRecipe(viewerID, recipeID uuid.UUID) (RecipeWithRelations, string, bool, error) {
-	ownerID, perm, found, err := r.recipeAccess(viewerID, recipeID)
+	ownerID, perm, noteVisible, found, err := r.recipeAccess(viewerID, recipeID)
 	if err != nil || !found {
 		return RecipeWithRelations{}, "", found, err
 	}
 	rec, ok, err := r.Get(ownerID, recipeID)
 	if err != nil || !ok {
 		return RecipeWithRelations{}, "", false, err
+	}
+	if !noteVisible {
+		rec.Note = ""
 	}
 	return rec, perm, true, nil
 }
@@ -236,8 +250,12 @@ func (r *PostgresRepository) ListSharedWithMe(viewerID uuid.UUID, filter ListFil
 	out := make([]SharedRecipe, len(recs))
 	for i := range recs {
 		m := meta[recs[i].ID]
+		rec := recs[i]
+		if !m.noteVisible {
+			rec.Note = "" // private note not exposed by this viewer's grant
+		}
 		out[i] = SharedRecipe{
-			RecipeWithRelations: recs[i],
+			RecipeWithRelations: rec,
 			OwnerEmail:          m.email,
 			OwnerName:           m.name,
 			Permission:          m.perm,
@@ -246,14 +264,17 @@ func (r *PostgresRepository) ListSharedWithMe(viewerID uuid.UUID, filter ListFil
 	return out, total, nil
 }
 
-// sharedMeta carries the per-recipe owner identity and effective permission that
-// annotate a shared recipe on top of its plain fields.
+// sharedMeta carries the per-recipe owner identity, the viewer's effective permission
+// and whether the viewer may see the private note — the annotations layered onto a
+// shared recipe on top of its plain fields.
 type sharedMeta struct {
 	email, name, perm string
+	noteVisible       bool
 }
 
-// sharedRecipeMeta resolves the owner identity and viewer's effective permission for
-// a page of accessible recipe ids in a single query.
+// sharedRecipeMeta resolves, for a page of accessible recipe ids, the owner identity,
+// the viewer's effective permission and whether any of the viewer's grants exposes
+// the private note — all in a single query.
 func (r *PostgresRepository) sharedRecipeMeta(viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]sharedMeta, error) {
 	rows, err := r.conn.Query(
 		`SELECT r.id, ou.email,
@@ -266,7 +287,16 @@ func (r *PostgresRepository) sharedRecipeMeta(viewerID uuid.UUID, ids []uuid.UUI
 		             SELECT cs.permission FROM `+collectionShareTable+` cs
 		                 JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
 		                 WHERE ci.recipe_id = r.id AND cs.shared_with_id = $1
-		         ) g) AS perm_rank
+		         ) g) AS perm_rank,
+		        COALESCE((SELECT bool_or(include_note) FROM (
+		             SELECT include_note FROM `+shareTable+` WHERE recipe_id = r.id AND shared_with_id = $1
+		             UNION ALL
+		             SELECT include_note FROM `+notebookShareTable+` WHERE owner_id = r.user_id AND shared_with_id = $1
+		             UNION ALL
+		             SELECT cs.include_note FROM `+collectionShareTable+` cs
+		                 JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
+		                 WHERE ci.recipe_id = r.id AND cs.shared_with_id = $1
+		         ) n), false) AS note_visible
 		 FROM `+table+` r
 		 JOIN users ou ON ou.id = r.user_id
 		 WHERE r.id = ANY($2)`,
@@ -282,10 +312,11 @@ func (r *PostgresRepository) sharedRecipeMeta(viewerID uuid.UUID, ids []uuid.UUI
 		var id uuid.UUID
 		var email, name string
 		var rank int
-		if err := rows.Scan(&id, &email, &name, &rank); err != nil {
+		var noteVisible bool
+		if err := rows.Scan(&id, &email, &name, &rank, &noteVisible); err != nil {
 			return nil, err
 		}
-		out[id] = sharedMeta{email: email, name: name, perm: permissionFromRank(rank)}
+		out[id] = sharedMeta{email: email, name: name, perm: permissionFromRank(rank), noteVisible: noteVisible}
 	}
 	return out, rows.Err()
 }
@@ -295,7 +326,7 @@ func (r *PostgresRepository) sharedRecipeMeta(viewerID uuid.UUID, ids []uuid.UUI
 // ErrShareForbidden. The patch is applied under the recipe's owner scope, so
 // by-name references resolve within the owner's taxonomy.
 func (r *PostgresRepository) PatchShared(editorID, recipeID uuid.UUID, patch RecipePatch) error {
-	ownerID, perm, found, err := r.recipeAccess(editorID, recipeID)
+	ownerID, perm, _, found, err := r.recipeAccess(editorID, recipeID)
 	if err != nil {
 		return err
 	}
@@ -314,7 +345,7 @@ func (r *PostgresRepository) PatchShared(editorID, recipeID uuid.UUID, patch Rec
 // copied here (the persistence layer has no storage access) — imagesvc.CopyRecipe
 // wraps this to also duplicate images.
 func (r *PostgresRepository) CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error) {
-	ownerID, _, found, err := r.recipeAccess(viewerID, recipeID)
+	ownerID, _, noteVisible, found, err := r.recipeAccess(viewerID, recipeID)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -327,6 +358,11 @@ func (r *PostgresRepository) CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID
 	}
 	if !ok {
 		return uuid.Nil, ErrNotFound
+	}
+	// The private note is copied only when the viewer was allowed to see it (never
+	// when they are not the owner and no grant exposed it).
+	if !noteVisible {
+		rec.Note = ""
 	}
 	return r.Create(viewerID, recipeToInput(rec))
 }

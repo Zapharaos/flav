@@ -108,16 +108,18 @@ type Repository interface {
 	// matching recipe-level and collection-level grant. Ownership never transfers.
 
 	// ShareRecipe shares a single recipe (owned by ownerID) with sharedWithID.
-	// Returns ErrNotFound if the recipe is missing, deleted or not owned by ownerID.
-	ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string) error
+	// includeNote controls whether the recipe's private note is exposed to the
+	// recipient. Returns ErrNotFound if the recipe is missing, deleted or not owned.
+	ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string, includeNote bool) error
 	// UnshareRecipe revokes a single-recipe grant (no-op if absent).
 	UnshareRecipe(ownerID, recipeID, sharedWithID uuid.UUID) error
 	// ListRecipeShares lists the recipients a recipe is shared with (owner-scoped).
 	ListRecipeShares(ownerID, recipeID uuid.UUID) ([]RecipeShare, error)
 
 	// ShareNotebook shares the owner's whole notebook (current and future recipes)
-	// with sharedWithID.
-	ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string) error
+	// with sharedWithID. includeNote controls whether recipes' private notes are
+	// exposed to the recipient.
+	ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string, includeNote bool) error
 	// UnshareNotebook revokes a whole-notebook grant (no-op if absent).
 	UnshareNotebook(ownerID, sharedWithID uuid.UUID) error
 	// ListNotebookShares lists the recipients the owner's notebook is shared with.
@@ -170,9 +172,10 @@ type Repository interface {
 	RemoveRecipeFromCollection(userID, collectionID, recipeID uuid.UUID) error
 
 	// ShareCollection grants sharedWithID access to a collection owned by ownerID at
-	// the given permission (read/edit) over every recipe currently in it. Re-sharing
-	// updates the level. Returns ErrNotFound if the collection is missing/not owned.
-	ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string) error
+	// the given permission (read/edit) over every recipe currently in it. includeNote
+	// controls whether recipes' private notes are exposed. Re-sharing updates both.
+	// Returns ErrCollectionNotFound if the collection is missing/not owned.
+	ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string, includeNote bool) error
 	// UnshareCollection revokes a collection grant (no-op if absent).
 	UnshareCollection(ownerID, collectionID, sharedWithID uuid.UUID) error
 	// ListCollectionShares lists the recipients a collection is shared with (owner-scoped).

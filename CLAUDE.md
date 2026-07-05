@@ -62,6 +62,11 @@ only course and diet are controlled this way.
   of recipes (many-to-many via `recipe_collection_items`); sharing a collection
   grants access to every recipe currently in it. NB: "notebook" = the whole book;
   "collection" = a named folder (these were disambiguated on 2026-07-05).
+- A recipe's `note` field is private by default: every share/notebook/collection
+  grant carries an `include_note` flag (default false) and the note is blanked in all
+  recipient-facing reads (`GetSharedRecipe`, `ListSharedWithMe`, `GetSharedCollection`)
+  and in `CopyRecipe` unless a grant opted in. Note visibility is the OR of the
+  viewer's matching grants; the owner always sees their own note.
 - Ingredients & utensils are a global shared library; admins supervise/merge them.
 - Image autofetch (Wikimedia) is best-effort and asynchronous; it never runs inside
   a request transaction (enqueued via the `recipes.SetLibraryEntryCreatedHook` hook).

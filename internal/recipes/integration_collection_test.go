@@ -135,6 +135,52 @@ func TestRepoCollectionRecipeFiltering(t *testing.T) {
 	}
 }
 
+// TestRepoCollectionNotePrivacy verifies a collection share hides recipes' notes
+// unless include_note is set, and that the flag is surfaced in the owner's share
+// listing.
+func TestRepoCollectionNotePrivacy(t *testing.T) {
+	repo, owner := newTestRepo(t)
+	viewer := insertUser(t, repo.conn)
+
+	colID, _ := repo.CreateCollection(owner, CollectionInput{Name: "Secret"})
+	in := sampleInput()
+	in.Note = "add extra butter"
+	rid, _ := repo.Create(owner, in)
+	if err := repo.AddRecipeToCollection(owner, colID, rid); err != nil {
+		t.Fatalf("AddRecipeToCollection: %v", err)
+	}
+
+	// Shared without notes → blanked in the shared-collection view.
+	if err := repo.ShareCollection(owner, colID, viewer, SharePermRead, false); err != nil {
+		t.Fatalf("ShareCollection: %v", err)
+	}
+	_, recs, _, found, err := repo.GetSharedCollection(viewer, colID, ListFilter{})
+	if err != nil || !found || len(recs) != 1 {
+		t.Fatalf("GetSharedCollection: found=%v recs=%d err=%v", found, len(recs), err)
+	}
+	if recs[0].Note != "" {
+		t.Errorf("collection note leaked: %q", recs[0].Note)
+	}
+
+	// The owner's share listing reflects include_note = false.
+	shares, err := repo.ListCollectionShares(owner, colID)
+	if err != nil || len(shares) != 1 || shares[0].IncludeNote {
+		t.Fatalf("ListCollectionShares: shares=%+v err=%v", shares, err)
+	}
+
+	// Re-share with notes → visible and flag flips.
+	if err := repo.ShareCollection(owner, colID, viewer, SharePermRead, true); err != nil {
+		t.Fatalf("ShareCollection include-note: %v", err)
+	}
+	_, recs, _, _, _ = repo.GetSharedCollection(viewer, colID, ListFilter{})
+	if len(recs) != 1 || recs[0].Note != "add extra butter" {
+		t.Errorf("note not exposed after opt-in: %q", recs[0].Note)
+	}
+	if shares, _ := repo.ListCollectionShares(owner, colID); len(shares) != 1 || !shares[0].IncludeNote {
+		t.Errorf("share listing did not reflect include_note: %+v", shares)
+	}
+}
+
 // TestRepoCollectionShare covers sharing a named collection: the recipient gains
 // access to its recipes (via the shared-recipe resolution and the dedicated
 // shared-collection endpoints), edit grants win, and revocation cuts access.
@@ -157,8 +203,8 @@ func TestRepoCollectionShare(t *testing.T) {
 		t.Fatal("recipe accessible before share")
 	}
 
-	// Share the collection read-only.
-	if err := repo.ShareCollection(owner, colID, viewer, SharePermRead); err != nil {
+	// Share the collection read-only (without exposing private notes).
+	if err := repo.ShareCollection(owner, colID, viewer, SharePermRead, false); err != nil {
 		t.Fatalf("ShareCollection: %v", err)
 	}
 
@@ -185,7 +231,7 @@ func TestRepoCollectionShare(t *testing.T) {
 	}
 
 	// Upgrade to edit → effective permission on the member recipe follows.
-	if err := repo.ShareCollection(owner, colID, viewer, SharePermEdit); err != nil {
+	if err := repo.ShareCollection(owner, colID, viewer, SharePermEdit, false); err != nil {
 		t.Fatalf("ShareCollection edit: %v", err)
 	}
 	if _, perm, _, _ := repo.GetSharedRecipe(viewer, inID); perm != SharePermEdit {
@@ -193,7 +239,7 @@ func TestRepoCollectionShare(t *testing.T) {
 	}
 
 	// Sharing guards: a non-owner cannot share the collection.
-	if err := repo.ShareCollection(viewer, colID, owner, SharePermRead); err != ErrCollectionNotFound {
+	if err := repo.ShareCollection(viewer, colID, owner, SharePermRead, false); err != ErrCollectionNotFound {
 		t.Errorf("non-owner share = %v, want ErrCollectionNotFound", err)
 	}
 

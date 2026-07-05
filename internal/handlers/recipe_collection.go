@@ -407,12 +407,12 @@ func ShareCollection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	targetID, permission, ok := resolveShareTarget(w, r, ownerID)
+	targetID, permission, includeNote, ok := resolveShareTarget(w, r, ownerID)
 	if !ok {
 		return
 	}
 
-	if err := recipes.R().ShareCollection(ownerID, collectionID, targetID, permission); err != nil {
+	if err := recipes.R().ShareCollection(ownerID, collectionID, targetID, permission, includeNote); err != nil {
 		if errors.Is(err, recipes.ErrCollectionNotFound) {
 			w.WriteHeader(http.StatusNotFound)
 			return
