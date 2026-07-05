@@ -27,6 +27,8 @@ type recipeListInput struct {
 	Statuses     []string `json:"statuses,omitempty" jsonschema:"Filter by status: draft, published, archived"`
 	Difficulties []string `json:"difficulties,omitempty" jsonschema:"Filter by difficulty: easy, medium, hard"`
 	PriceLevels  []string `json:"priceLevels,omitempty" jsonschema:"Filter by price level: low, medium, high"`
+	Courses      []string `json:"courses,omitempty" jsonschema:"Match recipes whose course is ANY of: aperitif, starter, main, dessert, side, drink, breakfast, snack"`
+	Diets        []string `json:"diets,omitempty" jsonschema:"Match recipes carrying ALL of these diets: vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free"`
 	NutriScores  []string `json:"nutriScores,omitempty" jsonschema:"Filter by nutri-score letters A-E"`
 	GreenScores  []string `json:"greenScores,omitempty" jsonschema:"Filter by green-score letters A-E"`
 	Cuisine      string   `json:"cuisine,omitempty" jsonschema:"Filter by cuisine name (exact, case-insensitive)"`
@@ -36,7 +38,7 @@ type recipeListInput struct {
 	MaxPrepTime  *int     `json:"maxPrepTime,omitempty" jsonschema:"Maximum prep time in minutes"`
 	MaxTotalTime *int     `json:"maxTotalTime,omitempty" jsonschema:"Maximum total time (prep+cook+rest) in minutes"`
 	Query        string   `json:"query,omitempty" jsonschema:"Free-text search over title, description and note"`
-	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status (default createdAt)"`
+	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course (default createdAt)"`
 	SortDir      string   `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
 	Limit        uint64   `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
 	Offset       uint64   `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
@@ -76,6 +78,7 @@ type recipeCreateInput struct {
 
 	Difficulty string `json:"difficulty,omitempty" jsonschema:"easy, medium or hard (default easy)"`
 	PriceLevel string `json:"priceLevel,omitempty" jsonschema:"low, medium or high (default low)"`
+	Course     string `json:"course,omitempty" jsonschema:"Meal course: aperitif, starter, main, dessert, side, drink, breakfast or snack"`
 	NutriScore string `json:"nutriScore,omitempty" jsonschema:"Nutri-score letter A-E"`
 	GreenScore string `json:"greenScore,omitempty" jsonschema:"Green/eco-score letter A-E"`
 
@@ -97,6 +100,7 @@ type recipeCreateInput struct {
 	Steps       []recipeStepInput       `json:"steps,omitempty" jsonschema:"Ordered preparation steps"`
 	Categories  []string                `json:"categories,omitempty" jsonschema:"Category names; created if new"`
 	Tags        []string                `json:"tags,omitempty" jsonschema:"Tag names; created if new"`
+	Diets       []string                `json:"diets,omitempty" jsonschema:"Controlled dietary labels: vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free"`
 }
 
 type recipePatchInput struct {
@@ -112,6 +116,7 @@ type recipePatchInput struct {
 
 	Difficulty *string `json:"difficulty,omitempty"`
 	PriceLevel *string `json:"priceLevel,omitempty"`
+	Course     *string `json:"course,omitempty" jsonschema:"Meal course: aperitif, starter, main, dessert, side, drink, breakfast, snack; empty string clears it"`
 	NutriScore *string `json:"nutriScore,omitempty"`
 	GreenScore *string `json:"greenScore,omitempty"`
 
@@ -124,6 +129,7 @@ type recipePatchInput struct {
 	Steps       *[]recipeStepInput       `json:"steps,omitempty" jsonschema:"Replace the whole step list"`
 	Categories  *[]string                `json:"categories,omitempty" jsonschema:"Replace the whole category set"`
 	Tags        *[]string                `json:"tags,omitempty" jsonschema:"Replace the whole tag set"`
+	Diets       *[]string                `json:"diets,omitempty" jsonschema:"Replace the whole diet set: vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free"`
 }
 
 type deleteOutput struct {
@@ -134,6 +140,8 @@ type vocabularyOutput struct {
 	Statuses       []string `json:"statuses"`
 	Difficulties   []string `json:"difficulties"`
 	PriceLevels    []string `json:"priceLevels"`
+	Courses        []string `json:"courses"`
+	Diets          []string `json:"diets"`
 	Scores         []string `json:"scores"`
 	ReferenceKinds []string `json:"referenceKinds"`
 	ImageRoles     []string `json:"imageRoles"`
@@ -197,6 +205,7 @@ func toolRecipeCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeC
 		RestTimeMinutes: in.RestTimeMinutes,
 		Difficulty:      in.Difficulty,
 		PriceLevel:      in.PriceLevel,
+		Course:          in.Course,
 		NutriScore:      in.NutriScore,
 		GreenScore:      in.GreenScore,
 		Status:          in.Status,
@@ -207,6 +216,7 @@ func toolRecipeCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeC
 		Steps:           toStepInputs(in.Steps, nil),
 		Categories:      in.Categories,
 		Tags:            in.Tags,
+		Diets:           in.Diets,
 	}
 	input.Nutrition = recipes.Nutrition{
 		CaloriesKcal: in.CaloriesKcal, ProteinG: in.ProteinG, CarbsG: in.CarbsG, FatG: in.FatG,
@@ -245,6 +255,7 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 	patchOptInt(in.RestTimeMinutes, &patch.RestTimeMinutes)
 	patchOptString(in.Difficulty, &patch.Difficulty)
 	patchOptString(in.PriceLevel, &patch.PriceLevel)
+	patchOptString(in.Course, &patch.Course)
 	patchOptString(in.NutriScore, &patch.NutriScore)
 	patchOptString(in.GreenScore, &patch.GreenScore)
 	patchOptString(in.Status, &patch.Status)
@@ -265,6 +276,9 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 	}
 	if in.Tags != nil {
 		patch.Tags = utils.Optional[[]string]{Present: true, Value: *in.Tags}
+	}
+	if in.Diets != nil {
+		patch.Diets = utils.Optional[[]string]{Present: true, Value: *in.Diets}
 	}
 
 	if ok, err := patch.IsValid(); !ok {
@@ -321,11 +335,13 @@ func toolRecipeVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ struct
 		Statuses:       []string{recipes.StatusDraft, recipes.StatusPublished, recipes.StatusArchived},
 		Difficulties:   []string{recipes.DifficultyEasy, recipes.DifficultyMedium, recipes.DifficultyHard},
 		PriceLevels:    []string{recipes.PriceLow, recipes.PriceMedium, recipes.PriceHigh},
+		Courses:        recipes.Courses,
+		Diets:          recipes.Diets,
 		Scores:         []string{"A", "B", "C", "D", "E"},
 		ReferenceKinds: []string{recipes.KindCuisine, recipes.KindCategory, recipes.KindTag},
 		ImageRoles:     []string{recipes.ImageCover, recipes.ImageGallery, recipes.ImageStep},
-		SortFields:     []string{"createdAt", "title", "prepTimeMinutes", "cookTimeMinutes", "difficulty", "status"},
-		Notes:          "Times are in minutes; nutritional values are per serving. Ingredients and utensils come from a shared library and are addressed by name (auto-created). Cuisine/category/tag are per-user references, also by name.",
+		SortFields:     []string{"createdAt", "title", "prepTimeMinutes", "cookTimeMinutes", "difficulty", "status", "course"},
+		Notes:          "Times are in minutes; nutritional values are per serving. Ingredients and utensils come from a shared library and are addressed by name (auto-created). Cuisine/category/tag are per-user references, also by name. Course is a single meal-role enum; diets are a fixed controlled vocabulary (diet filters are ANDed).",
 	}, nil
 }
 
@@ -366,6 +382,8 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 		Statuses:     in.Statuses,
 		Difficulties: in.Difficulties,
 		PriceLevels:  in.PriceLevels,
+		Courses:      in.Courses,
+		Diets:        in.Diets,
 		NutriScores:  in.NutriScores,
 		GreenScores:  in.GreenScores,
 		MaxPrepTime:  in.MaxPrepTime,

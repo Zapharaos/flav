@@ -54,21 +54,43 @@ const (
 	DietDairyFree   = "dairy_free"
 )
 
+// Courses is the canonical, ordered list of meal-role values (the empty "unset"
+// value is accepted too but not listed here). This is the SINGLE SOURCE OF TRUTH:
+// course validation and the MCP `recipe_vocabulary` tool both derive from it. The
+// database CHECK constraint `recipes_course_check` (see the migration
+// 20260705030000_add_recipe_course_and_diet.sql) mirrors this list and must be kept
+// in sync — TestCourseDietVocabularyMatchesDB enforces that against the live schema.
+var Courses = []string{
+	CourseAperitif, CourseStarter, CourseMain, CourseDessert,
+	CourseSide, CourseDrink, CourseBreakfast, CourseSnack,
+}
+
+// Diets is the canonical, ordered list of dietary labels — the single source of
+// truth (see Courses). Mirrored by the `recipe_diet_links_diet_check` CHECK.
+var Diets = []string{
+	DietVegan, DietVegetarian, DietPescatarian, DietMeat,
+	DietFish, DietSeafood, DietGlutenFree, DietDairyFree,
+}
+
+// newSet builds a lookup set from a list of allowed values.
+func newSet(items ...string) map[string]struct{} {
+	set := make(map[string]struct{}, len(items))
+	for _, i := range items {
+		set[i] = struct{}{}
+	}
+	return set
+}
+
 var (
 	validDifficulties = map[string]struct{}{DifficultyEasy: {}, DifficultyMedium: {}, DifficultyHard: {}}
 	validPriceLevels  = map[string]struct{}{PriceLow: {}, PriceMedium: {}, PriceHigh: {}}
 	validStatuses     = map[string]struct{}{StatusDraft: {}, StatusPublished: {}, StatusArchived: {}}
 	// validScores accepts an empty value (unset) plus the A–E letters.
 	validScores = map[string]struct{}{"": {}, "A": {}, "B": {}, "C": {}, "D": {}, "E": {}}
-	// validCourses accepts an empty value (unset) plus the known courses.
-	validCourses = map[string]struct{}{
-		"": {}, CourseAperitif: {}, CourseStarter: {}, CourseMain: {}, CourseDessert: {},
-		CourseSide: {}, CourseDrink: {}, CourseBreakfast: {}, CourseSnack: {},
-	}
-	validDiets = map[string]struct{}{
-		DietVegan: {}, DietVegetarian: {}, DietPescatarian: {}, DietMeat: {},
-		DietFish: {}, DietSeafood: {}, DietGlutenFree: {}, DietDairyFree: {},
-	}
+	// validCourses / validDiets are derived from the canonical slices above; course
+	// additionally accepts "" (unset).
+	validCourses = newSet(append([]string{""}, Courses...)...)
+	validDiets   = newSet(Diets...)
 )
 
 func IsValidDifficulty(s string) bool { _, ok := validDifficulties[s]; return ok }
@@ -120,7 +142,7 @@ type Recipe struct {
 
 	Difficulty string `json:"difficulty" db:"difficulty"`
 	PriceLevel string `json:"priceLevel" db:"price_level"`
-	Course     string `json:"course" db:"course"`
+	Course     string `json:"course" db:"course" enums:"aperitif,starter,main,dessert,side,drink,breakfast,snack"`
 	NutriScore string `json:"nutriScore" db:"nutri_score"`
 	GreenScore string `json:"greenScore" db:"green_score"`
 
@@ -170,7 +192,7 @@ type RecipeInput struct {
 
 	Difficulty string `json:"difficulty"`
 	PriceLevel string `json:"priceLevel"`
-	Course     string `json:"course"`
+	Course     string `json:"course" enums:"aperitif,starter,main,dessert,side,drink,breakfast,snack"`
 	NutriScore string `json:"nutriScore"`
 	GreenScore string `json:"greenScore"`
 
@@ -185,7 +207,7 @@ type RecipeInput struct {
 	Steps       []StepInput       `json:"steps"`
 	Categories  []string          `json:"categories"`
 	Tags        []string          `json:"tags"`
-	Diets       []string          `json:"diets"`
+	Diets       []string          `json:"diets" enums:"vegan,vegetarian,pescatarian,meat,fish,seafood,gluten_free,dairy_free"`
 }
 
 // Normalize applies defaults (difficulty, price level, status) before validation.

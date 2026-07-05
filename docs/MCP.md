@@ -115,8 +115,11 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
   `ingredients: [{ "name": "flour", "quantity": 200, "unit": "g" }]` or
   `utensils: ["whisk"]` resolves the shared entry or adds it. Every user contributes
   to and benefits from the same catalogue.
+- **Course** is a single meal-role enum; **diets** are a fixed controlled
+  vocabulary (unlike free-form tags). Diet list filters are ANDed (a recipe must
+  carry every requested diet), whereas category/tag filters match any.
 - Call **`recipe_vocabulary`** to discover valid statuses, difficulties, price
-  levels, scores, reference kinds, image roles and sortable fields.
+  levels, courses, diets, scores, reference kinds, image roles and sortable fields.
 
 ---
 
@@ -126,16 +129,18 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `recipe_list` | Search/list with filters, sort, pagination | `statuses[]`, `difficulties[]`, `priceLevels[]`, `nutriScores[]`, `greenScores[]`, `cuisine`, `categories[]`, `tags[]`, `utensils[]`, `maxPrepTime`, `maxTotalTime`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
+| `recipe_list` | Search/list with filters, sort, pagination | `statuses[]`, `difficulties[]`, `priceLevels[]`, `courses[]`, `diets[]`, `nutriScores[]`, `greenScores[]`, `cuisine`, `categories[]`, `tags[]`, `utensils[]`, `maxPrepTime`, `maxTotalTime`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
 | `recipe_get` | Fetch one recipe with all relations | `id` |
-| `recipe_create` | Create a recipe | `title` (required), `description`, `cuisine`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `restTimeMinutes`, `difficulty`, `priceLevel`, `nutriScore`, `greenScore`, nutrition fields, `status`, `sourceLink`, `note`, `ingredients[]`, `utensils[]`, `steps[]`, `categories[]`, `tags[]` |
-| `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine; collections replace the whole set |
+| `recipe_create` | Create a recipe | `title` (required), `description`, `cuisine`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `restTimeMinutes`, `difficulty`, `priceLevel`, `course`, `nutriScore`, `greenScore`, nutrition fields, `status`, `sourceLink`, `note`, `ingredients[]`, `utensils[]`, `steps[]`, `categories[]`, `tags[]`, `diets[]` |
+| `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course; collections (incl. `diets`) replace the whole set |
 | `recipe_delete` | Soft-delete | `id` |
 | `recipe_stats` | Aggregates over the same filters as list | same filter args as `recipe_list` (pagination/sort ignored) |
-| `recipe_vocabulary` | List valid statuses / difficulties / price levels / scores / kinds / roles / sort fields | — |
+| `recipe_vocabulary` | List valid statuses / difficulties / price levels / courses / diets / scores / kinds / roles / sort fields | — |
 
 **Status workflow:** `draft → published → archived`.
 **Difficulty:** `easy`, `medium`, `hard`. **Price level:** `low`, `medium`, `high`.
+**Course:** `aperitif`, `starter`, `main`, `dessert`, `side`, `drink`, `breakfast`, `snack`.
+**Diets:** `vegan`, `vegetarian`, `pescatarian`, `meat`, `fish`, `seafood`, `gluten_free`, `dairy_free`.
 
 ### References (per-user taxonomy)
 
@@ -183,7 +188,8 @@ via the HTTP API.
 // 1. Create a recipe with references/library entries by name
 recipe_create {
   "title": "Chocolate mousse", "cuisine": "French",
-  "categories": ["dessert"], "tags": ["vegetarian"],
+  "course": "dessert", "diets": ["vegetarian", "gluten_free"],
+  "categories": ["dessert"], "tags": ["chocolate", "make-ahead"],
   "servings": 4, "prepTimeMinutes": 20, "cookTimeMinutes": 0, "restTimeMinutes": 120,
   "difficulty": "easy", "priceLevel": "low", "nutriScore": "D",
   "caloriesKcal": 320,

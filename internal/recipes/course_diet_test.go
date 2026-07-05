@@ -2,6 +2,31 @@ package recipes
 
 import "testing"
 
+// TestVocabularyDerivedFromCanonicalSlices asserts the validation sets are derived
+// from the canonical Courses/Diets slices (single source of truth): every listed
+// value validates, the counts line up, and course additionally accepts "".
+func TestVocabularyDerivedFromCanonicalSlices(t *testing.T) {
+	for _, c := range Courses {
+		if !IsValidCourse(c) {
+			t.Errorf("canonical course %q must be valid", c)
+		}
+	}
+	for _, d := range Diets {
+		if !IsValidDiet(d) {
+			t.Errorf("canonical diet %q must be valid", d)
+		}
+	}
+	if len(validCourses) != len(Courses)+1 { // +1 for "" (unset)
+		t.Errorf("validCourses size = %d, want %d", len(validCourses), len(Courses)+1)
+	}
+	if !IsValidCourse("") {
+		t.Error(`"" (unset) course must be valid`)
+	}
+	if len(validDiets) != len(Diets) {
+		t.Errorf("validDiets size = %d, want %d", len(validDiets), len(Diets))
+	}
+}
+
 func TestIsValidCourseAndDiet(t *testing.T) {
 	for _, c := range []string{"", CourseStarter, CourseMain, CourseDessert, CourseSnack} {
 		if !IsValidCourse(c) {

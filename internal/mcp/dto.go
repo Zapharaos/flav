@@ -66,6 +66,7 @@ type recipeDTO struct {
 
 	Difficulty string `json:"difficulty"`
 	PriceLevel string `json:"priceLevel"`
+	Course     string `json:"course,omitempty"`
 	NutriScore string `json:"nutriScore,omitempty"`
 	GreenScore string `json:"greenScore,omitempty"`
 
@@ -87,6 +88,7 @@ type recipeDTO struct {
 	Steps       []recipeStepDTO       `json:"steps"`
 	Categories  []string              `json:"categories"`
 	Tags        []string              `json:"tags"`
+	Diets       []string              `json:"diets"`
 	Images      []recipeImageDTO      `json:"images"`
 
 	CreatedAt string `json:"createdAt"`
@@ -154,6 +156,7 @@ func toRecipeDTO(rec recipes.RecipeWithRelations) recipeDTO {
 	for _, t := range rec.Tags {
 		tags = append(tags, t.Name)
 	}
+	diets := append([]string(nil), rec.Diets...)
 	images := make([]recipeImageDTO, 0, len(rec.Images))
 	for _, img := range rec.Images {
 		d := recipeImageDTO{
@@ -178,6 +181,7 @@ func toRecipeDTO(rec recipes.RecipeWithRelations) recipeDTO {
 		TotalTimeMinutes: rec.TotalTimeMinutes,
 		Difficulty:       rec.Difficulty,
 		PriceLevel:       rec.PriceLevel,
+		Course:           rec.Course,
 		NutriScore:       rec.NutriScore,
 		GreenScore:       rec.GreenScore,
 		CaloriesKcal:     rec.CaloriesKcal,
@@ -196,6 +200,7 @@ func toRecipeDTO(rec recipes.RecipeWithRelations) recipeDTO {
 		Steps:            steps,
 		Categories:       cats,
 		Tags:             tags,
+		Diets:            diets,
 		Images:           images,
 		CreatedAt:        fmtTime(rec.CreatedAt),
 		UpdatedAt:        fmtTime(rec.UpdatedAt),

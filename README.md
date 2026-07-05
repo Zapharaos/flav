@@ -41,13 +41,27 @@ internal/
   database/             # postgres, redis, geoip
   kvstore/              # ephemeral key-value store (in-memory or redis)
   recipes/              # recipe domain + postgres repository
-  imagesvc/             # recipe & ingredient image orchestration (storage + db)
+  imagesvc/             # recipe/ingredient/utensil image orchestration + web autofetch
+  imagesearch/          # web image lookup providers (Wikimedia) for library autofetch
   storage/              # blob/file storage abstraction (local disk)
   handlers/             # http handlers (auth, users, recipes, references, libraries, images)
   mcp/                  # Model Context Protocol server
   router/               # chi routing (public / admin / user)
   ctxkeys/ utils/       # shared helpers
 ```
+
+## Conventions
+
+**Recipe vocabularies (course & diet) have a single source of truth.** The ordered
+Go slices `recipes.Courses` and `recipes.Diets` (in `internal/recipes/recipe.go`)
+drive validation, the MCP `recipe_vocabulary` tool, and the Swagger `enums`. The
+database `CHECK` constraints (`recipes_course_check`, `recipe_diet_links_diet_check`)
+are the one place kept in sync **manually** — an integration test
+(`TestCourseDietVocabularyMatchesDB`) fails if they drift.
+
+To add a course or diet value: add the constant + slice entry in `recipe.go`, then a
+migration that recreates the `CHECK` with the new value. Everything else (MCP,
+Swagger, filters) follows automatically. See `CLAUDE.md` for the checklist.
 
 ## Run
 

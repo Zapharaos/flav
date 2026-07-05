@@ -5,6 +5,10 @@
 -- app-level classification (like difficulty/status), empty when unset. Kept as a
 -- controlled enum rather than a free-form category so it can be grouped/filtered
 -- consistently across users.
+--
+-- NOTE: the value list below mirrors recipes.Courses (internal/recipes/recipe.go),
+-- the single source of truth. Keep both in sync when adding a value —
+-- TestCourseDietVocabularyMatchesDB verifies they match against this live schema.
 ALTER TABLE "recipes"
     ADD COLUMN "course" varchar(16) NOT NULL DEFAULT '';
 
@@ -16,6 +20,9 @@ ALTER TABLE "recipes"
 -- Diet: a controlled, multi-valued dietary classification (vegan, vegetarian,
 -- contains meat/fish, …). Kept as a fixed vocabulary (not free tags) so dietary
 -- filtering is reliable. One row per (recipe, diet).
+--
+-- NOTE: the value list below mirrors recipes.Diets (internal/recipes/recipe.go).
+-- Keep both in sync — see the note on the course CHECK above.
 CREATE TABLE "recipe_diet_links"
 (
     "recipe_id" uuid        NOT NULL,
