@@ -3,8 +3,8 @@ package recipes
 import (
 	"database/sql"
 	"errors"
-	"strings"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/flav-backend/internal/utils"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
@@ -24,16 +24,6 @@ const collectionSelect = `c.id, c.user_id, c.name, c.description, c.updated_at, 
 	(SELECT count(*) FROM ` + collectionItemTable + ` ci
 	   JOIN ` + table + ` rr ON rr.id = ci.recipe_id AND rr.deleted_at IS NULL
 	   WHERE ci.collection_id = c.id) AS recipe_count`
-
-// recipeSelectPrefixed returns the recipe column list prefixed with the given table
-// alias, for joins against recipe_collection_items.
-func recipeSelectPrefixed(alias string) string {
-	cols := make([]string, len(recipeFields))
-	for i, f := range recipeFields {
-		cols[i] = alias + "." + f
-	}
-	return strings.Join(cols, ", ")
-}
 
 // --- Owner-side collection management -----------------------------------------
 
@@ -147,33 +137,21 @@ func (r *PostgresRepository) assertCollectionOwned(userID, collectionID uuid.UUI
 	return nil
 }
 
-// ListCollectionRecipes returns the non-deleted recipes in a collection owned by
-// userID (with all their relations).
-func (r *PostgresRepository) ListCollectionRecipes(userID, collectionID uuid.UUID) ([]RecipeWithRelations, error) {
-	if err := r.assertCollectionOwned(userID, collectionID); err != nil {
-		return nil, err
-	}
-	rows, err := r.conn.Query(
-		`SELECT `+recipeSelectPrefixed("r")+`
-		 FROM `+table+` r
-		 JOIN `+collectionItemTable+` ci ON ci.recipe_id = r.id
-		 WHERE ci.collection_id = $1 AND r.deleted_at IS NULL
-		 ORDER BY r.updated_at DESC`,
-		collectionID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+// collectionScope restricts the unaliased `recipes` table to the members of a
+// collection, for use as a base condition in pageRecipesWhere.
+func collectionScope(collectionID uuid.UUID) sq.Sqlizer {
+	return sq.Expr("id IN (SELECT recipe_id FROM "+collectionItemTable+" WHERE collection_id = ?)", collectionID)
+}
 
-	list, err := dbutils.ScanAllStruct[Recipe](rows)
-	if err != nil {
-		return nil, err
+// ListCollectionRecipes returns a filtered, sorted, paginated page of the recipes in
+// a collection owned by userID (with all their relations) and the total match count.
+func (r *PostgresRepository) ListCollectionRecipes(userID, collectionID uuid.UUID, filter ListFilter) ([]RecipeWithRelations, int64, error) {
+	if err := r.assertCollectionOwned(userID, collectionID); err != nil {
+		return nil, 0, err
 	}
-	if len(list) == 0 {
-		return []RecipeWithRelations{}, nil
-	}
-	return r.attachRelations(list)
+	filter.Normalize()
+	where := append(sq.And{sq.Eq{"deleted_at": nil}, collectionScope(collectionID)}, filter.predicates()...)
+	return r.pageRecipesWhere(where, filter)
 }
 
 // AddRecipeToCollection adds one of the user's recipes to one of the user's
@@ -304,9 +282,10 @@ func (r *PostgresRepository) ListSharedCollections(viewerID uuid.UUID) ([]Shared
 	return dbutils.ScanAllStruct[SharedCollection](rows)
 }
 
-// GetSharedCollection returns a collection shared with viewerID together with its
-// recipes and the viewer's effective permission. found is false without access.
-func (r *PostgresRepository) GetSharedCollection(viewerID, collectionID uuid.UUID) (SharedCollection, []RecipeWithRelations, bool, error) {
+// GetSharedCollection returns a collection shared with viewerID together with a
+// filtered, sorted, paginated page of its recipes, the total match count and the
+// viewer's effective permission. found is false without access.
+func (r *PostgresRepository) GetSharedCollection(viewerID, collectionID uuid.UUID, filter ListFilter) (SharedCollection, []RecipeWithRelations, int64, bool, error) {
 	rows, err := r.conn.Query(
 		`SELECT `+sharedCollectionSelect+`
 		 FROM `+collectionShareTable+` s
@@ -316,37 +295,19 @@ func (r *PostgresRepository) GetSharedCollection(viewerID, collectionID uuid.UUI
 		viewerID, collectionID,
 	)
 	if err != nil {
-		return SharedCollection{}, nil, false, err
+		return SharedCollection{}, nil, 0, false, err
 	}
 	sc, found, err := dbutils.ScanFirstStruct[SharedCollection](rows)
 	rows.Close()
 	if err != nil || !found {
-		return SharedCollection{}, nil, found, err
+		return SharedCollection{}, nil, 0, found, err
 	}
 
-	recipeRows, err := r.conn.Query(
-		`SELECT `+recipeSelectPrefixed("r")+`
-		 FROM `+table+` r
-		 JOIN `+collectionItemTable+` ci ON ci.recipe_id = r.id
-		 WHERE ci.collection_id = $1 AND r.deleted_at IS NULL
-		 ORDER BY r.updated_at DESC`,
-		collectionID,
-	)
+	filter.Normalize()
+	where := append(sq.And{sq.Eq{"deleted_at": nil}, collectionScope(collectionID)}, filter.predicates()...)
+	list, total, err := r.pageRecipesWhere(where, filter)
 	if err != nil {
-		return SharedCollection{}, nil, false, err
+		return SharedCollection{}, nil, 0, false, err
 	}
-	defer recipeRows.Close()
-
-	list, err := dbutils.ScanAllStruct[Recipe](recipeRows)
-	if err != nil {
-		return SharedCollection{}, nil, false, err
-	}
-	if len(list) == 0 {
-		return sc, []RecipeWithRelations{}, true, nil
-	}
-	wrapped, err := r.attachRelations(list)
-	if err != nil {
-		return SharedCollection{}, nil, false, err
-	}
-	return sc, wrapped, true, nil
+	return sc, list, total, true, nil
 }

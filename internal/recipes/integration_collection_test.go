@@ -49,9 +49,9 @@ func TestRepoCollectionCRUD(t *testing.T) {
 	if col, _, _ := repo.GetCollection(owner, id); col.RecipeCount != 1 {
 		t.Errorf("recipe count = %d, want 1", col.RecipeCount)
 	}
-	recs, err := repo.ListCollectionRecipes(owner, id)
-	if err != nil || len(recs) != 1 || recs[0].ID != rid {
-		t.Fatalf("ListCollectionRecipes: recs=%d err=%v", len(recs), err)
+	recs, total, err := repo.ListCollectionRecipes(owner, id, ListFilter{})
+	if err != nil || total != 1 || len(recs) != 1 || recs[0].ID != rid {
+		t.Fatalf("ListCollectionRecipes: recs=%d total=%d err=%v", len(recs), total, err)
 	}
 
 	// Remove → count back to 0.
@@ -80,6 +80,58 @@ func TestRepoCollectionCRUD(t *testing.T) {
 	}
 	if err := repo.DeleteCollection(owner, id); err != ErrCollectionNotFound {
 		t.Errorf("delete missing = %v, want ErrCollectionNotFound", err)
+	}
+}
+
+// TestRepoCollectionRecipeFiltering checks that ListCollectionRecipes honours the
+// shared recipe filters and pagination (scoped to the collection's members).
+func TestRepoCollectionRecipeFiltering(t *testing.T) {
+	repo, owner := newTestRepo(t)
+
+	colID, _ := repo.CreateCollection(owner, CollectionInput{Name: "Mixed"})
+
+	// One published + one draft recipe in the collection, plus one recipe left out.
+	pubIn := sampleInput() // "Chocolate mousse", published
+	pubID, _ := repo.Create(owner, pubIn)
+	draftIn := sampleInput()
+	draftIn.Title = "Tomato soup"
+	draftIn.Status = StatusDraft
+	draftID, _ := repo.Create(owner, draftIn)
+	outID, _ := repo.Create(owner, sampleInput())
+
+	for _, rid := range []uuid.UUID{pubID, draftID} {
+		if err := repo.AddRecipeToCollection(owner, colID, rid); err != nil {
+			t.Fatalf("AddRecipeToCollection: %v", err)
+		}
+	}
+
+	// No filter → both members, not the outsider.
+	all, total, err := repo.ListCollectionRecipes(owner, colID, ListFilter{})
+	if err != nil || total != 2 || len(all) != 2 {
+		t.Fatalf("unfiltered: total=%d n=%d err=%v", total, len(all), err)
+	}
+	for _, rec := range all {
+		if rec.ID == outID {
+			t.Error("outsider recipe leaked into collection listing")
+		}
+	}
+
+	// Status filter → only the published member.
+	pub, total, err := repo.ListCollectionRecipes(owner, colID, ListFilter{Statuses: []string{StatusPublished}})
+	if err != nil || total != 1 || len(pub) != 1 || pub[0].ID != pubID {
+		t.Fatalf("status filter: total=%d n=%d err=%v", total, len(pub), err)
+	}
+
+	// Free-text search scoped to the collection.
+	soup, total, err := repo.ListCollectionRecipes(owner, colID, ListFilter{Search: "Tomato"})
+	if err != nil || total != 1 || len(soup) != 1 || soup[0].ID != draftID {
+		t.Fatalf("search filter: total=%d n=%d err=%v", total, len(soup), err)
+	}
+
+	// Pagination: limit 1 returns 1 item but the full total.
+	page, total, err := repo.ListCollectionRecipes(owner, colID, ListFilter{Limit: 1})
+	if err != nil || total != 2 || len(page) != 1 {
+		t.Fatalf("pagination: total=%d n=%d err=%v", total, len(page), err)
 	}
 }
 
@@ -127,9 +179,9 @@ func TestRepoCollectionShare(t *testing.T) {
 		t.Errorf("shared collection = %+v", shared[0])
 	}
 
-	sc, recs, found, err := repo.GetSharedCollection(viewer, colID)
-	if err != nil || !found || sc.Permission != SharePermRead || len(recs) != 1 || recs[0].ID != inID {
-		t.Fatalf("GetSharedCollection: found=%v perm=%q recs=%d err=%v", found, sc.Permission, len(recs), err)
+	sc, recs, total, found, err := repo.GetSharedCollection(viewer, colID, ListFilter{})
+	if err != nil || !found || sc.Permission != SharePermRead || total != 1 || len(recs) != 1 || recs[0].ID != inID {
+		t.Fatalf("GetSharedCollection: found=%v perm=%q recs=%d total=%d err=%v", found, sc.Permission, len(recs), total, err)
 	}
 
 	// Upgrade to edit → effective permission on the member recipe follows.
@@ -152,7 +204,7 @@ func TestRepoCollectionShare(t *testing.T) {
 	if _, _, found, _ := repo.GetSharedRecipe(viewer, inID); found {
 		t.Error("member recipe accessible after revoke")
 	}
-	if _, _, found, _ := repo.GetSharedCollection(viewer, colID); found {
+	if _, _, _, found, _ := repo.GetSharedCollection(viewer, colID, ListFilter{}); found {
 		t.Error("shared collection accessible after revoke")
 	}
 }

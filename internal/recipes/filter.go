@@ -74,13 +74,23 @@ func (f ListFilter) orderBy() string {
 	return col + " " + f.SortDir
 }
 
-// conditions builds the WHERE conditions shared by list, count and stats. The
-// recipes table is assumed to be the primary (unaliased) table.
+// conditions builds the WHERE conditions for the owner's own list/count/stats: the
+// owner+not-deleted scope plus every active filter. The recipes table is assumed to
+// be the primary (unaliased) table.
 func (f ListFilter) conditions(userID uuid.UUID) sq.And {
 	conds := sq.And{
 		sq.Eq{"user_id": userID},
 		sq.Eq{"deleted_at": nil},
 	}
+	return append(conds, f.predicates()...)
+}
+
+// predicates returns only the optional filter predicates (no owner/not-deleted
+// scope), assuming the unaliased `recipes` table. Reusable by any recipe listing
+// that scopes its rows differently (e.g. by collection membership or share grants),
+// so the same filters apply everywhere recipes are listed.
+func (f ListFilter) predicates() []sq.Sqlizer {
+	var conds []sq.Sqlizer
 
 	if len(f.Statuses) > 0 {
 		conds = append(conds, sq.Eq{"status": f.Statuses})

@@ -267,15 +267,43 @@ func UnshareNotebook(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// sharedRecipeListResponse is a filtered/paginated page of recipes shared with the
+// authenticated user, plus the total match count.
+type sharedRecipeListResponse struct {
+	Items  []recipes.SharedRecipe `json:"items"`
+	Total  int64                  `json:"total"`
+	Limit  uint64                 `json:"limit"`
+	Offset uint64                 `json:"offset"`
+}
+
 // ListSharedRecipes godoc
 //
 //	@ID				ListSharedRecipes
 //	@Summary		List recipes shared with you
-//	@Description	Lists every recipe other users have shared with the authenticated user (individually or via a whole-collection share), annotated with the owner and your effective permission.
+//	@Description	Lists the recipes other users have shared with the authenticated user (individually, via a whole-notebook share or via a named-collection share), annotated with the owner and your effective permission. Supports the same filters, sorting and pagination as GET /recipes.
 //	@Tags			Recipe Sharing
 //	@Produce		json
 //	@Security		Bearer
-//	@Success		200	{array}		recipes.SharedRecipe	"shared recipes"
+//	@Param			status			query		string	false	"comma-separated statuses (draft, published, archived)"
+//	@Param			difficulty		query		string	false	"comma-separated difficulties (easy, medium, hard)"
+//	@Param			priceLevel		query		string	false	"comma-separated price levels (low, medium, high)"
+//	@Param			course			query		string	false	"comma-separated courses"
+//	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL"
+//	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
+//	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
+//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
+//	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
+//	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
+//	@Param			cuisineId		query		string	false	"cuisine reference id"
+//	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
+//	@Param			maxTotalTime	query		integer	false	"maximum total time in minutes"
+//	@Param			q				query		string	false	"free-text search (title, description, note)"
+//	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course"
+//	@Param			sortDir			query		string	false	"asc or desc"
+//	@Param			limit			query		integer	false	"page size (default 25, max 200)"
+//	@Param			offset			query		integer	false	"page offset"
+//	@Success		200	{object}	sharedRecipeListResponse	"page of shared recipes"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/shared/recipes [get]
@@ -286,12 +314,25 @@ func ListSharedRecipes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, err := recipes.R().ListSharedWithMe(viewerID)
+	filter, err := parseRecipeFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+
+	items, total, err := recipes.R().ListSharedWithMe(viewerID, filter)
 	if err != nil {
 		render.Error(w, r, err, "List shared recipes")
 		return
 	}
-	render.JSON(w, r, items)
+
+	filter.Normalize()
+	render.JSON(w, r, sharedRecipeListResponse{
+		Items:  items,
+		Total:  total,
+		Limit:  filter.Limit,
+		Offset: filter.Offset,
+	})
 }
 
 // GetSharedRecipe godoc

@@ -135,9 +135,12 @@ func TestRepoNotebookShare(t *testing.T) {
 	}
 
 	// ListSharedWithMe returns both recipes for the viewer.
-	shared, err := repo.ListSharedWithMe(viewer)
+	shared, total, err := repo.ListSharedWithMe(viewer, ListFilter{})
 	if err != nil {
 		t.Fatalf("ListSharedWithMe: %v", err)
+	}
+	if total != 2 {
+		t.Errorf("ListSharedWithMe total = %d, want 2", total)
 	}
 	seen := map[uuid.UUID]string{}
 	for _, s := range shared {

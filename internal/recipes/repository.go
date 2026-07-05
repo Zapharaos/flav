@@ -126,9 +126,10 @@ type Repository interface {
 	// GetSharedRecipe returns a recipe the viewer can access (owner or shared) with
 	// the viewer's effective permission. found is false when there is no access.
 	GetSharedRecipe(viewerID, recipeID uuid.UUID) (RecipeWithRelations, string, bool, error)
-	// ListSharedWithMe lists every recipe shared with the viewer (recipe- or
-	// collection-level), annotated with the owner and effective permission.
-	ListSharedWithMe(viewerID uuid.UUID) ([]SharedRecipe, error)
+	// ListSharedWithMe returns a filtered, sorted, paginated page of the recipes
+	// shared with the viewer (recipe-, notebook- or collection-level), annotated with
+	// the owner and effective permission, plus the total match count.
+	ListSharedWithMe(viewerID uuid.UUID, filter ListFilter) ([]SharedRecipe, int64, error)
 	// PatchShared applies a partial update on behalf of an editor holding an 'edit'
 	// grant (or the owner). Returns ErrShareForbidden for a read-only recipient and
 	// ErrNotFound when there is no accessible recipe.
@@ -158,8 +159,9 @@ type Repository interface {
 	// DeleteCollection deletes a collection (its memberships and shares cascade).
 	// Returns ErrNotFound when absent. Recipes themselves are never deleted.
 	DeleteCollection(userID, id uuid.UUID) error
-	// ListCollectionRecipes returns the recipes in a collection owned by userID.
-	ListCollectionRecipes(userID, collectionID uuid.UUID) ([]RecipeWithRelations, error)
+	// ListCollectionRecipes returns a filtered, sorted, paginated page of the recipes
+	// in a collection owned by userID, plus the total match count.
+	ListCollectionRecipes(userID, collectionID uuid.UUID, filter ListFilter) ([]RecipeWithRelations, int64, error)
 	// AddRecipeToCollection adds one of the user's recipes to one of the user's
 	// collections (idempotent). Returns ErrNotFound if either is missing/not owned.
 	AddRecipeToCollection(userID, collectionID, recipeID uuid.UUID) error
@@ -178,9 +180,10 @@ type Repository interface {
 	// ListSharedCollections lists the collections shared with viewerID, annotated with
 	// the owner, the viewer's effective permission and the recipe count.
 	ListSharedCollections(viewerID uuid.UUID) ([]SharedCollection, error)
-	// GetSharedCollection returns a collection shared with viewerID together with its
-	// recipes and the viewer's effective permission. found is false without access.
-	GetSharedCollection(viewerID, collectionID uuid.UUID) (SharedCollection, []RecipeWithRelations, bool, error)
+	// GetSharedCollection returns a collection shared with viewerID together with a
+	// filtered, sorted, paginated page of its recipes, the total match count and the
+	// viewer's effective permission. found is false without access.
+	GetSharedCollection(viewerID, collectionID uuid.UUID, filter ListFilter) (SharedCollection, []RecipeWithRelations, int64, bool, error)
 }
 
 var (

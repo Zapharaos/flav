@@ -152,17 +152,23 @@ func (r *PostgresRepository) Get(userID, id uuid.UUID) (RecipeWithRelations, boo
 	return wrapped[0], true, nil
 }
 
-// List returns a filtered, sorted, paginated page of recipes and the total number
-// of matches (ignoring pagination).
+// List returns a filtered, sorted, paginated page of the user's own recipes and the
+// total number of matches (ignoring pagination).
 func (r *PostgresRepository) List(userID uuid.UUID, filter ListFilter) ([]RecipeWithRelations, int64, error) {
 	filter.Normalize()
-	conds := filter.conditions(userID)
+	return r.pageRecipesWhere(filter.conditions(userID), filter)
+}
 
+// pageRecipesWhere runs the shared "filtered + sorted + paginated page of recipes,
+// plus total match count" query for any WHERE clause over the unaliased `recipes`
+// table. The caller supplies the scope (own recipes, collection membership, share
+// grants…) already combined with filter.predicates(); filter must be Normalized.
+func (r *PostgresRepository) pageRecipesWhere(where sq.Sqlizer, filter ListFilter) ([]RecipeWithRelations, int64, error) {
 	var total int64
 	countRows, err := dbutils.NewStatement(r.conn).
 		Select("count(*)").
 		From(table).
-		Where(conds).
+		Where(where).
 		Query()
 	if err != nil {
 		return nil, 0, err
@@ -178,7 +184,7 @@ func (r *PostgresRepository) List(userID uuid.UUID, filter ListFilter) ([]Recipe
 	rows, err := dbutils.NewStatement(r.conn).
 		Select(recipeFields...).
 		From(table).
-		Where(conds).
+		Where(where).
 		OrderBy(filter.orderBy()).
 		Limit(filter.Limit).
 		Offset(filter.Offset).
@@ -192,7 +198,9 @@ func (r *PostgresRepository) List(userID uuid.UUID, filter ListFilter) ([]Recipe
 	if err != nil {
 		return nil, 0, err
 	}
-
+	if len(list) == 0 {
+		return []RecipeWithRelations{}, total, nil
+	}
 	wrapped, err := r.attachRelations(list)
 	if err != nil {
 		return nil, 0, err

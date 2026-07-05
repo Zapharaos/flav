@@ -11,10 +11,13 @@ import (
 )
 
 // sharedCollectionResponse is a collection shared with a recipient, carrying the
-// viewer's effective permission and the collection's recipes.
+// viewer's effective permission and a filtered/paginated page of its recipes.
 type sharedCollectionResponse struct {
 	recipes.SharedCollection
 	Recipes []recipes.RecipeWithRelations `json:"recipes"`
+	Total   int64                         `json:"total"`
+	Limit   uint64                        `json:"limit"`
+	Offset  uint64                        `json:"offset"`
 }
 
 // decodeCollectionInput decodes and validates a collection payload, writing the
@@ -234,12 +237,31 @@ func DeleteCollection(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				ListCollectionRecipes
 //	@Summary		List a collection's recipes
-//	@Description	Lists the recipes belonging to one of the authenticated user's collections, with all their relations.
+//	@Description	Lists the recipes belonging to one of the authenticated user's collections, with all their relations. Supports the same filters, sorting and pagination as GET /recipes.
 //	@Tags			Recipe Collections
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			id	path		string	true	"collection id"	format(uuid)
-//	@Success		200	{array}		recipes.RecipeWithRelations	"recipes"
+//	@Param			id				path		string	true	"collection id"	format(uuid)
+//	@Param			status			query		string	false	"comma-separated statuses (draft, published, archived)"
+//	@Param			difficulty		query		string	false	"comma-separated difficulties (easy, medium, hard)"
+//	@Param			priceLevel		query		string	false	"comma-separated price levels (low, medium, high)"
+//	@Param			course			query		string	false	"comma-separated courses"
+//	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL"
+//	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
+//	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
+//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
+//	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
+//	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
+//	@Param			cuisineId		query		string	false	"cuisine reference id"
+//	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
+//	@Param			maxTotalTime	query		integer	false	"maximum total time in minutes"
+//	@Param			q				query		string	false	"free-text search (title, description, note)"
+//	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course"
+//	@Param			sortDir			query		string	false	"asc or desc"
+//	@Param			limit			query		integer	false	"page size (default 25, max 200)"
+//	@Param			offset			query		integer	false	"page offset"
+//	@Success		200	{object}	recipes.ListResult		"page of recipes"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -254,8 +276,13 @@ func ListCollectionRecipes(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	filter, err := parseRecipeFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
 
-	list, err := recipes.R().ListCollectionRecipes(userID, id)
+	items, total, err := recipes.R().ListCollectionRecipes(userID, id, filter)
 	if err != nil {
 		if errors.Is(err, recipes.ErrCollectionNotFound) {
 			w.WriteHeader(http.StatusNotFound)
@@ -264,7 +291,14 @@ func ListCollectionRecipes(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "List collection recipes")
 		return
 	}
-	render.JSON(w, r, list)
+
+	filter.Normalize()
+	render.JSON(w, r, recipes.ListResult{
+		Items:  items,
+		Total:  total,
+		Limit:  filter.Limit,
+		Offset: filter.Offset,
+	})
 }
 
 // AddRecipeToCollection godoc
@@ -487,12 +521,31 @@ func ListSharedCollections(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				GetSharedCollection
 //	@Summary		Get a collection shared with you
-//	@Description	Returns a collection shared with the authenticated user, its recipes and your effective permission.
+//	@Description	Returns a collection shared with the authenticated user, a filtered/paginated page of its recipes and your effective permission. Supports the same filters, sorting and pagination as GET /recipes.
 //	@Tags			Recipe Collections
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			id	path		string	true	"collection id"	format(uuid)
+//	@Param			id				path		string	true	"collection id"	format(uuid)
+//	@Param			status			query		string	false	"comma-separated statuses (draft, published, archived)"
+//	@Param			difficulty		query		string	false	"comma-separated difficulties (easy, medium, hard)"
+//	@Param			priceLevel		query		string	false	"comma-separated price levels (low, medium, high)"
+//	@Param			course			query		string	false	"comma-separated courses"
+//	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL"
+//	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
+//	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
+//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
+//	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
+//	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
+//	@Param			cuisineId		query		string	false	"cuisine reference id"
+//	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
+//	@Param			maxTotalTime	query		integer	false	"maximum total time in minutes"
+//	@Param			q				query		string	false	"free-text search (title, description, note)"
+//	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course"
+//	@Param			sortDir			query		string	false	"asc or desc"
+//	@Param			limit			query		integer	false	"page size (default 25, max 200)"
+//	@Param			offset			query		integer	false	"page offset"
 //	@Success		200	{object}	sharedCollectionResponse	"shared collection"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -507,8 +560,13 @@ func GetSharedCollection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	filter, err := parseRecipeFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
 
-	col, recipeList, found, err := recipes.R().GetSharedCollection(viewerID, id)
+	col, recipeList, total, found, err := recipes.R().GetSharedCollection(viewerID, id, filter)
 	if err != nil {
 		render.Error(w, r, err, "Get shared collection")
 		return
@@ -517,5 +575,12 @@ func GetSharedCollection(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	render.JSON(w, r, sharedCollectionResponse{SharedCollection: col, Recipes: recipeList})
+	filter.Normalize()
+	render.JSON(w, r, sharedCollectionResponse{
+		SharedCollection: col,
+		Recipes:          recipeList,
+		Total:            total,
+		Limit:            filter.Limit,
+		Offset:           filter.Offset,
+	})
 }
