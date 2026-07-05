@@ -73,6 +73,43 @@ type Repository interface {
 	// the caller can delete the underlying blob. Returns ErrRecipeImageNotFound if
 	// no matching image exists.
 	DeleteRecipeImage(userID, id uuid.UUID) (RecipeImage, error)
+
+	// --- Sharing (user → user) ---
+	//
+	// Grants target a specific registered user (sharedWithID) with a read/edit
+	// permission. The effective permission on a recipe is the strongest of any
+	// matching recipe-level and collection-level grant. Ownership never transfers.
+
+	// ShareRecipe shares a single recipe (owned by ownerID) with sharedWithID.
+	// Returns ErrNotFound if the recipe is missing, deleted or not owned by ownerID.
+	ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string) error
+	// UnshareRecipe revokes a single-recipe grant (no-op if absent).
+	UnshareRecipe(ownerID, recipeID, sharedWithID uuid.UUID) error
+	// ListRecipeShares lists the recipients a recipe is shared with (owner-scoped).
+	ListRecipeShares(ownerID, recipeID uuid.UUID) ([]RecipeShare, error)
+
+	// ShareCollection shares the owner's whole collection (current and future
+	// recipes) with sharedWithID.
+	ShareCollection(ownerID, sharedWithID uuid.UUID, permission string) error
+	// UnshareCollection revokes a whole-collection grant (no-op if absent).
+	UnshareCollection(ownerID, sharedWithID uuid.UUID) error
+	// ListCollectionShares lists the recipients the owner's collection is shared with.
+	ListCollectionShares(ownerID uuid.UUID) ([]CollectionShare, error)
+
+	// GetSharedRecipe returns a recipe the viewer can access (owner or shared) with
+	// the viewer's effective permission. found is false when there is no access.
+	GetSharedRecipe(viewerID, recipeID uuid.UUID) (RecipeWithRelations, string, bool, error)
+	// ListSharedWithMe lists every recipe shared with the viewer (recipe- or
+	// collection-level), annotated with the owner and effective permission.
+	ListSharedWithMe(viewerID uuid.UUID) ([]SharedRecipe, error)
+	// PatchShared applies a partial update on behalf of an editor holding an 'edit'
+	// grant (or the owner). Returns ErrShareForbidden for a read-only recipient and
+	// ErrNotFound when there is no accessible recipe.
+	PatchShared(editorID, recipeID uuid.UUID, patch RecipePatch) error
+	// CopyRecipe deep-copies an accessible recipe into the viewer's own collection
+	// and returns the new id. Image blobs are copied separately by
+	// imagesvc.CopyRecipe (which has storage access).
+	CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error)
 }
 
 var (

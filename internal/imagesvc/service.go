@@ -129,6 +129,97 @@ func OpenIngredientImage(imageID uuid.UUID) (recipes.IngredientImage, io.ReadClo
 	return img, rc, nil
 }
 
+// CopyRecipe deep-copies a recipe the viewer can access (their own, or one shared
+// with them) into the viewer's collection, INCLUDING its image blobs. The recipe
+// and its relations are copied by recipes.CopyRecipe; here we additionally
+// duplicate each image's bytes to a fresh storage key and re-point step images at
+// the copy's newly-created steps.
+//
+// Image copying is best-effort: the recipe copy is already committed, so a failure
+// to copy an individual image is logged and skipped rather than aborting the whole
+// operation (a recipe missing an image is still useful).
+func CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error) {
+	// Load the source (this enforces the viewer's access) with steps and images.
+	src, _, found, err := recipes.R().GetSharedRecipe(viewerID, recipeID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if !found {
+		return uuid.Nil, recipes.ErrNotFound
+	}
+
+	newID, err := recipes.R().CopyRecipe(viewerID, recipeID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	if len(src.Images) > 0 && storage.R() != nil {
+		copyRecipeImages(viewerID, newID, src)
+	}
+	return newID, nil
+}
+
+// copyRecipeImages duplicates the blobs and metadata of src's images onto the copy
+// (newID). Step images are re-pointed at the copy's steps, matched by position.
+func copyRecipeImages(viewerID, newID uuid.UUID, src recipes.RecipeWithRelations) {
+	// Load the copy to map source steps → new steps (fresh ids) by position.
+	cp, found, err := recipes.R().Get(viewerID, newID)
+	if err != nil || !found {
+		zap.L().Warn("CopyRecipe: cannot load copy to attach images", zap.Error(err))
+		return
+	}
+	stepMap := make(map[uuid.UUID]uuid.UUID, len(src.Steps))
+	for i := range src.Steps {
+		if i < len(cp.Steps) {
+			stepMap[src.Steps[i].ID] = cp.Steps[i].ID
+		}
+	}
+
+	for _, img := range src.Images {
+		var newStep *uuid.UUID
+		if img.StepID != nil {
+			mapped, ok := stepMap[*img.StepID]
+			if !ok {
+				// Orphan step reference (should not happen) — skip this image.
+				continue
+			}
+			newStep = &mapped
+		}
+
+		rc, err := storage.R().Open(img.StorageKey)
+		if err != nil {
+			zap.L().Warn("CopyRecipe: open source blob failed", zap.String("key", img.StorageKey), zap.Error(err))
+			continue
+		}
+
+		newImgID := uuid.New()
+		key := "recipes/" + viewerID.String() + "/" + newImgID.String() + filepath.Ext(img.FileName)
+		size, err := storage.R().Save(key, rc)
+		rc.Close()
+		if err != nil {
+			zap.L().Warn("CopyRecipe: save copied blob failed", zap.String("key", key), zap.Error(err))
+			continue
+		}
+
+		meta := recipes.RecipeImage{
+			ID:         newImgID,
+			RecipeID:   newID,
+			StepID:     newStep,
+			UserID:     viewerID,
+			Role:       img.Role,
+			Position:   img.Position,
+			FileName:   img.FileName,
+			StorageKey: key,
+			MimeType:   img.MimeType,
+			SizeBytes:  size,
+		}
+		if err := recipes.R().CreateRecipeImage(meta); err != nil {
+			cleanupBlob(key)
+			zap.L().Warn("CopyRecipe: create image metadata failed", zap.Error(err))
+		}
+	}
+}
+
 // cleanupBlob best-effort removes a stored blob after a failed metadata insert.
 func cleanupBlob(key string) {
 	if delErr := storage.R().Delete(key); delErr != nil {

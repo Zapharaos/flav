@@ -13,6 +13,16 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/recipes", func(r chi.Router) {
 			r.Group(router.buildRecipes())
 		})
+		// Recipes shared with the current user by others, and whole-collection
+		// sharing management.
+		r.Route("/shared/recipes", func(r chi.Router) {
+			r.Group(router.buildSharedRecipes())
+		})
+		r.Route("/collection/shares", func(r chi.Router) {
+			r.Get("/", handlers.ListCollectionShares)
+			r.Post("/", handlers.ShareCollection)
+			r.Delete("/{userId}", handlers.UnshareCollection)
+		})
 		r.Route("/references", func(r chi.Router) {
 			r.Group(router.buildReferences())
 		})
@@ -49,6 +59,25 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 			r.Get("/{imageId}", handlers.DownloadRecipeImage)
 			r.Delete("/{imageId}", handlers.DeleteRecipeImage)
 		})
+
+		// Manage who a recipe is shared with (owner only).
+		r.Route("/{id}/shares", func(r chi.Router) {
+			r.Get("/", handlers.ListRecipeShares)
+			r.Post("/", handlers.ShareRecipe)
+			r.Delete("/{userId}", handlers.UnshareRecipe)
+		})
+	}
+}
+
+// buildSharedRecipes contains the recipient-side routes for recipes shared with
+// the current user: reading, collaborative editing (with an edit grant) and
+// copying into one's own collection.
+func (router *Router) buildSharedRecipes() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListSharedRecipes)
+		r.Get("/{id}", handlers.GetSharedRecipe)
+		r.Patch("/{id}", handlers.PatchSharedRecipe)
+		r.Post("/{id}/copy", handlers.CopySharedRecipe)
 	}
 }
 
