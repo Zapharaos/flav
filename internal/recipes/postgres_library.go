@@ -35,11 +35,11 @@ func (r *PostgresRepository) GetIngredient(id uuid.UUID) (Ingredient, bool, erro
 }
 
 func (r *PostgresRepository) CreateIngredient(createdBy uuid.UUID, name string) (uuid.UUID, error) {
-	return r.insertLibrary(ingredientTable, createdBy, name)
+	return r.insertLibrary(ingredientTable, LibraryIngredient, createdBy, name)
 }
 
 func (r *PostgresRepository) ResolveIngredient(createdBy uuid.UUID, name string) (uuid.UUID, error) {
-	return r.resolveLibrary(ingredientTable, createdBy, name, ErrIngredientNameRequired)
+	return r.resolveLibrary(ingredientTable, LibraryIngredient, createdBy, name, ErrIngredientNameRequired)
 }
 
 func (r *PostgresRepository) UpdateIngredient(id uuid.UUID, name string) error {
@@ -72,11 +72,11 @@ func (r *PostgresRepository) GetUtensil(id uuid.UUID) (Utensil, bool, error) {
 }
 
 func (r *PostgresRepository) CreateUtensil(createdBy uuid.UUID, name string) (uuid.UUID, error) {
-	return r.insertLibrary(utensilTable, createdBy, name)
+	return r.insertLibrary(utensilTable, LibraryUtensil, createdBy, name)
 }
 
 func (r *PostgresRepository) ResolveUtensil(createdBy uuid.UUID, name string) (uuid.UUID, error) {
-	return r.resolveLibrary(utensilTable, createdBy, name, ErrUtensilNameRequired)
+	return r.resolveLibrary(utensilTable, LibraryUtensil, createdBy, name, ErrUtensilNameRequired)
 }
 
 func (r *PostgresRepository) UpdateUtensil(id uuid.UUID, name string) error {
@@ -103,8 +103,9 @@ func (r *PostgresRepository) listLibrary(table, search string, limit uint64) (*s
 }
 
 // insertLibrary inserts a new shared-library entry, returning its id. A duplicate
-// name surfaces as a unique-violation error (the caller maps it to a 409).
-func (r *PostgresRepository) insertLibrary(table string, createdBy uuid.UUID, name string) (uuid.UUID, error) {
+// name surfaces as a unique-violation error (the caller maps it to a 409). Fires
+// the library-entry-created hook on success.
+func (r *PostgresRepository) insertLibrary(table, kind string, createdBy uuid.UUID, name string) (uuid.UUID, error) {
 	name = strings.TrimSpace(name)
 	id := uuid.New()
 	now := utils.GetNowTZ()
@@ -116,34 +117,39 @@ func (r *PostgresRepository) insertLibrary(table string, createdBy uuid.UUID, na
 	if err != nil {
 		return uuid.Nil, err
 	}
+	fireLibraryEntryCreated(kind, id, name)
 	return id, nil
 }
 
 // resolveLibrary returns the id of the entry named name (case-insensitive),
-// creating it (attributed to createdBy) if it does not exist yet.
-func (r *PostgresRepository) resolveLibrary(table string, createdBy uuid.UUID, name string, errRequired error) (uuid.UUID, error) {
+// creating it (attributed to createdBy) if it does not exist yet. When it creates a
+// new entry it fires the library-entry-created hook (once, only for the creator).
+func (r *PostgresRepository) resolveLibrary(table, kind string, createdBy uuid.UUID, name string, errRequired error) (uuid.UUID, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return uuid.Nil, errRequired
 	}
 
-	id, err := r.selectLibraryID(table, name)
+	// Insert-first with RETURNING so we can tell whether we actually created the
+	// row (a returned id) or lost the race / it already existed (no row).
+	now := utils.GetNowTZ()
+	newID := uuid.New()
+	var createdID uuid.UUID
+	err := r.conn.QueryRow(
+		`INSERT INTO `+table+` (id, name, created_by, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $4)
+		 ON CONFLICT (lower(name)) DO NOTHING
+		 RETURNING id`,
+		newID, name, createdBy, now,
+	).Scan(&createdID)
 	if err == nil {
-		return id, nil
+		fireLibraryEntryCreated(kind, createdID, name)
+		return createdID, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return uuid.Nil, err
 	}
-
-	now := utils.GetNowTZ()
-	if _, err := r.conn.Exec(
-		`INSERT INTO `+table+` (id, name, created_by, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $4)
-		 ON CONFLICT (lower(name)) DO NOTHING`,
-		uuid.New(), name, createdBy, now,
-	); err != nil {
-		return uuid.Nil, err
-	}
+	// Already existed (or a concurrent create won) — fetch the canonical id.
 	return r.selectLibraryID(table, name)
 }
 

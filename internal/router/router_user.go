@@ -32,6 +32,8 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/utensils", func(r chi.Router) {
 			r.Get("/", handlers.ListUtensils)
 			r.Post("/", handlers.CreateUtensil)
+			r.Get("/{id}/images", handlers.ListUtensilImages)
+			r.Get("/{id}/images/{imageId}", handlers.DownloadUtensilImage)
 		})
 		r.Route("/mcp/tokens", func(r chi.Router) {
 			r.Get("/", handlers.ListMCPTokens)

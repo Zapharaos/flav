@@ -11,6 +11,11 @@ var ingredientImageFields = []string{
 	"mime_type", "size_bytes", "created_at",
 }
 
+var utensilImageFields = []string{
+	"id", "utensil_id", "user_id", "position", "file_name", "storage_key",
+	"mime_type", "size_bytes", "created_at",
+}
+
 // --- Recipe images -----------------------------------------------------------
 
 // CreateRecipeImage inserts the metadata row only when the parent recipe is owned
@@ -156,4 +161,89 @@ func (r *PostgresRepository) DeleteIngredientImage(id uuid.UUID) (IngredientImag
 		return IngredientImage{}, err
 	}
 	return img, nil
+}
+
+// --- Utensil images (shared library, admin-managed) --------------------------
+
+// CreateUtensilImage inserts the metadata row only when the parent utensil exists
+// (enforced by the INSERT ... SELECT).
+func (r *PostgresRepository) CreateUtensilImage(img UtensilImage) error {
+	result, err := r.conn.Exec(
+		`INSERT INTO `+utensilImgTable+`
+		 (id, utensil_id, user_id, position, file_name, storage_key, mime_type, size_bytes)
+		 SELECT $1, $2, $3, $4, $5, $6, $7, $8
+		 WHERE EXISTS (SELECT 1 FROM `+utensilTable+` WHERE id = $2)`,
+		img.ID, img.UtensilID, img.UserID, img.Position, img.FileName,
+		img.StorageKey, img.MimeType, img.SizeBytes,
+	)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrUtensilNotFound
+	}
+	return nil
+}
+
+func (r *PostgresRepository) ListUtensilImages(utensilID uuid.UUID) ([]UtensilImage, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(utensilImageFields...).
+		From(utensilImgTable).
+		Where(sq.Eq{"utensil_id": utensilID}).
+		OrderBy("position asc", "created_at asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[UtensilImage](rows)
+}
+
+func (r *PostgresRepository) GetUtensilImage(id uuid.UUID) (UtensilImage, bool, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(utensilImageFields...).
+		From(utensilImgTable).
+		Where(sq.Eq{"id": id}).
+		Query()
+	if err != nil {
+		return UtensilImage{}, false, err
+	}
+	defer rows.Close()
+	return dbutils.ScanFirstStruct[UtensilImage](rows)
+}
+
+func (r *PostgresRepository) DeleteUtensilImage(id uuid.UUID) (UtensilImage, error) {
+	img, found, err := r.GetUtensilImage(id)
+	if err != nil {
+		return UtensilImage{}, err
+	}
+	if !found {
+		return UtensilImage{}, ErrUtensilImageNotFound
+	}
+	if _, err := dbutils.NewStatement(r.conn).
+		Delete(utensilImgTable).
+		Where(sq.Eq{"id": id}).
+		Exec(); err != nil {
+		return UtensilImage{}, err
+	}
+	return img, nil
+}
+
+// LibraryHasImage reports whether a shared library entry already has at least one
+// image. kind is LibraryIngredient or LibraryUtensil. Used to keep image autofetch
+// idempotent.
+func (r *PostgresRepository) LibraryHasImage(kind string, id uuid.UUID) (bool, error) {
+	imgTable, col := ingredientImgTable, "ingredient_id"
+	if kind == LibraryUtensil {
+		imgTable, col = utensilImgTable, "utensil_id"
+	}
+	var exists bool
+	err := r.conn.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM `+imgTable+` WHERE `+col+` = $1)`, id,
+	).Scan(&exists)
+	return exists, err
 }

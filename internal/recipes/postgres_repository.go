@@ -17,6 +17,7 @@ const (
 	ingredientTable     = "ingredients"
 	ingredientImgTable  = "ingredient_images"
 	utensilTable        = "utensils"
+	utensilImgTable     = "utensil_images"
 	recipeIngredientTbl = "recipe_ingredients"
 	utensilLinkTable    = "recipe_utensil_links"
 	categoryLinkTable   = "recipe_category_links"

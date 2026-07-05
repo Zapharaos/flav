@@ -310,3 +310,110 @@ func DeleteUtensil(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// UploadUtensilImage godoc
+//
+//	@ID				UploadUtensilImage
+//	@Summary		Upload a shared utensil image
+//	@Description	Attaches an image to a shared utensil. Multipart form: "file". (Permission: <b>admin.utensils.update</b>)
+//	@Tags			Utensils, Images
+//	@Accept			mpfd
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string	true	"utensil id"	format(uuid)
+//	@Param			file	formData	file	true	"image to upload"
+//	@Success		200	{object}	recipes.UtensilImage	"created image"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		403	{string}	string					"Forbidden"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		413	{object}	render.ErrorResponse	"Payload Too Large"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/admin/utensils/{id}/images [post]
+func UploadUtensilImage(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	utensilID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	if !CheckPermission(w, r, "admin.utensils.update") {
+		return
+	}
+
+	maxBytes := maxUploadBytes()
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	if err := r.ParseMultipartForm(maxBytes); err != nil {
+		render.BadRequest(w, r, errors.New("file too large or invalid multipart form"))
+		return
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		render.BadRequest(w, r, errors.New("missing file field"))
+		return
+	}
+	defer file.Close()
+
+	img, err := imagesvc.UploadUtensilImage(userID, utensilID, header.Filename, header.Header.Get("Content-Type"), file)
+	if err != nil {
+		switch {
+		case errors.Is(err, recipes.ErrUtensilNotFound):
+			w.WriteHeader(http.StatusNotFound)
+		case errors.Is(err, imagesvc.ErrStorageUnavailable):
+			render.Error(w, r, err, "")
+		default:
+			render.Error(w, r, err, "Upload utensil image")
+		}
+		return
+	}
+
+	render.JSON(w, r, img)
+}
+
+// DeleteUtensilImage godoc
+//
+//	@ID				DeleteUtensilImage
+//	@Summary		Delete a shared utensil image
+//	@Description	Deletes an image from a shared utensil (metadata and stored file). (Permission: <b>admin.utensils.update</b>)
+//	@Tags			Utensils, Images
+//	@Security		Bearer
+//	@Param			id		path	string	true	"utensil id"	format(uuid)
+//	@Param			imageId	path	string	true	"image id"		format(uuid)
+//	@Success		204
+//	@Failure		403	{string}	string					"Forbidden"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/admin/utensils/{id}/images/{imageId} [delete]
+func DeleteUtensilImage(w http.ResponseWriter, r *http.Request) {
+	if _, ok := ParseParamUUID(w, r, "id"); !ok {
+		return
+	}
+	imageID, ok := ParseParamUUID(w, r, "imageId")
+	if !ok {
+		return
+	}
+	if !CheckPermission(w, r, "admin.utensils.update") {
+		return
+	}
+
+	img, err := recipes.R().DeleteUtensilImage(imageID)
+	if err != nil {
+		if errors.Is(err, recipes.ErrUtensilImageNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		render.Error(w, r, err, "Delete utensil image")
+		return
+	}
+
+	if storage.R() != nil {
+		if delErr := storage.R().Delete(img.StorageKey); delErr != nil {
+			zap.L().Warn("Failed to delete utensil image blob", zap.String("key", img.StorageKey), zap.Error(delErr))
+		}
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
+	"github.com/Zapharaos/flav-backend/internal/imagesvc"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/google/uuid"
 )
@@ -109,6 +110,35 @@ func mergeLibraryEntry(w http.ResponseWriter, r *http.Request, permission string
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// refetchLibraryImage triggers a synchronous web image lookup for a library entry
+// behind the given permission. Returns 200 with {value:true} when an image was
+// stored, {value:false} when the provider had no match.
+func refetchLibraryImage(w http.ResponseWriter, r *http.Request, permission, kind string, getName func(uuid.UUID) (string, bool, error)) {
+	id, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	if !CheckPermission(w, r, permission) {
+		return
+	}
+	name, found, err := getName(id)
+	if err != nil {
+		render.Error(w, r, err, "Load library entry")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	stored, err := imagesvc.FetchLibraryImage(kind, id, name)
+	if err != nil {
+		render.Error(w, r, err, "Refetch image")
+		return
+	}
+	render.JSON(w, r, render.BooleanResponse{Value: stored})
+}
+
 // --- Ingredients (admin supervision) -----------------------------------------
 
 // ListIngredientsAdmin godoc
@@ -195,6 +225,28 @@ func MergeIngredient(w http.ResponseWriter, r *http.Request) {
 	mergeLibraryEntry(w, r, "admin.ingredients.delete", recipes.R().MergeIngredients)
 }
 
+// RefetchIngredientImage godoc
+//
+//	@ID				RefetchIngredientImage
+//	@Summary		Fetch an illustrative image for an ingredient (admin)
+//	@Description	Looks up an image for the ingredient on the configured web provider (Wikimedia) and attaches it. Returns {value:true} if an image was stored, {value:false} if none was found. (Permission: <b>admin.ingredients.update</b>)
+//	@Tags			Ingredients, Images
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"ingredient id"	format(uuid)
+//	@Success		200	{object}	render.BooleanResponse	"whether an image was stored"
+//	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error / image search not configured"
+//	@Router			/api/v1/admin/ingredients/{id}/image/refetch [post]
+func RefetchIngredientImage(w http.ResponseWriter, r *http.Request) {
+	refetchLibraryImage(w, r, "admin.ingredients.update", recipes.LibraryIngredient,
+		func(id uuid.UUID) (string, bool, error) {
+			ing, found, err := recipes.R().GetIngredient(id)
+			return ing.Name, found, err
+		})
+}
+
 // --- Utensils (admin supervision) --------------------------------------------
 
 // ListUtensilsAdmin godoc
@@ -279,4 +331,26 @@ func GetUtensilsCount(w http.ResponseWriter, r *http.Request) {
 //	@Router			/api/v1/admin/utensils/{id}/merge [post]
 func MergeUtensil(w http.ResponseWriter, r *http.Request) {
 	mergeLibraryEntry(w, r, "admin.utensils.delete", recipes.R().MergeUtensils)
+}
+
+// RefetchUtensilImage godoc
+//
+//	@ID				RefetchUtensilImage
+//	@Summary		Fetch an illustrative image for a utensil (admin)
+//	@Description	Looks up an image for the utensil on the configured web provider (Wikimedia) and attaches it. Returns {value:true} if an image was stored, {value:false} if none was found. (Permission: <b>admin.utensils.update</b>)
+//	@Tags			Utensils, Images
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"utensil id"	format(uuid)
+//	@Success		200	{object}	render.BooleanResponse	"whether an image was stored"
+//	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error / image search not configured"
+//	@Router			/api/v1/admin/utensils/{id}/image/refetch [post]
+func RefetchUtensilImage(w http.ResponseWriter, r *http.Request) {
+	refetchLibraryImage(w, r, "admin.utensils.update", recipes.LibraryUtensil,
+		func(id uuid.UUID) (string, bool, error) {
+			ut, found, err := recipes.R().GetUtensil(id)
+			return ut.Name, found, err
+		})
 }

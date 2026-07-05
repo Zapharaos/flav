@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
+	"github.com/Zapharaos/flav-backend/internal/imagesvc"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/Zapharaos/flav-backend/internal/utils"
 )
@@ -90,4 +91,83 @@ func CreateUtensil(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	render.JSON(w, r, ut)
+}
+
+// ListUtensilImages godoc
+//
+//	@ID				ListUtensilImages
+//	@Summary		List a utensil's images
+//	@Description	Lists the images attached to a shared utensil.
+//	@Tags			Utensils, Images
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"utensil id"	format(uuid)
+//	@Success		200	{array}		recipes.UtensilImage	"images"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/utensils/{id}/images [get]
+func ListUtensilImages(w http.ResponseWriter, r *http.Request) {
+	if _, ok := GetUserIDFromContext(r); !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	utensilID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	images, err := recipes.R().ListUtensilImages(utensilID)
+	if err != nil {
+		render.Error(w, r, err, "List utensil images")
+		return
+	}
+	render.JSON(w, r, images)
+}
+
+// DownloadUtensilImage godoc
+//
+//	@ID				DownloadUtensilImage
+//	@Summary		Download a utensil image
+//	@Description	Streams the bytes of a shared utensil's image.
+//	@Tags			Utensils, Images
+//	@Produce		octet-stream
+//	@Security		Bearer
+//	@Param			id		path	string	true	"utensil id"	format(uuid)
+//	@Param			imageId	path	string	true	"image id"		format(uuid)
+//	@Success		200	{file}		binary					"file"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/utensils/{id}/images/{imageId} [get]
+func DownloadUtensilImage(w http.ResponseWriter, r *http.Request) {
+	if _, ok := GetUserIDFromContext(r); !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	utensilID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	imageID, ok := ParseParamUUID(w, r, "imageId")
+	if !ok {
+		return
+	}
+
+	img, rc, err := imagesvc.OpenUtensilImage(imageID)
+	if err != nil {
+		if errors.Is(err, recipes.ErrUtensilImageNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		render.Error(w, r, err, "Open utensil image")
+		return
+	}
+	defer rc.Close()
+
+	if img.UtensilID != utensilID {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	render.StreamReader(w, r, rc, img.FileName, img.MimeType, img.SizeBytes)
 }

@@ -153,3 +153,46 @@ func firstName(s []LibraryStat) string {
 	}
 	return s[0].Name
 }
+
+// TestRepoUtensilImages covers the utensil image table + LibraryHasImage idempotency
+// helper used by autofetch.
+func TestRepoUtensilImages(t *testing.T) {
+	repo, uid := newTestRepo(t)
+	utID, err := repo.ResolveUtensil(uid, "Peeler-"+uuid.New().String()[:8])
+	if err != nil {
+		t.Fatalf("ResolveUtensil: %v", err)
+	}
+
+	if has, _ := repo.LibraryHasImage(LibraryUtensil, utID); has {
+		t.Fatal("new utensil should have no image")
+	}
+
+	img := UtensilImage{
+		ID: uuid.New(), UtensilID: utID, FileName: "peeler.jpg",
+		StorageKey: "utensils/" + utID.String() + "/x.jpg", MimeType: "image/jpeg", SizeBytes: 123,
+	}
+	if err := repo.CreateUtensilImage(img); err != nil {
+		t.Fatalf("CreateUtensilImage: %v", err)
+	}
+
+	if has, _ := repo.LibraryHasImage(LibraryUtensil, utID); !has {
+		t.Error("utensil should now report an image")
+	}
+	list, err := repo.ListUtensilImages(utID)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("ListUtensilImages: n=%d err=%v", len(list), err)
+	}
+
+	// Inserting an image for a missing utensil is rejected by the INSERT ... SELECT.
+	orphan := UtensilImage{ID: uuid.New(), UtensilID: uuid.New(), FileName: "x", StorageKey: "k"}
+	if err := repo.CreateUtensilImage(orphan); err != ErrUtensilNotFound {
+		t.Errorf("orphan image = %v, want ErrUtensilNotFound", err)
+	}
+
+	if _, err := repo.DeleteUtensilImage(img.ID); err != nil {
+		t.Fatalf("DeleteUtensilImage: %v", err)
+	}
+	if has, _ := repo.LibraryHasImage(LibraryUtensil, utID); has {
+		t.Error("image should be gone after delete")
+	}
+}

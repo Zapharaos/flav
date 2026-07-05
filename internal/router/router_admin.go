@@ -24,6 +24,7 @@ func (router *Router) buildAdmin() func(r chi.Router) {
 			r.Put("/{id}", handlers.UpdateIngredient)
 			r.Delete("/{id}", handlers.DeleteIngredient)
 			r.Post("/{id}/merge", handlers.MergeIngredient)
+			r.Post("/{id}/image/refetch", handlers.RefetchIngredientImage)
 			r.Post("/{id}/images", handlers.UploadIngredientImage)
 			r.Delete("/{id}/images/{imageId}", handlers.DeleteIngredientImage)
 		})
@@ -34,6 +35,9 @@ func (router *Router) buildAdmin() func(r chi.Router) {
 			r.Put("/{id}", handlers.UpdateUtensil)
 			r.Delete("/{id}", handlers.DeleteUtensil)
 			r.Post("/{id}/merge", handlers.MergeUtensil)
+			r.Post("/{id}/image/refetch", handlers.RefetchUtensilImage)
+			r.Post("/{id}/images", handlers.UploadUtensilImage)
+			r.Delete("/{id}/images/{imageId}", handlers.DeleteUtensilImage)
 		})
 	}
 }

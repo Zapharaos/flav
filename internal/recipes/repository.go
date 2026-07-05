@@ -52,6 +52,15 @@ type Repository interface {
 	GetIngredientImage(id uuid.UUID) (IngredientImage, bool, error)
 	DeleteIngredientImage(id uuid.UUID) (IngredientImage, error)
 
+	CreateUtensilImage(img UtensilImage) error
+	ListUtensilImages(utensilID uuid.UUID) ([]UtensilImage, error)
+	GetUtensilImage(id uuid.UUID) (UtensilImage, bool, error)
+	DeleteUtensilImage(id uuid.UUID) (UtensilImage, error)
+
+	// LibraryHasImage reports whether an ingredient/utensil already has an image
+	// (kind is LibraryIngredient or LibraryUtensil). Used to keep autofetch idempotent.
+	LibraryHasImage(kind string, id uuid.UUID) (bool, error)
+
 	// --- Shared utensil library (app-level) ---
 
 	ListUtensils(search string, limit uint64) ([]Utensil, error)
