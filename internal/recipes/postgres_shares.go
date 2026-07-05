@@ -20,11 +20,13 @@ const (
 // ShareRecipe grants sharedWithID access to a single recipe at the given
 // permission. The recipe must belong to ownerID and not be deleted, otherwise
 // ErrNotFound is returned. Re-sharing an already-shared recipe updates the level.
-func (r *PostgresRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string, includeNote bool) error {
+func (r *PostgresRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string, includeNote bool) (created bool, err error) {
 	now := utils.GetNowTZ()
 	// INSERT ... SELECT guards ownership: the row is only produced when the recipe
-	// exists, is owned by ownerID and is not deleted. No row → 0 affected → not found.
-	result, err := r.conn.Exec(
+	// exists, is owned by ownerID and is not deleted. No row returned → not found.
+	// RETURNING (xmax = 0) tells a fresh insert (true) from a conflict update (false),
+	// so callers can notify only on a genuinely new share.
+	err = r.conn.QueryRow(
 		`INSERT INTO `+shareTable+`
 		 (id, recipe_id, owner_id, shared_with_id, permission, include_note, updated_at, created_at)
 		 SELECT $1, id, user_id, $2, $3, $4, $5, $5
@@ -32,20 +34,17 @@ func (r *PostgresRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UU
 		 ON CONFLICT (recipe_id, shared_with_id)
 		 DO UPDATE SET permission = EXCLUDED.permission,
 		               include_note = EXCLUDED.include_note,
-		               updated_at = EXCLUDED.updated_at`,
+		               updated_at = EXCLUDED.updated_at
+		 RETURNING (xmax = 0)`,
 		uuid.New(), sharedWithID, permission, includeNote, now, recipeID, ownerID,
-	)
+	).Scan(&created)
+	if err == sql.ErrNoRows {
+		return false, ErrNotFound
+	}
 	if err != nil {
-		return err
+		return false, err
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if affected == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return created, nil
 }
 
 // UnshareRecipe revokes a single-recipe grant. It is a no-op (no error) if no
@@ -82,19 +81,21 @@ func (r *PostgresRepository) ListRecipeShares(ownerID, recipeID uuid.UUID) ([]Re
 
 // ShareNotebook grants sharedWithID access to every recipe of ownerID (current
 // and future) at the given permission. Re-sharing updates the level.
-func (r *PostgresRepository) ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string, includeNote bool) error {
+func (r *PostgresRepository) ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string, includeNote bool) (created bool, err error) {
 	now := utils.GetNowTZ()
-	_, err := r.conn.Exec(
+	// RETURNING (xmax = 0): true for a fresh insert, false for a conflict update.
+	err = r.conn.QueryRow(
 		`INSERT INTO `+notebookShareTable+`
 		 (id, owner_id, shared_with_id, permission, include_note, updated_at, created_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, $6)
 		 ON CONFLICT (owner_id, shared_with_id)
 		 DO UPDATE SET permission = EXCLUDED.permission,
 		               include_note = EXCLUDED.include_note,
-		               updated_at = EXCLUDED.updated_at`,
+		               updated_at = EXCLUDED.updated_at
+		 RETURNING (xmax = 0)`,
 		uuid.New(), ownerID, sharedWithID, permission, includeNote, now,
-	)
-	return err
+	).Scan(&created)
+	return created, err
 }
 
 // UnshareNotebook revokes a whole-notebook grant. No-op if none exists.

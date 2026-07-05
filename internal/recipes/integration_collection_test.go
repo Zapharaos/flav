@@ -151,7 +151,7 @@ func TestRepoCollectionNotePrivacy(t *testing.T) {
 	}
 
 	// Shared without notes → blanked in the shared-collection view.
-	if err := repo.ShareCollection(owner, colID, viewer, SharePermRead, false); err != nil {
+	if _, err := repo.ShareCollection(owner, colID, viewer, SharePermRead, false); err != nil {
 		t.Fatalf("ShareCollection: %v", err)
 	}
 	_, recs, _, found, err := repo.GetSharedCollection(viewer, colID, ListFilter{})
@@ -169,7 +169,7 @@ func TestRepoCollectionNotePrivacy(t *testing.T) {
 	}
 
 	// Re-share with notes → visible and flag flips.
-	if err := repo.ShareCollection(owner, colID, viewer, SharePermRead, true); err != nil {
+	if _, err := repo.ShareCollection(owner, colID, viewer, SharePermRead, true); err != nil {
 		t.Fatalf("ShareCollection include-note: %v", err)
 	}
 	_, recs, _, _, _ = repo.GetSharedCollection(viewer, colID, ListFilter{})
@@ -203,9 +203,9 @@ func TestRepoCollectionShare(t *testing.T) {
 		t.Fatal("recipe accessible before share")
 	}
 
-	// Share the collection read-only (without exposing private notes).
-	if err := repo.ShareCollection(owner, colID, viewer, SharePermRead, false); err != nil {
-		t.Fatalf("ShareCollection: %v", err)
+	// Share the collection read-only (without exposing private notes) → created.
+	if created, err := repo.ShareCollection(owner, colID, viewer, SharePermRead, false); err != nil || !created {
+		t.Fatalf("ShareCollection: created=%v err=%v", created, err)
 	}
 
 	// The member recipe is now accessible; the non-member one is not.
@@ -231,15 +231,16 @@ func TestRepoCollectionShare(t *testing.T) {
 	}
 
 	// Upgrade to edit → effective permission on the member recipe follows.
-	if err := repo.ShareCollection(owner, colID, viewer, SharePermEdit, false); err != nil {
-		t.Fatalf("ShareCollection edit: %v", err)
+	// Re-share (upgrade to edit) updates the existing grant → created == false.
+	if created, err := repo.ShareCollection(owner, colID, viewer, SharePermEdit, false); err != nil || created {
+		t.Fatalf("ShareCollection edit (re-share): created=%v err=%v", created, err)
 	}
 	if _, perm, _, _ := repo.GetSharedRecipe(viewer, inID); perm != SharePermEdit {
 		t.Errorf("effective perm after upgrade = %q, want edit", perm)
 	}
 
 	// Sharing guards: a non-owner cannot share the collection.
-	if err := repo.ShareCollection(viewer, colID, owner, SharePermRead, false); err != ErrCollectionNotFound {
+	if _, err := repo.ShareCollection(viewer, colID, owner, SharePermRead, false); err != ErrCollectionNotFound {
 		t.Errorf("non-owner share = %v, want ErrCollectionNotFound", err)
 	}
 

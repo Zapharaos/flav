@@ -67,6 +67,11 @@ only course and diet are controlled this way.
   recipient-facing reads (`GetSharedRecipe`, `ListSharedWithMe`, `GetSharedCollection`)
   and in `CopyRecipe` unless a grant opted in. Note visibility is the OR of the
   viewer's matching grants; the owner always sees their own note.
+- In-app notifications live in their own `notifications` domain/table (kept separate
+  from `auth_events`, which is a security/audit log). Sharing emits one to the
+  recipient, best-effort, from the share handlers (never fails the share). The system
+  is **in-app only — there is deliberately no email/SMTP code anywhere; do not add
+  any.**
 - Ingredients & utensils are a global shared library; admins supervise/merge them.
 - Image autofetch (Wikimedia) is best-effort and asynchronous; it never runs inside
   a request transaction (enqueued via the `recipes.SetLibraryEntryCreatedHook` hook).

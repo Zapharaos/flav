@@ -198,11 +198,12 @@ func (r *PostgresRepository) RemoveRecipeFromCollection(userID, collectionID, re
 // ShareCollection grants sharedWithID access to a collection owned by ownerID.
 // Re-sharing updates the level. Returns ErrCollectionNotFound when the collection
 // is missing / not owned by ownerID.
-func (r *PostgresRepository) ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string, includeNote bool) error {
+func (r *PostgresRepository) ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string, includeNote bool) (created bool, err error) {
 	now := utils.GetNowTZ()
 	// INSERT ... SELECT guards ownership: no row is produced unless the collection is
-	// owned by ownerID. No row → 0 affected → not found.
-	result, err := r.conn.Exec(
+	// owned by ownerID. No row returned → not found. RETURNING (xmax = 0) tells a
+	// fresh insert (true) from a conflict update (false).
+	err = r.conn.QueryRow(
 		`INSERT INTO `+collectionShareTable+`
 		 (id, collection_id, owner_id, shared_with_id, permission, include_note, updated_at, created_at)
 		 SELECT $1, c.id, c.user_id, $2, $3, $4, $5, $5
@@ -210,20 +211,17 @@ func (r *PostgresRepository) ShareCollection(ownerID, collectionID, sharedWithID
 		 ON CONFLICT (collection_id, shared_with_id)
 		 DO UPDATE SET permission = EXCLUDED.permission,
 		               include_note = EXCLUDED.include_note,
-		               updated_at = EXCLUDED.updated_at`,
+		               updated_at = EXCLUDED.updated_at
+		 RETURNING (xmax = 0)`,
 		uuid.New(), sharedWithID, permission, includeNote, now, collectionID, ownerID,
-	)
+	).Scan(&created)
+	if err == sql.ErrNoRows {
+		return false, ErrCollectionNotFound
+	}
 	if err != nil {
-		return err
+		return false, err
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if affected == 0 {
-		return ErrCollectionNotFound
-	}
-	return nil
+	return created, nil
 }
 
 // UnshareCollection revokes a collection grant (no-op if absent).

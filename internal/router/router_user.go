@@ -31,6 +31,15 @@ func (router *Router) buildUser() func(r chi.Router) {
 			r.Get("/", handlers.ListSharedCollections)
 			r.Get("/{id}", handlers.GetSharedCollection)
 		})
+		// In-app notifications (e.g. "X shared a recipe with you").
+		r.Route("/notifications", func(r chi.Router) {
+			r.Get("/", handlers.ListNotifications)
+			// Static routes registered before the "/{id}" param routes.
+			r.Get("/unread-count", handlers.CountUnreadNotifications)
+			r.Post("/read-all", handlers.MarkAllNotificationsRead)
+			r.Post("/{id}/read", handlers.MarkNotificationRead)
+			r.Delete("/{id}", handlers.DeleteNotification)
+		})
 		r.Route("/references", func(r chi.Router) {
 			r.Group(router.buildReferences())
 		})

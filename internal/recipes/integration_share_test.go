@@ -22,9 +22,9 @@ func TestRepoRecipeShareFlow(t *testing.T) {
 		t.Fatalf("unshared access: found=%v err=%v", found, err)
 	}
 
-	// Share read-only.
-	if err := repo.ShareRecipe(owner, id, viewer, SharePermRead, false); err != nil {
-		t.Fatalf("ShareRecipe read: %v", err)
+	// Share read-only (a brand-new grant → created == true).
+	if created, err := repo.ShareRecipe(owner, id, viewer, SharePermRead, false); err != nil || !created {
+		t.Fatalf("ShareRecipe read: created=%v err=%v", created, err)
 	}
 	rec, perm, found, err := repo.GetSharedRecipe(viewer, id)
 	if err != nil || !found || perm != SharePermRead {
@@ -42,8 +42,9 @@ func TestRepoRecipeShareFlow(t *testing.T) {
 	}
 
 	// Upgrade to edit and patch successfully; the change lands on the owner's row.
-	if err := repo.ShareRecipe(owner, id, viewer, SharePermEdit, false); err != nil {
-		t.Fatalf("ShareRecipe edit: %v", err)
+	// Re-sharing the same recipe updates the grant → created == false.
+	if created, err := repo.ShareRecipe(owner, id, viewer, SharePermEdit, false); err != nil || created {
+		t.Fatalf("ShareRecipe edit (re-share): created=%v err=%v", created, err)
 	}
 	if _, perm, _, _ := repo.GetSharedRecipe(viewer, id); perm != SharePermEdit {
 		t.Errorf("effective perm after upgrade = %q, want edit", perm)
@@ -99,7 +100,7 @@ func TestRepoShareNotePrivacy(t *testing.T) {
 	}
 
 	// Shared WITHOUT the note → recipient sees it blanked.
-	if err := repo.ShareRecipe(owner, id, viewer, SharePermRead, false); err != nil {
+	if _, err := repo.ShareRecipe(owner, id, viewer, SharePermRead, false); err != nil {
 		t.Fatalf("ShareRecipe: %v", err)
 	}
 	rec, _, found, err := repo.GetSharedRecipe(viewer, id)
@@ -124,9 +125,9 @@ func TestRepoShareNotePrivacy(t *testing.T) {
 		t.Errorf("owner lost their note: %q", own.Note)
 	}
 
-	// Re-shared WITH the note → visible, listed and copied.
-	if err := repo.ShareRecipe(owner, id, viewer, SharePermRead, true); err != nil {
-		t.Fatalf("ShareRecipe include-note: %v", err)
+	// Re-shared WITH the note → visible, listed and copied (re-share → created false).
+	if created, err := repo.ShareRecipe(owner, id, viewer, SharePermRead, true); err != nil || created {
+		t.Fatalf("ShareRecipe include-note (re-share): created=%v err=%v", created, err)
 	}
 	if rec, _, _, _ := repo.GetSharedRecipe(viewer, id); rec.Note != "grandma's secret" {
 		t.Errorf("note not exposed after opt-in: %q", rec.Note)
@@ -162,15 +163,15 @@ func TestRepoShareGuards(t *testing.T) {
 	id, _ := repo.Create(owner, sampleInput())
 
 	// A non-owner cannot share someone else's recipe.
-	if err := repo.ShareRecipe(stranger, id, owner, SharePermRead, false); err != ErrNotFound {
+	if _, err := repo.ShareRecipe(stranger, id, owner, SharePermRead, false); err != ErrNotFound {
 		t.Errorf("non-owner share = %v, want ErrNotFound", err)
 	}
 	// Self-share is rejected by the DB CHECK constraint.
-	if err := repo.ShareRecipe(owner, id, owner, SharePermRead, false); err == nil {
+	if _, err := repo.ShareRecipe(owner, id, owner, SharePermRead, false); err == nil {
 		t.Error("self-share should error")
 	}
 	// Sharing a missing recipe → not found.
-	if err := repo.ShareRecipe(owner, uuid.New(), stranger, SharePermRead, false); err != ErrNotFound {
+	if _, err := repo.ShareRecipe(owner, uuid.New(), stranger, SharePermRead, false); err != ErrNotFound {
 		t.Errorf("share missing recipe = %v, want ErrNotFound", err)
 	}
 }
@@ -184,8 +185,8 @@ func TestRepoNotebookShare(t *testing.T) {
 	first, _ := repo.Create(owner, sampleInput())
 
 	// Share the whole notebook read-only.
-	if err := repo.ShareNotebook(owner, viewer, SharePermRead, false); err != nil {
-		t.Fatalf("ShareNotebook: %v", err)
+	if created, err := repo.ShareNotebook(owner, viewer, SharePermRead, false); err != nil || !created {
+		t.Fatalf("ShareNotebook: created=%v err=%v", created, err)
 	}
 
 	// A recipe created AFTER the grant is included.
@@ -197,7 +198,7 @@ func TestRepoNotebookShare(t *testing.T) {
 	}
 
 	// A recipe-level edit grant must win over the notebook read grant.
-	if err := repo.ShareRecipe(owner, first, viewer, SharePermEdit, false); err != nil {
+	if _, err := repo.ShareRecipe(owner, first, viewer, SharePermEdit, false); err != nil {
 		t.Fatalf("ShareRecipe edit: %v", err)
 	}
 	if _, perm, _, _ := repo.GetSharedRecipe(viewer, first); perm != SharePermEdit {

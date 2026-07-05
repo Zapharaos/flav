@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/auth/users"
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
 	"github.com/Zapharaos/flav-backend/internal/imagesvc"
+	"github.com/Zapharaos/flav-backend/internal/notifications"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -103,13 +104,18 @@ func ShareRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := recipes.R().ShareRecipe(ownerID, recipeID, targetID, permission, includeNote); err != nil {
+	created, err := recipes.R().ShareRecipe(ownerID, recipeID, targetID, permission, includeNote)
+	if err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
 		render.Error(w, r, err, "Share recipe")
 		return
+	}
+	if created {
+		rid := recipeID
+		emitShareNotification(ownerID, targetID, notifications.TypeRecipeShared, &rid, nil, permission)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -206,9 +212,13 @@ func ShareNotebook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := recipes.R().ShareNotebook(ownerID, targetID, permission, includeNote); err != nil {
+	created, err := recipes.R().ShareNotebook(ownerID, targetID, permission, includeNote)
+	if err != nil {
 		render.Error(w, r, err, "Share notebook")
 		return
+	}
+	if created {
+		emitShareNotification(ownerID, targetID, notifications.TypeNotebookShared, nil, nil, permission)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

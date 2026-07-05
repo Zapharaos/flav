@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
+	"github.com/Zapharaos/flav-backend/internal/notifications"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"go.uber.org/zap"
 )
@@ -412,13 +413,18 @@ func ShareCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := recipes.R().ShareCollection(ownerID, collectionID, targetID, permission, includeNote); err != nil {
+	created, err := recipes.R().ShareCollection(ownerID, collectionID, targetID, permission, includeNote)
+	if err != nil {
 		if errors.Is(err, recipes.ErrCollectionNotFound) {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
 		render.Error(w, r, err, "Share collection")
 		return
+	}
+	if created {
+		cid := collectionID
+		emitShareNotification(ownerID, targetID, notifications.TypeCollectionShared, nil, &cid, permission)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
