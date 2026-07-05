@@ -1,0 +1,94 @@
+package router
+
+import (
+	"github.com/Zapharaos/flav-backend/internal/handlers"
+	"github.com/go-chi/chi/v5"
+)
+
+func (router *Router) buildUser() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Route("/me", func(r chi.Router) {
+			r.Group(router.buildUserAccount())
+		})
+		r.Route("/recipes", func(r chi.Router) {
+			r.Group(router.buildRecipes())
+		})
+		r.Route("/references", func(r chi.Router) {
+			r.Group(router.buildReferences())
+		})
+		r.Route("/ingredients", func(r chi.Router) {
+			r.Group(router.buildIngredients())
+		})
+		r.Route("/utensils", func(r chi.Router) {
+			r.Get("/", handlers.ListUtensils)
+			r.Post("/", handlers.CreateUtensil)
+		})
+		r.Route("/mcp/tokens", func(r chi.Router) {
+			r.Get("/", handlers.ListMCPTokens)
+			r.Post("/", handlers.CreateMCPToken)
+			r.Delete("/{id}", handlers.RevokeMCPToken)
+		})
+	}
+}
+
+// buildRecipes contains the CRUD, listing, stats and image routes for the
+// authenticated user's recipes. All routes are scoped to the current user.
+func (router *Router) buildRecipes() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListRecipes)
+		r.Post("/", handlers.CreateRecipe)
+		// Static route registered before the "/{id}" param route.
+		r.Get("/stats", handlers.GetRecipeStats)
+		r.Get("/{id}", handlers.GetRecipe)
+		r.Patch("/{id}", handlers.PatchRecipe)
+		r.Delete("/{id}", handlers.DeleteRecipe)
+
+		r.Route("/{id}/images", func(r chi.Router) {
+			r.Get("/", handlers.ListRecipeImages)
+			r.Post("/", handlers.UploadRecipeImage)
+			r.Get("/{imageId}", handlers.DownloadRecipeImage)
+			r.Delete("/{imageId}", handlers.DeleteRecipeImage)
+		})
+	}
+}
+
+// buildReferences contains CRUD routes for the user's personal reusable references
+// (cuisine, category, tag) used to annotate recipes.
+func (router *Router) buildReferences() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/{kind}", handlers.ListReferences)
+		r.Post("/{kind}", handlers.CreateReference)
+		r.Put("/{kind}/{id}", handlers.UpdateReference)
+		r.Delete("/{kind}/{id}", handlers.DeleteReference)
+	}
+}
+
+// buildIngredients contains the shared-library read/add routes plus image reads.
+// Editing/deleting ingredients and managing their images is admin-only.
+func (router *Router) buildIngredients() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListIngredients)
+		r.Post("/", handlers.CreateIngredient)
+		r.Get("/{id}/images", handlers.ListIngredientImages)
+		r.Get("/{id}/images/{imageId}", handlers.DownloadIngredientImage)
+	}
+}
+
+// buildUserAccount contains profile, security and session management routes for
+// the authenticated user.
+func (router *Router) buildUserAccount() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.GetUserSelf)
+		r.Put("/", handlers.UpdateUserSelf)
+		r.Delete("/", handlers.DeleteUserSelf)
+		r.Post("/logout", handlers.LogoutUser)
+
+		// Change password (authenticated).
+		r.Put("/password", handlers.ChangePassword)
+
+		r.Route("/sessions", func(r chi.Router) {
+			r.Get("/", handlers.GetUserSessions)
+			r.Delete("/{jti}", handlers.RevokeUserSession)
+		})
+	}
+}

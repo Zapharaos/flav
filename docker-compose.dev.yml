@@ -1,0 +1,71 @@
+services:
+
+  app:
+    build:
+      context: .
+    container_name: flav-backend
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    volumes:
+      - ./logs:/root/logs
+      - ./config:/root/config
+    env_file:
+      - .env
+    environment:
+      - APP_ENV=${APP_ENV:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - flav-network
+
+  postgres:
+    image: postgres:latest
+    container_name: flav-postgres
+    restart: unless-stopped
+    ports:
+      - "${FLAV_POSTGRES_PORT:-5432}:5432"
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_DB=${FLAV_POSTGRES_DBNAME:-flav}
+      - POSTGRES_USER=${FLAV_POSTGRES_USERNAME:-postgres}
+      - POSTGRES_PASSWORD=${FLAV_POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    networks:
+      - flav-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional: only needed when redis.enabled=true in config (multi-instance setups).
+  # By default the backend uses an in-process key-value store and this can be removed.
+  redis:
+    image: redis:latest
+    container_name: flav-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    env_file:
+      - .env
+    environment:
+      - REDIS_PASSWORD=${FLAV_REDIS_PASSWORD:-changeme123!}
+    volumes:
+      - ./data/redis:/data
+    networks:
+      - flav-network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "-a", "${FLAV_REDIS_PASSWORD:-changeme123!}", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  flav-network:
+    driver: bridge

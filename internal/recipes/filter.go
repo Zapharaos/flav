@@ -1,0 +1,137 @@
+package recipes
+
+import (
+	"strings"
+
+	sq "github.com/Masterminds/squirrel"
+	"github.com/google/uuid"
+)
+
+// Default and maximum page sizes for the list endpoint.
+const (
+	DefaultLimit = 25
+	MaxLimit     = 200
+)
+
+// sortableColumns whitelists the columns a client may sort by, guarding against
+// SQL injection through the sort parameter.
+var sortableColumns = map[string]string{
+	"createdAt":       "created_at",
+	"title":           "title",
+	"prepTimeMinutes": "prep_time_minutes",
+	"cookTimeMinutes": "cook_time_minutes",
+	"difficulty":      "difficulty",
+	"status":          "status",
+}
+
+// ListFilter holds every supported filter, sort and pagination option for the
+// recipes list. All zero-value fields are treated as "no filter".
+type ListFilter struct {
+	Statuses     []string
+	Difficulties []string
+	PriceLevels  []string
+	CategoryIDs  []uuid.UUID
+	TagIDs       []uuid.UUID
+	UtensilIDs   []uuid.UUID
+	CuisineID    *uuid.UUID
+	NutriScores  []string
+	GreenScores  []string
+	MaxPrepTime  *int
+	MaxTotalTime *int
+	Search       string
+
+	Limit   uint64
+	Offset  uint64
+	SortBy  string // API field name (see sortableColumns)
+	SortDir string // "asc" or "desc"
+}
+
+// Normalize clamps pagination and resolves sort defaults.
+func (f *ListFilter) Normalize() {
+	if f.Limit == 0 {
+		f.Limit = DefaultLimit
+	}
+	if f.Limit > MaxLimit {
+		f.Limit = MaxLimit
+	}
+	if _, ok := sortableColumns[f.SortBy]; !ok {
+		f.SortBy = "createdAt"
+	}
+	if strings.ToLower(f.SortDir) != "asc" {
+		f.SortDir = "desc"
+	}
+}
+
+// orderBy returns the safe "column dir" ORDER BY clause.
+func (f ListFilter) orderBy() string {
+	col := sortableColumns[f.SortBy]
+	if col == "" {
+		col = "created_at"
+	}
+	return col + " " + f.SortDir
+}
+
+// conditions builds the WHERE conditions shared by list, count and stats. The
+// recipes table is assumed to be the primary (unaliased) table.
+func (f ListFilter) conditions(userID uuid.UUID) sq.And {
+	conds := sq.And{
+		sq.Eq{"user_id": userID},
+		sq.Eq{"deleted_at": nil},
+	}
+
+	if len(f.Statuses) > 0 {
+		conds = append(conds, sq.Eq{"status": f.Statuses})
+	}
+	if len(f.Difficulties) > 0 {
+		conds = append(conds, sq.Eq{"difficulty": f.Difficulties})
+	}
+	if len(f.PriceLevels) > 0 {
+		conds = append(conds, sq.Eq{"price_level": f.PriceLevels})
+	}
+	if len(f.NutriScores) > 0 {
+		conds = append(conds, sq.Eq{"nutri_score": f.NutriScores})
+	}
+	if len(f.GreenScores) > 0 {
+		conds = append(conds, sq.Eq{"green_score": f.GreenScores})
+	}
+	if f.CuisineID != nil {
+		conds = append(conds, sq.Eq{"cuisine_id": *f.CuisineID})
+	}
+	if f.MaxPrepTime != nil {
+		conds = append(conds, sq.LtOrEq{"prep_time_minutes": *f.MaxPrepTime})
+	}
+	if f.MaxTotalTime != nil {
+		conds = append(conds, sq.LtOrEq{"(prep_time_minutes + cook_time_minutes + rest_time_minutes)": *f.MaxTotalTime})
+	}
+	if s := strings.TrimSpace(f.Search); s != "" {
+		like := "%" + s + "%"
+		conds = append(conds, sq.Or{
+			sq.ILike{"title": like},
+			sq.ILike{"description": like},
+			sq.ILike{"note": like},
+		})
+	}
+	if len(f.CategoryIDs) > 0 {
+		conds = append(conds, linkSubquery("recipe_category_links", "reference_id", f.CategoryIDs))
+	}
+	if len(f.TagIDs) > 0 {
+		conds = append(conds, linkSubquery("recipe_tag_links", "reference_id", f.TagIDs))
+	}
+	if len(f.UtensilIDs) > 0 {
+		conds = append(conds, linkSubquery("recipe_utensil_links", "utensil_id", f.UtensilIDs))
+	}
+
+	return conds
+}
+
+// linkSubquery builds an "id IN (SELECT recipe_id FROM <table> WHERE <col> IN (…))"
+// condition matching recipes linked to any of the given ids. table/col are internal
+// constants, never user input.
+func linkSubquery(table, col string, ids []uuid.UUID) sq.Sqlizer {
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]interface{}, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	return sq.Expr("id IN (SELECT recipe_id FROM "+table+" WHERE "+col+" IN ("+placeholders+"))", args...)
+}

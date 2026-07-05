@@ -1,0 +1,264 @@
+package recipes
+
+import (
+	"errors"
+
+	"github.com/Zapharaos/flav-backend/internal/utils"
+	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/google/uuid"
+)
+
+// Difficulty levels ("facilité").
+const (
+	DifficultyEasy   = "easy"
+	DifficultyMedium = "medium"
+	DifficultyHard   = "hard"
+)
+
+// Price levels ("indicatif de prix").
+const (
+	PriceLow    = "low"
+	PriceMedium = "medium"
+	PriceHigh   = "high"
+)
+
+// Recipe workflow statuses.
+const (
+	StatusDraft     = "draft"
+	StatusPublished = "published"
+	StatusArchived  = "archived"
+)
+
+var (
+	validDifficulties = map[string]struct{}{DifficultyEasy: {}, DifficultyMedium: {}, DifficultyHard: {}}
+	validPriceLevels  = map[string]struct{}{PriceLow: {}, PriceMedium: {}, PriceHigh: {}}
+	validStatuses     = map[string]struct{}{StatusDraft: {}, StatusPublished: {}, StatusArchived: {}}
+	// validScores accepts an empty value (unset) plus the A–E letters.
+	validScores = map[string]struct{}{"": {}, "A": {}, "B": {}, "C": {}, "D": {}, "E": {}}
+)
+
+func IsValidDifficulty(s string) bool { _, ok := validDifficulties[s]; return ok }
+func IsValidPriceLevel(s string) bool { _, ok := validPriceLevels[s]; return ok }
+func IsValidStatus(s string) bool     { _, ok := validStatuses[s]; return ok }
+func IsValidScore(s string) bool      { _, ok := validScores[s]; return ok }
+
+var (
+	ErrNotFound          = errors.New("recipe-not-found")
+	ErrTitleRequired     = errors.New("recipe-title-required")
+	ErrDifficultyInvalid = errors.New("recipe-difficulty-invalid")
+	ErrPriceInvalid      = errors.New("recipe-price-level-invalid")
+	ErrStatusInvalid     = errors.New("recipe-status-invalid")
+	ErrScoreInvalid      = errors.New("recipe-score-invalid")
+	ErrTimeNegative      = errors.New("recipe-time-negative")
+	ErrReferenceNotOwned = errors.New("recipe-reference-not-found")
+)
+
+// Nutrition holds the per-serving nutritional values. Every field is nullable
+// (nil = unknown, distinct from an explicit 0).
+type Nutrition struct {
+	CaloriesKcal   *float64 `json:"caloriesKcal,omitempty" db:"calories_kcal"`
+	ProteinG       *float64 `json:"proteinG,omitempty" db:"protein_g"`
+	CarbsG         *float64 `json:"carbsG,omitempty" db:"carbs_g"`
+	FatG           *float64 `json:"fatG,omitempty" db:"fat_g"`
+	SaturatedFatG  *float64 `json:"saturatedFatG,omitempty" db:"saturated_fat_g"`
+	SugarG         *float64 `json:"sugarG,omitempty" db:"sugar_g"`
+	FiberG         *float64 `json:"fiberG,omitempty" db:"fiber_g"`
+	SaltG          *float64 `json:"saltG,omitempty" db:"salt_g"`
+}
+
+// Recipe is a single recipe belonging to a user. TotalTimeMinutes is derived at
+// read time (prep + cook + rest) and never persisted.
+type Recipe struct {
+	ID          uuid.UUID  `json:"id" db:"id"`
+	UserID      uuid.UUID  `json:"userId" db:"user_id"`
+	Title       string     `json:"title" db:"title"`
+	Description string     `json:"description" db:"description"`
+	CuisineID   *uuid.UUID `json:"cuisineId,omitempty" db:"cuisine_id"`
+
+	Servings        int `json:"servings" db:"servings"`
+	PrepTimeMinutes int `json:"prepTimeMinutes" db:"prep_time_minutes"`
+	CookTimeMinutes int `json:"cookTimeMinutes" db:"cook_time_minutes"`
+	RestTimeMinutes int `json:"restTimeMinutes" db:"rest_time_minutes"`
+
+	Difficulty string `json:"difficulty" db:"difficulty"`
+	PriceLevel string `json:"priceLevel" db:"price_level"`
+	NutriScore string `json:"nutriScore" db:"nutri_score"`
+	GreenScore string `json:"greenScore" db:"green_score"`
+
+	Nutrition
+
+	Status     string `json:"status" db:"status"`
+	SourceLink string `json:"sourceLink" db:"source_link"`
+	Note       string `json:"note" db:"note"`
+
+	dbutils.ModelTimes
+
+	// Derived, read-only field (not stored). Populated by fillComputed.
+	TotalTimeMinutes int `json:"totalTimeMinutes" db:"-"`
+}
+
+// fillComputed derives the read-only indicators from the stored columns.
+func (r *Recipe) fillComputed() {
+	r.TotalTimeMinutes = r.PrepTimeMinutes + r.CookTimeMinutes + r.RestTimeMinutes
+}
+
+// RecipeWithRelations is a Recipe together with its ingredients, steps, utensils,
+// categories and tags. It is the shape returned by the read endpoints.
+type RecipeWithRelations struct {
+	Recipe
+	Cuisine     *Reference         `json:"cuisine"`
+	Ingredients []RecipeIngredient `json:"ingredients"`
+	Utensils    []Utensil          `json:"utensils"`
+	Steps       []RecipeStep       `json:"steps"`
+	Categories  []Reference        `json:"categories"`
+	Tags        []Reference        `json:"tags"`
+	Images      []RecipeImage      `json:"images"`
+}
+
+// RecipeInput is the create payload. Cuisine/categories/tags/utensils/ingredients
+// are all addressed by name (created if missing); ingredients & utensils feed the
+// shared libraries, categories/tags/cuisine the user's references.
+type RecipeInput struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Cuisine     string `json:"cuisine"`
+
+	Servings        int `json:"servings"`
+	PrepTimeMinutes int `json:"prepTimeMinutes"`
+	CookTimeMinutes int `json:"cookTimeMinutes"`
+	RestTimeMinutes int `json:"restTimeMinutes"`
+
+	Difficulty string `json:"difficulty"`
+	PriceLevel string `json:"priceLevel"`
+	NutriScore string `json:"nutriScore"`
+	GreenScore string `json:"greenScore"`
+
+	Nutrition
+
+	Status     string `json:"status"`
+	SourceLink string `json:"sourceLink"`
+	Note       string `json:"note"`
+
+	Ingredients []IngredientInput `json:"ingredients"`
+	Utensils    []string          `json:"utensils"`
+	Steps       []StepInput       `json:"steps"`
+	Categories  []string          `json:"categories"`
+	Tags        []string          `json:"tags"`
+}
+
+// Normalize applies defaults (difficulty, price level, status) before validation.
+func (in *RecipeInput) Normalize() {
+	if in.Difficulty == "" {
+		in.Difficulty = DifficultyEasy
+	}
+	if in.PriceLevel == "" {
+		in.PriceLevel = PriceLow
+	}
+	if in.Status == "" {
+		in.Status = StatusDraft
+	}
+}
+
+// IsValid checks the create payload.
+func (in RecipeInput) IsValid() (bool, error) {
+	if in.Title == "" {
+		return false, ErrTitleRequired
+	}
+	if !IsValidDifficulty(in.Difficulty) {
+		return false, ErrDifficultyInvalid
+	}
+	if !IsValidPriceLevel(in.PriceLevel) {
+		return false, ErrPriceInvalid
+	}
+	if !IsValidStatus(in.Status) {
+		return false, ErrStatusInvalid
+	}
+	if !IsValidScore(in.NutriScore) || !IsValidScore(in.GreenScore) {
+		return false, ErrScoreInvalid
+	}
+	if in.PrepTimeMinutes < 0 || in.CookTimeMinutes < 0 || in.RestTimeMinutes < 0 || in.Servings < 0 {
+		return false, ErrTimeNegative
+	}
+	return true, nil
+}
+
+// RecipePatch is the partial-update payload. Every field is an Optional: an omitted
+// field is left untouched, an explicit value updates it. Reference/library and
+// child collections replace the whole set when present.
+type RecipePatch struct {
+	Title       utils.Optional[string] `json:"title" swaggertype:"string"`
+	Description utils.Optional[string] `json:"description" swaggertype:"string"`
+	Cuisine     utils.Optional[string] `json:"cuisine" swaggertype:"string"`
+
+	Servings        utils.Optional[int] `json:"servings" swaggertype:"integer"`
+	PrepTimeMinutes utils.Optional[int] `json:"prepTimeMinutes" swaggertype:"integer"`
+	CookTimeMinutes utils.Optional[int] `json:"cookTimeMinutes" swaggertype:"integer"`
+	RestTimeMinutes utils.Optional[int] `json:"restTimeMinutes" swaggertype:"integer"`
+
+	Difficulty utils.Optional[string] `json:"difficulty" swaggertype:"string"`
+	PriceLevel utils.Optional[string] `json:"priceLevel" swaggertype:"string"`
+	NutriScore utils.Optional[string] `json:"nutriScore" swaggertype:"string"`
+	GreenScore utils.Optional[string] `json:"greenScore" swaggertype:"string"`
+
+	CaloriesKcal  utils.Optional[*float64] `json:"caloriesKcal" swaggertype:"number"`
+	ProteinG      utils.Optional[*float64] `json:"proteinG" swaggertype:"number"`
+	CarbsG        utils.Optional[*float64] `json:"carbsG" swaggertype:"number"`
+	FatG          utils.Optional[*float64] `json:"fatG" swaggertype:"number"`
+	SaturatedFatG utils.Optional[*float64] `json:"saturatedFatG" swaggertype:"number"`
+	SugarG        utils.Optional[*float64] `json:"sugarG" swaggertype:"number"`
+	FiberG        utils.Optional[*float64] `json:"fiberG" swaggertype:"number"`
+	SaltG         utils.Optional[*float64] `json:"saltG" swaggertype:"number"`
+
+	Status     utils.Optional[string] `json:"status" swaggertype:"string"`
+	SourceLink utils.Optional[string] `json:"sourceLink" swaggertype:"string"`
+	Note       utils.Optional[string] `json:"note" swaggertype:"string"`
+
+	Ingredients utils.Optional[[]IngredientInput] `json:"ingredients" swaggertype:"array,object"`
+	Utensils    utils.Optional[[]string]          `json:"utensils" swaggertype:"array,string"`
+	Steps       utils.Optional[[]StepInput]       `json:"steps" swaggertype:"array,object"`
+	Categories  utils.Optional[[]string]          `json:"categories" swaggertype:"array,string"`
+	Tags        utils.Optional[[]string]          `json:"tags" swaggertype:"array,string"`
+}
+
+// IsValid validates the subset of fields provided in a patch. NOT NULL enum columns
+// reject an explicit empty value here.
+func (p RecipePatch) IsValid() (bool, error) {
+	if p.Difficulty.Present && !IsValidDifficulty(p.Difficulty.Value) {
+		return false, ErrDifficultyInvalid
+	}
+	if p.PriceLevel.Present && !IsValidPriceLevel(p.PriceLevel.Value) {
+		return false, ErrPriceInvalid
+	}
+	if p.Status.Present && !IsValidStatus(p.Status.Value) {
+		return false, ErrStatusInvalid
+	}
+	if p.NutriScore.Present && !IsValidScore(p.NutriScore.Value) {
+		return false, ErrScoreInvalid
+	}
+	if p.GreenScore.Present && !IsValidScore(p.GreenScore.Value) {
+		return false, ErrScoreInvalid
+	}
+	for _, v := range []utils.Optional[int]{p.Servings, p.PrepTimeMinutes, p.CookTimeMinutes, p.RestTimeMinutes} {
+		if v.Present && v.Value < 0 {
+			return false, ErrTimeNegative
+		}
+	}
+	return true, nil
+}
+
+// Stats aggregates simple indicators over a filtered set of recipes.
+type Stats struct {
+	Count           int64   `json:"count"`
+	AvgPrepMinutes  float64 `json:"avgPrepMinutes"`
+	AvgCookMinutes  float64 `json:"avgCookMinutes"`
+	AvgTotalMinutes float64 `json:"avgTotalMinutes"`
+	AvgCaloriesKcal float64 `json:"avgCaloriesKcal"`
+}
+
+// ListResult is a page of recipes together with the total match count.
+type ListResult struct {
+	Items  []RecipeWithRelations `json:"items"`
+	Total  int64                 `json:"total"`
+	Limit  uint64                `json:"limit"`
+	Offset uint64                `json:"offset"`
+}
