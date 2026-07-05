@@ -13,15 +13,23 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/recipes", func(r chi.Router) {
 			r.Group(router.buildRecipes())
 		})
-		// Recipes shared with the current user by others, and whole-collection
+		// Recipes shared with the current user by others, and whole-notebook
 		// sharing management.
 		r.Route("/shared/recipes", func(r chi.Router) {
 			r.Group(router.buildSharedRecipes())
 		})
-		r.Route("/collection/shares", func(r chi.Router) {
-			r.Get("/", handlers.ListCollectionShares)
-			r.Post("/", handlers.ShareCollection)
-			r.Delete("/{userId}", handlers.UnshareCollection)
+		r.Route("/notebook/shares", func(r chi.Router) {
+			r.Get("/", handlers.ListNotebookShares)
+			r.Post("/", handlers.ShareNotebook)
+			r.Delete("/{userId}", handlers.UnshareNotebook)
+		})
+		// Named collections (folders) + recipient-side access to shared collections.
+		r.Route("/collections", func(r chi.Router) {
+			r.Group(router.buildCollections())
+		})
+		r.Route("/shared/collections", func(r chi.Router) {
+			r.Get("/", handlers.ListSharedCollections)
+			r.Get("/{id}", handlers.GetSharedCollection)
 		})
 		r.Route("/references", func(r chi.Router) {
 			r.Group(router.buildReferences())
@@ -80,6 +88,28 @@ func (router *Router) buildSharedRecipes() func(r chi.Router) {
 		r.Get("/{id}", handlers.GetSharedRecipe)
 		r.Patch("/{id}", handlers.PatchSharedRecipe)
 		r.Post("/{id}/copy", handlers.CopySharedRecipe)
+	}
+}
+
+// buildCollections contains the CRUD, membership and sharing routes for the
+// authenticated user's named collections (folders). All routes are owner-scoped.
+func (router *Router) buildCollections() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListCollections)
+		r.Post("/", handlers.CreateCollection)
+		r.Get("/{id}", handlers.GetCollection)
+		r.Put("/{id}", handlers.UpdateCollection)
+		r.Delete("/{id}", handlers.DeleteCollection)
+
+		// Recipes belonging to a collection.
+		r.Get("/{id}/recipes", handlers.ListCollectionRecipes)
+		r.Put("/{id}/recipes/{recipeId}", handlers.AddRecipeToCollection)
+		r.Delete("/{id}/recipes/{recipeId}", handlers.RemoveRecipeFromCollection)
+
+		// Manage who a collection is shared with (owner only).
+		r.Get("/{id}/shares", handlers.ListCollectionShares)
+		r.Post("/{id}/shares", handlers.ShareCollection)
+		r.Delete("/{id}/shares/{userId}", handlers.UnshareCollection)
 	}
 }
 

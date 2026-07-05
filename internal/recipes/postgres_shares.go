@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	shareTable           = "recipe_shares"
-	collectionShareTable = "recipe_collection_shares"
+	shareTable         = "recipe_shares"
+	notebookShareTable = "recipe_notebook_shares"
 )
 
 // --- Owner-side share management ---------------------------------------------
@@ -77,12 +77,12 @@ func (r *PostgresRepository) ListRecipeShares(ownerID, recipeID uuid.UUID) ([]Re
 	return dbutils.ScanAllStruct[RecipeShare](rows)
 }
 
-// ShareCollection grants sharedWithID access to every recipe of ownerID (current
+// ShareNotebook grants sharedWithID access to every recipe of ownerID (current
 // and future) at the given permission. Re-sharing updates the level.
-func (r *PostgresRepository) ShareCollection(ownerID, sharedWithID uuid.UUID, permission string) error {
+func (r *PostgresRepository) ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string) error {
 	now := utils.GetNowTZ()
 	_, err := r.conn.Exec(
-		`INSERT INTO `+collectionShareTable+`
+		`INSERT INTO `+notebookShareTable+`
 		 (id, owner_id, shared_with_id, permission, updated_at, created_at)
 		 VALUES ($1, $2, $3, $4, $5, $5)
 		 ON CONFLICT (owner_id, shared_with_id)
@@ -92,18 +92,18 @@ func (r *PostgresRepository) ShareCollection(ownerID, sharedWithID uuid.UUID, pe
 	return err
 }
 
-// UnshareCollection revokes a whole-collection grant. No-op if none exists.
-func (r *PostgresRepository) UnshareCollection(ownerID, sharedWithID uuid.UUID) error {
+// UnshareNotebook revokes a whole-notebook grant. No-op if none exists.
+func (r *PostgresRepository) UnshareNotebook(ownerID, sharedWithID uuid.UUID) error {
 	_, err := r.conn.Exec(
-		`DELETE FROM `+collectionShareTable+` WHERE owner_id = $1 AND shared_with_id = $2`,
+		`DELETE FROM `+notebookShareTable+` WHERE owner_id = $1 AND shared_with_id = $2`,
 		ownerID, sharedWithID,
 	)
 	return err
 }
 
-// ListCollectionShares returns the recipients the owner's whole collection is
+// ListNotebookShares returns the recipients the owner's whole notebook is
 // shared with.
-func (r *PostgresRepository) ListCollectionShares(ownerID uuid.UUID) ([]CollectionShare, error) {
+func (r *PostgresRepository) ListNotebookShares(ownerID uuid.UUID) ([]NotebookShare, error) {
 	rows, err := r.conn.Query(
 		`SELECT s.id, s.owner_id, s.shared_with_id, s.permission,
 		        s.updated_at, s.created_at,
@@ -119,7 +119,7 @@ func (r *PostgresRepository) ListCollectionShares(ownerID uuid.UUID) ([]Collecti
 		return nil, err
 	}
 	defer rows.Close()
-	return dbutils.ScanAllStruct[CollectionShare](rows)
+	return dbutils.ScanAllStruct[NotebookShare](rows)
 }
 
 // --- Recipient-side access ----------------------------------------------------
@@ -144,7 +144,11 @@ func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID
 	rows, err := r.conn.Query(
 		`SELECT permission FROM `+shareTable+` WHERE recipe_id = $1 AND shared_with_id = $2
 		 UNION ALL
-		 SELECT permission FROM `+collectionShareTable+` WHERE owner_id = $3 AND shared_with_id = $2`,
+		 SELECT permission FROM `+notebookShareTable+` WHERE owner_id = $3 AND shared_with_id = $2
+		 UNION ALL
+		 SELECT cs.permission FROM `+collectionShareTable+` cs
+		     JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
+		     WHERE ci.recipe_id = $1 AND cs.shared_with_id = $2`,
 		recipeID, viewerID, ownerID,
 	)
 	if err != nil {
@@ -212,8 +216,12 @@ func (r *PostgresRepository) ListSharedWithMe(viewerID uuid.UUID) ([]SharedRecip
 		             SELECT permission FROM `+shareTable+`
 		                 WHERE recipe_id = r.id AND shared_with_id = $1
 		             UNION ALL
-		             SELECT permission FROM `+collectionShareTable+`
+		             SELECT permission FROM `+notebookShareTable+`
 		                 WHERE owner_id = r.user_id AND shared_with_id = $1
+		             UNION ALL
+		             SELECT cs.permission FROM `+collectionShareTable+` cs
+		                 JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
+		                 WHERE ci.recipe_id = r.id AND cs.shared_with_id = $1
 		         ) grants) AS perm_rank
 		 FROM `+table+` r
 		 JOIN users ou ON ou.id = r.user_id
@@ -221,8 +229,11 @@ func (r *PostgresRepository) ListSharedWithMe(viewerID uuid.UUID) ([]SharedRecip
 		   AND (
 		     EXISTS (SELECT 1 FROM `+shareTable+` s
 		                 WHERE s.recipe_id = r.id AND s.shared_with_id = $1)
+		     OR EXISTS (SELECT 1 FROM `+notebookShareTable+` ns
+		                 WHERE ns.owner_id = r.user_id AND ns.shared_with_id = $1)
 		     OR EXISTS (SELECT 1 FROM `+collectionShareTable+` cs
-		                 WHERE cs.owner_id = r.user_id AND cs.shared_with_id = $1)
+		                 JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
+		                 WHERE ci.recipe_id = r.id AND cs.shared_with_id = $1)
 		   )
 		 ORDER BY r.updated_at DESC`,
 		viewerID,

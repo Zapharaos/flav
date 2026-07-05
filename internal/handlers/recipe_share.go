@@ -178,10 +178,10 @@ func UnshareRecipe(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// ShareCollection godoc
+// ShareNotebook godoc
 //
-//	@ID				ShareCollection
-//	@Summary		Share your whole recipe collection with a user
+//	@ID				ShareNotebook
+//	@Summary		Share your whole recipe notebook with a user
 //	@Description	Grants another user (addressed by email) read or edit access to every recipe of the authenticated user, including recipes created later. Re-sharing updates the permission level.
 //	@Tags			Recipe Sharing
 //	@Accept			json
@@ -191,8 +191,8 @@ func UnshareRecipe(w http.ResponseWriter, r *http.Request) {
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request / recipe-share-self / recipe-share-user-not-found / recipe-share-permission-invalid"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router			/api/v1/user/collection/shares [post]
-func ShareCollection(w http.ResponseWriter, r *http.Request) {
+//	@Router			/api/v1/user/notebook/shares [post]
+func ShareNotebook(w http.ResponseWriter, r *http.Request) {
 	ownerID, ok := GetUserIDFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -203,53 +203,53 @@ func ShareCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := recipes.R().ShareCollection(ownerID, targetID, permission); err != nil {
-		render.Error(w, r, err, "Share collection")
+	if err := recipes.R().ShareNotebook(ownerID, targetID, permission); err != nil {
+		render.Error(w, r, err, "Share notebook")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// ListCollectionShares godoc
+// ListNotebookShares godoc
 //
-//	@ID				ListCollectionShares
-//	@Summary		List your collection shares
-//	@Description	Lists the users the authenticated user's whole collection is shared with.
+//	@ID				ListNotebookShares
+//	@Summary		List your notebook shares
+//	@Description	Lists the users the authenticated user's whole notebook is shared with.
 //	@Tags			Recipe Sharing
 //	@Produce		json
 //	@Security		Bearer
-//	@Success		200	{array}		recipes.CollectionShare	"shares"
+//	@Success		200	{array}		recipes.NotebookShare	"shares"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router			/api/v1/user/collection/shares [get]
-func ListCollectionShares(w http.ResponseWriter, r *http.Request) {
+//	@Router			/api/v1/user/notebook/shares [get]
+func ListNotebookShares(w http.ResponseWriter, r *http.Request) {
 	ownerID, ok := GetUserIDFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 
-	shares, err := recipes.R().ListCollectionShares(ownerID)
+	shares, err := recipes.R().ListNotebookShares(ownerID)
 	if err != nil {
-		render.Error(w, r, err, "List collection shares")
+		render.Error(w, r, err, "List notebook shares")
 		return
 	}
 	render.JSON(w, r, shares)
 }
 
-// UnshareCollection godoc
+// UnshareNotebook godoc
 //
-//	@ID				UnshareCollection
-//	@Summary		Revoke a collection share
-//	@Description	Revokes a user's access to the authenticated user's whole collection. Recipe-level shares are unaffected.
+//	@ID				UnshareNotebook
+//	@Summary		Revoke a notebook share
+//	@Description	Revokes a user's access to the authenticated user's whole notebook. Recipe- and collection-level shares are unaffected.
 //	@Tags			Recipe Sharing
 //	@Security		Bearer
-//	@Param			userId	path	string	true	"user id the collection was shared with"	format(uuid)
+//	@Param			userId	path	string	true	"user id the notebook was shared with"	format(uuid)
 //	@Success		204
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router			/api/v1/user/collection/shares/{userId} [delete]
-func UnshareCollection(w http.ResponseWriter, r *http.Request) {
+//	@Router			/api/v1/user/notebook/shares/{userId} [delete]
+func UnshareNotebook(w http.ResponseWriter, r *http.Request) {
 	ownerID, ok := GetUserIDFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -260,8 +260,8 @@ func UnshareCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := recipes.R().UnshareCollection(ownerID, targetID); err != nil {
-		render.Error(w, r, err, "Unshare collection")
+	if err := recipes.R().UnshareNotebook(ownerID, targetID); err != nil {
+		render.Error(w, r, err, "Unshare notebook")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -77,9 +77,11 @@ type RecipeShare struct {
 	SharedWithName  string `json:"sharedWithName" db:"shared_with_name"`
 }
 
-// CollectionShare grants a user access to every recipe of an owner (current and
-// future). In owner-facing listings the SharedWith* fields carry the recipient.
-type CollectionShare struct {
+// NotebookShare grants a user access to every recipe of an owner (current and
+// future) — i.e. the owner's whole recipe book. In owner-facing listings the
+// SharedWith* fields carry the recipient. (For sharing a named subset of recipes
+// see CollectionShare in collection.go.)
+type NotebookShare struct {
 	ID           uuid.UUID `json:"id" db:"id"`
 	OwnerID      uuid.UUID `json:"ownerId" db:"owner_id"`
 	SharedWithID uuid.UUID `json:"sharedWithId" db:"shared_with_id"`

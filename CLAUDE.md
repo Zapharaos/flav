@@ -54,8 +54,14 @@ only course and diet are controlled this way.
 
 ## Notes
 
-- Recipes are user-scoped; sharing is opt-in via `recipe_shares` /
-  `recipe_collection_shares` (read/edit levels, resolved as the strongest grant).
+- Recipes are user-scoped; sharing is opt-in and comes in three granularities, all
+  resolved as the strongest matching grant (read/edit): a single recipe
+  (`recipe_shares`), the owner's whole notebook (`recipe_notebook_shares`), or a
+  named collection (`recipe_collection_shares`).
+- Named collections (`recipe_collections`) are user-owned folders grouping a subset
+  of recipes (many-to-many via `recipe_collection_items`); sharing a collection
+  grants access to every recipe currently in it. NB: "notebook" = the whole book;
+  "collection" = a named folder (these were disambiguated on 2026-07-05).
 - Ingredients & utensils are a global shared library; admins supervise/merge them.
 - Image autofetch (Wikimedia) is best-effort and asynchronous; it never runs inside
   a request transaction (enqueued via the `recipes.SetLibraryEntryCreatedHook` hook).

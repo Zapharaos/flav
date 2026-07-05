@@ -115,13 +115,13 @@ type Repository interface {
 	// ListRecipeShares lists the recipients a recipe is shared with (owner-scoped).
 	ListRecipeShares(ownerID, recipeID uuid.UUID) ([]RecipeShare, error)
 
-	// ShareCollection shares the owner's whole collection (current and future
-	// recipes) with sharedWithID.
-	ShareCollection(ownerID, sharedWithID uuid.UUID, permission string) error
-	// UnshareCollection revokes a whole-collection grant (no-op if absent).
-	UnshareCollection(ownerID, sharedWithID uuid.UUID) error
-	// ListCollectionShares lists the recipients the owner's collection is shared with.
-	ListCollectionShares(ownerID uuid.UUID) ([]CollectionShare, error)
+	// ShareNotebook shares the owner's whole notebook (current and future recipes)
+	// with sharedWithID.
+	ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string) error
+	// UnshareNotebook revokes a whole-notebook grant (no-op if absent).
+	UnshareNotebook(ownerID, sharedWithID uuid.UUID) error
+	// ListNotebookShares lists the recipients the owner's notebook is shared with.
+	ListNotebookShares(ownerID uuid.UUID) ([]NotebookShare, error)
 
 	// GetSharedRecipe returns a recipe the viewer can access (owner or shared) with
 	// the viewer's effective permission. found is false when there is no access.
@@ -137,6 +137,50 @@ type Repository interface {
 	// and returns the new id. Image blobs are copied separately by
 	// imagesvc.CopyRecipe (which has storage access).
 	CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error)
+
+	// --- Named collections (folders) — user-scoped ---
+	//
+	// A collection is a user-owned, named folder grouping a subset of that user's
+	// recipes (many-to-many). It can be shared with another user, granting access to
+	// every recipe currently in it (see the sharing methods below).
+
+	// CreateCollection creates a named collection for userID. Returns
+	// ErrCollectionNameConflict if the user already has one with that name.
+	CreateCollection(userID uuid.UUID, input CollectionInput) (uuid.UUID, error)
+	// ListCollections lists the user's collections, each annotated with its recipe
+	// count, ordered by name.
+	ListCollections(userID uuid.UUID) ([]Collection, error)
+	// GetCollection returns a single collection owned by userID (with recipe count).
+	GetCollection(userID, id uuid.UUID) (Collection, bool, error)
+	// UpdateCollection renames / re-describes a collection. Returns ErrNotFound when
+	// absent and ErrCollectionNameConflict on a duplicate name.
+	UpdateCollection(userID, id uuid.UUID, input CollectionInput) error
+	// DeleteCollection deletes a collection (its memberships and shares cascade).
+	// Returns ErrNotFound when absent. Recipes themselves are never deleted.
+	DeleteCollection(userID, id uuid.UUID) error
+	// ListCollectionRecipes returns the recipes in a collection owned by userID.
+	ListCollectionRecipes(userID, collectionID uuid.UUID) ([]RecipeWithRelations, error)
+	// AddRecipeToCollection adds one of the user's recipes to one of the user's
+	// collections (idempotent). Returns ErrNotFound if either is missing/not owned.
+	AddRecipeToCollection(userID, collectionID, recipeID uuid.UUID) error
+	// RemoveRecipeFromCollection removes a recipe from a collection (no-op if absent).
+	// Returns ErrNotFound if the collection is missing/not owned.
+	RemoveRecipeFromCollection(userID, collectionID, recipeID uuid.UUID) error
+
+	// ShareCollection grants sharedWithID access to a collection owned by ownerID at
+	// the given permission (read/edit) over every recipe currently in it. Re-sharing
+	// updates the level. Returns ErrNotFound if the collection is missing/not owned.
+	ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string) error
+	// UnshareCollection revokes a collection grant (no-op if absent).
+	UnshareCollection(ownerID, collectionID, sharedWithID uuid.UUID) error
+	// ListCollectionShares lists the recipients a collection is shared with (owner-scoped).
+	ListCollectionShares(ownerID, collectionID uuid.UUID) ([]CollectionShare, error)
+	// ListSharedCollections lists the collections shared with viewerID, annotated with
+	// the owner, the viewer's effective permission and the recipe count.
+	ListSharedCollections(viewerID uuid.UUID) ([]SharedCollection, error)
+	// GetSharedCollection returns a collection shared with viewerID together with its
+	// recipes and the viewer's effective permission. found is false without access.
+	GetSharedCollection(viewerID, collectionID uuid.UUID) (SharedCollection, []RecipeWithRelations, bool, error)
 }
 
 var (

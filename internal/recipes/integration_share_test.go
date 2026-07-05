@@ -105,28 +105,28 @@ func TestRepoShareGuards(t *testing.T) {
 	}
 }
 
-// TestRepoCollectionShare covers whole-collection sharing, including recipes
-// created after the grant, and the max() of recipe- and collection-level perms.
-func TestRepoCollectionShare(t *testing.T) {
+// TestRepoNotebookShare covers whole-notebook sharing, including recipes
+// created after the grant, and the max() of recipe- and notebook-level perms.
+func TestRepoNotebookShare(t *testing.T) {
 	repo, owner := newTestRepo(t)
 	viewer := insertUser(t, repo.conn)
 
 	first, _ := repo.Create(owner, sampleInput())
 
-	// Share the whole collection read-only.
-	if err := repo.ShareCollection(owner, viewer, SharePermRead); err != nil {
-		t.Fatalf("ShareCollection: %v", err)
+	// Share the whole notebook read-only.
+	if err := repo.ShareNotebook(owner, viewer, SharePermRead); err != nil {
+		t.Fatalf("ShareNotebook: %v", err)
 	}
 
 	// A recipe created AFTER the grant is included.
 	second, _ := repo.Create(owner, sampleInput())
 	for _, rid := range []uuid.UUID{first, second} {
 		if _, perm, found, err := repo.GetSharedRecipe(viewer, rid); err != nil || !found || perm != SharePermRead {
-			t.Fatalf("collection access %s: found=%v perm=%q err=%v", rid, found, perm, err)
+			t.Fatalf("notebook access %s: found=%v perm=%q err=%v", rid, found, perm, err)
 		}
 	}
 
-	// A recipe-level edit grant must win over the collection read grant.
+	// A recipe-level edit grant must win over the notebook read grant.
 	if err := repo.ShareRecipe(owner, first, viewer, SharePermEdit); err != nil {
 		t.Fatalf("ShareRecipe edit: %v", err)
 	}
@@ -150,14 +150,14 @@ func TestRepoCollectionShare(t *testing.T) {
 		t.Errorf("ListSharedWithMe perms: first=%q second=%q", seen[first], seen[second])
 	}
 
-	// Revoking the collection share leaves the recipe-level edit grant intact.
-	if err := repo.UnshareCollection(owner, viewer); err != nil {
-		t.Fatalf("UnshareCollection: %v", err)
+	// Revoking the notebook share leaves the recipe-level edit grant intact.
+	if err := repo.UnshareNotebook(owner, viewer); err != nil {
+		t.Fatalf("UnshareNotebook: %v", err)
 	}
 	if _, perm, found, _ := repo.GetSharedRecipe(viewer, first); !found || perm != SharePermEdit {
-		t.Errorf("first after collection revoke: found=%v perm=%q", found, perm)
+		t.Errorf("first after notebook revoke: found=%v perm=%q", found, perm)
 	}
 	if _, _, found, _ := repo.GetSharedRecipe(viewer, second); found {
-		t.Error("second should be inaccessible after collection revoke")
+		t.Error("second should be inaccessible after notebook revoke")
 	}
 }
