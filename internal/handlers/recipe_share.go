@@ -115,7 +115,7 @@ func ShareRecipe(w http.ResponseWriter, r *http.Request) {
 	}
 	if created {
 		rid := recipeID
-		emitShareNotification(ownerID, targetID, notifications.TypeRecipeShared, &rid, nil, permission)
+		emitShareNotification(ownerID, targetID, notifications.TypeRecipeShared, shareRefs{RecipeID: &rid}, permission)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -218,7 +218,7 @@ func ShareNotebook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if created {
-		emitShareNotification(ownerID, targetID, notifications.TypeNotebookShared, nil, nil, permission)
+		emitShareNotification(ownerID, targetID, notifications.TypeNotebookShared, shareRefs{}, permission)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

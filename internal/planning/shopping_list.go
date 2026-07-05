@@ -1,0 +1,135 @@
+package planning
+
+import (
+	"errors"
+	"strings"
+
+	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/google/uuid"
+)
+
+var (
+	// ErrShoppingListNameRequired is returned when a payload has no name.
+	ErrShoppingListNameRequired = errors.New("shopping-list-name-required")
+	// ErrShoppingListNameConflict is returned when a user already has a list with the
+	// same (case-insensitive) name.
+	ErrShoppingListNameConflict = errors.New("shopping-list-name-conflict")
+	// ErrShoppingListNotFound is returned when a list does not exist or is not
+	// accessible to the acting user.
+	ErrShoppingListNotFound = errors.New("shopping-list-not-found")
+	// ErrShoppingItemNameRequired is returned when an item payload has no name.
+	ErrShoppingItemNameRequired = errors.New("shopping-list-item-name-required")
+	// ErrShoppingItemNotFound is returned when an item does not exist in the list.
+	ErrShoppingItemNotFound = errors.New("shopping-list-item-not-found")
+)
+
+// ShoppingList is a user-owned, named list of free-form items. ItemCount is derived
+// at read time and never persisted.
+type ShoppingList struct {
+	ID          uuid.UUID `json:"id" db:"id"`
+	UserID      uuid.UUID `json:"userId" db:"user_id"`
+	Name        string    `json:"name" db:"name"`
+	Description string    `json:"description" db:"description"`
+	dbutils.ModelTimes
+
+	ItemCount int `json:"itemCount" db:"item_count"`
+}
+
+// ShoppingListItem is one line of a shopping list.
+type ShoppingListItem struct {
+	ID             uuid.UUID `json:"id" db:"id"`
+	ShoppingListID uuid.UUID `json:"shoppingListId" db:"shopping_list_id"`
+	Position       int       `json:"position" db:"position"`
+	Name           string    `json:"name" db:"name"`
+	Quantity       *float64  `json:"quantity,omitempty" db:"quantity"`
+	Unit           string    `json:"unit" db:"unit"`
+	Checked        bool      `json:"checked" db:"checked"`
+	dbutils.ModelTimes
+}
+
+// ShoppingListInput is the create/update payload for a shopping list.
+type ShoppingListInput struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// Normalize trims surrounding whitespace before validation/persistence.
+func (in *ShoppingListInput) Normalize() {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Description = strings.TrimSpace(in.Description)
+}
+
+// IsValid checks the shopping-list payload.
+func (in ShoppingListInput) IsValid() (bool, error) {
+	if in.Name == "" {
+		return false, ErrShoppingListNameRequired
+	}
+	return true, nil
+}
+
+// ShoppingListItemInput is the create payload for a single item, also used in bulk by
+// the recipe/meal-plan generators.
+type ShoppingListItemInput struct {
+	Name     string   `json:"name"`
+	Quantity *float64 `json:"quantity"`
+	Unit     string   `json:"unit"`
+	Position int      `json:"position"`
+}
+
+// Normalize trims the name and unit.
+func (in *ShoppingListItemInput) Normalize() {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Unit = strings.TrimSpace(in.Unit)
+}
+
+// IsValid requires a non-empty item name.
+func (in ShoppingListItemInput) IsValid() (bool, error) {
+	if in.Name == "" {
+		return false, ErrShoppingItemNameRequired
+	}
+	return true, nil
+}
+
+// ShoppingListItemPatch is a partial item update: a nil field is left unchanged. This
+// is what powers toggling Checked from a shared recipient. Note: Quantity cannot be
+// cleared back to NULL through a patch (nil means "unchanged").
+type ShoppingListItemPatch struct {
+	Name     *string  `json:"name"`
+	Quantity *float64 `json:"quantity"`
+	Unit     *string  `json:"unit"`
+	Checked  *bool    `json:"checked"`
+	Position *int     `json:"position"`
+}
+
+// ShoppingListShare grants a user read/edit access to a shopping list. In owner-facing
+// listings the SharedWith* fields carry the recipient.
+type ShoppingListShare struct {
+	ID             uuid.UUID `json:"id" db:"id"`
+	ShoppingListID uuid.UUID `json:"shoppingListId" db:"shopping_list_id"`
+	OwnerID        uuid.UUID `json:"ownerId" db:"owner_id"`
+	SharedWithID   uuid.UUID `json:"sharedWithId" db:"shared_with_id"`
+	Permission     string    `json:"permission" db:"permission"`
+	dbutils.ModelTimes
+
+	SharedWithEmail string `json:"sharedWithEmail" db:"shared_with_email"`
+	SharedWithName  string `json:"sharedWithName" db:"shared_with_name"`
+}
+
+// SharedShoppingList is a list accessible to a viewer through a share, annotated with
+// the owner's identity and the viewer's effective permission.
+type SharedShoppingList struct {
+	ShoppingList
+	OwnerEmail string `json:"ownerEmail" db:"owner_email"`
+	OwnerName  string `json:"ownerName" db:"owner_name"`
+	Permission string `json:"permission" db:"permission"`
+}
+
+// ShoppingListDetail is a list with its ordered items, the owner's identity and the
+// viewer's effective permission. Serves both the owner and shared recipients.
+type ShoppingListDetail struct {
+	ShoppingList
+	OwnerEmail string             `json:"ownerEmail" db:"owner_email"`
+	OwnerName  string             `json:"ownerName" db:"owner_name"`
+	Permission string             `json:"permission" db:"permission"`
+	Items      []ShoppingListItem `json:"items"`
+}

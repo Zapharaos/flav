@@ -1,0 +1,280 @@
+package planning
+
+import (
+	"os"
+	"testing"
+
+	"github.com/Zapharaos/flav-backend/internal/recipes"
+	"github.com/Zapharaos/flav-backend/migrations"
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+	_ "github.com/lib/pq"
+)
+
+// newTestRepo connects to the Postgres pointed to by FLAV_TEST_DB_DSN, ensures the
+// schema is migrated and returns a planning repository plus a fresh user id. Tests
+// skip cleanly when the DSN is not set. We deliberately do NOT truncate, so the suite
+// is safe to run against a shared database in parallel with the other packages.
+func newTestRepo(t *testing.T) (*PostgresRepository, *sqlx.DB, uuid.UUID) {
+	t.Helper()
+	dsn := os.Getenv("FLAV_TEST_DB_DSN")
+	if dsn == "" {
+		t.Skip("set FLAV_TEST_DB_DSN to run planning DB integration tests")
+	}
+	db, err := sqlx.Connect("postgres", dsn)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := migrations.Migrate(db.DB); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	return &PostgresRepository{conn: db}, db, insertUser(t, db)
+}
+
+func insertUser(t *testing.T, db *sqlx.DB) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	db.MustExec(`INSERT INTO users (id, email, first_name, last_name, updated_at)
+	             VALUES ($1, $2, 'T', 'U', now())`, id, id.String()+"@test.local")
+	return id
+}
+
+// insertRecipe creates a minimal published recipe owned by userID and returns its id.
+func insertRecipe(t *testing.T, db *sqlx.DB, userID uuid.UUID, title string) uuid.UUID {
+	t.Helper()
+	rr := recipes.NewPostgresRepository(db)
+	in := recipes.RecipeInput{Title: title, Status: recipes.StatusPublished}
+	in.Normalize()
+	id, err := rr.Create(userID, in)
+	if err != nil {
+		t.Fatalf("create recipe: %v", err)
+	}
+	return id
+}
+
+func TestRepoMealPlanCRUDAndEntries(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+
+	id, err := repo.CreateMealPlan(owner, MealPlanInput{Name: "Week 1", Description: "spring"})
+	if err != nil {
+		t.Fatalf("CreateMealPlan: %v", err)
+	}
+	// Duplicate name (case-insensitive) is rejected.
+	if _, err := repo.CreateMealPlan(owner, MealPlanInput{Name: "week 1"}); err != ErrMealPlanNameConflict {
+		t.Errorf("duplicate name = %v, want ErrMealPlanNameConflict", err)
+	}
+
+	// A recipe entry (resolves title) + a free-text entry.
+	rid := insertRecipe(t, db, owner, "Ratatouille")
+	if _, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{RecipeID: &rid, Position: 0}); err != nil {
+		t.Fatalf("AddMealPlanEntry recipe: %v", err)
+	}
+	freeID, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{Label: "Leftovers", Position: 1})
+	if err != nil {
+		t.Fatalf("AddMealPlanEntry free-text: %v", err)
+	}
+
+	detail, found, err := repo.GetMealPlan(owner, id)
+	if err != nil || !found {
+		t.Fatalf("GetMealPlan: found=%v err=%v", found, err)
+	}
+	if detail.Permission != permOwner || detail.EntryCount != 2 || len(detail.Entries) != 2 {
+		t.Fatalf("detail = %+v", detail)
+	}
+	if detail.Entries[0].RecipeTitle != "Ratatouille" {
+		t.Errorf("recipe title not resolved: %q", detail.Entries[0].RecipeTitle)
+	}
+	if detail.Entries[1].Label != "Leftovers" || detail.Entries[1].RecipeID != nil {
+		t.Errorf("free-text entry = %+v", detail.Entries[1])
+	}
+
+	// A recipe entry must reference the owner's own recipe.
+	stranger := insertUser(t, db)
+	strangerRecipe := insertRecipe(t, db, stranger, "Not yours")
+	if _, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{RecipeID: &strangerRecipe}); err != ErrMealPlanEntryNotFound {
+		t.Errorf("foreign recipe entry = %v, want ErrMealPlanEntryNotFound", err)
+	}
+
+	// Update + remove entries.
+	if err := repo.UpdateMealPlanEntry(owner, id, freeID, MealPlanEntryInput{Label: "Salad", Position: 5}); err != nil {
+		t.Fatalf("UpdateMealPlanEntry: %v", err)
+	}
+	if err := repo.RemoveMealPlanEntry(owner, id, freeID); err != nil {
+		t.Fatalf("RemoveMealPlanEntry: %v", err)
+	}
+	if err := repo.RemoveMealPlanEntry(owner, id, freeID); err != ErrMealPlanEntryNotFound {
+		t.Errorf("remove missing entry = %v, want ErrMealPlanEntryNotFound", err)
+	}
+	if d, _, _ := repo.GetMealPlan(owner, id); d.EntryCount != 1 {
+		t.Errorf("entry count after remove = %d, want 1", d.EntryCount)
+	}
+
+	// Rename + delete.
+	if err := repo.UpdateMealPlan(owner, id, MealPlanInput{Name: "Week One"}); err != nil {
+		t.Fatalf("UpdateMealPlan: %v", err)
+	}
+	if err := repo.DeleteMealPlan(owner, id); err != nil {
+		t.Fatalf("DeleteMealPlan: %v", err)
+	}
+	if err := repo.DeleteMealPlan(owner, id); err != ErrMealPlanNotFound {
+		t.Errorf("delete missing = %v, want ErrMealPlanNotFound", err)
+	}
+}
+
+func TestRepoMealPlanSharing(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+	viewer := insertUser(t, db)
+
+	id, _ := repo.CreateMealPlan(owner, MealPlanInput{Name: "Shared plan"})
+
+	// Not shared → no access, and an edit attempt is a not-found (no leak).
+	if _, found, _ := repo.GetMealPlan(viewer, id); found {
+		t.Fatal("plan accessible before share")
+	}
+	if _, err := repo.AddMealPlanEntry(viewer, id, MealPlanEntryInput{Label: "x"}); err != ErrMealPlanNotFound {
+		t.Errorf("pre-share add = %v, want ErrMealPlanNotFound", err)
+	}
+
+	// Share read-only → created; viewer can read but not mutate.
+	if created, err := repo.ShareMealPlan(owner, id, viewer, recipes.SharePermRead); err != nil || !created {
+		t.Fatalf("ShareMealPlan: created=%v err=%v", created, err)
+	}
+	d, found, err := repo.GetMealPlan(viewer, id)
+	if err != nil || !found || d.Permission != recipes.SharePermRead || d.OwnerEmail == "" {
+		t.Fatalf("shared read: found=%v perm=%q owner=%q err=%v", found, d.Permission, d.OwnerEmail, err)
+	}
+	if _, err := repo.AddMealPlanEntry(viewer, id, MealPlanEntryInput{Label: "x"}); err != ErrForbidden {
+		t.Errorf("read-only add = %v, want ErrForbidden", err)
+	}
+
+	// Shared listing shows it.
+	if shared, err := repo.ListSharedMealPlans(viewer); err != nil || len(shared) != 1 || shared[0].Permission != recipes.SharePermRead {
+		t.Fatalf("ListSharedMealPlans: %+v err=%v", shared, err)
+	}
+	// Owner-side share listing.
+	if shares, err := repo.ListMealPlanShares(owner, id); err != nil || len(shares) != 1 || shares[0].SharedWithID != viewer {
+		t.Fatalf("ListMealPlanShares: %+v err=%v", shares, err)
+	}
+
+	// Upgrade to edit (re-share → created == false); now the viewer can add an entry.
+	if created, err := repo.ShareMealPlan(owner, id, viewer, recipes.SharePermEdit); err != nil || created {
+		t.Fatalf("re-share edit: created=%v err=%v", created, err)
+	}
+	if _, err := repo.AddMealPlanEntry(viewer, id, MealPlanEntryInput{Label: "collab entry"}); err != nil {
+		t.Fatalf("edit add: %v", err)
+	}
+
+	// A non-owner cannot share.
+	if _, err := repo.ShareMealPlan(viewer, id, owner, recipes.SharePermRead); err != ErrMealPlanNotFound {
+		t.Errorf("non-owner share = %v, want ErrMealPlanNotFound", err)
+	}
+
+	// Revoke → access gone.
+	if err := repo.UnshareMealPlan(owner, id, viewer); err != nil {
+		t.Fatalf("UnshareMealPlan: %v", err)
+	}
+	if _, found, _ := repo.GetMealPlan(viewer, id); found {
+		t.Error("plan accessible after revoke")
+	}
+}
+
+func TestRepoShoppingListCRUDAndItems(t *testing.T) {
+	repo, _, owner := newTestRepo(t)
+
+	id, err := repo.CreateShoppingList(owner, ShoppingListInput{Name: "Groceries"})
+	if err != nil {
+		t.Fatalf("CreateShoppingList: %v", err)
+	}
+	if _, err := repo.CreateShoppingList(owner, ShoppingListInput{Name: "groceries"}); err != ErrShoppingListNameConflict {
+		t.Errorf("duplicate name = %v, want ErrShoppingListNameConflict", err)
+	}
+
+	// Add a single item + a bulk batch (generation building block).
+	itemID, err := repo.AddShoppingListItem(owner, id, ShoppingListItemInput{Name: "Milk", Unit: "L", Quantity: fp(2)})
+	if err != nil {
+		t.Fatalf("AddShoppingListItem: %v", err)
+	}
+	n, err := repo.AddShoppingListItems(owner, id, []ShoppingListItemInput{
+		{Name: "Eggs", Position: 1}, {Name: "Flour", Unit: "g", Quantity: fp(500), Position: 2},
+	})
+	if err != nil || n != 2 {
+		t.Fatalf("AddShoppingListItems: n=%d err=%v", n, err)
+	}
+
+	d, found, err := repo.GetShoppingList(owner, id)
+	if err != nil || !found || d.ItemCount != 3 || len(d.Items) != 3 {
+		t.Fatalf("GetShoppingList: found=%v count=%d err=%v", found, d.ItemCount, err)
+	}
+
+	// Toggle checked via partial patch.
+	if err := repo.UpdateShoppingListItem(owner, id, itemID, ShoppingListItemPatch{Checked: bp(true)}); err != nil {
+		t.Fatalf("UpdateShoppingListItem: %v", err)
+	}
+	d, _, _ = repo.GetShoppingList(owner, id)
+	var checked bool
+	for _, it := range d.Items {
+		if it.ID == itemID {
+			checked = it.Checked
+		}
+	}
+	if !checked {
+		t.Error("item not checked after patch")
+	}
+
+	// Remove.
+	if err := repo.RemoveShoppingListItem(owner, id, itemID); err != nil {
+		t.Fatalf("RemoveShoppingListItem: %v", err)
+	}
+	if err := repo.RemoveShoppingListItem(owner, id, itemID); err != ErrShoppingItemNotFound {
+		t.Errorf("remove missing = %v, want ErrShoppingItemNotFound", err)
+	}
+
+	if err := repo.DeleteShoppingList(owner, id); err != nil {
+		t.Fatalf("DeleteShoppingList: %v", err)
+	}
+}
+
+func TestRepoShoppingListSharing(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+	viewer := insertUser(t, db)
+
+	id, _ := repo.CreateShoppingList(owner, ShoppingListInput{Name: "Shared groceries"})
+	itemID, _ := repo.AddShoppingListItem(owner, id, ShoppingListItemInput{Name: "Bread"})
+
+	// Read grant: viewer sees it but cannot check the item off.
+	if created, err := repo.ShareShoppingList(owner, id, viewer, recipes.SharePermRead); err != nil || !created {
+		t.Fatalf("ShareShoppingList: created=%v err=%v", created, err)
+	}
+	if _, found, _ := repo.GetShoppingList(viewer, id); !found {
+		t.Fatal("shared list not visible to read recipient")
+	}
+	if err := repo.UpdateShoppingListItem(viewer, id, itemID, ShoppingListItemPatch{Checked: bp(true)}); err != ErrForbidden {
+		t.Errorf("read-only check = %v, want ErrForbidden", err)
+	}
+
+	// Upgrade to edit: the spouse can now check items off (the core use case).
+	if _, err := repo.ShareShoppingList(owner, id, viewer, recipes.SharePermEdit); err != nil {
+		t.Fatalf("re-share edit: %v", err)
+	}
+	if err := repo.UpdateShoppingListItem(viewer, id, itemID, ShoppingListItemPatch{Checked: bp(true)}); err != nil {
+		t.Fatalf("edit check: %v", err)
+	}
+	if _, err := repo.AddShoppingListItem(viewer, id, ShoppingListItemInput{Name: "Butter"}); err != nil {
+		t.Fatalf("edit add: %v", err)
+	}
+
+	if shared, err := repo.ListSharedShoppingLists(viewer); err != nil || len(shared) != 1 {
+		t.Fatalf("ListSharedShoppingLists: %+v err=%v", shared, err)
+	}
+
+	if err := repo.UnshareShoppingList(owner, id, viewer); err != nil {
+		t.Fatalf("UnshareShoppingList: %v", err)
+	}
+	if _, found, _ := repo.GetShoppingList(viewer, id); found {
+		t.Error("list accessible after revoke")
+	}
+}
+
+func fp(f float64) *float64 { return &f }
+func bp(b bool) *bool       { return &b }

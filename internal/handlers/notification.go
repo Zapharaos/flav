@@ -11,21 +11,32 @@ import (
 	"go.uber.org/zap"
 )
 
+// shareRefs carries the optional resource references a share notification can point
+// to. Exactly one is set for a given share type.
+type shareRefs struct {
+	RecipeID       *uuid.UUID
+	CollectionID   *uuid.UUID
+	MealPlanID     *uuid.UUID
+	ShoppingListID *uuid.UUID
+}
+
 // emitShareNotification best-effort records an in-app notification for the recipient
 // of a share. It never fails the caller: a notification problem is logged and
 // swallowed so the share itself still succeeds.
-func emitShareNotification(actorID, recipientID uuid.UUID, ntype string, recipeID, collectionID *uuid.UUID, permission string) {
+func emitShareNotification(actorID, recipientID uuid.UUID, ntype string, refs shareRefs, permission string) {
 	if notifications.R() == nil {
 		return
 	}
 	actor := actorID
 	if _, err := notifications.R().Create(notifications.Notification{
-		UserID:       recipientID,
-		Type:         ntype,
-		ActorID:      &actor,
-		RecipeID:     recipeID,
-		CollectionID: collectionID,
-		Permission:   permission,
+		UserID:         recipientID,
+		Type:           ntype,
+		ActorID:        &actor,
+		RecipeID:       refs.RecipeID,
+		CollectionID:   refs.CollectionID,
+		MealPlanID:     refs.MealPlanID,
+		ShoppingListID: refs.ShoppingListID,
+		Permission:     permission,
 	}); err != nil {
 		zap.L().Warn("emit share notification", zap.String("type", ntype), zap.Error(err))
 	}

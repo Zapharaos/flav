@@ -1,0 +1,357 @@
+package planning
+
+import (
+	"database/sql"
+	"errors"
+
+	"github.com/Zapharaos/flav-backend/internal/utils"
+	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/google/uuid"
+)
+
+// mealPlanSelect is the SELECT list for a meal-plan row plus its entry count. Prefix
+// "mp" for the meal_plans table.
+const mealPlanSelect = `mp.id, mp.user_id, mp.name, mp.description, mp.updated_at, mp.created_at,
+	(SELECT count(*) FROM ` + mealPlanEntryTable + ` e WHERE e.meal_plan_id = mp.id) AS entry_count`
+
+// --- Owner-side meal-plan management ------------------------------------------
+
+// CreateMealPlan creates a named meal plan for userID.
+func (r *PostgresRepository) CreateMealPlan(userID uuid.UUID, input MealPlanInput) (uuid.UUID, error) {
+	id := uuid.New()
+	now := utils.GetNowTZ()
+	_, err := r.conn.Exec(
+		`INSERT INTO `+mealPlanTable+` (id, user_id, name, description, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $5)`,
+		id, userID, input.Name, input.Description, now,
+	)
+	if err != nil {
+		if utils.UniqueViolation(err) != nil {
+			return uuid.Nil, ErrMealPlanNameConflict
+		}
+		return uuid.Nil, err
+	}
+	return id, nil
+}
+
+// ListMealPlans lists the user's own meal plans with their entry counts.
+func (r *PostgresRepository) ListMealPlans(userID uuid.UUID) ([]MealPlan, error) {
+	rows, err := r.conn.Query(
+		`SELECT `+mealPlanSelect+`
+		 FROM `+mealPlanTable+` mp
+		 WHERE mp.user_id = $1
+		 ORDER BY lower(mp.name)`,
+		userID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[MealPlan](rows)
+}
+
+// UpdateMealPlan renames / re-describes a meal plan (owner only).
+func (r *PostgresRepository) UpdateMealPlan(ownerID, id uuid.UUID, input MealPlanInput) error {
+	result, err := r.conn.Exec(
+		`UPDATE `+mealPlanTable+`
+		 SET name = $1, description = $2, updated_at = $3
+		 WHERE id = $4 AND user_id = $5`,
+		input.Name, input.Description, utils.GetNowTZ(), id, ownerID,
+	)
+	if err != nil {
+		if utils.UniqueViolation(err) != nil {
+			return ErrMealPlanNameConflict
+		}
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrMealPlanNotFound
+	}
+	return nil
+}
+
+// DeleteMealPlan deletes a meal plan (owner only); entries and shares cascade.
+func (r *PostgresRepository) DeleteMealPlan(ownerID, id uuid.UUID) error {
+	result, err := r.conn.Exec(
+		`DELETE FROM `+mealPlanTable+` WHERE id = $1 AND user_id = $2`,
+		id, ownerID,
+	)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrMealPlanNotFound
+	}
+	return nil
+}
+
+// --- Access resolution --------------------------------------------------------
+
+// mealPlanAccess resolves the actor's effective permission on a meal plan: permOwner
+// when they own it, the grant's permission when shared, or found=false with no access.
+func (r *PostgresRepository) mealPlanAccess(actorID, id uuid.UUID) (ownerID uuid.UUID, permission string, found bool, err error) {
+	err = r.conn.QueryRow(
+		`SELECT mp.user_id,
+		        CASE WHEN mp.user_id = $2 THEN '`+permOwner+`' ELSE s.permission END
+		 FROM `+mealPlanTable+` mp
+		 LEFT JOIN `+mealPlanShareTable+` s ON s.meal_plan_id = mp.id AND s.shared_with_id = $2
+		 WHERE mp.id = $1 AND (mp.user_id = $2 OR s.id IS NOT NULL)`,
+		id, actorID,
+	).Scan(&ownerID, &permission)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, "", false, nil
+	}
+	if err != nil {
+		return uuid.Nil, "", false, err
+	}
+	return ownerID, permission, true, nil
+}
+
+// requireMealPlanEdit resolves access and requires an edit-strength permission,
+// returning the plan owner id for downstream ownership checks (e.g. recipe entries).
+func (r *PostgresRepository) requireMealPlanEdit(actorID, id uuid.UUID) (ownerID uuid.UUID, err error) {
+	ownerID, permission, found, err := r.mealPlanAccess(actorID, id)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if !found {
+		return uuid.Nil, ErrMealPlanNotFound
+	}
+	if !canEdit(permission) {
+		return uuid.Nil, ErrForbidden
+	}
+	return ownerID, nil
+}
+
+// GetMealPlan returns a meal plan accessible to actorID with its entries.
+func (r *PostgresRepository) GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail, bool, error) {
+	_, permission, found, err := r.mealPlanAccess(actorID, id)
+	if err != nil || !found {
+		return MealPlanDetail{}, found, err
+	}
+
+	rows, err := r.conn.Query(
+		`SELECT `+mealPlanSelect+`,
+		        ou.email AS owner_email,
+		        (ou.first_name || ' ' || ou.last_name) AS owner_name
+		 FROM `+mealPlanTable+` mp
+		 JOIN `+usersTable+` ou ON ou.id = mp.user_id
+		 WHERE mp.id = $1`,
+		id,
+	)
+	if err != nil {
+		return MealPlanDetail{}, false, err
+	}
+	detail, ok, err := dbutils.ScanFirstStruct[MealPlanDetail](rows)
+	rows.Close()
+	if err != nil || !ok {
+		return MealPlanDetail{}, ok, err
+	}
+	detail.Permission = permission
+
+	entries, err := r.listMealPlanEntries(id)
+	if err != nil {
+		return MealPlanDetail{}, false, err
+	}
+	detail.Entries = entries
+	return detail, true, nil
+}
+
+// listMealPlanEntries returns the ordered entries of a plan, resolving the recipe
+// title (only from the owner's own recipes) for entries that reference a recipe.
+func (r *PostgresRepository) listMealPlanEntries(mealPlanID uuid.UUID) ([]MealPlanEntry, error) {
+	rows, err := r.conn.Query(
+		`SELECT e.id, e.meal_plan_id, e.recipe_id, e.position, e.label,
+		        e.updated_at, e.created_at,
+		        COALESCE(rc.title, '') AS recipe_title
+		 FROM `+mealPlanEntryTable+` e
+		 LEFT JOIN `+recipeTable+` rc ON rc.id = e.recipe_id AND rc.deleted_at IS NULL
+		 WHERE e.meal_plan_id = $1
+		 ORDER BY e.position, e.created_at`,
+		mealPlanID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[MealPlanEntry](rows)
+}
+
+// assertRecipeOwned returns ErrMealPlanEntryNotFound unless recipeID is a live recipe
+// owned by ownerID. Keeps recipe entries confined to the plan owner's notebook.
+func (r *PostgresRepository) assertRecipeOwned(ownerID, recipeID uuid.UUID) error {
+	var one int
+	err := r.conn.QueryRow(
+		`SELECT 1 FROM `+recipeTable+` WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+		recipeID, ownerID,
+	).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrMealPlanEntryNotFound
+	}
+	return err
+}
+
+// AddMealPlanEntry appends an entry to a plan (edit access required).
+func (r *PostgresRepository) AddMealPlanEntry(actorID, mealPlanID uuid.UUID, input MealPlanEntryInput) (uuid.UUID, error) {
+	ownerID, err := r.requireMealPlanEdit(actorID, mealPlanID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if input.RecipeID != nil {
+		if err := r.assertRecipeOwned(ownerID, *input.RecipeID); err != nil {
+			return uuid.Nil, err
+		}
+	}
+	id := uuid.New()
+	now := utils.GetNowTZ()
+	_, err = r.conn.Exec(
+		`INSERT INTO `+mealPlanEntryTable+`
+		 (id, meal_plan_id, recipe_id, position, label, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+		id, mealPlanID, input.RecipeID, input.Position, input.Label, now,
+	)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return id, nil
+}
+
+// UpdateMealPlanEntry updates an entry (edit access required).
+func (r *PostgresRepository) UpdateMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID, input MealPlanEntryInput) error {
+	ownerID, err := r.requireMealPlanEdit(actorID, mealPlanID)
+	if err != nil {
+		return err
+	}
+	if input.RecipeID != nil {
+		if err := r.assertRecipeOwned(ownerID, *input.RecipeID); err != nil {
+			return err
+		}
+	}
+	result, err := r.conn.Exec(
+		`UPDATE `+mealPlanEntryTable+`
+		 SET recipe_id = $1, position = $2, label = $3, updated_at = $4
+		 WHERE id = $5 AND meal_plan_id = $6`,
+		input.RecipeID, input.Position, input.Label, utils.GetNowTZ(), entryID, mealPlanID,
+	)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrMealPlanEntryNotFound
+	}
+	return nil
+}
+
+// RemoveMealPlanEntry removes an entry (edit access required).
+func (r *PostgresRepository) RemoveMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID) error {
+	if _, err := r.requireMealPlanEdit(actorID, mealPlanID); err != nil {
+		return err
+	}
+	result, err := r.conn.Exec(
+		`DELETE FROM `+mealPlanEntryTable+` WHERE id = $1 AND meal_plan_id = $2`,
+		entryID, mealPlanID,
+	)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrMealPlanEntryNotFound
+	}
+	return nil
+}
+
+// --- Meal-plan sharing (owner side) -------------------------------------------
+
+// ShareMealPlan grants sharedWithID access to a meal plan owned by ownerID. Re-sharing
+// updates the level. Returns ErrMealPlanNotFound when the plan is missing/not owned.
+func (r *PostgresRepository) ShareMealPlan(ownerID, mealPlanID, sharedWithID uuid.UUID, permission string) (created bool, err error) {
+	now := utils.GetNowTZ()
+	// INSERT ... SELECT guards ownership: no row unless the plan is owned by ownerID.
+	// RETURNING (xmax = 0) tells a fresh insert (true) from a conflict update (false).
+	err = r.conn.QueryRow(
+		`INSERT INTO `+mealPlanShareTable+`
+		 (id, meal_plan_id, owner_id, shared_with_id, permission, updated_at, created_at)
+		 SELECT $1, mp.id, mp.user_id, $2, $3, $4, $4
+		 FROM `+mealPlanTable+` mp WHERE mp.id = $5 AND mp.user_id = $6
+		 ON CONFLICT (meal_plan_id, shared_with_id)
+		 DO UPDATE SET permission = EXCLUDED.permission, updated_at = EXCLUDED.updated_at
+		 RETURNING (xmax = 0)`,
+		uuid.New(), sharedWithID, permission, now, mealPlanID, ownerID,
+	).Scan(&created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, ErrMealPlanNotFound
+	}
+	if err != nil {
+		return false, err
+	}
+	return created, nil
+}
+
+// UnshareMealPlan revokes a grant (no-op if absent).
+func (r *PostgresRepository) UnshareMealPlan(ownerID, mealPlanID, sharedWithID uuid.UUID) error {
+	_, err := r.conn.Exec(
+		`DELETE FROM `+mealPlanShareTable+`
+		 WHERE meal_plan_id = $1 AND owner_id = $2 AND shared_with_id = $3`,
+		mealPlanID, ownerID, sharedWithID,
+	)
+	return err
+}
+
+// ListMealPlanShares returns the recipients a meal plan is shared with (owner-scoped).
+func (r *PostgresRepository) ListMealPlanShares(ownerID, mealPlanID uuid.UUID) ([]MealPlanShare, error) {
+	rows, err := r.conn.Query(
+		`SELECT s.id, s.meal_plan_id, s.owner_id, s.shared_with_id, s.permission,
+		        s.updated_at, s.created_at,
+		        u.email AS shared_with_email,
+		        (u.first_name || ' ' || u.last_name) AS shared_with_name
+		 FROM `+mealPlanShareTable+` s
+		 JOIN `+usersTable+` u ON u.id = s.shared_with_id
+		 WHERE s.meal_plan_id = $1 AND s.owner_id = $2
+		 ORDER BY lower(u.email)`,
+		mealPlanID, ownerID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[MealPlanShare](rows)
+}
+
+// --- Meal-plan sharing (recipient side) ---------------------------------------
+
+// ListSharedMealPlans lists the meal plans shared with viewerID.
+func (r *PostgresRepository) ListSharedMealPlans(viewerID uuid.UUID) ([]SharedMealPlan, error) {
+	rows, err := r.conn.Query(
+		`SELECT `+mealPlanSelect+`,
+		        ou.email AS owner_email,
+		        (ou.first_name || ' ' || ou.last_name) AS owner_name,
+		        s.permission AS permission
+		 FROM `+mealPlanShareTable+` s
+		 JOIN `+mealPlanTable+` mp ON mp.id = s.meal_plan_id
+		 JOIN `+usersTable+` ou ON ou.id = mp.user_id
+		 WHERE s.shared_with_id = $1
+		 ORDER BY lower(mp.name)`,
+		viewerID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAllStruct[SharedMealPlan](rows)
+}

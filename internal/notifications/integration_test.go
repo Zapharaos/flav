@@ -139,3 +139,48 @@ func TestRepoNotificationFlow(t *testing.T) {
 		t.Errorf("unread after mark-all = %d, want 0", c)
 	}
 }
+
+// TestRepoPlanningNotificationLabels verifies that meal-plan and shopping-list share
+// notifications resolve their resource label via the joins.
+func TestRepoPlanningNotificationLabels(t *testing.T) {
+	repo, recipient := newTestRepo(t)
+	actor := insertUser(t, repo.conn, "Bo", "Ss")
+
+	mpID := uuid.New()
+	repo.conn.MustExec(`INSERT INTO meal_plans (id, user_id, name, updated_at)
+	                    VALUES ($1, $2, 'Weeknight', now())`, mpID, actor)
+	slID := uuid.New()
+	repo.conn.MustExec(`INSERT INTO shopping_lists (id, user_id, name, updated_at)
+	                    VALUES ($1, $2, 'Groceries', now())`, slID, actor)
+
+	if _, err := repo.Create(Notification{
+		UserID: recipient, Type: TypeMealPlanShared, ActorID: &actor, MealPlanID: &mpID, Permission: "edit",
+	}); err != nil {
+		t.Fatalf("Create meal-plan notif: %v", err)
+	}
+	if _, err := repo.Create(Notification{
+		UserID: recipient, Type: TypeShoppingListShared, ActorID: &actor, ShoppingListID: &slID, Permission: "read",
+	}); err != nil {
+		t.Fatalf("Create shopping-list notif: %v", err)
+	}
+
+	res, err := repo.List(recipient, false, 0, 0)
+	if err != nil || res.Total != 2 {
+		t.Fatalf("list: %+v err=%v", res, err)
+	}
+	var sawMealPlan, sawList bool
+	for _, n := range res.Items {
+		switch n.Type {
+		case TypeMealPlanShared:
+			sawMealPlan = n.MealPlanName == "Weeknight" && n.MealPlanID != nil
+		case TypeShoppingListShared:
+			sawList = n.ShoppingListName == "Groceries" && n.ShoppingListID != nil
+		}
+	}
+	if !sawMealPlan {
+		t.Error("meal-plan notification label not resolved")
+	}
+	if !sawList {
+		t.Error("shopping-list notification label not resolved")
+	}
+}

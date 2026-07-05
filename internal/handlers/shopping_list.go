@@ -1,0 +1,635 @@
+package handlers
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/Zapharaos/flav-backend/internal/handlers/render"
+	"github.com/Zapharaos/flav-backend/internal/notifications"
+	"github.com/Zapharaos/flav-backend/internal/planning"
+	"github.com/Zapharaos/flav-backend/internal/recipes"
+	"github.com/google/uuid"
+	"go.uber.org/zap"
+)
+
+// decodeShoppingListInput decodes and validates a shopping-list payload.
+func decodeShoppingListInput(w http.ResponseWriter, r *http.Request) (planning.ShoppingListInput, bool) {
+	var input planning.ShoppingListInput
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		zap.L().Warn("ShoppingListInput json decode", zap.Error(err))
+		render.BadRequest(w, r, nil)
+		return input, false
+	}
+	input.Normalize()
+	if ok, err := input.IsValid(); !ok {
+		render.BadRequest(w, r, err)
+		return input, false
+	}
+	return input, true
+}
+
+// decodeShoppingItemInput decodes and validates a shopping-item payload.
+func decodeShoppingItemInput(w http.ResponseWriter, r *http.Request) (planning.ShoppingListItemInput, bool) {
+	var input planning.ShoppingListItemInput
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		zap.L().Warn("ShoppingListItemInput json decode", zap.Error(err))
+		render.BadRequest(w, r, nil)
+		return input, false
+	}
+	input.Normalize()
+	if ok, err := input.IsValid(); !ok {
+		render.BadRequest(w, r, err)
+		return input, false
+	}
+	return input, true
+}
+
+// recipeIngredientsToItems flattens a recipe's ingredient lines into shopping-list
+// item inputs (name, quantity, unit), preserving order via startPos.
+func recipeIngredientsToItems(ings []recipes.RecipeIngredient, startPos int) []planning.ShoppingListItemInput {
+	items := make([]planning.ShoppingListItemInput, 0, len(ings))
+	for i, ing := range ings {
+		items = append(items, planning.ShoppingListItemInput{
+			Name:     ing.Name,
+			Quantity: ing.Quantity,
+			Unit:     ing.Unit,
+			Position: startPos + i,
+		})
+	}
+	return items
+}
+
+// writeShoppingItemError maps shopping-list item mutation errors to HTTP responses.
+func writeShoppingItemError(w http.ResponseWriter, r *http.Request, err error, ctx string) {
+	switch {
+	case errors.Is(err, planning.ErrShoppingListNotFound), errors.Is(err, planning.ErrShoppingItemNotFound):
+		w.WriteHeader(http.StatusNotFound)
+	case errors.Is(err, planning.ErrForbidden):
+		render.Forbidden(w, r, err)
+	default:
+		render.Error(w, r, err, ctx)
+	}
+}
+
+// writeShoppingListDetail loads and writes a list the actor can access after a
+// mutation.
+func writeShoppingListDetail(w http.ResponseWriter, r *http.Request, actorID, listID uuid.UUID) {
+	detail, found, err := planning.R().GetShoppingList(actorID, listID)
+	if err != nil || !found {
+		render.Error(w, r, nil, "")
+		return
+	}
+	render.JSON(w, r, detail)
+}
+
+// CreateShoppingList godoc
+//
+//	@ID				CreateShoppingList
+//	@Summary		Create a shopping list
+//	@Description	Creates a named shopping list for the authenticated user. Names are unique per user (case-insensitive).
+//	@Tags			Shopping Lists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			request	body		planning.ShoppingListInput	true	"shopping list payload"
+//	@Success		200		{object}	planning.ShoppingListDetail	"created shopping list"
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request / shopping-list-name-required / shopping-list-name-conflict"
+//	@Failure		401		{string}	string					"Unauthorized"
+//	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists [post]
+func CreateShoppingList(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	input, ok := decodeShoppingListInput(w, r)
+	if !ok {
+		return
+	}
+
+	id, err := planning.R().CreateShoppingList(userID, input)
+	if err != nil {
+		if errors.Is(err, planning.ErrShoppingListNameConflict) {
+			render.BadRequest(w, r, err)
+			return
+		}
+		render.Error(w, r, err, "Create shopping list")
+		return
+	}
+	writeShoppingListDetail(w, r, userID, id)
+}
+
+// ListShoppingLists godoc
+//
+//	@ID				ListShoppingLists
+//	@Summary		List your shopping lists
+//	@Description	Lists the authenticated user's shopping lists, each with its item count.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{array}		planning.ShoppingList	"shopping lists"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists [get]
+func ListShoppingLists(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	list, err := planning.R().ListShoppingLists(userID)
+	if err != nil {
+		render.Error(w, r, err, "List shopping lists")
+		return
+	}
+	render.JSON(w, r, list)
+}
+
+// GetShoppingList godoc
+//
+//	@ID				GetShoppingList
+//	@Summary		Get a shopping list
+//	@Description	Gets a shopping list the authenticated user owns or has been given access to, with its ordered items, the owner and your effective permission.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"shopping list id"	format(uuid)
+//	@Success		200	{object}	planning.ShoppingListDetail	"shopping list"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id} [get]
+func GetShoppingList(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	detail, found, err := planning.R().GetShoppingList(actorID, id)
+	if err != nil {
+		render.Error(w, r, err, "Get shopping list")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	render.JSON(w, r, detail)
+}
+
+// UpdateShoppingList godoc
+//
+//	@ID				UpdateShoppingList
+//	@Summary		Rename / update a shopping list
+//	@Description	Updates the name and description of one of the authenticated user's shopping lists (owner only).
+//	@Tags			Shopping Lists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string						true	"shopping list id"	format(uuid)
+//	@Param			request	body		planning.ShoppingListInput	true	"shopping list payload"
+//	@Success		200		{object}	planning.ShoppingListDetail	"updated shopping list"
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request / shopping-list-name-required / shopping-list-name-conflict"
+//	@Failure		401		{string}	string					"Unauthorized"
+//	@Failure		404		{string}	string					"Not Found"
+//	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id} [put]
+func UpdateShoppingList(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	input, ok := decodeShoppingListInput(w, r)
+	if !ok {
+		return
+	}
+
+	if err := planning.R().UpdateShoppingList(userID, id, input); err != nil {
+		switch {
+		case errors.Is(err, planning.ErrShoppingListNotFound):
+			w.WriteHeader(http.StatusNotFound)
+		case errors.Is(err, planning.ErrShoppingListNameConflict):
+			render.BadRequest(w, r, err)
+		default:
+			render.Error(w, r, err, "Update shopping list")
+		}
+		return
+	}
+	writeShoppingListDetail(w, r, userID, id)
+}
+
+// DeleteShoppingList godoc
+//
+//	@ID				DeleteShoppingList
+//	@Summary		Delete a shopping list
+//	@Description	Deletes one of the authenticated user's shopping lists (owner only). Items and shares are removed.
+//	@Tags			Shopping Lists
+//	@Security		Bearer
+//	@Param			id	path	string	true	"shopping list id"	format(uuid)
+//	@Success		204
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id} [delete]
+func DeleteShoppingList(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := planning.R().DeleteShoppingList(userID, id); err != nil {
+		if errors.Is(err, planning.ErrShoppingListNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		render.Error(w, r, err, "Delete shopping list")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// AddShoppingListItem godoc
+//
+//	@ID				AddShoppingListItem
+//	@Summary		Add an item to a shopping list
+//	@Description	Appends an item to a shopping list you own or can edit. Returns the refreshed list.
+//	@Tags			Shopping Lists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string							true	"shopping list id"	format(uuid)
+//	@Param			request	body		planning.ShoppingListItemInput	true	"item payload"
+//	@Success		200		{object}	planning.ShoppingListDetail		"updated shopping list"
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request / shopping-list-item-name-required"
+//	@Failure		401		{string}	string					"Unauthorized"
+//	@Failure		403		{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
+//	@Failure		404		{string}	string					"Not Found"
+//	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/items [post]
+func AddShoppingListItem(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	input, ok := decodeShoppingItemInput(w, r)
+	if !ok {
+		return
+	}
+	if _, err := planning.R().AddShoppingListItem(actorID, listID, input); err != nil {
+		writeShoppingItemError(w, r, err, "Add shopping list item")
+		return
+	}
+	writeShoppingListDetail(w, r, actorID, listID)
+}
+
+// UpdateShoppingListItem godoc
+//
+//	@ID				UpdateShoppingListItem
+//	@Summary		Update a shopping-list item
+//	@Description	Applies a partial update to an item (e.g. toggle checked) on a list you own or can edit. Returns the refreshed list.
+//	@Tags			Shopping Lists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string							true	"shopping list id"	format(uuid)
+//	@Param			itemId	path		string							true	"item id"			format(uuid)
+//	@Param			request	body		planning.ShoppingListItemPatch	true	"partial item payload"
+//	@Success		200		{object}	planning.ShoppingListDetail		"updated shopping list"
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401		{string}	string					"Unauthorized"
+//	@Failure		403		{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
+//	@Failure		404		{string}	string					"Not Found"
+//	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/items/{itemId} [put]
+func UpdateShoppingListItem(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	itemID, ok := ParseParamUUID(w, r, "itemId")
+	if !ok {
+		return
+	}
+	var patch planning.ShoppingListItemPatch
+	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+		zap.L().Warn("ShoppingListItemPatch json decode", zap.Error(err))
+		render.BadRequest(w, r, nil)
+		return
+	}
+	if err := planning.R().UpdateShoppingListItem(actorID, listID, itemID, patch); err != nil {
+		writeShoppingItemError(w, r, err, "Update shopping list item")
+		return
+	}
+	writeShoppingListDetail(w, r, actorID, listID)
+}
+
+// RemoveShoppingListItem godoc
+//
+//	@ID				RemoveShoppingListItem
+//	@Summary		Remove a shopping-list item
+//	@Description	Removes an item from a list you own or can edit. Returns the refreshed list.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string	true	"shopping list id"	format(uuid)
+//	@Param			itemId	path		string	true	"item id"			format(uuid)
+//	@Success		200		{object}	planning.ShoppingListDetail	"updated shopping list"
+//	@Failure		401		{string}	string					"Unauthorized"
+//	@Failure		403		{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
+//	@Failure		404		{string}	string					"Not Found"
+//	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/items/{itemId} [delete]
+func RemoveShoppingListItem(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	itemID, ok := ParseParamUUID(w, r, "itemId")
+	if !ok {
+		return
+	}
+	if err := planning.R().RemoveShoppingListItem(actorID, listID, itemID); err != nil {
+		writeShoppingItemError(w, r, err, "Remove shopping list item")
+		return
+	}
+	writeShoppingListDetail(w, r, actorID, listID)
+}
+
+// AddShoppingListItemsFromRecipe godoc
+//
+//	@ID				AddShoppingListItemsFromRecipe
+//	@Summary		Add a recipe's ingredients to a shopping list
+//	@Description	Appends the ingredients of a recipe you can access (owned or shared) as items to a shopping list you own or can edit. Returns the refreshed list.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id			path		string	true	"shopping list id"	format(uuid)
+//	@Param			recipeId	path		string	true	"recipe id"			format(uuid)
+//	@Success		200			{object}	planning.ShoppingListDetail	"updated shopping list"
+//	@Failure		401			{string}	string					"Unauthorized"
+//	@Failure		403			{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
+//	@Failure		404			{string}	string					"Not Found"
+//	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/items/from-recipe/{recipeId} [post]
+func AddShoppingListItemsFromRecipe(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	recipeID, ok := ParseParamUUID(w, r, "recipeId")
+	if !ok {
+		return
+	}
+
+	rec, _, found, err := recipes.R().GetSharedRecipe(actorID, recipeID)
+	if err != nil {
+		render.Error(w, r, err, "Load recipe for shopping list")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	items := recipeIngredientsToItems(rec.Ingredients, 0)
+	if _, err := planning.R().AddShoppingListItems(actorID, listID, items); err != nil {
+		writeShoppingItemError(w, r, err, "Add recipe ingredients to shopping list")
+		return
+	}
+	writeShoppingListDetail(w, r, actorID, listID)
+}
+
+// AddShoppingListItemsFromMealPlan godoc
+//
+//	@ID				AddShoppingListItemsFromMealPlan
+//	@Summary		Add a meal plan's recipe ingredients to a shopping list
+//	@Description	Appends the ingredients of every recipe entry in a meal plan you can access, as items, to a shopping list you own or can edit. Free-text entries are ignored. Returns the refreshed list.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id			path		string	true	"shopping list id"	format(uuid)
+//	@Param			mealPlanId	path		string	true	"meal plan id"		format(uuid)
+//	@Success		200			{object}	planning.ShoppingListDetail	"updated shopping list"
+//	@Failure		401			{string}	string					"Unauthorized"
+//	@Failure		403			{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
+//	@Failure		404			{string}	string					"Not Found"
+//	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/items/from-meal-plan/{mealPlanId} [post]
+func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	mealPlanID, ok := ParseParamUUID(w, r, "mealPlanId")
+	if !ok {
+		return
+	}
+
+	plan, found, err := planning.R().GetMealPlan(actorID, mealPlanID)
+	if err != nil {
+		render.Error(w, r, err, "Load meal plan for shopping list")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	var items []planning.ShoppingListItemInput
+	for _, e := range plan.Entries {
+		if e.RecipeID == nil {
+			continue
+		}
+		rec, _, ok, err := recipes.R().GetSharedRecipe(actorID, *e.RecipeID)
+		if err != nil {
+			render.Error(w, r, err, "Load recipe for shopping list")
+			return
+		}
+		if !ok {
+			continue
+		}
+		items = append(items, recipeIngredientsToItems(rec.Ingredients, len(items))...)
+	}
+	if _, err := planning.R().AddShoppingListItems(actorID, listID, items); err != nil {
+		writeShoppingItemError(w, r, err, "Add meal plan ingredients to shopping list")
+		return
+	}
+	writeShoppingListDetail(w, r, actorID, listID)
+}
+
+// ShareShoppingList godoc
+//
+//	@ID				ShareShoppingList
+//	@Summary		Share a shopping list with a user
+//	@Description	Grants another user (addressed by email) read or edit access to one of the authenticated user's shopping lists. Edit lets them check off and add items. Re-sharing updates the level.
+//	@Tags			Shopping Lists
+//	@Accept			json
+//	@Security		Bearer
+//	@Param			id		path	string			true	"shopping list id"	format(uuid)
+//	@Param			request	body	shareRequest	true	"target email + permission (read|edit)"
+//	@Success		204
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request / recipe-share-self / recipe-share-user-not-found / recipe-share-permission-invalid"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found / shopping-list-not-found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/shares [post]
+func ShareShoppingList(w http.ResponseWriter, r *http.Request) {
+	ownerID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	targetID, permission, _, ok := resolveShareTarget(w, r, ownerID)
+	if !ok {
+		return
+	}
+	created, err := planning.R().ShareShoppingList(ownerID, listID, targetID, permission)
+	if err != nil {
+		if errors.Is(err, planning.ErrShoppingListNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		render.Error(w, r, err, "Share shopping list")
+		return
+	}
+	if created {
+		lid := listID
+		emitShareNotification(ownerID, targetID, notifications.TypeShoppingListShared, shareRefs{ShoppingListID: &lid}, permission)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ListShoppingListShares godoc
+//
+//	@ID				ListShoppingListShares
+//	@Summary		List a shopping list's shares
+//	@Description	Lists the users one of the authenticated user's shopping lists is shared with.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"shopping list id"	format(uuid)
+//	@Success		200	{array}		planning.ShoppingListShare	"shares"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/shares [get]
+func ListShoppingListShares(w http.ResponseWriter, r *http.Request) {
+	ownerID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	shares, err := planning.R().ListShoppingListShares(ownerID, listID)
+	if err != nil {
+		render.Error(w, r, err, "List shopping list shares")
+		return
+	}
+	render.JSON(w, r, shares)
+}
+
+// UnshareShoppingList godoc
+//
+//	@ID				UnshareShoppingList
+//	@Summary		Revoke a shopping list share
+//	@Description	Revokes a user's access to one of the authenticated user's shopping lists.
+//	@Tags			Shopping Lists
+//	@Security		Bearer
+//	@Param			id		path	string	true	"shopping list id"					format(uuid)
+//	@Param			userId	path	string	true	"user id the list was shared with"	format(uuid)
+//	@Success		204
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/shares/{userId} [delete]
+func UnshareShoppingList(w http.ResponseWriter, r *http.Request) {
+	ownerID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	targetID, ok := ParseParamUUID(w, r, "userId")
+	if !ok {
+		return
+	}
+	if err := planning.R().UnshareShoppingList(ownerID, listID, targetID); err != nil {
+		render.Error(w, r, err, "Unshare shopping list")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ListSharedShoppingLists godoc
+//
+//	@ID				ListSharedShoppingLists
+//	@Summary		List shopping lists shared with you
+//	@Description	Lists the shopping lists other users have shared with the authenticated user, annotated with the owner and your effective permission.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{array}		planning.SharedShoppingList	"shared shopping lists"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shared/shopping-lists [get]
+func ListSharedShoppingLists(w http.ResponseWriter, r *http.Request) {
+	viewerID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	list, err := planning.R().ListSharedShoppingLists(viewerID)
+	if err != nil {
+		render.Error(w, r, err, "List shared shopping lists")
+		return
+	}
+	render.JSON(w, r, list)
+}

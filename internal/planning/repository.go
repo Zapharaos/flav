@@ -1,0 +1,96 @@
+package planning
+
+//go:generate go tool mockgen -source=repository.go -destination=mocks/mock_repository.go -package=mocks
+
+import (
+	"sync"
+
+	"github.com/google/uuid"
+)
+
+// Repository is the persistence contract for meal plans and shopping lists. Owner-only
+// operations (create/update/delete, sharing) are scoped to the owner. Detail reads and
+// entry/item mutations are scoped by effective access (owner or a matching share);
+// mutations additionally require an edit-strength permission.
+type Repository interface {
+	// --- Meal plans ---
+
+	// CreateMealPlan creates a named meal plan for userID. Returns
+	// ErrMealPlanNameConflict on a duplicate (case-insensitive) name.
+	CreateMealPlan(userID uuid.UUID, input MealPlanInput) (uuid.UUID, error)
+	// ListMealPlans lists the user's own meal plans (with entry counts), ordered by name.
+	ListMealPlans(userID uuid.UUID) ([]MealPlan, error)
+	// ListSharedMealPlans lists the meal plans shared with viewerID.
+	ListSharedMealPlans(viewerID uuid.UUID) ([]SharedMealPlan, error)
+	// GetMealPlan returns a meal plan accessible to actorID (owner or shared) with its
+	// ordered entries, the owner's identity and the actor's effective permission. found
+	// is false without access.
+	GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail, bool, error)
+	// UpdateMealPlan renames / re-describes a meal plan (owner only). Returns
+	// ErrMealPlanNotFound when absent/not owned and ErrMealPlanNameConflict on a dup.
+	UpdateMealPlan(ownerID, id uuid.UUID, input MealPlanInput) error
+	// DeleteMealPlan deletes a meal plan (owner only); entries and shares cascade.
+	DeleteMealPlan(ownerID, id uuid.UUID) error
+	// AddMealPlanEntry appends/creates an entry (edit access required). A non-nil
+	// RecipeID must reference one of the plan owner's recipes (else ErrMealPlanNotFound
+	// wrapped as recipe-not-found via ErrMealPlanEntryNotFound is not used; see impl).
+	AddMealPlanEntry(actorID, mealPlanID uuid.UUID, input MealPlanEntryInput) (uuid.UUID, error)
+	// UpdateMealPlanEntry updates an entry (edit access required).
+	UpdateMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID, input MealPlanEntryInput) error
+	// RemoveMealPlanEntry removes an entry (edit access required).
+	RemoveMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID) error
+
+	// ShareMealPlan grants sharedWithID access to a meal plan owned by ownerID.
+	// created is true for a brand-new grant, false when an existing grant was updated.
+	ShareMealPlan(ownerID, mealPlanID, sharedWithID uuid.UUID, permission string) (created bool, err error)
+	// UnshareMealPlan revokes a grant (no-op if absent).
+	UnshareMealPlan(ownerID, mealPlanID, sharedWithID uuid.UUID) error
+	// ListMealPlanShares lists the recipients a meal plan is shared with (owner-scoped).
+	ListMealPlanShares(ownerID, mealPlanID uuid.UUID) ([]MealPlanShare, error)
+
+	// --- Shopping lists ---
+
+	CreateShoppingList(userID uuid.UUID, input ShoppingListInput) (uuid.UUID, error)
+	ListShoppingLists(userID uuid.UUID) ([]ShoppingList, error)
+	ListSharedShoppingLists(viewerID uuid.UUID) ([]SharedShoppingList, error)
+	GetShoppingList(actorID, id uuid.UUID) (ShoppingListDetail, bool, error)
+	UpdateShoppingList(ownerID, id uuid.UUID, input ShoppingListInput) error
+	DeleteShoppingList(ownerID, id uuid.UUID) error
+
+	// AddShoppingListItem appends one item (edit access required).
+	AddShoppingListItem(actorID, listID uuid.UUID, input ShoppingListItemInput) (uuid.UUID, error)
+	// AddShoppingListItems appends several items in one call (edit access required),
+	// used by the recipe/meal-plan generators. Returns the number inserted.
+	AddShoppingListItems(actorID, listID uuid.UUID, items []ShoppingListItemInput) (int, error)
+	// UpdateShoppingListItem applies a partial update to an item (edit access required),
+	// e.g. toggling Checked.
+	UpdateShoppingListItem(actorID, listID, itemID uuid.UUID, patch ShoppingListItemPatch) error
+	// RemoveShoppingListItem removes an item (edit access required).
+	RemoveShoppingListItem(actorID, listID, itemID uuid.UUID) error
+
+	ShareShoppingList(ownerID, listID, sharedWithID uuid.UUID, permission string) (created bool, err error)
+	UnshareShoppingList(ownerID, listID, sharedWithID uuid.UUID) error
+	ListShoppingListShares(ownerID, listID uuid.UUID) ([]ShoppingListShare, error)
+}
+
+var (
+	_globalRepositoryMu sync.RWMutex
+	_globalRepository   Repository
+)
+
+// R accesses the global repository singleton.
+func R() Repository {
+	_globalRepositoryMu.RLock()
+	defer _globalRepositoryMu.RUnlock()
+	return _globalRepository
+}
+
+// ReplaceGlobals sets the global repository singleton and returns a restore func.
+func ReplaceGlobals(repository Repository) func() {
+	_globalRepositoryMu.Lock()
+	defer _globalRepositoryMu.Unlock()
+
+	prev := _globalRepository
+	_globalRepository = repository
+	return func() { ReplaceGlobals(prev) }
+}

@@ -67,11 +67,26 @@ only course and diet are controlled this way.
   recipient-facing reads (`GetSharedRecipe`, `ListSharedWithMe`, `GetSharedCollection`)
   and in `CopyRecipe` unless a grant opted in. Note visibility is the OR of the
   viewer's matching grants; the owner always sees their own note.
+- Meal plans & shopping lists live in the `planning` domain (`internal/planning`),
+  separate from `recipes` (which it depends on read-only). A **meal plan** is a named,
+  ordered list of entries, each either one of the owner's recipes or free text
+  (`meal_plan_entries`). A **shopping list** is a named list of free-form items
+  (`shopping_list_items`; name/quantity/unit/checked) that can also be generated from a
+  recipe or a whole meal plan (orchestrated in the handler layer via
+  `recipes.R().GetSharedRecipe`, never coupling `planning` to the recipe schema). Both
+  are user-owned and shareable read/edit (`meal_plan_shares` / `shopping_list_shares`);
+  unlike recipes there is one share table per entity, so the effective permission is
+  the single matching grant. Access is resolved per request (owner or grant) by
+  `mealPlanAccess` / `shoppingListAccess`; mutations require an edit-strength
+  permission (`canEdit`), which is what lets a shared recipient (e.g. a spouse) check
+  items off. One endpoint tree per entity serves both owners and edit-recipients; the
+  `/shared/...` routes only *list* what has been shared with you. No MCP tools yet
+  (parity with named collections, which are HTTP-only).
 - In-app notifications live in their own `notifications` domain/table (kept separate
   from `auth_events`, which is a security/audit log). Sharing emits one to the
-  recipient, best-effort, from the share handlers (never fails the share). The system
-  is **in-app only — there is deliberately no email/SMTP code anywhere; do not add
-  any.**
+  recipient, best-effort, from the share handlers (never fails the share) — recipe,
+  notebook, collection, meal-plan and shopping-list shares all do. The system is
+  **in-app only — there is deliberately no email/SMTP code anywhere; do not add any.**
 - Ingredients & utensils are a global shared library; admins supervise/merge them.
 - Image autofetch (Wikimedia) is best-effort and asynchronous; it never runs inside
   a request transaction (enqueued via the `recipes.SetLibraryEntryCreatedHook` hook).

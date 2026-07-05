@@ -19,6 +19,10 @@ const (
 	TypeNotebookShared = "notebook_shared"
 	// TypeCollectionShared: someone shared a named collection with the recipient.
 	TypeCollectionShared = "collection_shared"
+	// TypeMealPlanShared: someone shared a meal plan with the recipient.
+	TypeMealPlanShared = "meal_plan_shared"
+	// TypeShoppingListShared: someone shared a shopping list with the recipient.
+	TypeShoppingListShared = "shopping_list_shared"
 )
 
 // ErrNotFound is returned when a notification does not exist or is not owned by the
@@ -29,21 +33,25 @@ var ErrNotFound = errors.New("notification-not-found")
 // Actor*/Recipe*/Collection* read-only fields are resolved by joins at read time and
 // never persisted directly.
 type Notification struct {
-	ID           uuid.UUID  `json:"id" db:"id"`
-	UserID       uuid.UUID  `json:"userId" db:"user_id"`
-	Type         string     `json:"type" db:"type"`
-	ActorID      *uuid.UUID `json:"actorId,omitempty" db:"actor_id"`
-	RecipeID     *uuid.UUID `json:"recipeId,omitempty" db:"recipe_id"`
-	CollectionID *uuid.UUID `json:"collectionId,omitempty" db:"collection_id"`
-	Permission   string     `json:"permission,omitempty" db:"permission"`
-	ReadAt       *time.Time `json:"readAt,omitempty" db:"read_at"`
-	CreatedAt    time.Time  `json:"createdAt" db:"created_at"`
+	ID             uuid.UUID  `json:"id" db:"id"`
+	UserID         uuid.UUID  `json:"userId" db:"user_id"`
+	Type           string     `json:"type" db:"type"`
+	ActorID        *uuid.UUID `json:"actorId,omitempty" db:"actor_id"`
+	RecipeID       *uuid.UUID `json:"recipeId,omitempty" db:"recipe_id"`
+	CollectionID   *uuid.UUID `json:"collectionId,omitempty" db:"collection_id"`
+	MealPlanID     *uuid.UUID `json:"mealPlanId,omitempty" db:"meal_plan_id"`
+	ShoppingListID *uuid.UUID `json:"shoppingListId,omitempty" db:"shopping_list_id"`
+	Permission     string     `json:"permission,omitempty" db:"permission"`
+	ReadAt         *time.Time `json:"readAt,omitempty" db:"read_at"`
+	CreatedAt      time.Time  `json:"createdAt" db:"created_at"`
 
 	// Resolved at read time (joins); empty when the referenced row is absent.
-	ActorEmail     string `json:"actorEmail,omitempty" db:"actor_email"`
-	ActorName      string `json:"actorName,omitempty" db:"actor_name"`
-	RecipeTitle    string `json:"recipeTitle,omitempty" db:"recipe_title"`
-	CollectionName string `json:"collectionName,omitempty" db:"collection_name"`
+	ActorEmail       string `json:"actorEmail,omitempty" db:"actor_email"`
+	ActorName        string `json:"actorName,omitempty" db:"actor_name"`
+	RecipeTitle      string `json:"recipeTitle,omitempty" db:"recipe_title"`
+	CollectionName   string `json:"collectionName,omitempty" db:"collection_name"`
+	MealPlanName     string `json:"mealPlanName,omitempty" db:"meal_plan_name"`
+	ShoppingListName string `json:"shoppingListName,omitempty" db:"shopping_list_name"`
 }
 
 // ListResult is a page of notifications together with the total and unread counts, so

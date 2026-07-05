@@ -424,7 +424,7 @@ func ShareCollection(w http.ResponseWriter, r *http.Request) {
 	}
 	if created {
 		cid := collectionID
-		emitShareNotification(ownerID, targetID, notifications.TypeCollectionShared, nil, &cid, permission)
+		emitShareNotification(ownerID, targetID, notifications.TypeCollectionShared, shareRefs{CollectionID: &cid}, permission)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

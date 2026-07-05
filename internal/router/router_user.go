@@ -31,6 +31,23 @@ func (router *Router) buildUser() func(r chi.Router) {
 			r.Get("/", handlers.ListSharedCollections)
 			r.Get("/{id}", handlers.GetSharedCollection)
 		})
+		// Meal plans (ordered lists of recipe/free-text entries) + shopping lists
+		// (free-form items, generatable from recipes/meal plans). Both are owner-owned
+		// and shareable (read/edit); access is resolved per-request (owner or grant),
+		// so a single tree serves owners and edit-recipients. The /shared trees only
+		// list what has been shared with the current user.
+		r.Route("/meal-plans", func(r chi.Router) {
+			r.Group(router.buildMealPlans())
+		})
+		r.Route("/shared/meal-plans", func(r chi.Router) {
+			r.Get("/", handlers.ListSharedMealPlans)
+		})
+		r.Route("/shopping-lists", func(r chi.Router) {
+			r.Group(router.buildShoppingLists())
+		})
+		r.Route("/shared/shopping-lists", func(r chi.Router) {
+			r.Get("/", handlers.ListSharedShoppingLists)
+		})
 		// In-app notifications (e.g. "X shared a recipe with you").
 		r.Route("/notifications", func(r chi.Router) {
 			r.Get("/", handlers.ListNotifications)
@@ -119,6 +136,55 @@ func (router *Router) buildCollections() func(r chi.Router) {
 		r.Get("/{id}/shares", handlers.ListCollectionShares)
 		r.Post("/{id}/shares", handlers.ShareCollection)
 		r.Delete("/{id}/shares/{userId}", handlers.UnshareCollection)
+	}
+}
+
+// buildMealPlans contains the CRUD, entry and sharing routes for meal plans. CRUD and
+// sharing management are owner-scoped; detail reads and entry mutations are access-
+// scoped (owner or a matching share, edit required to mutate).
+func (router *Router) buildMealPlans() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListMealPlans)
+		r.Post("/", handlers.CreateMealPlan)
+		r.Get("/{id}", handlers.GetMealPlan)
+		r.Put("/{id}", handlers.UpdateMealPlan)
+		r.Delete("/{id}", handlers.DeleteMealPlan)
+
+		// Ordered entries (owner or edit-recipient).
+		r.Post("/{id}/entries", handlers.AddMealPlanEntry)
+		r.Put("/{id}/entries/{entryId}", handlers.UpdateMealPlanEntry)
+		r.Delete("/{id}/entries/{entryId}", handlers.RemoveMealPlanEntry)
+
+		// Manage who a meal plan is shared with (owner only).
+		r.Get("/{id}/shares", handlers.ListMealPlanShares)
+		r.Post("/{id}/shares", handlers.ShareMealPlan)
+		r.Delete("/{id}/shares/{userId}", handlers.UnshareMealPlan)
+	}
+}
+
+// buildShoppingLists contains the CRUD, item, generation and sharing routes for
+// shopping lists. CRUD and sharing management are owner-scoped; item mutations and
+// generation are access-scoped (owner or a matching edit share).
+func (router *Router) buildShoppingLists() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListShoppingLists)
+		r.Post("/", handlers.CreateShoppingList)
+		r.Get("/{id}", handlers.GetShoppingList)
+		r.Put("/{id}", handlers.UpdateShoppingList)
+		r.Delete("/{id}", handlers.DeleteShoppingList)
+
+		// Items (owner or edit-recipient). Static generation routes are registered
+		// before the "/{itemId}" param routes.
+		r.Post("/{id}/items", handlers.AddShoppingListItem)
+		r.Post("/{id}/items/from-recipe/{recipeId}", handlers.AddShoppingListItemsFromRecipe)
+		r.Post("/{id}/items/from-meal-plan/{mealPlanId}", handlers.AddShoppingListItemsFromMealPlan)
+		r.Put("/{id}/items/{itemId}", handlers.UpdateShoppingListItem)
+		r.Delete("/{id}/items/{itemId}", handlers.RemoveShoppingListItem)
+
+		// Manage who a shopping list is shared with (owner only).
+		r.Get("/{id}/shares", handlers.ListShoppingListShares)
+		r.Post("/{id}/shares", handlers.ShareShoppingList)
+		r.Delete("/{id}/shares/{userId}", handlers.UnshareShoppingList)
 	}
 }
 
