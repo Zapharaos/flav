@@ -97,7 +97,7 @@ export class AuthService {
   /** Password login: exchange credentials for a JWT then hydrate the user. */
   login(email: string, password: string): Observable<UsersUserWithRoles> {
     return this.authApi
-      .apiV1AuthTokenPost({ email, password })
+      .getToken({ email, password })
       .pipe(switchMap((res) => this.completeLogin(res.token)));
   }
 

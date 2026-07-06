@@ -61,6 +61,120 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'app/recipes',
+        loadComponent: () =>
+          import('@pages/recipes/recipes-list.component').then((m) => m.RecipesListComponent),
+      },
+      {
+        path: 'app/recipes/new',
+        loadComponent: () =>
+          import('@pages/recipes/recipe-form.component').then((m) => m.RecipeFormComponent),
+      },
+      {
+        path: 'app/recipes/:id',
+        loadComponent: () =>
+          import('@pages/recipes/recipe-detail.component').then((m) => m.RecipeDetailComponent),
+      },
+      {
+        path: 'app/recipes/:id/edit',
+        loadComponent: () =>
+          import('@pages/recipes/recipe-form.component').then((m) => m.RecipeFormComponent),
+      },
+      {
+        path: 'app/references',
+        loadComponent: () =>
+          import('@pages/recipes/references-manager.component').then(
+            (m) => m.ReferencesManagerComponent,
+          ),
+      },
+      {
+        path: 'app/shared/recipes',
+        loadComponent: () =>
+          import('@pages/shared-recipes/shared-recipes-list.component').then(
+            (m) => m.SharedRecipesListComponent,
+          ),
+      },
+      {
+        path: 'app/shared/recipes/:id',
+        loadComponent: () =>
+          import('@pages/shared-recipes/shared-recipe-detail.component').then(
+            (m) => m.SharedRecipeDetailComponent,
+          ),
+      },
+      {
+        path: 'app/collections',
+        loadComponent: () =>
+          import('@pages/collections/collections-list.component').then(
+            (m) => m.CollectionsListComponent,
+          ),
+      },
+      {
+        path: 'app/shared/collections',
+        loadComponent: () =>
+          import('@pages/collections/shared-collections-list.component').then(
+            (m) => m.SharedCollectionsListComponent,
+          ),
+      },
+      {
+        path: 'app/shared/collections/:id',
+        loadComponent: () =>
+          import('@pages/collections/shared-collection-detail.component').then(
+            (m) => m.SharedCollectionDetailComponent,
+          ),
+      },
+      {
+        path: 'app/collections/:id',
+        loadComponent: () =>
+          import('@pages/collections/collection-detail.component').then(
+            (m) => m.CollectionDetailComponent,
+          ),
+      },
+      {
+        path: 'app/meal-plans',
+        loadComponent: () =>
+          import('@pages/meal-plans/meal-plans-list.component').then((m) => m.MealPlansListComponent),
+      },
+      {
+        path: 'app/shared/meal-plans',
+        loadComponent: () =>
+          import('@pages/meal-plans/shared-meal-plans-list.component').then(
+            (m) => m.SharedMealPlansListComponent,
+          ),
+      },
+      {
+        path: 'app/meal-plans/:id',
+        loadComponent: () =>
+          import('@pages/meal-plans/meal-plan-detail.component').then((m) => m.MealPlanDetailComponent),
+      },
+      {
+        path: 'app/shopping-lists',
+        loadComponent: () =>
+          import('@pages/shopping-lists/shopping-lists-list.component').then(
+            (m) => m.ShoppingListsListComponent,
+          ),
+      },
+      {
+        path: 'app/shared/shopping-lists',
+        loadComponent: () =>
+          import('@pages/shopping-lists/shared-shopping-lists-list.component').then(
+            (m) => m.SharedShoppingListsListComponent,
+          ),
+      },
+      {
+        path: 'app/shopping-lists/:id',
+        loadComponent: () =>
+          import('@pages/shopping-lists/shopping-list-detail.component').then(
+            (m) => m.ShoppingListDetailComponent,
+          ),
+      },
+      {
+        path: 'app/notifications',
+        loadComponent: () =>
+          import('@pages/notifications/notifications-page.component').then(
+            (m) => m.NotificationsPageComponent,
+          ),
+      },
+      {
         path: 'app/settings',
         loadComponent: () =>
           import('@pages/settings/settings.component').then((m) => m.SettingsComponent),
@@ -80,6 +194,34 @@ export const routes: Routes = [
             path: 'users/:id',
             loadComponent: () =>
               import('@pages/admin/users/user-detail.component').then((m) => m.UserDetailComponent),
+          },
+          {
+            path: 'ingredients',
+            data: { kind: 'ingredients' },
+            loadComponent: () =>
+              import('@pages/admin/libraries/library-list.component').then((m) => m.LibraryListComponent),
+          },
+          {
+            path: 'ingredients/:id',
+            data: { kind: 'ingredients' },
+            loadComponent: () =>
+              import('@pages/admin/libraries/library-detail.component').then(
+                (m) => m.LibraryDetailComponent,
+              ),
+          },
+          {
+            path: 'utensils',
+            data: { kind: 'utensils' },
+            loadComponent: () =>
+              import('@pages/admin/libraries/library-list.component').then((m) => m.LibraryListComponent),
+          },
+          {
+            path: 'utensils/:id',
+            data: { kind: 'utensils' },
+            loadComponent: () =>
+              import('@pages/admin/libraries/library-detail.component').then(
+                (m) => m.LibraryDetailComponent,
+              ),
           },
           {
             path: 'security',

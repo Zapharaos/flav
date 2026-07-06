@@ -501,6 +501,8 @@ export class RecipesService extends BaseService {
      * @param status comma-separated statuses (draft, published, archived)
      * @param difficulty comma-separated difficulties (easy, medium, hard)
      * @param priceLevel comma-separated price levels (low, medium, high)
+     * @param course comma-separated courses (aperitif, starter, main, dessert, side, drink, breakfast, snack)
+     * @param diet comma-separated diets; a recipe must match ALL (vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free)
      * @param nutriScore comma-separated nutri-scores (A-E)
      * @param greenScore comma-separated green-scores (A-E)
      * @param categoryIds comma-separated category reference ids
@@ -514,10 +516,10 @@ export class RecipesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public getRecipeStats(status?: string, difficulty?: string, priceLevel?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesStats>;
-    public getRecipeStats(status?: string, difficulty?: string, priceLevel?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesStats>>;
-    public getRecipeStats(status?: string, difficulty?: string, priceLevel?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesStats>>;
-    public getRecipeStats(status?: string, difficulty?: string, priceLevel?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public getRecipeStats(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesStats>;
+    public getRecipeStats(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesStats>>;
+    public getRecipeStats(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesStats>>;
+    public getRecipeStats(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -543,6 +545,24 @@ export class RecipesService extends BaseService {
             localVarQueryParameters,
             'priceLevel',
             <any>priceLevel,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'course',
+            <any>course,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'diet',
+            <any>diet,
             QueryParamStyle.Form,
             false,
         );
@@ -740,6 +760,8 @@ export class RecipesService extends BaseService {
      * @param status comma-separated statuses (draft, published, archived)
      * @param difficulty comma-separated difficulties (easy, medium, hard)
      * @param priceLevel comma-separated price levels (low, medium, high)
+     * @param course comma-separated courses (aperitif, starter, main, dessert, side, drink, breakfast, snack)
+     * @param diet comma-separated diets; a recipe must match ALL (vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free)
      * @param nutriScore comma-separated nutri-scores (A-E)
      * @param greenScore comma-separated green-scores (A-E)
      * @param categoryIds comma-separated category reference ids
@@ -757,10 +779,10 @@ export class RecipesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listRecipes(status?: string, difficulty?: string, priceLevel?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesListResult>;
-    public listRecipes(status?: string, difficulty?: string, priceLevel?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesListResult>>;
-    public listRecipes(status?: string, difficulty?: string, priceLevel?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesListResult>>;
-    public listRecipes(status?: string, difficulty?: string, priceLevel?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesListResult>;
+    public listRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesListResult>>;
+    public listRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesListResult>>;
+    public listRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, categoryIds?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -786,6 +808,24 @@ export class RecipesService extends BaseService {
             localVarQueryParameters,
             'priceLevel',
             <any>priceLevel,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'course',
+            <any>course,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'diet',
+            <any>diet,
             QueryParamStyle.Form,
             false,
         );

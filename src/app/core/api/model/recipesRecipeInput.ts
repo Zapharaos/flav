@@ -16,8 +16,10 @@ export interface RecipesRecipeInput {
     carbsG?: number;
     categories?: Array<string>;
     cookTimeMinutes?: number;
+    course?: RecipesRecipeInput.CourseEnum;
     cuisine?: string;
     description?: string;
+    diets?: Array<RecipesRecipeInput.DietsEnum>;
     difficulty?: string;
     fatG?: number;
     fiberG?: number;
@@ -40,4 +42,29 @@ export interface RecipesRecipeInput {
     title?: string;
     utensils?: Array<string>;
 }
+export namespace RecipesRecipeInput {
+    export const CourseEnum = {
+        Aperitif: 'aperitif',
+        Starter: 'starter',
+        Main: 'main',
+        Dessert: 'dessert',
+        Side: 'side',
+        Drink: 'drink',
+        Breakfast: 'breakfast',
+        Snack: 'snack'
+    } as const;
+    export type CourseEnum = typeof CourseEnum[keyof typeof CourseEnum];
+    export const DietsEnum = {
+        Vegan: 'vegan',
+        Vegetarian: 'vegetarian',
+        Pescatarian: 'pescatarian',
+        Meat: 'meat',
+        Fish: 'fish',
+        Seafood: 'seafood',
+        GlutenFree: 'gluten_free',
+        DairyFree: 'dairy_free'
+    } as const;
+    export type DietsEnum = typeof DietsEnum[keyof typeof DietsEnum];
+}
+
 

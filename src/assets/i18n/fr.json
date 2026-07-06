@@ -9,12 +9,24 @@
     "back": "Retour",
     "loading": "Chargement…",
     "actions": "Actions",
-    "language": "Langue"
+    "language": "Langue",
+    "or": "ou",
+    "noResults": "Aucun résultat"
   },
   "nav": {
     "profile": "Profil",
     "admin": "Administration",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "recipes": "Recettes",
+    "shared": "Partagé avec moi",
+    "collections": "Collections",
+    "mealPlans": "Plans de repas",
+    "shoppingLists": "Listes de courses",
+    "references": "Références",
+    "group": {
+      "recipes": "Recettes",
+      "planning": "Planification"
+    }
   },
   "toast": {
     "success": "Succès",
@@ -43,7 +55,17 @@
     "account-locked": "Compte temporairement verrouillé. Réessayez plus tard.",
     "user-id-invalid": "Utilisateur introuvable.",
     "sso-password-not-allowed": "Votre compte utilise une connexion externe (SSO). Le mot de passe est géré par votre fournisseur d'identité.",
-    "sso-email-read-only": "Votre adresse e-mail est gérée par votre fournisseur d'identité (SSO) et ne peut pas être modifiée ici."
+    "sso-email-read-only": "Votre adresse e-mail est gérée par votre fournisseur d'identité (SSO) et ne peut pas être modifiée ici.",
+    "recipe-collection-name-conflict": "Une collection porte déjà ce nom.",
+    "meal-plan-name-conflict": "Un plan de repas porte déjà ce nom.",
+    "shopping-list-name-conflict": "Une liste de courses porte déjà ce nom.",
+    "planning-forbidden": "Vous n'avez pas la permission de modifier ceci.",
+    "recipe-share-forbidden": "Vous n'avez pas l'accès en édition à cette recette.",
+    "recipe-share-user-not-found": "Aucun utilisateur trouvé avec cette adresse e-mail.",
+    "meal-plan-entry-empty": "Une entrée doit contenir soit une recette, soit un libellé.",
+    "shopping-list-item-name-required": "Le nom de l'article est requis.",
+    "library-merge-self": "Impossible de fusionner une entrée avec elle-même.",
+    "library-merge-target-not-found": "L'entrée cible est introuvable."
   },
   "auth": {
     "login": {
@@ -170,7 +192,9 @@
     "subtitle": "Gérez les utilisateurs, les rôles et les permissions.",
     "tabs": {
       "users": "Utilisateurs",
-      "security": "Sécurité"
+      "security": "Sécurité",
+      "ingredients": "Ingrédients",
+      "utensils": "Ustensiles"
     },
     "common": {
       "create": "Créer",
@@ -277,6 +301,329 @@
         "roles": "Rôles",
         "permissions": "Permissions"
       }
+    },
+    "library": {
+      "count": "{{ count }} au total",
+      "unusedOnly": "Orphelins seulement",
+      "searchPlaceholder": "Rechercher par nom…",
+      "name": "Nom",
+      "usage": "Usage",
+      "images": "Images",
+      "updatedAt": "Modifié",
+      "empty": "Rien ici.",
+      "ingredients": {
+        "title": "Ingrédients"
+      },
+      "utensils": {
+        "title": "Ustensiles"
+      },
+      "imagesTitle": "Images",
+      "refetch": "Récupérer auto",
+      "upload": "Téléverser",
+      "imagesEmpty": "Aucune image.",
+      "actions": "Actions",
+      "merge": "Fusionner dans…",
+      "mergeTitle": "Fusionner dans une autre entrée",
+      "mergeHint": "Réassigne toutes les références recette vers la cible, puis supprime cette entrée.",
+      "mergeInto": "Fusionner",
+      "renamed": "Renommé.",
+      "refetched": "Récupération demandée.",
+      "uploaded": "Image téléversée.",
+      "merged": "Entrées fusionnées.",
+      "deleted": "Supprimé.",
+      "deleteConfirm": "Supprimer cette entrée ?",
+      "deleteConfirmHeader": "Supprimer l'entrée",
+      "create": "Nouveau",
+      "created": "Créé."
     }
+  },
+  "vocab": {
+    "field": {
+      "status": "Statut",
+      "course": "Type de plat",
+      "difficulty": "Difficulté",
+      "diet": "Régime"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "published": "Publiée",
+      "archived": "Archivée"
+    },
+    "difficulty": {
+      "easy": "Facile",
+      "medium": "Moyen",
+      "hard": "Difficile"
+    },
+    "priceLevel": {
+      "low": "Bas",
+      "medium": "Moyen",
+      "high": "Élevé"
+    },
+    "course": {
+      "none": "Non défini",
+      "aperitif": "Apéritif",
+      "starter": "Entrée",
+      "main": "Plat principal",
+      "dessert": "Dessert",
+      "side": "Accompagnement",
+      "drink": "Boisson",
+      "breakfast": "Petit-déjeuner",
+      "snack": "En-cas"
+    },
+    "diet": {
+      "vegan": "Végétalien",
+      "vegetarian": "Végétarien",
+      "pescatarian": "Pescétarien",
+      "meat": "Viande",
+      "fish": "Poisson",
+      "seafood": "Fruits de mer",
+      "gluten_free": "Sans gluten",
+      "dairy_free": "Sans lactose"
+    },
+    "score": {
+      "A": "A",
+      "B": "B",
+      "C": "C",
+      "D": "D",
+      "E": "E"
+    }
+  },
+  "share": {
+    "title": "Partage",
+    "add": "Partager",
+    "empty": "Partagé avec personne pour l'instant.",
+    "emailPlaceholder": "E-mail du destinataire",
+    "includeNote": "Inclure la note privée",
+    "noteIncluded": "note incluse",
+    "shared": "Partagé.",
+    "revoked": "Accès révoqué.",
+    "permission": {
+      "read": "Lecture",
+      "edit": "Édition",
+      "owner": "Propriétaire"
+    },
+    "includeNoteHint": "Permet au destinataire de voir la note privée de la recette."
+  },
+  "notebook": {
+    "share": "Partager le carnet",
+    "shareTitle": "Partager tout mon carnet",
+    "shareDesc": "Donne accès à toutes vos recettes, présentes et futures."
+  },
+  "recipes": {
+    "title": "Mes recettes",
+    "subtitle": "Créez, organisez et cuisinez vos recettes.",
+    "create": "Nouvelle recette",
+    "searchPlaceholder": "Rechercher une recette…",
+    "empty": "Aucune recette.",
+    "created": "Recette créée.",
+    "updated": "Recette mise à jour.",
+    "deleted": "Recette supprimée.",
+    "deleteConfirm": "Supprimer cette recette ?",
+    "deleteConfirmHeader": "Supprimer la recette",
+    "emptyIngredients": "Aucun ingrédient.",
+    "emptySteps": "Aucune étape.",
+    "stats": {
+      "count": "Recettes",
+      "avgPrep": "Prépa moy.",
+      "avgTotal": "Total moy.",
+      "avgCalories": "kcal moy."
+    },
+    "sort": {
+      "newest": "Plus récentes",
+      "oldest": "Plus anciennes",
+      "titleAsc": "Titre A→Z",
+      "prepAsc": "Prépa rapide"
+    },
+    "images": {
+      "title": "Images",
+      "upload": "Téléverser",
+      "empty": "Aucune image.",
+      "uploaded": "Image téléversée.",
+      "role": {
+        "cover": "Couverture",
+        "gallery": "Galerie",
+        "step": "Étape"
+      },
+      "stagedHint": "Ces images seront téléversées une fois la recette enregistrée.",
+      "stagedEmpty": "Ajoutez des images — elles seront attachées à l’enregistrement de la recette."
+    },
+    "form": {
+      "createTitle": "Nouvelle recette",
+      "editTitle": "Modifier la recette",
+      "addIngredient": "Ajouter un ingrédient",
+      "addStep": "Ajouter une étape",
+      "dragStep": "Glisser pour réordonner"
+    },
+    "field": {
+      "title": "Titre",
+      "description": "Description",
+      "status": "Statut",
+      "course": "Type de plat",
+      "difficulty": "Difficulté",
+      "priceLevel": "Prix",
+      "cuisine": "Type de cuisine",
+      "servings": "Portions",
+      "prepTime": "Temps de préparation",
+      "cookTime": "Temps de cuisson",
+      "restTime": "Temps de repos",
+      "nutriScore": "Nutri-Score",
+      "greenScore": "Éco-Score",
+      "calories": "Calories (kcal)",
+      "diets": "Régimes",
+      "categories": "Types de recette",
+      "tags": "Tags",
+      "utensils": "Ustensiles",
+      "addCategory": "Choisir ou taper pour créer…",
+      "addTag": "Choisir ou taper pour créer…",
+      "addUtensil": "Choisir ou taper pour créer…",
+      "ingredients": "Ingrédients",
+      "ingredientName": "Ingrédient",
+      "qty": "Qté",
+      "unit": "Unité",
+      "note": "Note",
+      "steps": "Étapes",
+      "stepTitle": "Titre de l'étape",
+      "min": "min",
+      "stepInstruction": "Instruction",
+      "sourceLink": "Lien source",
+      "notePrivate": "Privée par défaut — partagée seulement si vous l’activez au partage.",
+      "pickOrType": "Choisir ou taper pour créer…",
+      "createOption": "Créer « {{name}} »",
+      "typeToCreate": "Tapez un nom pour le créer.",
+      "ingredient": "Ingrédient"
+    },
+    "hint": {
+      "status": "Brouillon = privé, Publiée = visible, Archivée = masquée des listes.",
+      "course": "Place du plat dans un menu (entrée, plat, dessert…).",
+      "nutriScore": "Note nutritionnelle de A (meilleur) à E.",
+      "greenScore": "Impact environnemental de A (meilleur) à E.",
+      "diets": "Régimes compatibles avec la recette. Un filtre exige que TOUS les régimes cochés correspondent.",
+      "note": "Privée par défaut. Partagée seulement si vous activez « inclure la note » au partage.",
+      "cuisine": "La cuisine ou origine du plat (ex. italienne, thaï). Créée automatiquement si nouvelle.",
+      "servings": "Nombre de portions auxquelles correspondent les quantités des ingrédients.",
+      "prepTime": "Temps de préparation active, en minutes.",
+      "cookTime": "Temps de cuisson, en minutes.",
+      "restTime": "Temps de repos/attente (marinade, réfrigération, pousse…), en minutes. Compté dans le temps total."
+    }
+  },
+  "references": {
+    "title": "Références",
+    "subtitle": "Vos types de cuisine, types de recette et tags personnels.",
+    "name": "Nom",
+    "add": "Ajouter",
+    "empty": "Aucune référence.",
+    "created": "Référence créée.",
+    "deleted": "Référence supprimée.",
+    "deleteConfirm": "Supprimer « {{ name }} » ?",
+    "deleteConfirmHeader": "Supprimer la référence",
+    "kind": {
+      "cuisine": "Type de cuisine",
+      "category": "Type de recette",
+      "tag": "Tags"
+    },
+    "color": "Couleur",
+    "desc": {
+      "cuisine": "L’origine ou le style culinaire du plat (ex. italienne, thaï, française). Un seul par recette.",
+      "category": "Votre propre façon de regrouper les recettes, indépendante de la liste fixe des types de plat (ex. rapide, familial, batch-cooking).",
+      "tag": "Des mots-clés libres pour retrouver vos recettes (ex. épicé, sans four, restes). À volonté."
+    }
+  },
+  "collections": {
+    "title": "Collections",
+    "subtitle": "Regroupez des recettes dans des dossiers nommés.",
+    "create": "Nouvelle collection",
+    "empty": "Aucune collection.",
+    "created": "Collection créée.",
+    "deleted": "Collection supprimée.",
+    "name": "Nom",
+    "description": "Description",
+    "recipeCount": "{{ count }} recette(s)",
+    "addRecipes": "Ajouter des recettes",
+    "remove": "Retirer",
+    "emptyRecipes": "Aucune recette dans cette collection.",
+    "deleteConfirm": "Supprimer cette collection ? Les recettes sont conservées.",
+    "deleteConfirmHeader": "Supprimer la collection"
+  },
+  "mealPlans": {
+    "title": "Plans de repas",
+    "subtitle": "Une liste ordonnée de recettes et de notes.",
+    "create": "Nouveau plan",
+    "empty": "Aucun plan de repas.",
+    "name": "Nom",
+    "description": "Description",
+    "entryCount": "{{ count }} entrée(s)",
+    "deleted": "Plan supprimé.",
+    "deleteConfirm": "Supprimer ce plan de repas ?",
+    "deleteConfirmHeader": "Supprimer le plan",
+    "addRecipe": "Ajouter une recette",
+    "pickRecipe": "Choisir une recette…",
+    "addRecipeBtn": "Ajouter la recette",
+    "freeText": "Texte libre",
+    "addTextBtn": "Ajouter le texte",
+    "recipe": "Recette",
+    "emptyEntries": "Aucune entrée."
+  },
+  "shoppingLists": {
+    "title": "Listes de courses",
+    "subtitle": "Cochez les articles à deux, en temps réel.",
+    "create": "Nouvelle liste",
+    "empty": "Aucune liste de courses.",
+    "name": "Nom",
+    "description": "Description",
+    "itemCount": "{{ count }} article(s)",
+    "deleted": "Liste supprimée.",
+    "deleteConfirm": "Supprimer cette liste ?",
+    "deleteConfirmHeader": "Supprimer la liste",
+    "itemName": "Article",
+    "qty": "Qté",
+    "unit": "Unité",
+    "add": "Ajouter",
+    "emptyItems": "Aucun article.",
+    "fromRecipe": "Depuis une recette",
+    "fromMealPlan": "Depuis un plan",
+    "generated": "Articles générés.",
+    "shareHint": "Donnez « Édition » pour laisser l'autre personne cocher et ajouter des articles."
+  },
+  "shared": {
+    "recipes": {
+      "title": "Partagé avec moi",
+      "subtitle": "Recettes que d'autres ont partagées avec vous.",
+      "empty": "Rien de partagé pour le moment.",
+      "copy": "Copier dans mon carnet",
+      "copied": "Recette copiée."
+    },
+    "collections": {
+      "title": "Collections partagées",
+      "subtitle": "Collections que d'autres ont partagées avec vous.",
+      "empty": "Aucune collection partagée."
+    },
+    "mealPlans": {
+      "title": "Plans partagés",
+      "subtitle": "Plans que d'autres ont partagés avec vous.",
+      "empty": "Aucun plan partagé."
+    },
+    "shoppingLists": {
+      "title": "Listes partagées",
+      "subtitle": "Listes que d'autres ont partagées avec vous.",
+      "empty": "Aucune liste partagée."
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Ce que d'autres ont partagé avec vous.",
+    "empty": "Aucune notification.",
+    "markAll": "Tout marquer lu",
+    "seeAll": "Voir tout",
+    "unreadOnly": "Non lues seulement",
+    "type": {
+      "recipe_shared": "a partagé une recette",
+      "notebook_shared": "a partagé son carnet",
+      "collection_shared": "a partagé une collection",
+      "meal_plan_shared": "a partagé un plan de repas",
+      "shopping_list_shared": "a partagé une liste de courses"
+    }
+  },
+  "combobox": {
+    "create": "Créer « {{name}} »"
   }
 }

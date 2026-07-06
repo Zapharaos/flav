@@ -9,12 +9,24 @@
     "back": "Back",
     "loading": "Loading…",
     "actions": "Actions",
-    "language": "Language"
+    "language": "Language",
+    "or": "or",
+    "noResults": "No results"
   },
   "nav": {
     "profile": "Profile",
     "admin": "Administration",
-    "settings": "Settings"
+    "settings": "Settings",
+    "recipes": "Recipes",
+    "shared": "Shared with me",
+    "collections": "Collections",
+    "mealPlans": "Meal plans",
+    "shoppingLists": "Shopping lists",
+    "references": "References",
+    "group": {
+      "recipes": "Recipes",
+      "planning": "Planning"
+    }
   },
   "toast": {
     "success": "Success",
@@ -43,7 +55,17 @@
     "account-locked": "Account temporarily locked. Please try again later.",
     "user-id-invalid": "User not found.",
     "sso-password-not-allowed": "Your account uses an external sign-in (SSO). Your password is managed by your identity provider.",
-    "sso-email-read-only": "Your email is managed by your identity provider (SSO) and cannot be changed here."
+    "sso-email-read-only": "Your email is managed by your identity provider (SSO) and cannot be changed here.",
+    "recipe-collection-name-conflict": "A collection with this name already exists.",
+    "meal-plan-name-conflict": "A meal plan with this name already exists.",
+    "shopping-list-name-conflict": "A shopping list with this name already exists.",
+    "planning-forbidden": "You don't have permission to edit this.",
+    "recipe-share-forbidden": "You don't have edit access to this recipe.",
+    "recipe-share-user-not-found": "No user found with this email address.",
+    "meal-plan-entry-empty": "An entry needs either a recipe or a label.",
+    "shopping-list-item-name-required": "An item name is required.",
+    "library-merge-self": "You cannot merge an entry into itself.",
+    "library-merge-target-not-found": "The target entry was not found."
   },
   "auth": {
     "login": {
@@ -170,7 +192,9 @@
     "subtitle": "Manage users, roles and permissions.",
     "tabs": {
       "users": "Users",
-      "security": "Security"
+      "security": "Security",
+      "ingredients": "Ingredients",
+      "utensils": "Utensils"
     },
     "common": {
       "create": "Create",
@@ -277,6 +301,329 @@
         "roles": "Roles",
         "permissions": "Permissions"
       }
+    },
+    "library": {
+      "count": "{{ count }} total",
+      "unusedOnly": "Unused only",
+      "searchPlaceholder": "Search by name…",
+      "name": "Name",
+      "usage": "Usage",
+      "images": "Images",
+      "updatedAt": "Updated",
+      "empty": "Nothing here.",
+      "ingredients": {
+        "title": "Ingredients"
+      },
+      "utensils": {
+        "title": "Utensils"
+      },
+      "imagesTitle": "Images",
+      "refetch": "Auto-fetch",
+      "upload": "Upload",
+      "imagesEmpty": "No images.",
+      "actions": "Actions",
+      "merge": "Merge into…",
+      "mergeTitle": "Merge into another entry",
+      "mergeHint": "Reassigns every recipe reference to the target, then deletes this entry.",
+      "mergeInto": "Merge",
+      "renamed": "Renamed.",
+      "refetched": "Image fetch requested.",
+      "uploaded": "Image uploaded.",
+      "merged": "Entries merged.",
+      "deleted": "Deleted.",
+      "deleteConfirm": "Delete this entry?",
+      "deleteConfirmHeader": "Delete entry",
+      "create": "New",
+      "created": "Created."
     }
+  },
+  "vocab": {
+    "field": {
+      "status": "Status",
+      "course": "Course",
+      "difficulty": "Difficulty",
+      "diet": "Diet"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "difficulty": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard"
+    },
+    "priceLevel": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "course": {
+      "none": "Unset",
+      "aperitif": "Aperitif",
+      "starter": "Starter",
+      "main": "Main course",
+      "dessert": "Dessert",
+      "side": "Side",
+      "drink": "Drink",
+      "breakfast": "Breakfast",
+      "snack": "Snack"
+    },
+    "diet": {
+      "vegan": "Vegan",
+      "vegetarian": "Vegetarian",
+      "pescatarian": "Pescatarian",
+      "meat": "Meat",
+      "fish": "Fish",
+      "seafood": "Seafood",
+      "gluten_free": "Gluten-free",
+      "dairy_free": "Dairy-free"
+    },
+    "score": {
+      "A": "A",
+      "B": "B",
+      "C": "C",
+      "D": "D",
+      "E": "E"
+    }
+  },
+  "share": {
+    "title": "Sharing",
+    "add": "Share",
+    "empty": "Not shared with anyone yet.",
+    "emailPlaceholder": "Recipient email",
+    "includeNote": "Include the private note",
+    "noteIncluded": "note included",
+    "shared": "Shared.",
+    "revoked": "Access revoked.",
+    "permission": {
+      "read": "Read",
+      "edit": "Edit",
+      "owner": "Owner"
+    },
+    "includeNoteHint": "Let the recipient see the recipe’s private note."
+  },
+  "notebook": {
+    "share": "Share notebook",
+    "shareTitle": "Share my whole notebook",
+    "shareDesc": "Grants access to every recipe you have now and in the future."
+  },
+  "recipes": {
+    "title": "My recipes",
+    "subtitle": "Create, organize and cook your recipes.",
+    "create": "New recipe",
+    "searchPlaceholder": "Search a recipe…",
+    "empty": "No recipes yet.",
+    "created": "Recipe created.",
+    "updated": "Recipe updated.",
+    "deleted": "Recipe deleted.",
+    "deleteConfirm": "Delete this recipe?",
+    "deleteConfirmHeader": "Delete recipe",
+    "emptyIngredients": "No ingredients.",
+    "emptySteps": "No steps.",
+    "stats": {
+      "count": "Recipes",
+      "avgPrep": "Avg prep",
+      "avgTotal": "Avg total",
+      "avgCalories": "Avg kcal"
+    },
+    "sort": {
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "titleAsc": "Title A→Z",
+      "prepAsc": "Quickest prep"
+    },
+    "images": {
+      "title": "Images",
+      "upload": "Upload",
+      "empty": "No images yet.",
+      "uploaded": "Image uploaded.",
+      "role": {
+        "cover": "Cover",
+        "gallery": "Gallery",
+        "step": "Step"
+      },
+      "stagedHint": "These images will be uploaded once the recipe is saved.",
+      "stagedEmpty": "Add images — they will be attached when you save the recipe."
+    },
+    "form": {
+      "createTitle": "New recipe",
+      "editTitle": "Edit recipe",
+      "addIngredient": "Add ingredient",
+      "addStep": "Add step",
+      "dragStep": "Drag to reorder"
+    },
+    "field": {
+      "title": "Title",
+      "description": "Description",
+      "status": "Status",
+      "course": "Course",
+      "difficulty": "Difficulty",
+      "priceLevel": "Price",
+      "cuisine": "Cuisine type",
+      "servings": "Servings",
+      "prepTime": "Prep (min)",
+      "cookTime": "Cook (min)",
+      "restTime": "Rest (min)",
+      "nutriScore": "Nutri-Score",
+      "greenScore": "Green-Score",
+      "calories": "Calories (kcal)",
+      "diets": "Diets",
+      "categories": "Recipe types",
+      "tags": "Tags",
+      "utensils": "Utensils",
+      "addCategory": "Pick or type to create…",
+      "addTag": "Pick or type to create…",
+      "addUtensil": "Pick or type to create…",
+      "ingredients": "Ingredients",
+      "ingredientName": "Ingredient",
+      "qty": "Qty",
+      "unit": "Unit",
+      "note": "Note",
+      "steps": "Steps",
+      "stepTitle": "Step title",
+      "min": "min",
+      "stepInstruction": "Instruction",
+      "sourceLink": "Source link",
+      "notePrivate": "Private by default — only shared if you enable it when sharing.",
+      "pickOrType": "Pick or type to create…",
+      "createOption": "Create “{{name}}”",
+      "typeToCreate": "Type a name to create it.",
+      "ingredient": "Ingredient"
+    },
+    "hint": {
+      "status": "Draft = private, Published = visible, Archived = hidden from lists.",
+      "course": "Where the dish fits in a menu (starter, main, dessert…).",
+      "nutriScore": "Nutritional rating from A (best) to E.",
+      "greenScore": "Environmental impact rating from A (best) to E.",
+      "diets": "Diets this recipe is compatible with. Filters require ALL selected diets to match.",
+      "note": "Private by default. Only shared if you enable “include note” when sharing.",
+      "cuisine": "The cuisine or origin of the dish (e.g. Italian, Thai). Created automatically if new.",
+      "servings": "Number of servings the ingredient quantities are for.",
+      "prepTime": "Hands-on preparation time, in minutes.",
+      "cookTime": "Cooking time, in minutes.",
+      "restTime": "Resting/waiting time (marinating, chilling, proofing…), in minutes. Counted in the total time."
+    }
+  },
+  "references": {
+    "title": "References",
+    "subtitle": "Your personal cuisine types, recipe types and tags.",
+    "name": "Name",
+    "add": "Add",
+    "empty": "No references yet.",
+    "created": "Reference created.",
+    "deleted": "Reference deleted.",
+    "deleteConfirm": "Delete “{{ name }}”?",
+    "deleteConfirmHeader": "Delete reference",
+    "kind": {
+      "cuisine": "Cuisine type",
+      "category": "Recipe type",
+      "tag": "Tags"
+    },
+    "color": "Color",
+    "desc": {
+      "cuisine": "The origin or culinary style of a dish (e.g. Italian, Thai, French). Assigned one per recipe.",
+      "category": "Your own way of grouping recipes, independent of the fixed course list (e.g. quick, family, batch-cooking).",
+      "tag": "Free-form keywords to find recipes later (e.g. spicy, no-oven, leftovers). Add as many as you like."
+    }
+  },
+  "collections": {
+    "title": "Collections",
+    "subtitle": "Group recipes into named folders.",
+    "create": "New collection",
+    "empty": "No collections yet.",
+    "created": "Collection created.",
+    "deleted": "Collection deleted.",
+    "name": "Name",
+    "description": "Description",
+    "recipeCount": "{{ count }} recipe(s)",
+    "addRecipes": "Add recipes",
+    "remove": "Remove",
+    "emptyRecipes": "No recipes in this collection.",
+    "deleteConfirm": "Delete this collection? The recipes are kept.",
+    "deleteConfirmHeader": "Delete collection"
+  },
+  "mealPlans": {
+    "title": "Meal plans",
+    "subtitle": "An ordered list of recipes and notes.",
+    "create": "New meal plan",
+    "empty": "No meal plans yet.",
+    "name": "Name",
+    "description": "Description",
+    "entryCount": "{{ count }} entry(ies)",
+    "deleted": "Meal plan deleted.",
+    "deleteConfirm": "Delete this meal plan?",
+    "deleteConfirmHeader": "Delete meal plan",
+    "addRecipe": "Add a recipe",
+    "pickRecipe": "Pick a recipe…",
+    "addRecipeBtn": "Add recipe",
+    "freeText": "Free text",
+    "addTextBtn": "Add text",
+    "recipe": "Recipe",
+    "emptyEntries": "No entries yet."
+  },
+  "shoppingLists": {
+    "title": "Shopping lists",
+    "subtitle": "Check items off together in real time.",
+    "create": "New list",
+    "empty": "No shopping lists yet.",
+    "name": "Name",
+    "description": "Description",
+    "itemCount": "{{ count }} item(s)",
+    "deleted": "List deleted.",
+    "deleteConfirm": "Delete this list?",
+    "deleteConfirmHeader": "Delete list",
+    "itemName": "Item",
+    "qty": "Qty",
+    "unit": "Unit",
+    "add": "Add",
+    "emptyItems": "No items yet.",
+    "fromRecipe": "From a recipe",
+    "fromMealPlan": "From a meal plan",
+    "generated": "Items generated.",
+    "shareHint": "Give “Edit” so the other person can check items off and add their own."
+  },
+  "shared": {
+    "recipes": {
+      "title": "Shared with me",
+      "subtitle": "Recipes others shared with you.",
+      "empty": "Nothing shared with you yet.",
+      "copy": "Copy to my notebook",
+      "copied": "Recipe copied."
+    },
+    "collections": {
+      "title": "Shared collections",
+      "subtitle": "Collections others shared with you.",
+      "empty": "No shared collections."
+    },
+    "mealPlans": {
+      "title": "Shared meal plans",
+      "subtitle": "Meal plans others shared with you.",
+      "empty": "No shared meal plans."
+    },
+    "shoppingLists": {
+      "title": "Shared shopping lists",
+      "subtitle": "Lists others shared with you.",
+      "empty": "No shared lists."
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "What others shared with you.",
+    "empty": "No notifications.",
+    "markAll": "Mark all read",
+    "seeAll": "See all",
+    "unreadOnly": "Unread only",
+    "type": {
+      "recipe_shared": "shared a recipe",
+      "notebook_shared": "shared their notebook",
+      "collection_shared": "shared a collection",
+      "meal_plan_shared": "shared a meal plan",
+      "shopping_list_shared": "shared a shopping list"
+    }
+  },
+  "combobox": {
+    "create": "Create “{{name}}”"
   }
 }

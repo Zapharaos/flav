@@ -89,6 +89,20 @@ html.dark body {
  * Global compact ("small") sizing for every PrimeNG control, including the
  * <p-password> component which does not expose a `size` input. !important is
  * used so the rules win regardless of the runtime style-injection order.
+ *
+ * ⚠️ RECURRING GOTCHA — read before adding a new overlay control (select,
+ * multiselect, autocomplete, treeselect, cascadeselect, datepicker…):
+ * PrimeNG's `size="small"` (or `pSize`) only shrinks the *trigger*, NOT the
+ * overlay panel that opens (options, header, filter, empty message), which is
+ * teleported to <body> and keeps the default scale. So for EACH such control
+ * you must add TWO sets of rules here:
+ *   1. the trigger label/input   (e.g. .p-select-label, .p-multiselect-label,
+ *      .p-autocomplete-input / .p-autocomplete-input-multiple)
+ *   2. the overlay items         (e.g. .p-select-option, .p-multiselect-option,
+ *      .p-autocomplete-option, plus -header / -empty-message)
+ * Overlay text also does NOT come from ngx-translate — localize PrimeNG's
+ * built-in messages ("No results found", …) via PrimeNG.setTranslation()
+ * (see LanguageService), not i18n keys.
  */
 .p-inputtext,
 .p-select-label,
@@ -118,8 +132,59 @@ html.dark body {
   font-size: 0.8125rem !important;
 }
 
-.p-select-option {
+.p-select-option,
+.p-select-empty-message {
+  padding-block: 0.35rem !important;
+  line-height: 1.25 !important;
+}
+
+/* Compact multiselect: trigger label + overlay options/header/filter. */
+.p-multiselect-label {
+  font-size: 0.8125rem !important;
   padding-block: 0.4rem !important;
+}
+
+.p-multiselect-option {
+  font-size: 0.8125rem !important;
+  padding-block: 0.35rem !important;
+}
+
+.p-multiselect-header {
+  padding-block: 0.35rem !important;
+}
+
+.p-multiselect-filter {
+  font-size: 0.8125rem !important;
+  padding-block: 0.35rem !important;
+}
+
+/* Compact autocomplete: input / chips container + overlay options & messages. */
+.p-autocomplete-input,
+.p-autocomplete-input-multiple {
+  font-size: 0.8125rem !important;
+  padding-block: 0.3rem !important;
+}
+
+.p-autocomplete-option,
+.p-autocomplete-empty-message {
+  font-size: 0.8125rem !important;
+  padding-block: 0.4rem !important;
+}
+
+/* Color picker preview swatch: match the compact input/button height. */
+.p-colorpicker-preview {
+  width: 2.75rem !important;
+  height: 2.15rem !important;
+  border-radius: 6px !important;
+}
+
+/* Smaller, tighter tooltips for the field info hints. */
+.p-tooltip .p-tooltip-text {
+  font-size: 0.72rem !important;
+  line-height: 1.35 !important;
+  padding: 0.3rem 0.5rem !important;
+  max-width: 15rem;
+  font-weight: 400;
 }
 
 /* Smoothly animate the row-hover highlight on data tables. */

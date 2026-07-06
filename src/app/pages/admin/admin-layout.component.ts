@@ -35,6 +35,18 @@ import { AuthService } from '@core/auth';
             {{ 'admin.tabs.security' | translate }}
           </a>
         }
+        <a
+          routerLink="/admin/ingredients"
+          routerLinkActive="!border-primary-500 !text-primary-500 font-medium"
+          class="px-4 py-2.5 text-sm border-b-2 border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200 transition-colors whitespace-nowrap">
+          {{ 'admin.tabs.ingredients' | translate }}
+        </a>
+        <a
+          routerLink="/admin/utensils"
+          routerLinkActive="!border-primary-500 !text-primary-500 font-medium"
+          class="px-4 py-2.5 text-sm border-b-2 border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200 transition-colors whitespace-nowrap">
+          {{ 'admin.tabs.utensils' | translate }}
+        </a>
       </nav>
 
       <router-outlet />

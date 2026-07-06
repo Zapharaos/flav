@@ -19,10 +19,12 @@ export interface RecipesRecipeWithRelations {
     carbsG?: number;
     categories?: Array<RecipesReference>;
     cookTimeMinutes?: number;
+    course?: RecipesRecipeWithRelations.CourseEnum;
     createdAt?: string;
     cuisine?: RecipesReference;
     cuisineId?: string;
     description?: string;
+    diets?: Array<string>;
     difficulty?: string;
     fatG?: number;
     fiberG?: number;
@@ -53,4 +55,18 @@ export interface RecipesRecipeWithRelations {
     userId?: string;
     utensils?: Array<RecipesUtensil>;
 }
+export namespace RecipesRecipeWithRelations {
+    export const CourseEnum = {
+        Aperitif: 'aperitif',
+        Starter: 'starter',
+        Main: 'main',
+        Dessert: 'dessert',
+        Side: 'side',
+        Drink: 'drink',
+        Breakfast: 'breakfast',
+        Snack: 'snack'
+    } as const;
+    export type CourseEnum = typeof CourseEnum[keyof typeof CourseEnum];
+}
+
 

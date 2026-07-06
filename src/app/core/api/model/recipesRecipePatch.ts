@@ -14,8 +14,10 @@ export interface RecipesRecipePatch {
     carbsG?: number;
     categories?: Array<string>;
     cookTimeMinutes?: number;
+    course?: string;
     cuisine?: string;
     description?: string;
+    diets?: Array<string>;
     difficulty?: string;
     fatG?: number;
     fiberG?: number;
