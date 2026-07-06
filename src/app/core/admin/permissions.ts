@@ -29,4 +29,17 @@ export const PERM = {
     update: 'admin.permissions.update',
     delete: 'admin.permissions.delete',
   },
+  ingredients: {
+    list: 'admin.ingredients.list',
+    update: 'admin.ingredients.update',
+    delete: 'admin.ingredients.delete',
+  },
+  utensils: {
+    list: 'admin.utensils.list',
+    update: 'admin.utensils.update',
+    delete: 'admin.utensils.delete',
+  },
+  audit: {
+    read: 'admin.audit.read',
+  },
 } as const;

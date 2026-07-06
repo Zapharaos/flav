@@ -3,7 +3,10 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { AuthService } from '@core/auth';
+import { CommandPaletteService } from '@core/search';
+import { ThemeService } from '@core/theme/theme.service';
 import { NotificationBellComponent } from '@pages/notifications/notification-bell.component';
+import { CommandPaletteComponent } from '@shared/components/command-palette/command-palette.component';
 
 interface NavItem {
   path: string;
@@ -45,12 +48,21 @@ const BOTTOM_NAV: readonly NavItem[] = [
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe, NotificationBellComponent],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    TranslatePipe,
+    NotificationBellComponent,
+    CommandPaletteComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.component.html',
 })
 export class ShellComponent {
   private readonly auth = inject(AuthService);
+  protected readonly palette = inject(CommandPaletteService);
+  protected readonly theme = inject(ThemeService);
 
   protected readonly mainGroups = MAIN_GROUPS;
   protected readonly bottomNav = computed(() =>
@@ -60,5 +72,10 @@ export class ShellComponent {
 
   protected initials(first?: string, last?: string): string {
     return `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase() || '·';
+  }
+
+  /** Quick light/dark switch for the topbar (bypasses the 'system' preference). */
+  protected toggleTheme(): void {
+    this.theme.set(this.theme.isDark() ? 'light' : 'dark');
   }
 }

@@ -114,7 +114,8 @@
     "languageDesc": "Interface language."
   },
   "shell": {
-    "loggedOut": "You have been signed out."
+    "loggedOut": "You have been signed out.",
+    "toggleTheme": "Toggle theme"
   },
   "profile": {
     "title": "Profile",
@@ -625,5 +626,56 @@
   },
   "combobox": {
     "create": "Create “{{name}}”"
+  },
+  "cmd": {
+    "open": "Search",
+    "placeholder": "Search a page, an action…",
+    "empty": "No results",
+    "searching": "Searching…",
+    "recent": "Recent",
+    "navigate": "navigate",
+    "select": "open",
+    "remote": {
+      "recipe": "Recipes",
+      "shared-recipe": "Shared recipes",
+      "collection": "Collections",
+      "shared-collection": "Shared collections"
+    },
+    "group": {
+      "nav": "Pages",
+      "shared": "Shared with me",
+      "settings": "Account & settings",
+      "actions": "Actions",
+      "admin": "Administration"
+    },
+    "lang": {
+      "fr": "french français language",
+      "en": "english language"
+    },
+    "recipes": { "label": "Recipes", "keywords": "recipe cookbook book dishes my recipes" },
+    "recipe-new": { "label": "New recipe", "keywords": "create add new recipe" },
+    "collections": { "label": "Collections", "keywords": "folder folders group" },
+    "references": { "label": "References", "keywords": "tags labels categories cuisines" },
+    "meal-plans": { "label": "Meal plans", "keywords": "menu planning week meals" },
+    "shopping-lists": { "label": "Shopping lists", "keywords": "groceries cart shopping basket" },
+    "notifications": { "label": "Notifications", "keywords": "bell alerts activity" },
+    "shared-recipes": { "label": "Shared recipes", "keywords": "share shared received spouse" },
+    "shared-collections": { "label": "Shared collections", "keywords": "share shared folder received" },
+    "shared-meal-plans": { "label": "Shared meal plans", "keywords": "share shared menu received" },
+    "shared-shopping-lists": { "label": "Shared shopping lists", "keywords": "share shared groceries received" },
+    "account": { "label": "My account", "keywords": "profile identity email name" },
+    "security": { "label": "Security", "keywords": "password security authentication" },
+    "sessions": { "label": "Sessions", "keywords": "devices connections sign out remote" },
+    "mcp": { "label": "MCP tokens", "keywords": "token key integration access" },
+    "settings": { "label": "Settings", "keywords": "preferences options language theme" },
+    "logout": { "label": "Sign out", "keywords": "logout sign out quit close session" },
+    "theme-light": { "label": "Light theme", "keywords": "light day bright white" },
+    "theme-dark": { "label": "Dark theme", "keywords": "dark night black" },
+    "theme-system": { "label": "System theme", "keywords": "automatic system device" },
+    "admin-users": { "label": "Users", "keywords": "administration accounts members" },
+    "admin-roles": { "label": "Roles", "keywords": "administration rights security" },
+    "admin-permissions": { "label": "Permissions", "keywords": "administration rights access security" },
+    "admin-ingredients": { "label": "Ingredients (admin)", "keywords": "administration library food" },
+    "admin-utensils": { "label": "Utensils (admin)", "keywords": "administration library equipment" }
   }
 }

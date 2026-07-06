@@ -114,7 +114,8 @@
     "languageDesc": "Langue de l'interface."
   },
   "shell": {
-    "loggedOut": "Vous avez été déconnecté."
+    "loggedOut": "Vous avez été déconnecté.",
+    "toggleTheme": "Changer de thème"
   },
   "profile": {
     "title": "Profil",
@@ -625,5 +626,56 @@
   },
   "combobox": {
     "create": "Créer « {{name}} »"
+  },
+  "cmd": {
+    "open": "Rechercher",
+    "placeholder": "Rechercher une page, une action…",
+    "empty": "Aucun résultat",
+    "searching": "Recherche…",
+    "recent": "Récents",
+    "navigate": "naviguer",
+    "select": "ouvrir",
+    "remote": {
+      "recipe": "Recettes",
+      "shared-recipe": "Recettes partagées",
+      "collection": "Collections",
+      "shared-collection": "Collections partagées"
+    },
+    "group": {
+      "nav": "Pages",
+      "shared": "Partagé avec moi",
+      "settings": "Compte & réglages",
+      "actions": "Actions",
+      "admin": "Administration"
+    },
+    "lang": {
+      "fr": "français langue française",
+      "en": "anglais english langue anglaise"
+    },
+    "recipes": { "label": "Recettes", "keywords": "recette carnet livre plats mes recettes" },
+    "recipe-new": { "label": "Nouvelle recette", "keywords": "créer ajouter nouvelle recette" },
+    "collections": { "label": "Collections", "keywords": "dossier dossiers regrouper" },
+    "references": { "label": "Références", "keywords": "tags étiquettes catégories cuisines" },
+    "meal-plans": { "label": "Plans de repas", "keywords": "menu planning semaine repas" },
+    "shopping-lists": { "label": "Listes de courses", "keywords": "courses caddie achats panier épicerie" },
+    "notifications": { "label": "Notifications", "keywords": "cloche alertes activité" },
+    "shared-recipes": { "label": "Recettes partagées", "keywords": "partage partagé reçu conjoint" },
+    "shared-collections": { "label": "Collections partagées", "keywords": "partage partagé dossier reçu" },
+    "shared-meal-plans": { "label": "Plans partagés", "keywords": "partage partagé menu reçu" },
+    "shared-shopping-lists": { "label": "Listes partagées", "keywords": "partage partagé courses reçu" },
+    "account": { "label": "Mon compte", "keywords": "profil identité email nom prénom" },
+    "security": { "label": "Sécurité", "keywords": "mot de passe sécurité authentification" },
+    "sessions": { "label": "Sessions", "keywords": "appareils connexions déconnexion à distance" },
+    "mcp": { "label": "Jetons MCP", "keywords": "jeton clé intégration accès" },
+    "settings": { "label": "Paramètres", "keywords": "réglages préférences options langue thème" },
+    "logout": { "label": "Se déconnecter", "keywords": "déconnexion quitter sortir fermer session" },
+    "theme-light": { "label": "Thème clair", "keywords": "clair jour blanc lumineux" },
+    "theme-dark": { "label": "Thème sombre", "keywords": "sombre nuit noir foncé" },
+    "theme-system": { "label": "Thème système", "keywords": "automatique système appareil" },
+    "admin-users": { "label": "Utilisateurs", "keywords": "administration comptes membres" },
+    "admin-roles": { "label": "Rôles", "keywords": "administration droits sécurité" },
+    "admin-permissions": { "label": "Permissions", "keywords": "administration droits accès sécurité" },
+    "admin-ingredients": { "label": "Ingrédients (admin)", "keywords": "administration librairie bibliothèque aliments" },
+    "admin-utensils": { "label": "Ustensiles (admin)", "keywords": "administration librairie matériel" }
   }
 }
