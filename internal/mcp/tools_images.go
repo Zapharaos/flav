@@ -61,7 +61,7 @@ func toolImageList(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageListI
 	}
 	list, err := recipes.R().ListRecipeImages(user.ID, recipeID)
 	if err != nil {
-		return nil, imageListOutput{}, err
+		return nil, imageListOutput{}, toolErr(err, "image_list")
 	}
 	dtos := make([]recipeImageDTO, 0, len(list))
 	for _, img := range list {
@@ -85,7 +85,7 @@ func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInp
 		if errors.Is(err, recipes.ErrRecipeImageNotFound) {
 			return nil, imageReadOutput{}, errors.New("image not found")
 		}
-		return nil, imageReadOutput{}, err
+		return nil, imageReadOutput{}, toolErr(err, "image_read")
 	}
 	defer rc.Close()
 
@@ -96,7 +96,7 @@ func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInp
 
 	data, err := io.ReadAll(io.LimitReader(rc, max))
 	if err != nil {
-		return nil, imageReadOutput{}, err
+		return nil, imageReadOutput{}, toolErr(err, "image_read")
 	}
 	return nil, imageReadOutput{
 		FileName:      img.FileName,
@@ -149,7 +149,7 @@ func toolImageUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageUpl
 		if errors.Is(err, recipes.ErrNotFound) {
 			return nil, imageOutput{}, errors.New("recipe not found")
 		}
-		return nil, imageOutput{}, err
+		return nil, imageOutput{}, toolErr(err, "image_upload")
 	}
 	return nil, imageOutput{Image: toRecipeImageDTO(img)}, nil
 }
@@ -169,7 +169,7 @@ func toolImageDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDI
 		if errors.Is(err, recipes.ErrRecipeImageNotFound) {
 			return nil, deleteOutput{}, errors.New("image not found")
 		}
-		return nil, deleteOutput{}, err
+		return nil, deleteOutput{}, toolErr(err, "image_delete")
 	}
 	if storage.R() != nil {
 		if delErr := storage.R().Delete(img.StorageKey); delErr != nil {

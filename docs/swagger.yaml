@@ -1,0 +1,7218 @@
+definitions:
+  auth.JwtToken:
+    properties:
+      token:
+        type: string
+    type: object
+  auth.ssoExchangeRequest:
+    properties:
+      code:
+        type: string
+    type: object
+  auth.ssoExchangeResponse:
+    properties:
+      token:
+        type: string
+    type: object
+  events.AuthEvent:
+    properties:
+      countryCode:
+        type: string
+      emailHash:
+        type: string
+      eventType:
+        $ref: '#/definitions/events.EventType'
+      expiresAt:
+        type: string
+      id:
+        type: string
+      iphash:
+        type: string
+      ipraw:
+        type: string
+      occurredAt:
+        type: string
+      userAgent:
+        type: string
+      userID:
+        type: string
+    type: object
+  events.AuthEventPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/events.AuthEvent'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
+  events.EventType:
+    enum:
+    - login_success
+    - login_failure
+    - login_suspicious
+    - password_reset
+    - password_change
+    - logout
+    - token_invalidated
+    type: string
+    x-enum-comments:
+      EventLoginSuspicious: country change detected at login
+    x-enum-varnames:
+    - EventLoginSuccess
+    - EventLoginFailure
+    - EventLoginSuspicious
+    - EventPasswordReset
+    - EventPasswordChange
+    - EventLogout
+    - EventTokenInvalidated
+  events.LoginCountryStats:
+    properties:
+      count:
+        type: integer
+      countryCode:
+        type: string
+      suspiciousCount:
+        type: integer
+    type: object
+  events.SuspiciousLoginPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/events.SuspiciousLoginRecord'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
+  events.SuspiciousLoginRecord:
+    properties:
+      countryCode:
+        type: string
+      eventId:
+        type: string
+      occurredAt:
+        type: string
+      userAgent:
+        type: string
+      userEmail:
+        type: string
+      userFirstName:
+        type: string
+      userId:
+        type: string
+      userLastName:
+        type: string
+    type: object
+  handlers.changePasswordRequest:
+    properties:
+      confirmation:
+        type: string
+      currentPassword:
+        type: string
+      password:
+        type: string
+    type: object
+  handlers.createMCPTokenRequest:
+    properties:
+      expiresDays:
+        type: integer
+      name:
+        type: string
+    type: object
+  handlers.createMCPTokenResponse:
+    properties:
+      createdAt:
+        type: string
+      expiresAt:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      token:
+        type: string
+    type: object
+  handlers.mergeInput:
+    properties:
+      targetId:
+        type: string
+    type: object
+  handlers.nameInput:
+    properties:
+      name:
+        type: string
+    type: object
+  handlers.shareRequest:
+    properties:
+      email:
+        type: string
+      includeNote:
+        description: |-
+          IncludeNote opts into exposing the recipe's private note to the recipient.
+          Defaults to false: the note stays private unless explicitly shared.
+        type: boolean
+      permission:
+        type: string
+    type: object
+  handlers.sharedCollectionResponse:
+    properties:
+      createdAt:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      limit:
+        type: integer
+      name:
+        type: string
+      offset:
+        type: integer
+      ownerEmail:
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
+      recipeCount:
+        type: integer
+      recipes:
+        items:
+          $ref: '#/definitions/recipes.RecipeWithRelations'
+        type: array
+      total:
+        type: integer
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  handlers.sharedRecipeListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/recipes.SharedRecipe'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  handlers.sharedRecipeResponse:
+    properties:
+      caloriesKcal:
+        type: number
+      carbsG:
+        type: number
+      categories:
+        items:
+          $ref: '#/definitions/recipes.Reference'
+        type: array
+      cookTimeMinutes:
+        type: integer
+      course:
+        enum:
+        - aperitif
+        - starter
+        - main
+        - dessert
+        - side
+        - drink
+        - breakfast
+        - snack
+        type: string
+      createdAt:
+        type: string
+      cuisine:
+        $ref: '#/definitions/recipes.Reference'
+      cuisineId:
+        type: string
+      description:
+        type: string
+      diets:
+        items:
+          type: string
+        type: array
+      difficulty:
+        type: string
+      fatG:
+        type: number
+      fiberG:
+        type: number
+      greenScore:
+        type: string
+      id:
+        type: string
+      images:
+        items:
+          $ref: '#/definitions/recipes.RecipeImage'
+        type: array
+      ingredients:
+        items:
+          $ref: '#/definitions/recipes.RecipeIngredient'
+        type: array
+      note:
+        type: string
+      nutriScore:
+        type: string
+      permission:
+        type: string
+      prepTimeMinutes:
+        type: integer
+      priceLevel:
+        type: string
+      proteinG:
+        type: number
+      restTimeMinutes:
+        type: integer
+      saltG:
+        type: number
+      saturatedFatG:
+        type: number
+      servings:
+        type: integer
+      sourceLink:
+        type: string
+      status:
+        type: string
+      steps:
+        items:
+          $ref: '#/definitions/recipes.RecipeStep'
+        type: array
+      sugarG:
+        type: number
+      tags:
+        items:
+          $ref: '#/definitions/recipes.Reference'
+        type: array
+      title:
+        type: string
+      totalTimeMinutes:
+        description: Derived, read-only field (not stored). Populated by fillComputed.
+        type: integer
+      updatedAt:
+        type: string
+      userId:
+        type: string
+      utensils:
+        items:
+          $ref: '#/definitions/recipes.Utensil'
+        type: array
+    type: object
+  handlers.shoppingListGenerationResult:
+    properties:
+      addedCount:
+        type: integer
+      list:
+        $ref: '#/definitions/planning.ShoppingListDetail'
+    type: object
+  mcptokens.MCPToken:
+    properties:
+      createdAt:
+        type: string
+      expiresAt:
+        type: string
+      id:
+        type: string
+      lastUsedAt:
+        type: string
+      name:
+        type: string
+      revokedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  notifications.ListResult:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/notifications.Notification'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+      unread:
+        type: integer
+    type: object
+  notifications.Notification:
+    properties:
+      actorEmail:
+        description: Resolved at read time (joins); empty when the referenced row
+          is absent.
+        type: string
+      actorId:
+        type: string
+      actorName:
+        type: string
+      collectionId:
+        type: string
+      collectionName:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: string
+      mealPlanId:
+        type: string
+      mealPlanName:
+        type: string
+      permission:
+        type: string
+      readAt:
+        type: string
+      recipeId:
+        type: string
+      recipeTitle:
+        type: string
+      shoppingListId:
+        type: string
+      shoppingListName:
+        type: string
+      type:
+        type: string
+      userId:
+        type: string
+    type: object
+  permissions.Permission:
+    properties:
+      description:
+        type: string
+      id:
+        type: string
+      scope:
+        type: string
+      value:
+        type: string
+    type: object
+  planning.MealPlan:
+    properties:
+      createdAt:
+        type: string
+      description:
+        type: string
+      entryCount:
+        type: integer
+      id:
+        type: string
+      name:
+        type: string
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  planning.MealPlanDetail:
+    properties:
+      createdAt:
+        type: string
+      description:
+        type: string
+      entries:
+        items:
+          $ref: '#/definitions/planning.MealPlanEntry'
+        type: array
+      entryCount:
+        type: integer
+      id:
+        type: string
+      name:
+        type: string
+      ownerEmail:
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  planning.MealPlanEntry:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: string
+      label:
+        type: string
+      mealPlanId:
+        type: string
+      position:
+        type: integer
+      recipeId:
+        type: string
+      recipeTitle:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  planning.MealPlanEntryInput:
+    properties:
+      label:
+        type: string
+      position:
+        type: integer
+      recipeId:
+        type: string
+    type: object
+  planning.MealPlanInput:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
+    type: object
+  planning.MealPlanShare:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: string
+      mealPlanId:
+        type: string
+      ownerId:
+        type: string
+      permission:
+        type: string
+      sharedWithEmail:
+        type: string
+      sharedWithId:
+        type: string
+      sharedWithName:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  planning.SharedMealPlan:
+    properties:
+      createdAt:
+        type: string
+      description:
+        type: string
+      entryCount:
+        type: integer
+      id:
+        type: string
+      name:
+        type: string
+      ownerEmail:
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  planning.SharedShoppingList:
+    properties:
+      createdAt:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      itemCount:
+        type: integer
+      name:
+        type: string
+      ownerEmail:
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  planning.ShoppingList:
+    properties:
+      createdAt:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      itemCount:
+        type: integer
+      name:
+        type: string
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  planning.ShoppingListDetail:
+    properties:
+      createdAt:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      itemCount:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/planning.ShoppingListItem'
+        type: array
+      name:
+        type: string
+      ownerEmail:
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  planning.ShoppingListInput:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
+    type: object
+  planning.ShoppingListItem:
+    properties:
+      checked:
+        type: boolean
+      createdAt:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      position:
+        type: integer
+      quantity:
+        type: number
+      shoppingListId:
+        type: string
+      unit:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  planning.ShoppingListItemInput:
+    properties:
+      name:
+        type: string
+      position:
+        type: integer
+      quantity:
+        type: number
+      unit:
+        type: string
+    type: object
+  planning.ShoppingListItemPatch:
+    properties:
+      checked:
+        type: boolean
+      name:
+        type: string
+      position:
+        type: integer
+      quantity:
+        type: number
+      unit:
+        type: string
+    type: object
+  planning.ShoppingListShare:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: string
+      ownerId:
+        type: string
+      permission:
+        type: string
+      sharedWithEmail:
+        type: string
+      sharedWithId:
+        type: string
+      sharedWithName:
+        type: string
+      shoppingListId:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  recipes.Collection:
+    properties:
+      createdAt:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      recipeCount:
+        type: integer
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  recipes.CollectionInput:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
+    type: object
+  recipes.CollectionShare:
+    properties:
+      collectionId:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: string
+      includeNote:
+        description: IncludeNote reports whether this grant exposes recipes' private
+          notes.
+        type: boolean
+      ownerId:
+        type: string
+      permission:
+        type: string
+      sharedWithEmail:
+        type: string
+      sharedWithId:
+        type: string
+      sharedWithName:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  recipes.Ingredient:
+    properties:
+      createdAt:
+        type: string
+      createdBy:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  recipes.IngredientImage:
+    properties:
+      createdAt:
+        type: string
+      fileName:
+        type: string
+      id:
+        type: string
+      ingredientId:
+        type: string
+      mimeType:
+        type: string
+      position:
+        type: integer
+      sizeBytes:
+        type: integer
+      userId:
+        type: string
+    type: object
+  recipes.IngredientInput:
+    properties:
+      name:
+        type: string
+      note:
+        type: string
+      quantity:
+        type: number
+      unit:
+        type: string
+    type: object
+  recipes.LibraryStat:
+    properties:
+      createdAt:
+        type: string
+      createdBy:
+        type: string
+      id:
+        type: string
+      imageCount:
+        type: integer
+      name:
+        type: string
+      updatedAt:
+        type: string
+      usageCount:
+        type: integer
+    type: object
+  recipes.LibraryStatList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/recipes.LibraryStat'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  recipes.ListResult:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/recipes.RecipeWithRelations'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  recipes.NotebookShare:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: string
+      includeNote:
+        description: IncludeNote reports whether this grant exposes recipes' private
+          notes.
+        type: boolean
+      ownerId:
+        type: string
+      permission:
+        type: string
+      sharedWithEmail:
+        type: string
+      sharedWithId:
+        type: string
+      sharedWithName:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  recipes.RecipeImage:
+    properties:
+      createdAt:
+        type: string
+      fileName:
+        type: string
+      id:
+        type: string
+      mimeType:
+        type: string
+      position:
+        type: integer
+      recipeId:
+        type: string
+      role:
+        type: string
+      sizeBytes:
+        type: integer
+      stepId:
+        type: string
+      userId:
+        type: string
+    type: object
+  recipes.RecipeIngredient:
+    properties:
+      id:
+        type: string
+      ingredientId:
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      position:
+        type: integer
+      quantity:
+        type: number
+      recipeId:
+        type: string
+      unit:
+        type: string
+    type: object
+  recipes.RecipeInput:
+    properties:
+      caloriesKcal:
+        type: number
+      carbsG:
+        type: number
+      categories:
+        items:
+          type: string
+        type: array
+      cookTimeMinutes:
+        type: integer
+      course:
+        enum:
+        - aperitif
+        - starter
+        - main
+        - dessert
+        - side
+        - drink
+        - breakfast
+        - snack
+        type: string
+      cuisine:
+        type: string
+      description:
+        type: string
+      diets:
+        items:
+          enum:
+          - vegan
+          - vegetarian
+          - pescatarian
+          - meat
+          - fish
+          - seafood
+          - gluten_free
+          - dairy_free
+          type: string
+        type: array
+      difficulty:
+        type: string
+      fatG:
+        type: number
+      fiberG:
+        type: number
+      greenScore:
+        type: string
+      ingredients:
+        items:
+          $ref: '#/definitions/recipes.IngredientInput'
+        type: array
+      note:
+        type: string
+      nutriScore:
+        type: string
+      prepTimeMinutes:
+        type: integer
+      priceLevel:
+        type: string
+      proteinG:
+        type: number
+      restTimeMinutes:
+        type: integer
+      saltG:
+        type: number
+      saturatedFatG:
+        type: number
+      servings:
+        type: integer
+      sourceLink:
+        type: string
+      status:
+        type: string
+      steps:
+        items:
+          $ref: '#/definitions/recipes.StepInput'
+        type: array
+      sugarG:
+        type: number
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+      utensils:
+        items:
+          type: string
+        type: array
+    type: object
+  recipes.RecipePatch:
+    properties:
+      caloriesKcal:
+        type: number
+      carbsG:
+        type: number
+      categories:
+        items:
+          type: string
+        type: array
+      cookTimeMinutes:
+        type: integer
+      course:
+        type: string
+      cuisine:
+        type: string
+      description:
+        type: string
+      diets:
+        items:
+          type: string
+        type: array
+      difficulty:
+        type: string
+      fatG:
+        type: number
+      fiberG:
+        type: number
+      greenScore:
+        type: string
+      ingredients:
+        items:
+          type: object
+        type: array
+      note:
+        type: string
+      nutriScore:
+        type: string
+      prepTimeMinutes:
+        type: integer
+      priceLevel:
+        type: string
+      proteinG:
+        type: number
+      restTimeMinutes:
+        type: integer
+      saltG:
+        type: number
+      saturatedFatG:
+        type: number
+      servings:
+        type: integer
+      sourceLink:
+        type: string
+      status:
+        type: string
+      steps:
+        items:
+          type: object
+        type: array
+      sugarG:
+        type: number
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+      utensils:
+        items:
+          type: string
+        type: array
+    type: object
+  recipes.RecipeShare:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: string
+      includeNote:
+        description: IncludeNote reports whether this grant exposes the recipe's private
+          note.
+        type: boolean
+      ownerId:
+        type: string
+      permission:
+        type: string
+      recipeId:
+        type: string
+      sharedWithEmail:
+        type: string
+      sharedWithId:
+        type: string
+      sharedWithName:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  recipes.RecipeStep:
+    properties:
+      durationMinutes:
+        type: integer
+      id:
+        type: string
+      instruction:
+        type: string
+      position:
+        type: integer
+      recipeId:
+        type: string
+      title:
+        type: string
+    type: object
+  recipes.RecipeWithRelations:
+    properties:
+      caloriesKcal:
+        type: number
+      carbsG:
+        type: number
+      categories:
+        items:
+          $ref: '#/definitions/recipes.Reference'
+        type: array
+      cookTimeMinutes:
+        type: integer
+      course:
+        enum:
+        - aperitif
+        - starter
+        - main
+        - dessert
+        - side
+        - drink
+        - breakfast
+        - snack
+        type: string
+      createdAt:
+        type: string
+      cuisine:
+        $ref: '#/definitions/recipes.Reference'
+      cuisineId:
+        type: string
+      description:
+        type: string
+      diets:
+        items:
+          type: string
+        type: array
+      difficulty:
+        type: string
+      fatG:
+        type: number
+      fiberG:
+        type: number
+      greenScore:
+        type: string
+      id:
+        type: string
+      images:
+        items:
+          $ref: '#/definitions/recipes.RecipeImage'
+        type: array
+      ingredients:
+        items:
+          $ref: '#/definitions/recipes.RecipeIngredient'
+        type: array
+      note:
+        type: string
+      nutriScore:
+        type: string
+      prepTimeMinutes:
+        type: integer
+      priceLevel:
+        type: string
+      proteinG:
+        type: number
+      restTimeMinutes:
+        type: integer
+      saltG:
+        type: number
+      saturatedFatG:
+        type: number
+      servings:
+        type: integer
+      sourceLink:
+        type: string
+      status:
+        type: string
+      steps:
+        items:
+          $ref: '#/definitions/recipes.RecipeStep'
+        type: array
+      sugarG:
+        type: number
+      tags:
+        items:
+          $ref: '#/definitions/recipes.Reference'
+        type: array
+      title:
+        type: string
+      totalTimeMinutes:
+        description: Derived, read-only field (not stored). Populated by fillComputed.
+        type: integer
+      updatedAt:
+        type: string
+      userId:
+        type: string
+      utensils:
+        items:
+          $ref: '#/definitions/recipes.Utensil'
+        type: array
+    type: object
+  recipes.Reference:
+    properties:
+      color:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: string
+      kind:
+        type: string
+      name:
+        type: string
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  recipes.SharedCollection:
+    properties:
+      createdAt:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      ownerEmail:
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
+      recipeCount:
+        type: integer
+      updatedAt:
+        type: string
+      userId:
+        type: string
+    type: object
+  recipes.SharedRecipe:
+    properties:
+      caloriesKcal:
+        type: number
+      carbsG:
+        type: number
+      categories:
+        items:
+          $ref: '#/definitions/recipes.Reference'
+        type: array
+      cookTimeMinutes:
+        type: integer
+      course:
+        enum:
+        - aperitif
+        - starter
+        - main
+        - dessert
+        - side
+        - drink
+        - breakfast
+        - snack
+        type: string
+      createdAt:
+        type: string
+      cuisine:
+        $ref: '#/definitions/recipes.Reference'
+      cuisineId:
+        type: string
+      description:
+        type: string
+      diets:
+        items:
+          type: string
+        type: array
+      difficulty:
+        type: string
+      fatG:
+        type: number
+      fiberG:
+        type: number
+      greenScore:
+        type: string
+      id:
+        type: string
+      images:
+        items:
+          $ref: '#/definitions/recipes.RecipeImage'
+        type: array
+      ingredients:
+        items:
+          $ref: '#/definitions/recipes.RecipeIngredient'
+        type: array
+      note:
+        type: string
+      nutriScore:
+        type: string
+      ownerEmail:
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
+      prepTimeMinutes:
+        type: integer
+      priceLevel:
+        type: string
+      proteinG:
+        type: number
+      restTimeMinutes:
+        type: integer
+      saltG:
+        type: number
+      saturatedFatG:
+        type: number
+      servings:
+        type: integer
+      sourceLink:
+        type: string
+      status:
+        type: string
+      steps:
+        items:
+          $ref: '#/definitions/recipes.RecipeStep'
+        type: array
+      sugarG:
+        type: number
+      tags:
+        items:
+          $ref: '#/definitions/recipes.Reference'
+        type: array
+      title:
+        type: string
+      totalTimeMinutes:
+        description: Derived, read-only field (not stored). Populated by fillComputed.
+        type: integer
+      updatedAt:
+        type: string
+      userId:
+        type: string
+      utensils:
+        items:
+          $ref: '#/definitions/recipes.Utensil'
+        type: array
+    type: object
+  recipes.Stats:
+    properties:
+      avgCaloriesKcal:
+        type: number
+      avgCookMinutes:
+        type: number
+      avgPrepMinutes:
+        type: number
+      avgTotalMinutes:
+        type: number
+      count:
+        type: integer
+    type: object
+  recipes.StepInput:
+    properties:
+      durationMinutes:
+        type: integer
+      id:
+        type: string
+      instruction:
+        type: string
+      title:
+        type: string
+    type: object
+  recipes.Utensil:
+    properties:
+      createdAt:
+        type: string
+      createdBy:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  recipes.UtensilImage:
+    properties:
+      createdAt:
+        type: string
+      fileName:
+        type: string
+      id:
+        type: string
+      mimeType:
+        type: string
+      position:
+        type: integer
+      sizeBytes:
+        type: integer
+      userId:
+        type: string
+      utensilId:
+        type: string
+    type: object
+  render.BooleanResponse:
+    properties:
+      value:
+        type: boolean
+    type: object
+  render.CountResponse:
+    properties:
+      count:
+        type: integer
+    type: object
+  render.ErrorResponse:
+    properties:
+      message:
+        type: string
+      title:
+        type: string
+    type: object
+  roles.Role:
+    properties:
+      id:
+        type: string
+      isAddedByDefault:
+        type: boolean
+      name:
+        type: string
+    type: object
+  roles.RoleWithPermissions:
+    properties:
+      id:
+        type: string
+      isAddedByDefault:
+        type: boolean
+      name:
+        type: string
+      permissions:
+        items:
+          $ref: '#/definitions/permissions.Permission'
+        type: array
+    type: object
+  users.User:
+    properties:
+      createdAt:
+        type: string
+      email:
+        type: string
+      firstName:
+        type: string
+      id:
+        type: string
+      lastName:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  users.UserAdminPassword:
+    properties:
+      password:
+        type: string
+    type: object
+  users.UserFormRegister:
+    properties:
+      confirmation:
+        type: string
+      createdAt:
+        type: string
+      email:
+        type: string
+      firstName:
+        type: string
+      id:
+        type: string
+      lastName:
+        type: string
+      password:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  users.UserFormSignIn:
+    properties:
+      createdAt:
+        type: string
+      email:
+        type: string
+      firstName:
+        type: string
+      id:
+        type: string
+      lastName:
+        type: string
+      password:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  users.UserSession:
+    properties:
+      countryCode:
+        type: string
+      createdAt:
+        type: string
+      isCurrent:
+        type: boolean
+      jti:
+        type: string
+      lastSeenAt:
+        type: string
+      revokedAt:
+        type: string
+      userAgent:
+        type: string
+    type: object
+  users.UserUpdateSelf:
+    properties:
+      email:
+        type: string
+      firstName:
+        type: string
+      lastName:
+        type: string
+    type: object
+  users.UserWithRoles:
+    properties:
+      createdAt:
+        type: string
+      email:
+        type: string
+      firstName:
+        type: string
+      id:
+        type: string
+      lastName:
+        type: string
+      roles:
+        items:
+          $ref: '#/definitions/roles.RoleWithPermissions'
+        type: array
+      updatedAt:
+        type: string
+    type: object
+info:
+  contact:
+    email: contact@matthieu-freitag.com
+    name: Zapharaos
+    url: https://matthieu-freitag.com
+  description: 'Backend API for Flav, a personal recipe manager: per-user recipes
+    (ingredients, steps, images, nutrition), shared ingredient & utensil libraries,
+    per-user cuisine/category/tag references, opt-in sharing (single recipe, whole
+    notebook or named collection), meal plans & shopping lists, in-app notifications,
+    and an MCP server exposing the recipes domain to LLM agents.'
+  license:
+    name: MIT
+    url: https://github.com/Zapharaos/flav-backend/blob/main/LICENSE
+  title: Flav API
+  version: v1
+paths:
+  /api/v1/admin/ingredients:
+    get:
+      description: 'Lists shared ingredients with per-entry recipe-usage and image
+        counts, for supervision. Supports name search, an "unused only" filter, sorting
+        and pagination. (Permission: <b>admin.ingredients.list</b>)'
+      operationId: ListIngredientsAdmin
+      parameters:
+      - description: case-insensitive name search
+        in: query
+        name: q
+        type: string
+      - description: keep only ingredients used by no recipe
+        in: query
+        name: unused
+        type: boolean
+      - description: 'sort field: name (default), usage, created'
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc
+        in: query
+        name: sortDir
+        type: string
+      - description: page size (default/max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of ingredients with metrics
+          schema:
+            $ref: '#/definitions/recipes.LibraryStatList'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List ingredients with usage metrics (admin)
+      tags:
+      - Ingredients
+  /api/v1/admin/ingredients/{id}:
+    delete:
+      description: 'Deletes an ingredient from the shared library. Fails if it is
+        still used by a recipe. (Permission: <b>admin.ingredients.delete</b>)'
+      operationId: DeleteIngredient
+      parameters:
+      - description: ingredient id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a shared ingredient
+      tags:
+      - Ingredients
+    get:
+      description: 'Returns a shared ingredient with its recipe-usage and image counts.
+        (Permission: <b>admin.ingredients.list</b>)'
+      operationId: GetIngredientAdmin
+      parameters:
+      - description: ingredient id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: ingredient with metrics
+          schema:
+            $ref: '#/definitions/recipes.LibraryStat'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get an ingredient with usage metrics (admin)
+      tags:
+      - Ingredients
+    put:
+      consumes:
+      - application/json
+      description: 'Renames an ingredient in the shared library. (Permission: <b>admin.ingredients.update</b>)'
+      operationId: UpdateIngredient
+      parameters:
+      - description: ingredient id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: ingredient payload (name)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.nameInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated ingredient
+          schema:
+            $ref: '#/definitions/recipes.Ingredient'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Rename a shared ingredient
+      tags:
+      - Ingredients
+  /api/v1/admin/ingredients/{id}/image/refetch:
+    post:
+      description: 'Looks up an image for the ingredient on the configured web provider
+        (Wikimedia) and attaches it. Returns {value:true} if an image was stored,
+        {value:false} if none was found. (Permission: <b>admin.ingredients.update</b>)'
+      operationId: RefetchIngredientImage
+      parameters:
+      - description: ingredient id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: whether an image was stored
+          schema:
+            $ref: '#/definitions/render.BooleanResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error / image search not configured
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Fetch an illustrative image for an ingredient (admin)
+      tags:
+      - Ingredients
+      - Images
+  /api/v1/admin/ingredients/{id}/images:
+    post:
+      consumes:
+      - multipart/form-data
+      description: 'Attaches an image to a shared ingredient. Multipart form: "file".
+        (Permission: <b>admin.ingredients.update</b>)'
+      operationId: UploadIngredientImage
+      parameters:
+      - description: ingredient id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created image
+          schema:
+            $ref: '#/definitions/recipes.IngredientImage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "413":
+          description: Payload Too Large
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Upload a shared ingredient image
+      tags:
+      - Ingredients
+      - Images
+  /api/v1/admin/ingredients/{id}/images/{imageId}:
+    delete:
+      description: 'Deletes an image from a shared ingredient (metadata and stored
+        file). (Permission: <b>admin.ingredients.update</b>)'
+      operationId: DeleteIngredientImage
+      parameters:
+      - description: ingredient id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image id
+        format: uuid
+        in: path
+        name: imageId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a shared ingredient image
+      tags:
+      - Ingredients
+      - Images
+  /api/v1/admin/ingredients/{id}/merge:
+    post:
+      consumes:
+      - application/json
+      description: 'Reassigns every recipe line and image of the {id} ingredient to
+        the target, then deletes {id}. Used to deduplicate the shared library. (Permission:
+        <b>admin.ingredients.delete</b>)'
+      operationId: MergeIngredient
+      parameters:
+      - description: source ingredient id (removed)
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: merge target
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.mergeInput'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request / library-merge-self / library-merge-target-not-found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Merge one ingredient into another (admin)
+      tags:
+      - Ingredients
+  /api/v1/admin/ingredients/count:
+    get:
+      description: 'Returns the total number of shared ingredients. (Permission: <b>admin.ingredients.list</b>)'
+      operationId: GetIngredientsCount
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: count
+          schema:
+            $ref: '#/definitions/render.CountResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Count shared ingredients (admin)
+      tags:
+      - Ingredients
+  /api/v1/admin/security/audit/events:
+    get:
+      description: 'Returns a paginated, filterable audit trail of authentication
+        events for a specific user. (Permission: <b>admin.audit.read</b>)'
+      operationId: ListUserAuthEventsAdmin
+      parameters:
+      - description: user id
+        format: uuid
+        in: query
+        name: userId
+        required: true
+        type: string
+      - description: comma-separated event types (login_success, login_failure, login_suspicious,
+          password_reset, password_change, logout, token_invalidated)
+        in: query
+        name: types
+        type: string
+      - description: inclusive lower bound (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: inclusive upper bound (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - description: 1-based page number
+        in: query
+        name: page
+        type: integer
+      - description: page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of auth events
+          schema:
+            $ref: '#/definitions/events.AuthEventPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a user's authentication events (admin)
+      tags:
+      - Security
+      - Audit
+  /api/v1/admin/security/audit/logins-by-country:
+    get:
+      description: 'Aggregates successful and suspicious login counts by country.
+        Omit userId for a global view, or pass it to scope to a single user. (Permission:
+        <b>admin.audit.read</b>)'
+      operationId: GetLoginCountryStatsAdmin
+      parameters:
+      - description: scope to a single user (global if omitted)
+        format: uuid
+        in: query
+        name: userId
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: per-country login stats
+          schema:
+            items:
+              $ref: '#/definitions/events.LoginCountryStats'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Login statistics by country (admin)
+      tags:
+      - Security
+      - Audit
+  /api/v1/admin/security/audit/suspicious-logins:
+    get:
+      description: 'Returns a paginated, date-filterable list of suspicious login
+        events (country change detected at login) across all users, joined to the
+        flagged accounts. (Permission: <b>admin.audit.read</b>)'
+      operationId: ListSuspiciousLoginsAdmin
+      parameters:
+      - description: inclusive lower bound (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: inclusive upper bound (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - description: 1-based page number
+        in: query
+        name: page
+        type: integer
+      - description: page size
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of suspicious logins
+          schema:
+            $ref: '#/definitions/events.SuspiciousLoginPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List suspicious logins (admin)
+      tags:
+      - Security
+      - Audit
+  /api/v1/admin/security/permission:
+    get:
+      description: 'Gets a list of all permissions. (Permission: <b>admin.permissions.list</b>)'
+      operationId: ListPermissions
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: list of permissions
+          schema:
+            items:
+              $ref: '#/definitions/permissions.Permission'
+            type: array
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get all permissions
+      tags:
+      - Security
+      - Permission
+    post:
+      consumes:
+      - application/json
+      description: 'Create a new permission. (Permission: <b>admin.permissions.create</b>)'
+      operationId: CreatePermission
+      parameters:
+      - description: permission (json)
+        in: body
+        name: permission
+        required: true
+        schema:
+          $ref: '#/definitions/permissions.Permission'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: permission
+          schema:
+            $ref: '#/definitions/permissions.Permission'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a new permission
+      tags:
+      - Security
+      - Permission
+  /api/v1/admin/security/permission/{id}:
+    delete:
+      description: 'Deletes a permission. (Permission: <b>admin.permissions.delete</b>)'
+      operationId: DeletePermission
+      parameters:
+      - description: permission ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: status OK
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete permission
+      tags:
+      - Security
+      - Permission
+    get:
+      description: 'Get a permission by id. (Permission: <b>permissions.read</b>)'
+      operationId: GetPermission
+      parameters:
+      - description: permission id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: permission
+          schema:
+            $ref: '#/definitions/permissions.Permission'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a permission
+      tags:
+      - Security
+      - Permission
+    put:
+      consumes:
+      - application/json
+      description: 'Updates the permission. (Permission: <b>admin.permissions.update</b>)'
+      operationId: UpdatePermission
+      parameters:
+      - description: permission ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: permission (json)
+        in: body
+        name: permission
+        required: true
+        schema:
+          $ref: '#/definitions/permissions.Permission'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: permission
+          schema:
+            $ref: '#/definitions/permissions.Permission'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Update permission
+      tags:
+      - Security
+      - Permission
+  /api/v1/admin/security/role:
+    get:
+      description: 'Gets a list of all roles. (Permission: <b>admin.roles.list</b>)'
+      operationId: ListRoles
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: list of roles
+          schema:
+            items:
+              $ref: '#/definitions/roles.Role'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get all roles
+      tags:
+      - Security
+      - Role
+    post:
+      consumes:
+      - application/json
+      description: 'Create a new role. (Permission: <b>admin.roles.create</b>)'
+      operationId: CreateRole
+      parameters:
+      - description: role (json)
+        in: body
+        name: role
+        required: true
+        schema:
+          $ref: '#/definitions/roles.Role'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: role
+          schema:
+            $ref: '#/definitions/roles.Role'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a new role
+      tags:
+      - Security
+      - Role
+  /api/v1/admin/security/role/{id}:
+    delete:
+      description: 'Deletes a role. (Permission: <b>admin.roles.delete</b>)'
+      operationId: DeleteRole
+      parameters:
+      - description: role ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: status OK
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete role
+      tags:
+      - Security
+      - Role
+    get:
+      description: 'Get a role by id. (Permission: <b>admin.roles.read</b>)'
+      operationId: GetRole
+      parameters:
+      - description: role id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: role
+          schema:
+            $ref: '#/definitions/roles.Role'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Role not found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a role
+      tags:
+      - Security
+      - Role
+    put:
+      consumes:
+      - application/json
+      description: 'Updates the role. (Permission: <b>admin.roles.update</b>)'
+      operationId: UpdateRole
+      parameters:
+      - description: role ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: role (json)
+        in: body
+        name: role
+        required: true
+        schema:
+          $ref: '#/definitions/roles.Role'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: role
+          schema:
+            $ref: '#/definitions/roles.Role'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Update role
+      tags:
+      - Security
+      - Role
+  /api/v1/admin/security/role/{id}/permission:
+    get:
+      description: 'Gets a list of all role permissions. (Permission: <b>admin.roles.permissions.list</b>)'
+      operationId: GetRolePermissions
+      parameters:
+      - description: role ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: list of permissions
+          schema:
+            items:
+              $ref: '#/definitions/permissions.Permission'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get all permissions for a specified role id
+      tags:
+      - Security
+      - Role
+      - Permission
+    put:
+      consumes:
+      - application/json
+      description: 'Updates the role. (Permission: <b>admin.roles.permissions.update</b>)'
+      operationId: SetRolePermissions
+      parameters:
+      - description: role ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: List of permissions (json)
+        in: body
+        name: role
+        required: true
+        schema:
+          items:
+            $ref: '#/definitions/permissions.Permission'
+          type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: role
+          schema:
+            $ref: '#/definitions/roles.RoleWithPermissions'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Set permissions for a given role
+      tags:
+      - Security
+      - Role
+      - Permission
+  /api/v1/admin/security/role/{id}/user:
+    delete:
+      consumes:
+      - application/json
+      description: 'Updates the role. (Permission: <b>admin.roles.users.delete</b>)'
+      operationId: RemoveUsersFromRole
+      parameters:
+      - description: role ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: List of user UUIDs (json)
+        in: body
+        name: role
+        required: true
+        schema:
+          items:
+            type: string
+          type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: status OK
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Remove users from a given role
+      tags:
+      - Security
+      - Role
+      - Users
+    get:
+      description: 'List all role users. (Permission: <b>admin.roles.users.list</b>)'
+      operationId: ListUsersForRole
+      parameters:
+      - description: role ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: list of users
+          schema:
+            items:
+              $ref: '#/definitions/users.User'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List all users for a specified role id
+      tags:
+      - Security
+      - Role
+      - Users
+    put:
+      consumes:
+      - application/json
+      description: 'Updates the role. (Permission: <b>admin.roles.users.update</b>)'
+      operationId: AddUsersToRole
+      parameters:
+      - description: role ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: List of user UUIDs (json)
+        in: body
+        name: role
+        required: true
+        schema:
+          items:
+            type: string
+          type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: status OK
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Add users to a given role
+      tags:
+      - Security
+      - Role
+      - Users
+  /api/v1/admin/security/role/count:
+    get:
+      description: 'Gets the number of roles. (Permission: <b>admin.roles.list</b>)'
+      operationId: GetRolesCount
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: count
+          schema:
+            $ref: '#/definitions/render.CountResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get the number of roles
+      tags:
+      - Security
+      - Role
+  /api/v1/admin/users:
+    get:
+      description: Gets a list of all users.
+      operationId: ListUsers
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: list of users
+          schema:
+            items:
+              $ref: '#/definitions/users.User'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: 'Get all users. (Permission: <b>admin.users.list</b>)'
+      tags:
+      - Users
+  /api/v1/admin/users/{id}:
+    delete:
+      description: 'Deletes a user. (Permission: <b>admin.users.delete</b>)'
+      operationId: DeleteUser
+      parameters:
+      - description: user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete user
+      tags:
+      - Users
+    get:
+      description: 'Get a user by id. (Permission: <b>admin.users.read</b>)'
+      operationId: GetUser
+      parameters:
+      - description: user id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: user
+          schema:
+            $ref: '#/definitions/users.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a user
+      tags:
+      - Users
+    put:
+      consumes:
+      - application/json
+      description: 'Updates the user. (Permission: <b>admin.users.update</b>)'
+      operationId: UpdateUser
+      parameters:
+      - description: user ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: user (json)
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/users.User'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: user
+          schema:
+            $ref: '#/definitions/users.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Update user
+      tags:
+      - Users
+  /api/v1/admin/users/{id}/password:
+    put:
+      consumes:
+      - application/json
+      description: 'Sets a new password for the target user without requiring the
+        current one. All active sessions are revoked and tokens are bulk-invalidated.
+        Works for SSO users too (adds a local credential). (Permission: <b>admin.users.password</b>)'
+      operationId: ResetUserPassword
+      parameters:
+      - description: user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: new password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/users.UserAdminPassword'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Reset a user's password (admin)
+      tags:
+      - Users
+  /api/v1/admin/users/{id}/roles:
+    get:
+      description: 'Gets a list of all roles. (Permission: <b>admin.users.roles.list</b>)'
+      operationId: GetUserRoles
+      parameters:
+      - description: user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: list of roles
+          schema:
+            items:
+              $ref: '#/definitions/roles.RoleWithPermissions'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get all roles for a specified user id
+      tags:
+      - Security
+      - Users
+      - Role
+    put:
+      consumes:
+      - application/json
+      description: 'Set roles on a user. (Permission: <b>admin.users.roles.update</b>)'
+      operationId: SetUserRoles
+      parameters:
+      - description: user ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: user (json)
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/users.UserWithRoles'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: user
+          schema:
+            $ref: '#/definitions/users.UserWithRoles'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Set roles on a user
+      tags:
+      - Security
+      - Users
+      - Role
+  /api/v1/admin/users/{id}/sessions:
+    delete:
+      description: 'Revokes every active session for the target user, immediately
+        invalidating all their tokens. (Permission: <b>admin.users.read</b>)'
+      operationId: RevokeAdminUserSessions
+      parameters:
+      - description: user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke all sessions for a user (admin)
+      tags:
+      - Users
+    get:
+      description: 'Returns all non-expired JWT sessions for the given user. (Permission:
+        admin.users.read)'
+      operationId: GetAdminUserSessions
+      parameters:
+      - description: user id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/users.UserSession'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List sessions for a specific user (admin)
+      tags:
+      - Admin
+  /api/v1/admin/users/{id}/sessions/{jti}:
+    delete:
+      description: 'Admin revokes any user''s JWT session by JTI. (Permission: admin.users.read)'
+      operationId: RevokeAdminUserSession
+      parameters:
+      - description: user id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: session JTI
+        format: uuid
+        in: path
+        name: jti
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a specific user session (admin)
+      tags:
+      - Admin
+  /api/v1/admin/users/count:
+    get:
+      description: 'Get the number of users. (Permission: <b>admin.users.list</b>)'
+      operationId: GetUsersCount
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: count
+          schema:
+            $ref: '#/definitions/render.CountResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get users count
+      tags:
+      - Users
+  /api/v1/admin/users/search:
+    get:
+      description: 'Search users by their first name, last name or email. (Permission:
+        <b>users.search</b>)'
+      operationId: SearchUsers
+      parameters:
+      - description: Search query
+        in: query
+        name: q
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: users
+          schema:
+            items:
+              $ref: '#/definitions/users.User'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Search users (max 10 results)
+      tags:
+      - Users
+  /api/v1/admin/utensils:
+    get:
+      description: 'Lists shared utensils with per-entry recipe-usage counts, for
+        supervision. Supports name search, an "unused only" filter, sorting and pagination.
+        (Permission: <b>admin.utensils.list</b>)'
+      operationId: ListUtensilsAdmin
+      parameters:
+      - description: case-insensitive name search
+        in: query
+        name: q
+        type: string
+      - description: keep only utensils used by no recipe
+        in: query
+        name: unused
+        type: boolean
+      - description: 'sort field: name (default), usage, created'
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc
+        in: query
+        name: sortDir
+        type: string
+      - description: page size (default/max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of utensils with metrics
+          schema:
+            $ref: '#/definitions/recipes.LibraryStatList'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List utensils with usage metrics (admin)
+      tags:
+      - Utensils
+  /api/v1/admin/utensils/{id}:
+    delete:
+      description: 'Deletes a utensil from the shared library. Links from recipes
+        are removed. (Permission: <b>admin.utensils.delete</b>)'
+      operationId: DeleteUtensil
+      parameters:
+      - description: utensil id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a shared utensil
+      tags:
+      - Utensils
+    get:
+      description: 'Returns a shared utensil with its recipe-usage count. (Permission:
+        <b>admin.utensils.list</b>)'
+      operationId: GetUtensilAdmin
+      parameters:
+      - description: utensil id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: utensil with metrics
+          schema:
+            $ref: '#/definitions/recipes.LibraryStat'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a utensil with usage metrics (admin)
+      tags:
+      - Utensils
+    put:
+      consumes:
+      - application/json
+      description: 'Renames a utensil in the shared library. (Permission: <b>admin.utensils.update</b>)'
+      operationId: UpdateUtensil
+      parameters:
+      - description: utensil id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: utensil payload (name)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.nameInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated utensil
+          schema:
+            $ref: '#/definitions/recipes.Utensil'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Rename a shared utensil
+      tags:
+      - Utensils
+  /api/v1/admin/utensils/{id}/image/refetch:
+    post:
+      description: 'Looks up an image for the utensil on the configured web provider
+        (Wikimedia) and attaches it. Returns {value:true} if an image was stored,
+        {value:false} if none was found. (Permission: <b>admin.utensils.update</b>)'
+      operationId: RefetchUtensilImage
+      parameters:
+      - description: utensil id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: whether an image was stored
+          schema:
+            $ref: '#/definitions/render.BooleanResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error / image search not configured
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Fetch an illustrative image for a utensil (admin)
+      tags:
+      - Utensils
+      - Images
+  /api/v1/admin/utensils/{id}/images:
+    post:
+      consumes:
+      - multipart/form-data
+      description: 'Attaches an image to a shared utensil. Multipart form: "file".
+        (Permission: <b>admin.utensils.update</b>)'
+      operationId: UploadUtensilImage
+      parameters:
+      - description: utensil id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created image
+          schema:
+            $ref: '#/definitions/recipes.UtensilImage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "413":
+          description: Payload Too Large
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Upload a shared utensil image
+      tags:
+      - Utensils
+      - Images
+  /api/v1/admin/utensils/{id}/images/{imageId}:
+    delete:
+      description: 'Deletes an image from a shared utensil (metadata and stored file).
+        (Permission: <b>admin.utensils.update</b>)'
+      operationId: DeleteUtensilImage
+      parameters:
+      - description: utensil id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image id
+        format: uuid
+        in: path
+        name: imageId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a shared utensil image
+      tags:
+      - Utensils
+      - Images
+  /api/v1/admin/utensils/{id}/merge:
+    post:
+      consumes:
+      - application/json
+      description: 'Reassigns every recipe link of the {id} utensil to the target,
+        then deletes {id}. Used to deduplicate the shared library. (Permission: <b>admin.utensils.delete</b>)'
+      operationId: MergeUtensil
+      parameters:
+      - description: source utensil id (removed)
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: merge target
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.mergeInput'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request / library-merge-self / library-merge-target-not-found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Merge one utensil into another (admin)
+      tags:
+      - Utensils
+  /api/v1/admin/utensils/count:
+    get:
+      description: 'Returns the total number of shared utensils. (Permission: <b>admin.utensils.list</b>)'
+      operationId: GetUtensilsCount
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: count
+          schema:
+            $ref: '#/definitions/render.CountResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Count shared utensils (admin)
+      tags:
+      - Utensils
+  /api/v1/auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Creates a new user account from an email, password and personal
+        information.
+      operationId: RegisterUser
+      parameters:
+      - description: registration payload
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/users.UserFormRegister'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            type: string
+        "400":
+          description: Bad Request (includes email-already-exists, password-invalid,
+            confirmation-invalid…)
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: registration disabled (auth.registration.enabled=false)
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      summary: Register a new user
+      tags:
+      - Auth
+  /api/v1/auth/sso/{provider}/callback:
+    get:
+      description: 'Handles the identity provider redirect: validates the CSRF state,
+        exchanges the code, verifies the ID token, resolves (find/link/JIT) the local
+        user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket>
+        handoff.'
+      operationId: SSOCallback
+      parameters:
+      - description: SSO provider key
+        in: path
+        name: provider
+        required: true
+        type: string
+      - description: authorization code from the IdP
+        in: query
+        name: code
+        required: true
+        type: string
+      - description: CSRF state returned by the IdP
+        in: query
+        name: state
+        required: true
+        type: string
+      responses:
+        "302":
+          description: redirect to the front-end with ?code=<ticket>
+          schema:
+            type: string
+        "400":
+          description: missing code or state, or unknown provider
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: invalid or expired state, or code exchange/verification failed
+          schema:
+            type: string
+        "403":
+          description: email not verified
+          schema:
+            type: string
+        "404":
+          description: SSO disabled
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      summary: SSO (OIDC) callback
+      tags:
+      - Auth
+      - SSO
+  /api/v1/auth/sso/{provider}/login:
+    get:
+      description: 'Begins the backend-driven OIDC Authorization Code + PKCE flow
+        for {provider}: generates the CSRF state, nonce and PKCE verifier, stores
+        them, then redirects the browser to the identity provider.'
+      operationId: SSOLogin
+      parameters:
+      - description: SSO provider key (as configured under auth.sso.providers)
+        in: path
+        name: provider
+        required: true
+        type: string
+      responses:
+        "302":
+          description: redirect to the identity provider
+          schema:
+            type: string
+        "404":
+          description: SSO disabled or unknown provider
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      summary: Start an SSO (OIDC) login
+      tags:
+      - Auth
+      - SSO
+  /api/v1/auth/sso/exchange:
+    post:
+      consumes:
+      - application/json
+      description: Swaps the one-time code delivered to the front-end by the callback
+        redirect for the issued JWT (keeps the token out of URLs, logs and history).
+      operationId: SSOExchange
+      parameters:
+      - description: one-time handoff code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/auth.ssoExchangeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: JWT token
+          schema:
+            $ref: '#/definitions/auth.ssoExchangeResponse'
+        "400":
+          description: missing code
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: invalid or expired code
+          schema:
+            type: string
+        "404":
+          description: SSO disabled
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      summary: Exchange an SSO handoff code for a JWT
+      tags:
+      - Auth
+      - SSO
+  /api/v1/auth/token:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Authenticates a user with email + password and returns a JWT token.
+        After repeated failed attempts the account is soft-locked and HTTP 429 is returned with a Retry-After header (seconds).
+      operationId: GetToken
+      parameters:
+      - description: email & password (json)
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/users.UserFormSignIn'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: JWT token issued
+          schema:
+            $ref: '#/definitions/auth.JwtToken'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Authentication failed
+          schema:
+            type: string
+        "429":
+          description: Account soft-locked — retry after Retry-After seconds
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      summary: Get a JWT token (authenticate)
+      tags:
+      - Auth
+  /api/v1/user/collections:
+    get:
+      description: Lists the authenticated user's named collections, each with its
+        recipe count.
+      operationId: ListCollections
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: collections
+          schema:
+            items:
+              $ref: '#/definitions/recipes.Collection'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List your collections
+      tags:
+      - Recipe Collections
+    post:
+      consumes:
+      - application/json
+      description: Creates a named collection (folder) for the authenticated user.
+        Collection names are unique per user (case-insensitive).
+      operationId: CreateCollection
+      parameters:
+      - description: collection payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recipes.CollectionInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created collection
+          schema:
+            $ref: '#/definitions/recipes.Collection'
+        "400":
+          description: Bad Request / recipe-collection-name-required / recipe-collection-name-conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a named collection
+      tags:
+      - Recipe Collections
+  /api/v1/user/collections/{id}:
+    delete:
+      description: Deletes one of the authenticated user's collections. The recipes
+        themselves are not deleted; memberships and shares of this collection are
+        removed.
+      operationId: DeleteCollection
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a collection
+      tags:
+      - Recipe Collections
+    get:
+      description: Gets one of the authenticated user's collections by id (metadata
+        + recipe count). Use the recipes sub-resource for its recipes.
+      operationId: GetCollection
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: collection
+          schema:
+            $ref: '#/definitions/recipes.Collection'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a collection
+      tags:
+      - Recipe Collections
+    put:
+      consumes:
+      - application/json
+      description: Updates the name and description of one of the authenticated user's
+        collections.
+      operationId: UpdateCollection
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: collection payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recipes.CollectionInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated collection
+          schema:
+            $ref: '#/definitions/recipes.Collection'
+        "400":
+          description: Bad Request / recipe-collection-name-required / recipe-collection-name-conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Rename / update a collection
+      tags:
+      - Recipe Collections
+  /api/v1/user/collections/{id}/recipes:
+    get:
+      description: Lists the recipes belonging to one of the authenticated user's
+        collections, with all their relations. Supports the same filters, sorting
+        and pagination as GET /recipes.
+      operationId: ListCollectionRecipes
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: comma-separated statuses (draft, published, archived)
+        in: query
+        name: status
+        type: string
+      - description: comma-separated difficulties (easy, medium, hard)
+        in: query
+        name: difficulty
+        type: string
+      - description: comma-separated price levels (low, medium, high)
+        in: query
+        name: priceLevel
+        type: string
+      - description: comma-separated courses
+        in: query
+        name: course
+        type: string
+      - description: comma-separated diets; a recipe must match ALL
+        in: query
+        name: diet
+        type: string
+      - description: comma-separated nutri-scores (A-E)
+        in: query
+        name: nutriScore
+        type: string
+      - description: comma-separated green-scores (A-E)
+        in: query
+        name: greenScore
+        type: string
+      - description: comma-separated category reference ids
+        in: query
+        name: categoryIds
+        type: string
+      - description: comma-separated tag reference ids
+        in: query
+        name: tagIds
+        type: string
+      - description: comma-separated utensil ids
+        in: query
+        name: utensilIds
+        type: string
+      - description: cuisine reference id
+        in: query
+        name: cuisineId
+        type: string
+      - description: maximum prep time in minutes
+        in: query
+        name: maxPrepTime
+        type: integer
+      - description: maximum total time in minutes
+        in: query
+        name: maxTotalTime
+        type: integer
+      - description: free-text search (title, description, note)
+        in: query
+        name: q
+        type: string
+      - description: 'sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes,
+          difficulty, status, course'
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc
+        in: query
+        name: sortDir
+        type: string
+      - description: page size (default 25, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of recipes
+          schema:
+            $ref: '#/definitions/recipes.ListResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a collection's recipes
+      tags:
+      - Recipe Collections
+  /api/v1/user/collections/{id}/recipes/{recipeId}:
+    delete:
+      description: Removes a recipe from one of the authenticated user's collections.
+        No-op if the recipe was not in it.
+      operationId: RemoveRecipeFromCollection
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: recipe id
+        format: uuid
+        in: path
+        name: recipeId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found / recipe-collection-not-found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Remove a recipe from a collection
+      tags:
+      - Recipe Collections
+    put:
+      description: Adds one of the authenticated user's recipes to one of their collections
+        (idempotent).
+      operationId: AddRecipeToCollection
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: recipe id
+        format: uuid
+        in: path
+        name: recipeId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found / recipe-collection-not-found / recipe-not-found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Add a recipe to a collection
+      tags:
+      - Recipe Collections
+  /api/v1/user/collections/{id}/shares:
+    get:
+      description: Lists the users one of the authenticated user's collections is
+        shared with.
+      operationId: ListCollectionShares
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shares
+          schema:
+            items:
+              $ref: '#/definitions/recipes.CollectionShare'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a collection's shares
+      tags:
+      - Recipe Collections
+    post:
+      consumes:
+      - application/json
+      description: Grants another user (addressed by email) read or edit access to
+        every recipe currently in one of the authenticated user's collections. Re-sharing
+        updates the permission level.
+      operationId: ShareCollection
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: target email + permission (read|edit)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.shareRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request / recipe-share-self / recipe-share-user-not-found
+            / recipe-share-permission-invalid
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found / recipe-collection-not-found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share a collection with a user
+      tags:
+      - Recipe Collections
+  /api/v1/user/collections/{id}/shares/{userId}:
+    delete:
+      description: Revokes a user's access to one of the authenticated user's collections.
+      operationId: UnshareCollection
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: user id the collection was shared with
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a collection share
+      tags:
+      - Recipe Collections
+  /api/v1/user/ingredients:
+    get:
+      description: Lists ingredients from the shared, app-level library. Optional
+        case-insensitive name search.
+      operationId: ListIngredients
+      parameters:
+      - description: case-insensitive name search
+        in: query
+        name: q
+        type: string
+      - description: max results (default/max 200)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: ingredients
+          schema:
+            items:
+              $ref: '#/definitions/recipes.Ingredient'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List ingredients (shared library)
+      tags:
+      - Ingredients
+    post:
+      consumes:
+      - application/json
+      description: Adds a new ingredient to the shared, app-level library. Any authenticated
+        user may add ingredients; only admins may edit or delete them.
+      operationId: CreateIngredient
+      parameters:
+      - description: ingredient payload (name)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.nameInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created ingredient
+          schema:
+            $ref: '#/definitions/recipes.Ingredient'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Add an ingredient to the shared library
+      tags:
+      - Ingredients
+  /api/v1/user/ingredients/{id}/images:
+    get:
+      description: Lists the images attached to a shared ingredient.
+      operationId: ListIngredientImages
+      parameters:
+      - description: ingredient id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: images
+          schema:
+            items:
+              $ref: '#/definitions/recipes.IngredientImage'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List an ingredient's images
+      tags:
+      - Ingredients
+      - Images
+  /api/v1/user/ingredients/{id}/images/{imageId}:
+    get:
+      description: Streams the bytes of a shared ingredient's image.
+      operationId: DownloadIngredientImage
+      parameters:
+      - description: ingredient id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image id
+        format: uuid
+        in: path
+        name: imageId
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: file
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Download an ingredient image
+      tags:
+      - Ingredients
+      - Images
+  /api/v1/user/mcp/tokens:
+    get:
+      description: Lists the authenticated user's MCP tokens (metadata only; the plaintext
+        is never returned).
+      operationId: ListMCPTokens
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: tokens
+          schema:
+            items:
+              $ref: '#/definitions/mcptokens.MCPToken'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List MCP tokens
+      tags:
+      - MCP
+    post:
+      consumes:
+      - application/json
+      description: Creates a personal access token for the MCP endpoint. The plaintext
+        token is returned once and cannot be retrieved later.
+      operationId: CreateMCPToken
+      parameters:
+      - description: token name and optional expiry (days)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.createMCPTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created token (plaintext shown once)
+          schema:
+            $ref: '#/definitions/handlers.createMCPTokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create an MCP token
+      tags:
+      - MCP
+  /api/v1/user/mcp/tokens/{id}:
+    delete:
+      description: Revokes one of the authenticated user's MCP tokens. The token can
+        no longer authenticate the MCP endpoint.
+      operationId: RevokeMCPToken
+      parameters:
+      - description: token id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke an MCP token
+      tags:
+      - MCP
+  /api/v1/user/me:
+    delete:
+      description: Permanently deletes the authenticated user's account. The session
+        is invalidated upon success.
+      operationId: DeleteUserSelf
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete the currently authenticated user account
+      tags:
+      - Users
+    get:
+      description: Retrieves the currently authenticated user.
+      operationId: GetUserSelf
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: user
+          schema:
+            $ref: '#/definitions/users.UserWithRoles'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get the currently authenticated user
+      tags:
+      - Users
+    put:
+      consumes:
+      - application/json
+      description: Updates the personal information fields (firstName, lastName, email)
+        for the currently authenticated user. SSO users cannot change their email
+        address, which is owned by the identity provider.
+      operationId: UpdateUserSelf
+      parameters:
+      - description: personal information payload
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/users.UserUpdateSelf'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated personal information
+          schema:
+            $ref: '#/definitions/users.UserUpdateSelf'
+        "400":
+          description: Bad Request / sso-email-read-only
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Update the currently authenticated user personal information
+      tags:
+      - Users
+  /api/v1/user/me/logout:
+    post:
+      description: Terminates the current session only. Other active sessions (other
+        devices) are not affected. The client must discard its local token after calling
+        this endpoint.
+      operationId: LogoutUser
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+      security:
+      - Bearer: []
+      summary: Logout the current user
+      tags:
+      - Auth
+  /api/v1/user/me/password:
+    put:
+      consumes:
+      - application/json
+      description: Updates the password of the currently authenticated user. The current
+        password must be supplied along with the new password and its confirmation.
+        All existing sessions are invalidated on success. SSO users cannot use this
+        endpoint.
+      operationId: ChangePassword
+      parameters:
+      - description: current password + new password + confirmation
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.changePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request / current-password-invalid / sso-password-not-allowed
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Change the authenticated user's password
+      tags:
+      - Auth
+  /api/v1/user/me/sessions:
+    get:
+      description: 'Returns all non-expired JWT sessions (devices) for the currently
+        authenticated user, ordered by last activity. The current session is flagged
+        with isCurrent: true.'
+      operationId: GetUserSessions
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/users.UserSession'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List the authenticated user's active sessions
+      tags:
+      - Auth
+  /api/v1/user/me/sessions/{jti}:
+    delete:
+      description: Revokes a JWT session by JTI. The session is immediately invalidated
+        (via the key-value store) so subsequent requests using that token are rejected.
+        Cannot be used to revoke the current session — use POST /user/logout instead.
+      operationId: RevokeUserSession
+      parameters:
+      - description: session JTI
+        format: uuid
+        in: path
+        name: jti
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: session not found or already revoked
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a specific user session
+      tags:
+      - Auth
+  /api/v1/user/meal-plans:
+    get:
+      description: Lists the authenticated user's meal plans, each with its entry
+        count.
+      operationId: ListMealPlans
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: meal plans
+          schema:
+            items:
+              $ref: '#/definitions/planning.MealPlan'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List your meal plans
+      tags:
+      - Meal Plans
+    post:
+      consumes:
+      - application/json
+      description: Creates a named meal plan (an ordered list of recipe/free-text
+        entries) for the authenticated user. Names are unique per user (case-insensitive).
+      operationId: CreateMealPlan
+      parameters:
+      - description: meal plan payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/planning.MealPlanInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created meal plan
+          schema:
+            $ref: '#/definitions/planning.MealPlanDetail'
+        "400":
+          description: Bad Request / meal-plan-name-required / meal-plan-name-conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a meal plan
+      tags:
+      - Meal Plans
+  /api/v1/user/meal-plans/{id}:
+    delete:
+      description: Deletes one of the authenticated user's meal plans (owner only).
+        Entries and shares are removed; recipes are untouched.
+      operationId: DeleteMealPlan
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a meal plan
+      tags:
+      - Meal Plans
+    get:
+      description: Gets a meal plan the authenticated user owns or has been given
+        access to, with its ordered entries, the owner and your effective permission.
+      operationId: GetMealPlan
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: meal plan
+          schema:
+            $ref: '#/definitions/planning.MealPlanDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a meal plan
+      tags:
+      - Meal Plans
+    put:
+      consumes:
+      - application/json
+      description: Updates the name and description of one of the authenticated user's
+        meal plans (owner only).
+      operationId: UpdateMealPlan
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: meal plan payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/planning.MealPlanInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated meal plan
+          schema:
+            $ref: '#/definitions/planning.MealPlanDetail'
+        "400":
+          description: Bad Request / meal-plan-name-required / meal-plan-name-conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Rename / update a meal plan
+      tags:
+      - Meal Plans
+  /api/v1/user/meal-plans/{id}/entries:
+    post:
+      consumes:
+      - application/json
+      description: Appends an entry (a recipe of the plan owner, or free text) to
+        a meal plan you own or can edit. Returns the refreshed plan.
+      operationId: AddMealPlanEntry
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: entry payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/planning.MealPlanEntryInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated meal plan
+          schema:
+            $ref: '#/definitions/planning.MealPlanDetail'
+        "400":
+          description: Bad Request / meal-plan-entry-empty
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found / meal-plan-not-found / meal-plan-entry-not-found
+            (recipe not owned)
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Add an entry to a meal plan
+      tags:
+      - Meal Plans
+  /api/v1/user/meal-plans/{id}/entries/{entryId}:
+    delete:
+      description: Removes an entry from a meal plan you own or can edit. Returns
+        the refreshed plan.
+      operationId: RemoveMealPlanEntry
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: entry id
+        format: uuid
+        in: path
+        name: entryId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated meal plan
+          schema:
+            $ref: '#/definitions/planning.MealPlanDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Remove a meal-plan entry
+      tags:
+      - Meal Plans
+    put:
+      consumes:
+      - application/json
+      description: Updates an entry (recipe/label/position) of a meal plan you own
+        or can edit. Returns the refreshed plan.
+      operationId: UpdateMealPlanEntry
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: entry id
+        format: uuid
+        in: path
+        name: entryId
+        required: true
+        type: string
+      - description: entry payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/planning.MealPlanEntryInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated meal plan
+          schema:
+            $ref: '#/definitions/planning.MealPlanDetail'
+        "400":
+          description: Bad Request / meal-plan-entry-empty
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Update a meal-plan entry
+      tags:
+      - Meal Plans
+  /api/v1/user/meal-plans/{id}/shares:
+    get:
+      description: Lists the users one of the authenticated user's meal plans is shared
+        with.
+      operationId: ListMealPlanShares
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shares
+          schema:
+            items:
+              $ref: '#/definitions/planning.MealPlanShare'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a meal plan's shares
+      tags:
+      - Meal Plans
+    post:
+      consumes:
+      - application/json
+      description: Grants another user (addressed by email) read or edit access to
+        one of the authenticated user's meal plans. Re-sharing updates the permission
+        level.
+      operationId: ShareMealPlan
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: target email + permission (read|edit)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.shareRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request / recipe-share-self / recipe-share-user-not-found
+            / recipe-share-permission-invalid
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found / meal-plan-not-found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share a meal plan with a user
+      tags:
+      - Meal Plans
+  /api/v1/user/meal-plans/{id}/shares/{userId}:
+    delete:
+      description: Revokes a user's access to one of the authenticated user's meal
+        plans.
+      operationId: UnshareMealPlan
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: user id the plan was shared with
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a meal plan share
+      tags:
+      - Meal Plans
+  /api/v1/user/notebook/shares:
+    get:
+      description: Lists the users the authenticated user's whole notebook is shared
+        with.
+      operationId: ListNotebookShares
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shares
+          schema:
+            items:
+              $ref: '#/definitions/recipes.NotebookShare'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List your notebook shares
+      tags:
+      - Recipe Sharing
+    post:
+      consumes:
+      - application/json
+      description: Grants another user (addressed by email) read or edit access to
+        every recipe of the authenticated user, including recipes created later. Re-sharing
+        updates the permission level.
+      operationId: ShareNotebook
+      parameters:
+      - description: target email + permission (read|edit)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.shareRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request / recipe-share-self / recipe-share-user-not-found
+            / recipe-share-permission-invalid
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share your whole recipe notebook with a user
+      tags:
+      - Recipe Sharing
+  /api/v1/user/notebook/shares/{userId}:
+    delete:
+      description: Revokes a user's access to the authenticated user's whole notebook.
+        Recipe- and collection-level shares are unaffected.
+      operationId: UnshareNotebook
+      parameters:
+      - description: user id the notebook was shared with
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a notebook share
+      tags:
+      - Recipe Sharing
+  /api/v1/user/notifications:
+    get:
+      description: Lists the authenticated user's in-app notifications (newest first)
+        with the total and unread counts. Use unread=true to return only unread items.
+      operationId: ListNotifications
+      parameters:
+      - description: return only unread notifications
+        in: query
+        name: unread
+        type: boolean
+      - description: page size (default 25, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of notifications
+          schema:
+            $ref: '#/definitions/notifications.ListResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List your notifications
+      tags:
+      - Notifications
+  /api/v1/user/notifications/{id}:
+    delete:
+      description: Deletes one of the authenticated user's notifications.
+      operationId: DeleteNotification
+      parameters:
+      - description: notification id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a notification
+      tags:
+      - Notifications
+  /api/v1/user/notifications/{id}/read:
+    post:
+      description: Marks one of the authenticated user's notifications as read.
+      operationId: MarkNotificationRead
+      parameters:
+      - description: notification id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Mark a notification as read
+      tags:
+      - Notifications
+  /api/v1/user/notifications/read-all:
+    post:
+      description: Marks every unread notification of the authenticated user as read.
+      operationId: MarkAllNotificationsRead
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Mark all notifications as read
+      tags:
+      - Notifications
+  /api/v1/user/notifications/unread-count:
+    get:
+      description: Returns the number of unread notifications for the authenticated
+        user (for a badge).
+      operationId: CountUnreadNotifications
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: unread count
+          schema:
+            additionalProperties:
+              type: integer
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Count your unread notifications
+      tags:
+      - Notifications
+  /api/v1/user/recipes:
+    get:
+      description: Lists the authenticated user's recipes with filtering, sorting
+        and pagination.
+      operationId: ListRecipes
+      parameters:
+      - description: comma-separated statuses (draft, published, archived)
+        in: query
+        name: status
+        type: string
+      - description: comma-separated difficulties (easy, medium, hard)
+        in: query
+        name: difficulty
+        type: string
+      - description: comma-separated price levels (low, medium, high)
+        in: query
+        name: priceLevel
+        type: string
+      - description: comma-separated courses (aperitif, starter, main, dessert, side,
+          drink, breakfast, snack)
+        in: query
+        name: course
+        type: string
+      - description: comma-separated diets; a recipe must match ALL (vegan, vegetarian,
+          pescatarian, meat, fish, seafood, gluten_free, dairy_free)
+        in: query
+        name: diet
+        type: string
+      - description: comma-separated nutri-scores (A-E)
+        in: query
+        name: nutriScore
+        type: string
+      - description: comma-separated green-scores (A-E)
+        in: query
+        name: greenScore
+        type: string
+      - description: comma-separated category reference ids
+        in: query
+        name: categoryIds
+        type: string
+      - description: comma-separated tag reference ids
+        in: query
+        name: tagIds
+        type: string
+      - description: comma-separated utensil ids
+        in: query
+        name: utensilIds
+        type: string
+      - description: cuisine reference id
+        in: query
+        name: cuisineId
+        type: string
+      - description: maximum prep time in minutes
+        in: query
+        name: maxPrepTime
+        type: integer
+      - description: maximum total time (prep+cook+rest) in minutes
+        in: query
+        name: maxTotalTime
+        type: integer
+      - description: free-text search (title, description, note)
+        in: query
+        name: q
+        type: string
+      - description: 'sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes,
+          difficulty, status'
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc
+        in: query
+        name: sortDir
+        type: string
+      - description: page size (default 25, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of recipes
+          schema:
+            $ref: '#/definitions/recipes.ListResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List recipes
+      tags:
+      - Recipes
+    post:
+      consumes:
+      - application/json
+      description: Creates a recipe for the currently authenticated user. Cuisine,
+        categories, tags, utensils and ingredients are passed by name and resolved/created
+        automatically.
+      operationId: CreateRecipe
+      parameters:
+      - description: recipe payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recipes.RecipeInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created recipe
+          schema:
+            $ref: '#/definitions/recipes.RecipeWithRelations'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a recipe
+      tags:
+      - Recipes
+  /api/v1/user/recipes/{id}:
+    delete:
+      description: Soft-deletes one of the authenticated user's recipes.
+      operationId: DeleteRecipe
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a recipe
+      tags:
+      - Recipes
+    get:
+      description: Gets one of the authenticated user's recipes by id, with all its
+        relations.
+      operationId: GetRecipe
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: recipe
+          schema:
+            $ref: '#/definitions/recipes.RecipeWithRelations'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a recipe
+      tags:
+      - Recipes
+    patch:
+      consumes:
+      - application/json
+      description: Updates only the provided fields of a recipe. Collections (ingredients,
+        utensils, steps, categories, tags) replace the whole set when present. Steps
+        keep their id to preserve their images.
+      operationId: PatchRecipe
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: partial recipe payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recipes.RecipePatch'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated recipe
+          schema:
+            $ref: '#/definitions/recipes.RecipeWithRelations'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Partially update a recipe
+      tags:
+      - Recipes
+  /api/v1/user/recipes/{id}/images:
+    get:
+      description: Lists the images of one of the authenticated user's recipes.
+      operationId: ListRecipeImages
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: images
+          schema:
+            items:
+              $ref: '#/definitions/recipes.RecipeImage'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List recipe images
+      tags:
+      - Recipes
+      - Images
+    post:
+      consumes:
+      - multipart/form-data
+      description: 'Uploads an image for one of the authenticated user''s recipes.
+        Multipart form: "file" (the image), optional "role" (cover, gallery, step)
+        and optional "stepId" when role=step.'
+      operationId: UploadRecipeImage
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image role
+        enum:
+        - cover
+        - gallery
+        - step
+        in: formData
+        name: role
+        type: string
+      - description: step id (required when role=step)
+        format: uuid
+        in: formData
+        name: stepId
+        type: string
+      - description: image to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created image
+          schema:
+            $ref: '#/definitions/recipes.RecipeImage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "413":
+          description: Payload Too Large
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Upload a recipe image
+      tags:
+      - Recipes
+      - Images
+  /api/v1/user/recipes/{id}/images/{imageId}:
+    delete:
+      description: Deletes one of the authenticated user's recipe images (metadata
+        and stored file).
+      operationId: DeleteRecipeImage
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image id
+        format: uuid
+        in: path
+        name: imageId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a recipe image
+      tags:
+      - Recipes
+      - Images
+    get:
+      description: Streams the bytes of one of the authenticated user's recipe images.
+      operationId: DownloadRecipeImage
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image id
+        format: uuid
+        in: path
+        name: imageId
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: file
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Download a recipe image
+      tags:
+      - Recipes
+      - Images
+  /api/v1/user/recipes/{id}/shares:
+    get:
+      description: Lists the users one of the authenticated user's recipes is shared
+        with.
+      operationId: ListRecipeShares
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shares
+          schema:
+            items:
+              $ref: '#/definitions/recipes.RecipeShare'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a recipe's shares
+      tags:
+      - Recipe Sharing
+    post:
+      consumes:
+      - application/json
+      description: Grants another user (addressed by email) read or edit access to
+        one of the authenticated user's recipes. Re-sharing updates the permission
+        level.
+      operationId: ShareRecipe
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: target email + permission (read|edit)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.shareRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request / recipe-share-self / recipe-share-user-not-found
+            / recipe-share-permission-invalid
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share a recipe with a user
+      tags:
+      - Recipe Sharing
+  /api/v1/user/recipes/{id}/shares/{userId}:
+    delete:
+      description: Revokes a user's access to one of the authenticated user's recipes.
+      operationId: UnshareRecipe
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: user id the recipe was shared with
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a recipe share
+      tags:
+      - Recipe Sharing
+  /api/v1/user/recipes/stats:
+    get:
+      description: Returns simple aggregates (count, average prep/cook/total time,
+        average calories) over the filtered set. Accepts the same filters as the list
+        endpoint (pagination/sort ignored).
+      operationId: GetRecipeStats
+      parameters:
+      - description: comma-separated statuses (draft, published, archived)
+        in: query
+        name: status
+        type: string
+      - description: comma-separated difficulties (easy, medium, hard)
+        in: query
+        name: difficulty
+        type: string
+      - description: comma-separated price levels (low, medium, high)
+        in: query
+        name: priceLevel
+        type: string
+      - description: comma-separated courses (aperitif, starter, main, dessert, side,
+          drink, breakfast, snack)
+        in: query
+        name: course
+        type: string
+      - description: comma-separated diets; a recipe must match ALL (vegan, vegetarian,
+          pescatarian, meat, fish, seafood, gluten_free, dairy_free)
+        in: query
+        name: diet
+        type: string
+      - description: comma-separated nutri-scores (A-E)
+        in: query
+        name: nutriScore
+        type: string
+      - description: comma-separated green-scores (A-E)
+        in: query
+        name: greenScore
+        type: string
+      - description: comma-separated category reference ids
+        in: query
+        name: categoryIds
+        type: string
+      - description: comma-separated tag reference ids
+        in: query
+        name: tagIds
+        type: string
+      - description: comma-separated utensil ids
+        in: query
+        name: utensilIds
+        type: string
+      - description: cuisine reference id
+        in: query
+        name: cuisineId
+        type: string
+      - description: maximum prep time in minutes
+        in: query
+        name: maxPrepTime
+        type: integer
+      - description: maximum total time (prep+cook+rest) in minutes
+        in: query
+        name: maxTotalTime
+        type: integer
+      - description: free-text search (title, description, note)
+        in: query
+        name: q
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: aggregated stats
+          schema:
+            $ref: '#/definitions/recipes.Stats'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Aggregated recipe statistics
+      tags:
+      - Recipes
+  /api/v1/user/references/{kind}:
+    get:
+      description: Lists the authenticated user's references (cuisine, category or
+        tag).
+      operationId: ListReferences
+      parameters:
+      - description: reference kind
+        enum:
+        - cuisine
+        - category
+        - tag
+        in: path
+        name: kind
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: references
+          schema:
+            items:
+              $ref: '#/definitions/recipes.Reference'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List references of a kind
+      tags:
+      - Recipes
+      - References
+    post:
+      consumes:
+      - application/json
+      description: Creates a reference of the given kind for the authenticated user.
+      operationId: CreateReference
+      parameters:
+      - description: reference kind
+        enum:
+        - cuisine
+        - category
+        - tag
+        in: path
+        name: kind
+        required: true
+        type: string
+      - description: reference payload (name, color)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recipes.Reference'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created reference
+          schema:
+            $ref: '#/definitions/recipes.Reference'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a reference
+      tags:
+      - Recipes
+      - References
+  /api/v1/user/references/{kind}/{id}:
+    delete:
+      description: Deletes one of the authenticated user's references. Recipes referencing
+        it keep their other data (link is nulled or removed).
+      operationId: DeleteReference
+      parameters:
+      - description: reference kind
+        enum:
+        - cuisine
+        - category
+        - tag
+        in: path
+        name: kind
+        required: true
+        type: string
+      - description: reference id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a reference
+      tags:
+      - Recipes
+      - References
+    put:
+      consumes:
+      - application/json
+      description: Updates the name/color of one of the authenticated user's references.
+      operationId: UpdateReference
+      parameters:
+      - description: reference kind
+        enum:
+        - cuisine
+        - category
+        - tag
+        in: path
+        name: kind
+        required: true
+        type: string
+      - description: reference id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: reference payload (name, color)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recipes.Reference'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated reference
+          schema:
+            $ref: '#/definitions/recipes.Reference'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Update a reference
+      tags:
+      - Recipes
+      - References
+  /api/v1/user/shared/collections:
+    get:
+      description: Lists every named collection other users have shared with the authenticated
+        user, annotated with the owner, your effective permission and the recipe count.
+      operationId: ListSharedCollections
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shared collections
+          schema:
+            items:
+              $ref: '#/definitions/recipes.SharedCollection'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List collections shared with you
+      tags:
+      - Recipe Collections
+  /api/v1/user/shared/collections/{id}:
+    get:
+      description: Returns a collection shared with the authenticated user, a filtered/paginated
+        page of its recipes and your effective permission. Supports the same filters,
+        sorting and pagination as GET /recipes.
+      operationId: GetSharedCollection
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: comma-separated statuses (draft, published, archived)
+        in: query
+        name: status
+        type: string
+      - description: comma-separated difficulties (easy, medium, hard)
+        in: query
+        name: difficulty
+        type: string
+      - description: comma-separated price levels (low, medium, high)
+        in: query
+        name: priceLevel
+        type: string
+      - description: comma-separated courses
+        in: query
+        name: course
+        type: string
+      - description: comma-separated diets; a recipe must match ALL
+        in: query
+        name: diet
+        type: string
+      - description: comma-separated nutri-scores (A-E)
+        in: query
+        name: nutriScore
+        type: string
+      - description: comma-separated green-scores (A-E)
+        in: query
+        name: greenScore
+        type: string
+      - description: comma-separated category reference ids
+        in: query
+        name: categoryIds
+        type: string
+      - description: comma-separated tag reference ids
+        in: query
+        name: tagIds
+        type: string
+      - description: comma-separated utensil ids
+        in: query
+        name: utensilIds
+        type: string
+      - description: cuisine reference id
+        in: query
+        name: cuisineId
+        type: string
+      - description: maximum prep time in minutes
+        in: query
+        name: maxPrepTime
+        type: integer
+      - description: maximum total time in minutes
+        in: query
+        name: maxTotalTime
+        type: integer
+      - description: free-text search (title, description, note)
+        in: query
+        name: q
+        type: string
+      - description: 'sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes,
+          difficulty, status, course'
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc
+        in: query
+        name: sortDir
+        type: string
+      - description: page size (default 25, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shared collection
+          schema:
+            $ref: '#/definitions/handlers.sharedCollectionResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a collection shared with you
+      tags:
+      - Recipe Collections
+  /api/v1/user/shared/meal-plans:
+    get:
+      description: Lists the meal plans other users have shared with the authenticated
+        user, annotated with the owner and your effective permission.
+      operationId: ListSharedMealPlans
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shared meal plans
+          schema:
+            items:
+              $ref: '#/definitions/planning.SharedMealPlan'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List meal plans shared with you
+      tags:
+      - Meal Plans
+  /api/v1/user/shared/recipes:
+    get:
+      description: Lists the recipes other users have shared with the authenticated
+        user (individually, via a whole-notebook share or via a named-collection share),
+        annotated with the owner and your effective permission. Supports the same
+        filters, sorting and pagination as GET /recipes.
+      operationId: ListSharedRecipes
+      parameters:
+      - description: comma-separated statuses (draft, published, archived)
+        in: query
+        name: status
+        type: string
+      - description: comma-separated difficulties (easy, medium, hard)
+        in: query
+        name: difficulty
+        type: string
+      - description: comma-separated price levels (low, medium, high)
+        in: query
+        name: priceLevel
+        type: string
+      - description: comma-separated courses
+        in: query
+        name: course
+        type: string
+      - description: comma-separated diets; a recipe must match ALL
+        in: query
+        name: diet
+        type: string
+      - description: comma-separated nutri-scores (A-E)
+        in: query
+        name: nutriScore
+        type: string
+      - description: comma-separated green-scores (A-E)
+        in: query
+        name: greenScore
+        type: string
+      - description: comma-separated category reference ids
+        in: query
+        name: categoryIds
+        type: string
+      - description: comma-separated tag reference ids
+        in: query
+        name: tagIds
+        type: string
+      - description: comma-separated utensil ids
+        in: query
+        name: utensilIds
+        type: string
+      - description: cuisine reference id
+        in: query
+        name: cuisineId
+        type: string
+      - description: maximum prep time in minutes
+        in: query
+        name: maxPrepTime
+        type: integer
+      - description: maximum total time in minutes
+        in: query
+        name: maxTotalTime
+        type: integer
+      - description: free-text search (title, description, note)
+        in: query
+        name: q
+        type: string
+      - description: 'sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes,
+          difficulty, status, course'
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc
+        in: query
+        name: sortDir
+        type: string
+      - description: page size (default 25, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of shared recipes
+          schema:
+            $ref: '#/definitions/handlers.sharedRecipeListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List recipes shared with you
+      tags:
+      - Recipe Sharing
+  /api/v1/user/shared/recipes/{id}:
+    get:
+      description: Returns a recipe shared with the authenticated user, with all its
+        relations and your effective permission.
+      operationId: GetSharedRecipe
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shared recipe
+          schema:
+            $ref: '#/definitions/handlers.sharedRecipeResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a recipe shared with you
+      tags:
+      - Recipe Sharing
+    patch:
+      consumes:
+      - application/json
+      description: Applies a partial update to a recipe shared with the authenticated
+        user. Requires an 'edit' grant; read-only recipients get 403. The recipe stays
+        owned by its author.
+      operationId: PatchSharedRecipe
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: partial recipe payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recipes.RecipePatch'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated recipe
+          schema:
+            $ref: '#/definitions/handlers.sharedRecipeResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / recipe-share-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Edit a recipe shared with you
+      tags:
+      - Recipe Sharing
+  /api/v1/user/shared/recipes/{id}/copy:
+    post:
+      description: Deep-copies a recipe accessible to the authenticated user (shared
+        with them, or their own) into their own collection as a new, independent recipe,
+        including its images.
+      operationId: CopySharedRecipe
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: the created copy
+          schema:
+            $ref: '#/definitions/recipes.RecipeWithRelations'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Copy a recipe into your collection
+      tags:
+      - Recipe Sharing
+  /api/v1/user/shared/shopping-lists:
+    get:
+      description: Lists the shopping lists other users have shared with the authenticated
+        user, annotated with the owner and your effective permission.
+      operationId: ListSharedShoppingLists
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shared shopping lists
+          schema:
+            items:
+              $ref: '#/definitions/planning.SharedShoppingList'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List shopping lists shared with you
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists:
+    get:
+      description: Lists the authenticated user's shopping lists, each with its item
+        count.
+      operationId: ListShoppingLists
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shopping lists
+          schema:
+            items:
+              $ref: '#/definitions/planning.ShoppingList'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List your shopping lists
+      tags:
+      - Shopping Lists
+    post:
+      consumes:
+      - application/json
+      description: Creates a named shopping list for the authenticated user. Names
+        are unique per user (case-insensitive).
+      operationId: CreateShoppingList
+      parameters:
+      - description: shopping list payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/planning.ShoppingListInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created shopping list
+          schema:
+            $ref: '#/definitions/planning.ShoppingListDetail'
+        "400":
+          description: Bad Request / shopping-list-name-required / shopping-list-name-conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a shopping list
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/{id}:
+    delete:
+      description: Deletes one of the authenticated user's shopping lists (owner only).
+        Items and shares are removed.
+      operationId: DeleteShoppingList
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Delete a shopping list
+      tags:
+      - Shopping Lists
+    get:
+      description: Gets a shopping list the authenticated user owns or has been given
+        access to, with its ordered items, the owner and your effective permission.
+      operationId: GetShoppingList
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shopping list
+          schema:
+            $ref: '#/definitions/planning.ShoppingListDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get a shopping list
+      tags:
+      - Shopping Lists
+    put:
+      consumes:
+      - application/json
+      description: Updates the name and description of one of the authenticated user's
+        shopping lists (owner only).
+      operationId: UpdateShoppingList
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: shopping list payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/planning.ShoppingListInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated shopping list
+          schema:
+            $ref: '#/definitions/planning.ShoppingListDetail'
+        "400":
+          description: Bad Request / shopping-list-name-required / shopping-list-name-conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Rename / update a shopping list
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/{id}/items:
+    post:
+      consumes:
+      - application/json
+      description: Appends an item to a shopping list you own or can edit. Returns
+        the refreshed list.
+      operationId: AddShoppingListItem
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: item payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/planning.ShoppingListItemInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated shopping list
+          schema:
+            $ref: '#/definitions/planning.ShoppingListDetail'
+        "400":
+          description: Bad Request / shopping-list-item-name-required
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Add an item to a shopping list
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/{id}/items/{itemId}:
+    delete:
+      description: Removes an item from a list you own or can edit. Returns the refreshed
+        list.
+      operationId: RemoveShoppingListItem
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: item id
+        format: uuid
+        in: path
+        name: itemId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated shopping list
+          schema:
+            $ref: '#/definitions/planning.ShoppingListDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Remove a shopping-list item
+      tags:
+      - Shopping Lists
+    put:
+      consumes:
+      - application/json
+      description: Applies a partial update to an item (e.g. toggle checked) on a
+        list you own or can edit. Returns the refreshed list.
+      operationId: UpdateShoppingListItem
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: item id
+        format: uuid
+        in: path
+        name: itemId
+        required: true
+        type: string
+      - description: partial item payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/planning.ShoppingListItemPatch'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated shopping list
+          schema:
+            $ref: '#/definitions/planning.ShoppingListDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Update a shopping-list item
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/{id}/items/from-meal-plan/{mealPlanId}:
+    post:
+      description: Appends the ingredients of every recipe entry in a meal plan you
+        can access, as items, to a shopping list you own or can edit. Free-text entries
+        are ignored. Returns the refreshed list and the number of items added.
+      operationId: AddShoppingListItemsFromMealPlan
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: mealPlanId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: refreshed list + number of items added
+          schema:
+            $ref: '#/definitions/handlers.shoppingListGenerationResult'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Add a meal plan's recipe ingredients to a shopping list
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/{id}/items/from-recipe/{recipeId}:
+    post:
+      description: Appends the ingredients of a recipe you can access (owned or shared)
+        as items to a shopping list you own or can edit. Returns the refreshed list.
+      operationId: AddShoppingListItemsFromRecipe
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: recipe id
+        format: uuid
+        in: path
+        name: recipeId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: refreshed list + number of items added
+          schema:
+            $ref: '#/definitions/handlers.shoppingListGenerationResult'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Add a recipe's ingredients to a shopping list
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/{id}/shares:
+    get:
+      description: Lists the users one of the authenticated user's shopping lists
+        is shared with.
+      operationId: ListShoppingListShares
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: shares
+          schema:
+            items:
+              $ref: '#/definitions/planning.ShoppingListShare'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a shopping list's shares
+      tags:
+      - Shopping Lists
+    post:
+      consumes:
+      - application/json
+      description: Grants another user (addressed by email) read or edit access to
+        one of the authenticated user's shopping lists. Edit lets them check off and
+        add items. Re-sharing updates the level.
+      operationId: ShareShoppingList
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: target email + permission (read|edit)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.shareRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request / recipe-share-self / recipe-share-user-not-found
+            / recipe-share-permission-invalid
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found / shopping-list-not-found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share a shopping list with a user
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/{id}/shares/{userId}:
+    delete:
+      description: Revokes a user's access to one of the authenticated user's shopping
+        lists.
+      operationId: UnshareShoppingList
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: user id the list was shared with
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a shopping list share
+      tags:
+      - Shopping Lists
+  /api/v1/user/utensils:
+    get:
+      description: Lists utensils from the shared, app-level library. Optional case-insensitive
+        name search.
+      operationId: ListUtensils
+      parameters:
+      - description: case-insensitive name search
+        in: query
+        name: q
+        type: string
+      - description: max results (default/max 200)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: utensils
+          schema:
+            items:
+              $ref: '#/definitions/recipes.Utensil'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List utensils (shared library)
+      tags:
+      - Utensils
+    post:
+      consumes:
+      - application/json
+      description: Adds a new utensil to the shared, app-level library. Any authenticated
+        user may add utensils; only admins may edit or delete them.
+      operationId: CreateUtensil
+      parameters:
+      - description: utensil payload (name)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.nameInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created utensil
+          schema:
+            $ref: '#/definitions/recipes.Utensil'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Add a utensil to the shared library
+      tags:
+      - Utensils
+  /api/v1/user/utensils/{id}/images:
+    get:
+      description: Lists the images attached to a shared utensil.
+      operationId: ListUtensilImages
+      parameters:
+      - description: utensil id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: images
+          schema:
+            items:
+              $ref: '#/definitions/recipes.UtensilImage'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a utensil's images
+      tags:
+      - Utensils
+      - Images
+  /api/v1/user/utensils/{id}/images/{imageId}:
+    get:
+      description: Streams the bytes of a shared utensil's image.
+      operationId: DownloadUtensilImage
+      parameters:
+      - description: utensil id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image id
+        format: uuid
+        in: path
+        name: imageId
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: file
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Download a utensil image
+      tags:
+      - Utensils
+      - Images
+securityDefinitions:
+  Bearer:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

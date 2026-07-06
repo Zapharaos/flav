@@ -201,7 +201,9 @@ func (r *PostgresRepository) AddShoppingListItem(actorID, listID uuid.UUID, inpu
 }
 
 // AddShoppingListItems appends several items in one transaction (edit access required),
-// used by the recipe/meal-plan generators. Returns the number inserted.
+// used by the recipe/meal-plan generators. Returns the number inserted. Items are
+// appended after any existing ones: their positions start at the list's current
+// MAX(position)+1, in the order given (the incoming Position field is ignored here).
 func (r *PostgresRepository) AddShoppingListItems(actorID, listID uuid.UUID, items []ShoppingListItemInput) (int, error) {
 	if err := r.requireShoppingListEdit(actorID, listID); err != nil {
 		return 0, err
@@ -215,13 +217,23 @@ func (r *PostgresRepository) AddShoppingListItems(actorID, listID uuid.UUID, ite
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// Append after the current tail so generated items don't interleave with existing
+	// ones (both ordered by position); -1 + 1 = 0 for an empty list.
+	var base int
+	if err := tx.Get(&base,
+		`SELECT COALESCE(MAX(position), -1) + 1 FROM `+shoppingItemTable+`
+		 WHERE shopping_list_id = $1`, listID,
+	); err != nil {
+		return 0, err
+	}
+
 	now := utils.GetNowTZ()
-	for _, it := range items {
+	for i, it := range items {
 		if _, err := tx.Exec(
 			`INSERT INTO `+shoppingItemTable+`
 			 (id, shopping_list_id, position, name, quantity, unit, checked, updated_at, created_at)
 			 VALUES ($1, $2, $3, $4, $5, $6, false, $7, $7)`,
-			uuid.New(), listID, it.Position, it.Name, it.Quantity, it.Unit, now,
+			uuid.New(), listID, base+i, it.Name, it.Quantity, it.Unit, now,
 		); err != nil {
 			return 0, err
 		}

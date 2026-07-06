@@ -15,11 +15,19 @@ var devDefaults = map[string]string{
 	"mcp.token_secret":     "dev-mcp-key-CHANGE-THIS-IN-PRODUCTION",
 }
 
+// isProductionEnv reports whether the app is running in production. It treats the
+// OS APP_ENV=prod signal (which also selects config.prod) as canonical, and also
+// honours a config-provided app.env=production. Either source is enough, so
+// production hardening still triggers when the app runs purely from FLAV_* env vars
+// without a config.prod file present.
+func isProductionEnv() bool {
+	return os.Getenv("APP_ENV") == "prod" || viper.GetString("app.env") == "production"
+}
+
 // validateSecrets checks that sensitive secrets have been replaced with real values.
-// In production mode (auth.mode == "production") the app fatals on any weak secret;
-// in development it only warns.
+// In production the app fatals on any weak secret; in development it only warns.
 func validateSecrets() {
-	isProduction := viper.GetString("app.env") == "production"
+	isProduction := isProductionEnv()
 
 	for key, placeholder := range devDefaults {
 		secret := viper.GetString(key)

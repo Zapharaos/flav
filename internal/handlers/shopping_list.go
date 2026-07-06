@@ -46,15 +46,15 @@ func decodeShoppingItemInput(w http.ResponseWriter, r *http.Request) (planning.S
 }
 
 // recipeIngredientsToItems flattens a recipe's ingredient lines into shopping-list
-// item inputs (name, quantity, unit), preserving order via startPos.
-func recipeIngredientsToItems(ings []recipes.RecipeIngredient, startPos int) []planning.ShoppingListItemInput {
+// item inputs (name, quantity, unit), in order. Positions are assigned by
+// AddShoppingListItems (appended after the list's existing items).
+func recipeIngredientsToItems(ings []recipes.RecipeIngredient) []planning.ShoppingListItemInput {
 	items := make([]planning.ShoppingListItemInput, 0, len(ings))
-	for i, ing := range ings {
+	for _, ing := range ings {
 		items = append(items, planning.ShoppingListItemInput{
 			Name:     ing.Name,
 			Quantity: ing.Quantity,
 			Unit:     ing.Unit,
-			Position: startPos + i,
 		})
 	}
 	return items
@@ -81,6 +81,24 @@ func writeShoppingListDetail(w http.ResponseWriter, r *http.Request, actorID, li
 		return
 	}
 	render.JSON(w, r, detail)
+}
+
+// shoppingListGenerationResult is returned by the recipe/meal-plan generators: the
+// refreshed list plus how many items were appended (0 when nothing was accessible).
+type shoppingListGenerationResult struct {
+	AddedCount int                         `json:"addedCount"`
+	List       planning.ShoppingListDetail `json:"list"`
+}
+
+// writeShoppingListGeneration loads the list the actor can access after a generation
+// and writes it alongside the number of items appended.
+func writeShoppingListGeneration(w http.ResponseWriter, r *http.Request, actorID, listID uuid.UUID, added int) {
+	detail, found, err := planning.R().GetShoppingList(actorID, listID)
+	if err != nil || !found {
+		render.Error(w, r, nil, "")
+		return
+	}
+	render.JSON(w, r, shoppingListGenerationResult{AddedCount: added, List: detail})
 }
 
 // CreateShoppingList godoc
@@ -395,7 +413,7 @@ func RemoveShoppingListItem(w http.ResponseWriter, r *http.Request) {
 //	@Security		Bearer
 //	@Param			id			path		string	true	"shopping list id"	format(uuid)
 //	@Param			recipeId	path		string	true	"recipe id"			format(uuid)
-//	@Success		200			{object}	planning.ShoppingListDetail	"updated shopping list"
+//	@Success		200			{object}	shoppingListGenerationResult	"refreshed list + number of items added"
 //	@Failure		401			{string}	string					"Unauthorized"
 //	@Failure		403			{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
 //	@Failure		404			{string}	string					"Not Found"
@@ -426,25 +444,26 @@ func AddShoppingListItemsFromRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := recipeIngredientsToItems(rec.Ingredients, 0)
-	if _, err := planning.R().AddShoppingListItems(actorID, listID, items); err != nil {
+	items := recipeIngredientsToItems(rec.Ingredients)
+	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
+	if err != nil {
 		writeShoppingItemError(w, r, err, "Add recipe ingredients to shopping list")
 		return
 	}
-	writeShoppingListDetail(w, r, actorID, listID)
+	writeShoppingListGeneration(w, r, actorID, listID, added)
 }
 
 // AddShoppingListItemsFromMealPlan godoc
 //
 //	@ID				AddShoppingListItemsFromMealPlan
 //	@Summary		Add a meal plan's recipe ingredients to a shopping list
-//	@Description	Appends the ingredients of every recipe entry in a meal plan you can access, as items, to a shopping list you own or can edit. Free-text entries are ignored. Returns the refreshed list.
+//	@Description	Appends the ingredients of every recipe entry in a meal plan you can access, as items, to a shopping list you own or can edit. Free-text entries are ignored. Returns the refreshed list and the number of items added.
 //	@Tags			Shopping Lists
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			id			path		string	true	"shopping list id"	format(uuid)
 //	@Param			mealPlanId	path		string	true	"meal plan id"		format(uuid)
-//	@Success		200			{object}	planning.ShoppingListDetail	"updated shopping list"
+//	@Success		200			{object}	shoppingListGenerationResult	"refreshed list + number of items added"
 //	@Failure		401			{string}	string					"Unauthorized"
 //	@Failure		403			{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
 //	@Failure		404			{string}	string					"Not Found"
@@ -475,12 +494,14 @@ func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Entries reference the plan owner's recipes, so resolve them with the owner's
+	// access — a meal-plan recipient need not also hold a grant on each recipe.
 	var items []planning.ShoppingListItemInput
 	for _, e := range plan.Entries {
 		if e.RecipeID == nil {
 			continue
 		}
-		rec, _, ok, err := recipes.R().GetSharedRecipe(actorID, *e.RecipeID)
+		rec, _, ok, err := recipes.R().GetSharedRecipe(plan.UserID, *e.RecipeID)
 		if err != nil {
 			render.Error(w, r, err, "Load recipe for shopping list")
 			return
@@ -488,13 +509,14 @@ func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			continue
 		}
-		items = append(items, recipeIngredientsToItems(rec.Ingredients, len(items))...)
+		items = append(items, recipeIngredientsToItems(rec.Ingredients)...)
 	}
-	if _, err := planning.R().AddShoppingListItems(actorID, listID, items); err != nil {
+	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
+	if err != nil {
 		writeShoppingItemError(w, r, err, "Add meal plan ingredients to shopping list")
 		return
 	}
-	writeShoppingListDetail(w, r, actorID, listID)
+	writeShoppingListGeneration(w, r, actorID, listID, added)
 }
 
 // ShareShoppingList godoc

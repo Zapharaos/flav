@@ -26,6 +26,20 @@ skeleton and adds a full recipe domain on top.
 - **Shared libraries** — **ingredients** and **utensils** live in app-level shared
   catalogues: any user may add entries (deduplicated by name), only admins may
   rename or delete them. Ingredients can carry images.
+- **Sharing** — recipes are private by default; sharing is **opt-in** and comes in
+  three granularities, resolved as the strongest matching grant (read/edit): a
+  single recipe, the owner's whole **notebook**, or a named **collection**. A
+  recipe's `note` stays private unless a grant sets `includeNote`.
+- **Collections** — user-owned named folders grouping a subset of recipes
+  (many-to-many); CRUD, membership management, and collection-level sharing.
+- **Meal plans & shopping lists** (`planning`) — a **meal plan** is a named, ordered
+  list of recipe/free-text entries; a **shopping list** is a list of free-form items
+  (name/quantity/unit/checked) that can also be generated from a recipe or a whole
+  meal plan. Both are user-owned and shareable read/edit, so a recipient (e.g. a
+  spouse) can tick items off.
+- **Notifications** — in-app only (deliberately no email/SMTP): sharing a recipe,
+  notebook, collection, meal plan or shopping list emits a best-effort notification
+  to the recipient. List / unread-count / mark-read / delete.
 - **MCP** — a Model Context Protocol server exposing the recipes domain to LLM
   agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
 
@@ -40,11 +54,13 @@ internal/
   auth/                 # auth, users, roles, permissions, events
   database/             # postgres, redis, geoip
   kvstore/              # ephemeral key-value store (in-memory or redis)
-  recipes/              # recipe domain + postgres repository
+  recipes/              # recipe domain (recipes, references, libraries, sharing, collections)
+  planning/             # meal plans & shopping lists (+ sharing)
+  notifications/        # in-app notifications
   imagesvc/             # recipe/ingredient/utensil image orchestration + web autofetch
   imagesearch/          # web image lookup providers (Wikimedia) for library autofetch
   storage/              # blob/file storage abstraction (local disk)
-  handlers/             # http handlers (auth, users, recipes, references, libraries, images)
+  handlers/             # http handlers (auth, users, recipes, sharing, collections, planning, notifications, images)
   mcp/                  # Model Context Protocol server
   router/               # chi routing (public / admin / user)
   ctxkeys/ utils/       # shared helpers
@@ -115,6 +131,70 @@ GET    /api/v1/user/references/{kind}         # cuisine|category|tag
 POST   /api/v1/user/references/{kind}
 PUT    /api/v1/user/references/{kind}/{id}
 DELETE /api/v1/user/references/{kind}/{id}
+
+# sharing (Bearer) — opt-in, read/edit; strongest matching grant wins
+GET    /api/v1/user/recipes/{id}/shares        # per-recipe grants
+POST   /api/v1/user/recipes/{id}/shares        # {email, permission, includeNote?}
+DELETE /api/v1/user/recipes/{id}/shares/{userId}
+GET    /api/v1/user/notebook/shares            # whole-notebook grants
+POST   /api/v1/user/notebook/shares
+DELETE /api/v1/user/notebook/shares/{userId}
+GET    /api/v1/user/shared/recipes             # recipes shared with me
+GET    /api/v1/user/shared/recipes/{id}
+PATCH  /api/v1/user/shared/recipes/{id}        # if granted edit
+POST   /api/v1/user/shared/recipes/{id}/copy   # copy into my notebook
+
+# collections (Bearer) — named folders of recipes, shareable
+GET    /api/v1/user/collections
+POST   /api/v1/user/collections
+GET    /api/v1/user/collections/{id}
+PUT    /api/v1/user/collections/{id}
+DELETE /api/v1/user/collections/{id}
+GET    /api/v1/user/collections/{id}/recipes
+PUT    /api/v1/user/collections/{id}/recipes/{recipeId}
+DELETE /api/v1/user/collections/{id}/recipes/{recipeId}
+GET    /api/v1/user/collections/{id}/shares
+POST   /api/v1/user/collections/{id}/shares
+DELETE /api/v1/user/collections/{id}/shares/{userId}
+GET    /api/v1/user/shared/collections         # collections shared with me
+GET    /api/v1/user/shared/collections/{id}
+
+# meal plans (Bearer) — owner or edit-recipient
+GET    /api/v1/user/meal-plans
+POST   /api/v1/user/meal-plans
+GET    /api/v1/user/meal-plans/{id}
+PUT    /api/v1/user/meal-plans/{id}
+DELETE /api/v1/user/meal-plans/{id}
+POST   /api/v1/user/meal-plans/{id}/entries
+PUT    /api/v1/user/meal-plans/{id}/entries/{entryId}
+DELETE /api/v1/user/meal-plans/{id}/entries/{entryId}
+GET    /api/v1/user/meal-plans/{id}/shares
+POST   /api/v1/user/meal-plans/{id}/shares
+DELETE /api/v1/user/meal-plans/{id}/shares/{userId}
+GET    /api/v1/user/shared/meal-plans          # meal plans shared with me
+
+# shopping lists (Bearer) — owner or edit-recipient
+GET    /api/v1/user/shopping-lists
+POST   /api/v1/user/shopping-lists
+GET    /api/v1/user/shopping-lists/{id}
+PUT    /api/v1/user/shopping-lists/{id}
+DELETE /api/v1/user/shopping-lists/{id}
+POST   /api/v1/user/shopping-lists/{id}/items
+POST   /api/v1/user/shopping-lists/{id}/items/from-recipe/{recipeId}
+POST   /api/v1/user/shopping-lists/{id}/items/from-meal-plan/{mealPlanId}
+PUT    /api/v1/user/shopping-lists/{id}/items/{itemId}
+DELETE /api/v1/user/shopping-lists/{id}/items/{itemId}
+GET    /api/v1/user/shopping-lists/{id}/shares
+POST   /api/v1/user/shopping-lists/{id}/shares
+DELETE /api/v1/user/shopping-lists/{id}/shares/{userId}
+GET    /api/v1/user/shared/shopping-lists      # lists shared with me
+
+# in-app notifications (Bearer)
+GET    /api/v1/user/notifications
+GET    /api/v1/user/notifications/unread-count
+POST   /api/v1/user/notifications/read-all
+POST   /api/v1/user/notifications/{id}/read
+DELETE /api/v1/user/notifications/{id}
 
 # shared libraries (Bearer) — list & add for everyone
 GET    /api/v1/user/ingredients               # search shared library

@@ -260,6 +260,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 
 // GetToken godoc
 //
+//	@ID				GetToken
 //	@Summary		Get a JWT token (authenticate)
 //	@Description	Authenticates a user with email + password and returns a JWT token.
 //	@Description	After repeated failed attempts the account is soft-locked and HTTP 429 is returned with a Retry-After header (seconds).

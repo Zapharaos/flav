@@ -168,7 +168,7 @@ func toolRecipeList(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLis
 
 	items, total, err := recipes.R().List(user.ID, filter)
 	if err != nil {
-		return nil, recipeListOutput{}, err
+		return nil, recipeListOutput{}, toolErr(err, "recipe_list")
 	}
 	dtos := make([]recipeDTO, 0, len(items))
 	for _, rec := range items {
@@ -213,7 +213,7 @@ func toolRecipeCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeC
 		Note:            in.Note,
 		Ingredients:     toIngredientInputs(in.Ingredients),
 		Utensils:        in.Utensils,
-		Steps:           toStepInputs(in.Steps, nil),
+		Steps:           toStepInputs(in.Steps),
 		Categories:      in.Categories,
 		Tags:            in.Tags,
 		Diets:           in.Diets,
@@ -230,7 +230,7 @@ func toolRecipeCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeC
 
 	id, err := recipes.R().Create(user.ID, input)
 	if err != nil {
-		return nil, recipeOutput{}, err
+		return nil, recipeOutput{}, toolErr(err, "recipe_create")
 	}
 	return getRecipeOutput(user.ID, id)
 }
@@ -269,7 +269,7 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 		patch.Utensils = utils.Optional[[]string]{Present: true, Value: *in.Utensils}
 	}
 	if in.Steps != nil {
-		patch.Steps = utils.Optional[[]recipes.StepInput]{Present: true, Value: toStepInputs(*in.Steps, nil)}
+		patch.Steps = utils.Optional[[]recipes.StepInput]{Present: true, Value: toStepInputs(*in.Steps)}
 	}
 	if in.Categories != nil {
 		patch.Categories = utils.Optional[[]string]{Present: true, Value: *in.Categories}
@@ -288,7 +288,7 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 		if errors.Is(err, recipes.ErrNotFound) {
 			return nil, recipeOutput{}, errors.New("recipe not found")
 		}
-		return nil, recipeOutput{}, err
+		return nil, recipeOutput{}, toolErr(err, "recipe_patch")
 	}
 	return getRecipeOutput(user.ID, id)
 }
@@ -306,7 +306,7 @@ func toolRecipeDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeI
 		if errors.Is(err, recipes.ErrNotFound) {
 			return nil, deleteOutput{}, errors.New("recipe not found")
 		}
-		return nil, deleteOutput{}, err
+		return nil, deleteOutput{}, toolErr(err, "recipe_delete")
 	}
 	return nil, deleteOutput{Deleted: true}, nil
 }
@@ -325,7 +325,7 @@ func toolRecipeStats(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLi
 	}
 	stats, err := recipes.R().Stats(user.ID, filter)
 	if err != nil {
-		return nil, recipes.Stats{}, err
+		return nil, recipes.Stats{}, toolErr(err, "recipe_stats")
 	}
 	return nil, stats, nil
 }
@@ -350,7 +350,7 @@ func toolRecipeVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ struct
 func getRecipeOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, recipeOutput, error) {
 	rec, found, err := recipes.R().Get(userID, id)
 	if err != nil {
-		return nil, recipeOutput{}, err
+		return nil, recipeOutput{}, toolErr(err, "recipe_get")
 	}
 	if !found {
 		return nil, recipeOutput{}, errors.New("recipe not found")
@@ -366,7 +366,7 @@ func toIngredientInputs(in []recipeIngredientInput) []recipes.IngredientInput {
 	return out
 }
 
-func toStepInputs(in []recipeStepInput, _ *uuid.UUID) []recipes.StepInput {
+func toStepInputs(in []recipeStepInput) []recipes.StepInput {
 	out := make([]recipes.StepInput, 0, len(in))
 	for _, s := range in {
 		out = append(out, recipes.StepInput{Title: s.Title, Instruction: s.Instruction, DurationMinutes: s.DurationMinutes})
@@ -445,7 +445,7 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 func resolveExistingRef(userID uuid.UUID, kind, name string) (uuid.UUID, bool, error) {
 	refs, err := recipes.R().ListReferences(userID, kind)
 	if err != nil {
-		return uuid.Nil, false, err
+		return uuid.Nil, false, toolErr(err, "reference_list")
 	}
 	for _, ref := range refs {
 		if strings.EqualFold(ref.Name, name) {
@@ -460,7 +460,7 @@ func resolveExistingRef(userID uuid.UUID, kind, name string) (uuid.UUID, bool, e
 func resolveExistingRefs(userID uuid.UUID, kind string, names []string) ([]uuid.UUID, error) {
 	refs, err := recipes.R().ListReferences(userID, kind)
 	if err != nil {
-		return nil, err
+		return nil, toolErr(err, "reference_list")
 	}
 	byName := make(map[string]uuid.UUID, len(refs))
 	for _, ref := range refs {
@@ -481,7 +481,7 @@ func resolveExistingUtensils(names []string) ([]uuid.UUID, error) {
 	for _, n := range names {
 		items, err := recipes.R().ListUtensils(strings.TrimSpace(n), 0)
 		if err != nil {
-			return nil, err
+			return nil, toolErr(err, "utensil_list")
 		}
 		for _, u := range items {
 			if strings.EqualFold(u.Name, strings.TrimSpace(n)) {

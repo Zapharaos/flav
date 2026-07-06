@@ -44,7 +44,7 @@ func toolIngredientList(ctx context.Context, _ *mcpsdk.CallToolRequest, in libra
 	}
 	items, err := recipes.R().ListIngredients(in.Query, in.Limit)
 	if err != nil {
-		return nil, ingredientListOutput{}, err
+		return nil, ingredientListOutput{}, toolErr(err, "ingredient_list")
 	}
 	return nil, ingredientListOutput{Ingredients: toIngredientDTOs(items)}, nil
 }
@@ -60,11 +60,11 @@ func toolIngredientCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in nam
 	}
 	id, err := recipes.R().ResolveIngredient(user.ID, name)
 	if err != nil {
-		return nil, ingredientOutput{}, err
+		return nil, ingredientOutput{}, toolErr(err, "ingredient_create")
 	}
 	ing, found, err := recipes.R().GetIngredient(id)
 	if err != nil {
-		return nil, ingredientOutput{}, err
+		return nil, ingredientOutput{}, toolErr(err, "ingredient_get")
 	}
 	if !found {
 		return nil, ingredientOutput{}, errors.New("ingredient not found")
@@ -78,7 +78,7 @@ func toolUtensilList(ctx context.Context, _ *mcpsdk.CallToolRequest, in libraryS
 	}
 	items, err := recipes.R().ListUtensils(in.Query, in.Limit)
 	if err != nil {
-		return nil, utensilListOutput{}, err
+		return nil, utensilListOutput{}, toolErr(err, "utensil_list")
 	}
 	return nil, utensilListOutput{Utensils: toUtensilDTOs(items)}, nil
 }
@@ -94,11 +94,11 @@ func toolUtensilCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in nameCr
 	}
 	id, err := recipes.R().ResolveUtensil(user.ID, name)
 	if err != nil {
-		return nil, utensilOutput{}, err
+		return nil, utensilOutput{}, toolErr(err, "utensil_create")
 	}
 	ut, found, err := recipes.R().GetUtensil(id)
 	if err != nil {
-		return nil, utensilOutput{}, err
+		return nil, utensilOutput{}, toolErr(err, "utensil_get")
 	}
 	if !found {
 		return nil, utensilOutput{}, errors.New("utensil not found")
