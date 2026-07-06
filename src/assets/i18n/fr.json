@@ -453,7 +453,13 @@
       "editTitle": "Modifier la recette",
       "addIngredient": "Ajouter un ingrédient",
       "addStep": "Ajouter une étape",
-      "dragStep": "Glisser pour réordonner"
+      "dragStep": "Glisser pour réordonner",
+      "sectionIdentity": "Identité",
+      "sectionDetails": "Détails",
+      "sectionTimes": "Temps",
+      "sectionScores": "Scores",
+      "sectionClassification": "Classification",
+      "sectionSource": "Source & note"
     },
     "field": {
       "title": "Titre",

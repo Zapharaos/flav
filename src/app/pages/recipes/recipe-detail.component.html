@@ -48,7 +48,7 @@
             <div class="flex items-center gap-2">
               <p-select size="small" [options]="roleOptions()" optionLabel="label" optionValue="value" [(ngModel)]="uploadRole" [ngModelOptions]="{ standalone: true }" styleClass="w-32" />
               <input #detailFileInput type="file" accept="image/*" class="hidden" (change)="upload($event)" />
-              <p-button size="small" icon="pi pi-upload" [label]="'recipes.images.upload' | translate" (onClick)="detailFileInput.click()" />
+              <p-button size="small" severity="secondary" icon="pi pi-upload" [label]="'recipes.images.upload' | translate" (onClick)="detailFileInput.click()" />
             </div>
           </div>
           @if ((r.images ?? []).length) {
