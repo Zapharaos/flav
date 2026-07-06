@@ -5,6 +5,8 @@ github.com/Masterminds/squirrel v1.5.4 h1:uUcX/aBc8O7Fg9kaISIUsHXdKuqehiXAMQTYX8
 github.com/Masterminds/squirrel v1.5.4/go.mod h1:NNaOrjSoIDfDA40n7sr2tPNZRfjzjA400rg+riTZj10=
 github.com/Zapharaos/go-spit v1.1.1 h1:obRD1dX3AWyNbk5haVyogPlewEM6Ez6G29whWsNN7CM=
 github.com/Zapharaos/go-spit v1.1.1/go.mod h1:0oRx068CqQedw+sdxrBG17PbYzPCUpeUY5BhW4J6N5E=
+github.com/Zapharaos/go-spit v1.2.0 h1:RimXE81x1OuendWHDc9goEiPtwuIWXM/YZYMag37Xhs=
+github.com/Zapharaos/go-spit v1.2.0/go.mod h1:0oRx068CqQedw+sdxrBG17PbYzPCUpeUY5BhW4J6N5E=
 github.com/alicebob/miniredis/v2 v2.38.0 h1:nZAzCR+Lj+Vxk4ZXzm2NuKq2O33RXj1XxJ2e2uP9jiw=
 github.com/alicebob/miniredis/v2 v2.38.0/go.mod h1:TcL7YfarKPGDAthEtl5NBeHZfeUQj6OXMm/+iu5cLMM=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=

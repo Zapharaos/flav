@@ -5519,6 +5519,47 @@ paths:
       summary: Partially update a recipe
       tags:
       - Recipes
+  /api/v1/user/recipes/{id}/export/pdf:
+    get:
+      description: Renders one of the authenticated user's recipes to a print-ready
+        PDF (ingredients, steps, nutrition, notes). Returns 501 when no PDF rendering
+        engine is available on the server.
+      operationId: ExportRecipePDF
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: pdf
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Export a recipe as PDF
+      tags:
+      - Recipes
   /api/v1/user/recipes/{id}/images:
     get:
       description: Lists the images of one of the authenticated user's recipes.
@@ -6491,6 +6532,47 @@ paths:
       summary: Copy a recipe into your collection
       tags:
       - Recipe Sharing
+  /api/v1/user/shared/recipes/{id}/export/pdf:
+    get:
+      description: Renders a recipe shared with the authenticated user to a print-ready
+        PDF. The private note is omitted unless a matching grant opted in. Returns
+        501 when no PDF rendering engine is available on the server.
+      operationId: ExportSharedRecipePDF
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: pdf
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Export a shared recipe as PDF
+      tags:
+      - Recipes
   /api/v1/user/shared/shopping-lists:
     get:
       description: Lists the shopping lists other users have shared with the authenticated

@@ -89,6 +89,9 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 		r.Patch("/{id}", handlers.PatchRecipe)
 		r.Delete("/{id}", handlers.DeleteRecipe)
 
+		// Print-ready PDF export of a single recipe.
+		r.Get("/{id}/export/pdf", handlers.ExportRecipePDF)
+
 		r.Route("/{id}/images", func(r chi.Router) {
 			r.Get("/", handlers.ListRecipeImages)
 			r.Post("/", handlers.UploadRecipeImage)
@@ -114,6 +117,7 @@ func (router *Router) buildSharedRecipes() func(r chi.Router) {
 		r.Get("/{id}", handlers.GetSharedRecipe)
 		r.Patch("/{id}", handlers.PatchSharedRecipe)
 		r.Post("/{id}/copy", handlers.CopySharedRecipe)
+		r.Get("/{id}/export/pdf", handlers.ExportSharedRecipePDF)
 	}
 }
 

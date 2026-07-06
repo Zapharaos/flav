@@ -119,6 +119,21 @@ images:
   autofetch_workers: 2
   autofetch_queue_size: 256
 
+# Document export (recipe PDF).
+export:
+  pdf:
+    # Path to a Chromium-based browser executable (Microsoft Edge, Google Chrome or
+    # Chromium) used to render recipe PDFs from print-ready HTML. When empty, PATH
+    # and the common install locations are searched automatically. When no browser
+    # is found, the PDF export endpoint returns 501 Not Implemented.
+    # In production, set FLAV_EXPORT_PDF_BROWSER_PATH if the browser is not on PATH.
+    # Default value: "" (auto-detect)
+    browser_path: ""
+
+    # Maximum seconds allowed for a single HTML→PDF conversion.
+    # Default value: 60
+    timeout_seconds: 60
+
 # CORS configuration
 cors:
   # Enable or disable CORS
@@ -131,6 +146,7 @@ cors:
   # Default value: ["http://localhost:4200"]
   allowed_origins:
     - "http://localhost:4200"
+    - "http://localhost:62167"
 
   # Specify allowed methods for CORS
   # Default value: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
