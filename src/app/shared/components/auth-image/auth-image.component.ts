@@ -20,17 +20,7 @@ import { Observable } from 'rxjs';
 @Component({
   selector: 'app-auth-image',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    @if (url(); as u) {
-      <img [src]="u" [alt]="alt()" [class]="imgClass()" />
-    } @else if (failed()) {
-      <div [class]="imgClass()" class="flex items-center justify-center bg-surface-100 dark:bg-surface-800 text-surface-400">
-        <i class="pi pi-image"></i>
-      </div>
-    } @else {
-      <div [class]="imgClass()" class="animate-pulse bg-surface-100 dark:bg-surface-800"></div>
-    }
-  `,
+  templateUrl: './auth-image.component.html',
 })
 export class AuthImageComponent {
   /** Factory returning the blob stream; changing it re-fetches. */

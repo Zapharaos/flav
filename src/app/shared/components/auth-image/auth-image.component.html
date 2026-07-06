@@ -1,0 +1,9 @@
+    @if (url(); as u) {
+      <img [src]="u" [alt]="alt()" [class]="imgClass()" />
+    } @else if (failed()) {
+      <div [class]="imgClass()" class="flex items-center justify-center bg-surface-100 dark:bg-surface-800 text-surface-400">
+        <i class="pi pi-image"></i>
+      </div>
+    } @else {
+      <div [class]="imgClass()" class="animate-pulse bg-surface-100 dark:bg-surface-800"></div>
+    }

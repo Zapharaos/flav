@@ -9,6 +9,6 @@ import { RouterOutlet } from '@angular/router';
   selector: 'app-admin-security-layout',
   imports: [RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<router-outlet />`,
+  templateUrl: './security-layout.component.html',
 })
 export class SecurityLayoutComponent {}

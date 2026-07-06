@@ -21,23 +21,7 @@ import {
   selector: 'app-notebook-share-button',
   imports: [TranslatePipe, ButtonModule, Dialog, SharePanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <p-button
-      severity="secondary"
-      icon="pi pi-book"
-      [label]="'notebook.share' | translate"
-      (onClick)="open()" />
-
-    <p-dialog [visible]="dialogOpen()" (visibleChange)="dialogOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'notebook.shareTitle' | translate">
-      <p class="text-sm text-surface-500 dark:text-surface-400 mb-4 mt-0">{{ 'notebook.shareDesc' | translate }}</p>
-      <app-share-panel
-        [shares]="entries()"
-        [allowIncludeNote]="true"
-        [saving]="saving()"
-        (add)="doShare($event)"
-        (remove)="doUnshare($event)" />
-    </p-dialog>
-  `,
+  templateUrl: './notebook-share-button.component.html',
 })
 export class NotebookShareButtonComponent {
   private readonly api = inject(RecipeSharingService);

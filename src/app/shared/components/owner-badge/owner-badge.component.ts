@@ -9,20 +9,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   selector: 'app-owner-badge',
   imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <span
-      class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300">
-      <i class="pi pi-user text-[10px]"></i>
-      <span class="truncate max-w-[14rem]">{{ ownerName() || ownerEmail() }}</span>
-      @if (permission(); as p) {
-        <span
-          class="px-1.5 py-0.5 rounded-full text-[10px] font-medium"
-          [class]="chipClass()">
-          {{ 'share.permission.' + p | translate }}
-        </span>
-      }
-    </span>
-  `,
+  templateUrl: './owner-badge.component.html',
 })
 export class OwnerBadgeComponent {
   readonly ownerEmail = input<string | undefined>('');

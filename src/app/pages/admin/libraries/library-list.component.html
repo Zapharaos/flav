@@ -1,0 +1,62 @@
+    <div class="flex flex-col gap-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-baseline gap-2">
+          <h2 class="text-base font-semibold m-0">{{ 'admin.library.' + kind() + '.title' | translate }}</h2>
+          <span class="text-sm text-surface-500 dark:text-surface-400">{{ 'admin.library.count' | translate: { count: count() } }}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-2 text-sm text-surface-500">
+            <p-toggleswitch [(ngModel)]="unusedOnly" (ngModelChange)="reload()" />
+            {{ 'admin.library.unusedOnly' | translate }}
+          </label>
+          <p-select [options]="sortOptions()" optionLabel="label" optionValue="value" [(ngModel)]="sort" (ngModelChange)="reload()" styleClass="w-44" />
+          <span class="relative w-full sm:w-72">
+            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+            <input pInputText [formControl]="search" [placeholder]="'admin.library.searchPlaceholder' | translate" class="w-full !pl-9" />
+          </span>
+          <p-button size="small" icon="pi pi-plus" [label]="'admin.library.create' | translate" (onClick)="openCreate()" />
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+        @if (loading()) {
+          <div class="flex justify-center py-12"><p-progressspinner strokeWidth="4" [style]="{ width: '2.25rem', height: '2.25rem' }" /></div>
+        } @else {
+          <p-table [value]="items()" [rowHover]="true" [tableStyle]="{ 'min-width': '40rem' }">
+            <ng-template pTemplate="header">
+              <tr>
+                <th>{{ 'admin.library.name' | translate }}</th>
+                <th class="text-right">{{ 'admin.library.usage' | translate }}</th>
+                <th class="text-right">{{ 'admin.library.images' | translate }}</th>
+                <th>{{ 'admin.library.updatedAt' | translate }}</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-row>
+              <tr class="cursor-pointer" (click)="open(row)">
+                <td class="font-medium">{{ row.name }}</td>
+                <td class="text-right">{{ row.usageCount ?? 0 }}</td>
+                <td class="text-right text-surface-500">{{ row.imageCount ?? 0 }}</td>
+                <td class="text-surface-500">{{ row.updatedAt | date: 'mediumDate' }}</td>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="emptymessage">
+              <tr><td colspan="4" class="text-center text-surface-500 py-8">{{ 'admin.library.empty' | translate }}</td></tr>
+            </ng-template>
+          </p-table>
+        }
+      </div>
+      <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
+    </div>
+
+    <p-dialog [visible]="createOpen()" (visibleChange)="createOpen.set($event)" [modal]="true" [style]="{ width: '26rem' }" [header]="'admin.library.create' | translate">
+      <div class="flex flex-col gap-4 pt-2">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.library.name' | translate }}</label>
+          <input pInputText [(ngModel)]="newName" class="w-full" (keydown.enter)="submitCreate()" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="createOpen.set(false)" />
+          <p-button type="button" size="small" [label]="'admin.library.create' | translate" [loading]="saving()" [disabled]="saving() || !newName.trim()" (onClick)="submitCreate()" />
+        </div>
+      </div>
+    </p-dialog>

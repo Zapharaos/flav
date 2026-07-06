@@ -9,12 +9,7 @@ import { Tooltip } from 'primeng/tooltip';
   selector: 'app-info-hint',
   imports: [Tooltip],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <i
-      class="pi pi-info-circle text-surface-400 hover:text-surface-500 cursor-help align-middle !text-[10px]"
-      [pTooltip]="text()"
-      tooltipPosition="top"></i>
-  `,
+  templateUrl: './info-hint.component.html',
 })
 export class InfoHintComponent {
   readonly text = input.required<string>();

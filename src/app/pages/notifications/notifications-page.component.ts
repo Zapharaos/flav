@@ -17,52 +17,7 @@ const PAGE_SIZE = 25;
   selector: 'app-notifications-page',
   imports: [DatePipe, FormsModule, TranslatePipe, ButtonModule, Paginator, ToggleSwitch, ProgressSpinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="flex flex-col gap-6">
-      <header class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-col gap-1">
-          <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'notifications.title' | translate }}</h1>
-          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'notifications.subtitle' | translate }}</p>
-        </div>
-        <div class="flex items-center gap-4">
-          <label class="flex items-center gap-2 text-sm text-surface-500">
-            <p-toggleswitch [(ngModel)]="unreadOnly" (ngModelChange)="reload()" />
-            {{ 'notifications.unreadOnly' | translate }}
-          </label>
-          <p-button size="small" severity="secondary" icon="pi pi-check" [label]="'notifications.markAll' | translate" (onClick)="markAll()" />
-        </div>
-      </header>
-
-      @if (loading()) {
-        <div class="flex justify-center py-16"><p-progressspinner strokeWidth="4" [style]="{ width: '2.5rem', height: '2.5rem' }" /></div>
-      } @else {
-        <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 rounded-xl border border-surface-200 dark:border-surface-800">
-          @for (n of items(); track n.id) {
-            <li class="flex items-center gap-3 p-4" [class.bg-primary-50/40]="!n.readAt">
-              <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-100 dark:bg-surface-800 shrink-0" [class.text-primary-500]="!n.readAt">
-                <i class="pi pi-share-alt text-sm"></i>
-              </span>
-              <button type="button" class="flex flex-col items-start flex-1 min-w-0 text-left" (click)="open(n)">
-                <span class="text-sm">
-                  <strong>{{ n.actorName || n.actorEmail }}</strong>
-                  {{ 'notifications.type.' + n.type | translate }}
-                  @if (resource(n); as res) { <em class="text-surface-500">{{ res }}</em> }
-                </span>
-                <span class="text-xs text-surface-400">{{ n.createdAt | date: 'medium' }}</span>
-              </button>
-              @if (!n.readAt) {
-                <p-button size="small" [text]="true" icon="pi pi-check" (onClick)="markRead(n)" />
-              }
-              <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="remove(n)" />
-            </li>
-          } @empty {
-            <li class="py-12 text-center text-sm text-surface-500">{{ 'notifications.empty' | translate }}</li>
-          }
-        </ul>
-        <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
-      }
-    </div>
-  `,
+  templateUrl: './notifications-page.component.html',
 })
 export class NotificationsPageComponent implements OnInit {
   private readonly api = inject(NotificationsService);

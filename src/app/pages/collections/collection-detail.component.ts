@@ -39,69 +39,7 @@ import { RecipeCardComponent } from '../recipes/recipe-card.component';
     RecipeCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    @if (collection(); as c) {
-      <div class="flex flex-col gap-6">
-        <a routerLink="/app/collections" class="inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit">
-          <i class="pi pi-arrow-left text-xs"></i>{{ 'collections.title' | translate }}
-        </a>
-
-        <header class="flex flex-wrap items-start justify-between gap-3">
-          <div class="flex flex-col gap-1">
-            <h1 class="text-2xl font-semibold tracking-tight m-0">{{ c.name }}</h1>
-            @if (c.description) { <p class="text-surface-500 dark:text-surface-400 m-0">{{ c.description }}</p> }
-          </div>
-          <div class="flex items-center gap-2">
-            <p-button size="small" severity="secondary" icon="pi pi-plus" [label]="'collections.addRecipes' | translate" (onClick)="openPicker()" />
-            <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
-            <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="confirmDelete()" />
-          </div>
-        </header>
-
-        @if (loading()) {
-          <div class="flex justify-center py-12"><p-progressspinner strokeWidth="4" [style]="{ width: '2.25rem', height: '2.25rem' }" /></div>
-        } @else if (recipes().length === 0) {
-          <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ 'collections.emptyRecipes' | translate }}</div>
-        } @else {
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            @for (r of recipes(); track r.id) {
-              <div class="flex flex-col gap-2">
-                <app-recipe-card [recipe]="r" (open)="openRecipe(r)" />
-                <p-button size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="'collections.remove' | translate" (onClick)="removeRecipe(r)" />
-              </div>
-            }
-          </div>
-        }
-      </div>
-
-      <!-- Recipe picker -->
-      <p-dialog [visible]="pickerOpen()" (visibleChange)="pickerOpen.set($event)" [modal]="true" [style]="{ width: '34rem' }" [header]="'collections.addRecipes' | translate">
-        <span class="relative w-full block mb-3">
-          <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
-          <input pInputText [formControl]="pickerSearch" [placeholder]="'recipes.searchPlaceholder' | translate" class="w-full !pl-9" />
-        </span>
-        <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 max-h-96 overflow-auto">
-          @for (r of pickerResults(); track r.id) {
-            <li class="flex items-center gap-3 py-2">
-              <span class="flex-1 text-sm truncate">{{ r.title }}</span>
-              @if (inCollection(r.id); as present) {
-                <span class="text-xs text-green-500"><i class="pi pi-check"></i></span>
-              } @else {
-                <p-button size="small" [text]="true" icon="pi pi-plus" (onClick)="addRecipe(r)" />
-              }
-            </li>
-          } @empty {
-            <li class="py-4 text-center text-sm text-surface-500">{{ 'recipes.empty' | translate }}</li>
-          }
-        </ul>
-      </p-dialog>
-
-      <!-- Share -->
-      <p-dialog [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
-        <app-share-panel [shares]="shareEntries()" [allowIncludeNote]="true" [saving]="sharing()" (add)="doShare($event)" (remove)="doUnshare($event)" />
-      </p-dialog>
-    }
-  `,
+  templateUrl: './collection-detail.component.html',
 })
 export class CollectionDetailComponent implements OnInit {
   private readonly api = inject(RecipeCollectionsService);

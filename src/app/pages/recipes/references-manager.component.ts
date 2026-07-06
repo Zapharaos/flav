@@ -17,63 +17,7 @@ const DEFAULT_COLOR = '#6366f1';
   selector: 'app-references-manager',
   imports: [FormsModule, TranslatePipe, ButtonModule, ColorPicker, InputText],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="flex flex-col gap-6">
-      <header class="flex flex-col gap-1">
-        <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'references.title' | translate }}</h1>
-        <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'references.subtitle' | translate }}</p>
-      </header>
-
-      <nav class="flex gap-1 border-b border-surface-200 dark:border-surface-800 -mb-px">
-        @for (opt of kindOptions(); track opt.value) {
-          <button
-            type="button"
-            (click)="selectKind(opt.value)"
-            class="px-4 py-2.5 text-sm border-b-2 transition-colors whitespace-nowrap"
-            [class]="
-              kind === opt.value
-                ? '!border-primary-500 !text-primary-500 font-medium'
-                : 'border-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200'
-            ">
-            {{ opt.label }}
-          </button>
-        }
-      </nav>
-
-      <p class="text-sm text-surface-500 dark:text-surface-400 -mt-2 flex items-start gap-2">
-        <i class="pi pi-info-circle text-primary-500 mt-0.5 !text-xs"></i>
-        <span>{{ 'references.desc.' + kind | translate }}</span>
-      </p>
-
-      <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-6 flex flex-col gap-4">
-        <div class="flex flex-wrap items-end gap-2">
-          <div class="flex flex-col gap-1.5 flex-1 min-w-[12rem]">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'references.name' | translate }}</label>
-            <input pInputText [(ngModel)]="newName" class="w-full" (keydown.enter)="create()" />
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'references.color' | translate }}</label>
-            <p-colorpicker [(ngModel)]="pickerColor" format="hex" [appendTo]="'body'" />
-          </div>
-          <p-button [label]="'references.add' | translate" icon="pi pi-plus" (onClick)="create()" [disabled]="!newName.trim() || saving()" [loading]="saving()" />
-        </div>
-
-        <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
-          @for (ref of items(); track ref.id) {
-            <li class="flex items-center gap-3 py-3 first:pt-0">
-              <span class="w-4 h-4 rounded-full shrink-0 border border-surface-200 dark:border-surface-700" [style.background]="ref.color || defaultColor"></span>
-              <span class="flex-1 text-sm">{{ ref.name }}</span>
-              <button type="button" class="text-surface-400 hover:text-red-500 px-1" (click)="confirmDelete(ref)">
-                <i class="pi pi-trash"></i>
-              </button>
-            </li>
-          } @empty {
-            <li class="py-6 text-center text-sm text-surface-500">{{ 'references.empty' | translate }}</li>
-          }
-        </ul>
-      </section>
-    </div>
-  `,
+  templateUrl: './references-manager.component.html',
 })
 export class ReferencesManagerComponent implements OnInit {
   private readonly api = inject(ReferencesService);

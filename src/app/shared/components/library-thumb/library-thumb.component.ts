@@ -13,16 +13,7 @@ import { AuthImageComponent } from '@shared/components/auth-image/auth-image.com
   selector: 'app-library-thumb',
   imports: [AuthImageComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    @if (loader(); as l) {
-      <span
-        class="inline-flex shrink-0 overflow-hidden rounded-full border border-surface-200 dark:border-surface-700"
-        [style.width]="size()"
-        [style.height]="size()">
-        <app-auth-image [load]="l" imgClass="w-full h-full object-cover" />
-      </span>
-    }
-  `,
+  templateUrl: './library-thumb.component.html',
 })
 export class LibraryThumbComponent {
   private readonly ingredients = inject(IngredientsService);
