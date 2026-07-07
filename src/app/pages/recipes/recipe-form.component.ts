@@ -80,6 +80,13 @@ export class RecipeFormComponent implements OnInit {
   protected readonly ingredientNames = signal<string[]>([]);
   protected readonly utensilNames = signal<string[]>([]);
 
+  /** Common measurement units suggested in ingredient rows (free text still allowed). */
+  protected readonly unitOptions: string[] = [
+    'g', 'kg', 'mg', 'l', 'ml', 'cl', 'dl',
+    'c. à café', 'c. à soupe', 'pincée', 'tasse',
+    'unité', 'tranche', 'gousse', 'sachet', 'botte',
+  ];
+
   /** lower(name) → library id, to show a thumbnail for known ingredients/utensils. */
   private readonly ingredientIdMap = signal<Map<string, string>>(new Map());
   private readonly utensilIdMap = signal<Map<string, string>>(new Map());
@@ -153,6 +160,43 @@ export class RecipeFormComponent implements OnInit {
     this.ingredients.removeAt(i);
   }
 
+  // ── Ingredient drag-and-drop reordering (native HTML5 DnD) ────────────────
+  protected readonly dragIngredientIndex = signal<number | null>(null);
+  protected readonly dragOverIngredientIndex = signal<number | null>(null);
+
+  protected onIngredientDragStart(event: DragEvent, index: number): void {
+    this.dragIngredientIndex.set(index);
+    // Firefox refuses to start a drag unless data is set; 'move' hides the copy cursor.
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(index));
+    }
+  }
+  protected onIngredientDragOver(event: DragEvent, index: number): void {
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    this.dragOverIngredientIndex.set(index);
+  }
+  protected onIngredientDrop(event: DragEvent, index: number): void {
+    // Stop the browser's default drop (e.g. inserting the dragged text into an input).
+    event.preventDefault();
+    const from = this.dragIngredientIndex();
+    this.dragIngredientIndex.set(null);
+    this.dragOverIngredientIndex.set(null);
+    if (from === null || from === index) {
+      return;
+    }
+    const control = this.ingredients.at(from);
+    this.ingredients.removeAt(from);
+    this.ingredients.insert(index, control);
+  }
+  protected onIngredientDragEnd(): void {
+    this.dragIngredientIndex.set(null);
+    this.dragOverIngredientIndex.set(null);
+  }
+
   protected addStep(): void {
     this.steps.push(
       new FormGroup({
@@ -170,12 +214,26 @@ export class RecipeFormComponent implements OnInit {
   protected readonly dragStepIndex = signal<number | null>(null);
   protected readonly dragOverStepIndex = signal<number | null>(null);
 
+  protected onStepDragStart(event: DragEvent, index: number): void {
+    this.dragStepIndex.set(index);
+    // Firefox refuses to start a drag unless data is set; 'move' hides the copy cursor.
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(index));
+    }
+  }
+
   protected onStepDragOver(event: DragEvent, index: number): void {
     event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
     this.dragOverStepIndex.set(index);
   }
 
-  protected onStepDrop(index: number): void {
+  protected onStepDrop(event: DragEvent, index: number): void {
+    // Stop the browser's default drop (e.g. inserting the dragged text into the textarea).
+    event.preventDefault();
     const from = this.dragStepIndex();
     this.dragStepIndex.set(null);
     this.dragOverStepIndex.set(null);
@@ -193,26 +251,60 @@ export class RecipeFormComponent implements OnInit {
   }
 
   // ── Recipe images ─────────────────────────────────────────────────────────
+  /**
+   * Stable loader reference per image id. `app-auth-image` re-fetches whenever
+   * its `load` input changes reference, so returning a fresh closure on every
+   * change-detection pass would make the thumbnail flash/reload endlessly.
+   */
+  private readonly imageLoaders = new Map<string, () => Observable<Blob>>();
+
   protected imageLoader(img: RecipesRecipeImage): (() => Observable<Blob>) | null {
     const recipeId = this.id();
     if (!recipeId || !img.id) {
       return null;
     }
     const imageId = img.id;
-    return () => this.recipesApi.downloadRecipeImage(recipeId, imageId);
+    let loader = this.imageLoaders.get(imageId);
+    if (!loader) {
+      loader = (): Observable<Blob> => this.recipesApi.downloadRecipeImage(recipeId, imageId);
+      this.imageLoaders.set(imageId, loader);
+    }
+    return loader;
+  }
+
+  protected readonly dragOverImages = signal(false);
+
+  protected onImagesDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOverImages.set(true);
+  }
+  protected onImagesDragLeave(): void {
+    this.dragOverImages.set(false);
+  }
+  protected onImagesDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOverImages.set(false);
+    this.addFiles(event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : []);
   }
 
   protected onImageSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) {
+    this.addFiles(input.files ? Array.from(input.files) : []);
+    input.value = '';
+  }
+
+  /** Upload (edit mode) or stage (create mode) the given image files. */
+  private addFiles(files: File[]): void {
+    const images = files.filter((f) => f.type.startsWith('image/'));
+    if (!images.length) {
       return;
     }
     const recipeId = this.id();
     if (recipeId) {
-      this.recipesApi.uploadRecipeImage(recipeId, file, this.uploadRole).subscribe({
+      forkJoin(
+        images.map((f) => this.recipesApi.uploadRecipeImage(recipeId, f, this.uploadRole)),
+      ).subscribe({
         next: () => {
-          input.value = '';
           this.toast('recipes.images.uploaded');
           this.loadImages();
         },
@@ -221,10 +313,19 @@ export class RecipeFormComponent implements OnInit {
     } else {
       this.stagedFiles.set([
         ...this.stagedFiles(),
-        { file, url: URL.createObjectURL(file), role: this.uploadRole },
+        ...images.map((f) => ({ file: f, url: URL.createObjectURL(f), role: this.uploadRole })),
       ]);
-      input.value = '';
     }
+  }
+
+  /** Promote a staged file to cover, demoting any previous cover (create mode). */
+  protected setStagedCover(staged: { url: string }): void {
+    this.stagedFiles.set(
+      this.stagedFiles().map((s) => ({
+        ...s,
+        role: s.url === staged.url ? 'cover' : s.role === 'cover' ? 'gallery' : s.role,
+      })),
+    );
   }
 
   protected deleteImage(img: RecipesRecipeImage): void {

@@ -16,6 +16,7 @@ export * from './handlersShareRequest';
 export * from './handlersSharedCollectionResponse';
 export * from './handlersSharedRecipeListResponse';
 export * from './handlersSharedRecipeResponse';
+export * from './handlersShoppingListGenerationResult';
 export * from './mcptokensMCPToken';
 export * from './notificationsListResult';
 export * from './notificationsNotification';

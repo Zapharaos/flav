@@ -202,3 +202,18 @@ html.dark body {
   width: 1.15rem !important;
   height: 1.15rem !important;
 }
+
+/* Recipe form ingredient/step rows: flatten field backgrounds so the custom
+   combobox (transparent) and the PrimeNG inputs read as one consistent, minimal
+   outlined control set. */
+.recipe-line .p-inputtext,
+.recipe-line .p-select {
+  background: transparent !important;
+}
+
+/* Recipe image previews: block native image dragging so a thumbnail can't be
+   dropped back onto the upload zone (which would re-add it). */
+.recipe-image-grid img {
+  -webkit-user-drag: none;
+  user-drag: none;
+}

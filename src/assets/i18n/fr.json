@@ -446,7 +446,9 @@
         "step": "Étape"
       },
       "stagedHint": "Ces images seront téléversées une fois la recette enregistrée.",
-      "stagedEmpty": "Ajoutez des images — elles seront attachées à l’enregistrement de la recette."
+      "stagedEmpty": "Ajoutez des images — elles seront attachées à l’enregistrement de la recette.",
+      "dropHint": "Glissez des images ici ou cliquez pour parcourir",
+      "setCover": "Couverture"
     },
     "form": {
       "createTitle": "Nouvelle recette",
@@ -454,6 +456,7 @@
       "addIngredient": "Ajouter un ingrédient",
       "addStep": "Ajouter une étape",
       "dragStep": "Glisser pour réordonner",
+      "dragIngredient": "Glisser pour réordonner",
       "sectionIdentity": "Identité",
       "sectionDetails": "Détails",
       "sectionTimes": "Temps",

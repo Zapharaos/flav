@@ -157,7 +157,9 @@ export class ShoppingListDetailComponent implements OnInit {
     }
     this.api.addShoppingListItemsFromRecipe(this.id(), r.id).subscribe({
       next: (d) => {
-        this.list.set(d);
+        if (d.list) {
+          this.list.set(d.list);
+        }
         this.recipePickerOpen.set(false);
         this.toast('shoppingLists.generated');
       },
@@ -176,7 +178,9 @@ export class ShoppingListDetailComponent implements OnInit {
     }
     this.api.addShoppingListItemsFromMealPlan(this.id(), p.id).subscribe({
       next: (d) => {
-        this.list.set(d);
+        if (d.list) {
+          this.list.set(d.list);
+        }
         this.mealPlanPickerOpen.set(false);
         this.toast('shoppingLists.generated');
       },

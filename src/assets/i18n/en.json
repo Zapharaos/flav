@@ -446,7 +446,9 @@
         "step": "Step"
       },
       "stagedHint": "These images will be uploaded once the recipe is saved.",
-      "stagedEmpty": "Add images — they will be attached when you save the recipe."
+      "stagedEmpty": "Add images — they will be attached when you save the recipe.",
+      "dropHint": "Drag images here or click to browse",
+      "setCover": "Cover"
     },
     "form": {
       "createTitle": "New recipe",
@@ -454,6 +456,7 @@
       "addIngredient": "Add ingredient",
       "addStep": "Add step",
       "dragStep": "Drag to reorder",
+      "dragIngredient": "Drag to reorder",
       "sectionIdentity": "Identity",
       "sectionDetails": "Details",
       "sectionTimes": "Times",

@@ -1,6 +1,6 @@
 # @
 
-Flav API
+Backend API for Flav, a personal recipe manager: per-user recipes (ingredients, steps, images, nutrition), shared ingredient & utensil libraries, per-user cuisine/category/tag references, opt-in sharing (single recipe, whole notebook or named collection), meal plans & shopping lists, in-app notifications, and an MCP server exposing the recipes domain to LLM agents.
 
 The version of the OpenAPI document: v1
 

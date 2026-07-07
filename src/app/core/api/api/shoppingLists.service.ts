@@ -19,6 +19,8 @@ import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 // @ts-ignore
 import { HandlersShareRequest } from '../model/handlersShareRequest';
 // @ts-ignore
+import { HandlersShoppingListGenerationResult } from '../model/handlersShoppingListGenerationResult';
+// @ts-ignore
 import { PlanningSharedShoppingList } from '../model/planningSharedShoppingList';
 // @ts-ignore
 import { PlanningShoppingList } from '../model/planningShoppingList';
@@ -127,7 +129,7 @@ export class ShoppingListsService extends BaseService {
 
     /**
      * Add a meal plan\&#39;s recipe ingredients to a shopping list
-     * Appends the ingredients of every recipe entry in a meal plan you can access, as items, to a shopping list you own or can edit. Free-text entries are ignored. Returns the refreshed list.
+     * Appends the ingredients of every recipe entry in a meal plan you can access, as items, to a shopping list you own or can edit. Free-text entries are ignored. Returns the refreshed list and the number of items added.
      * @endpoint post /api/v1/user/shopping-lists/{id}/items/from-meal-plan/{mealPlanId}
      * @param id shopping list id
      * @param mealPlanId meal plan id
@@ -135,9 +137,9 @@ export class ShoppingListsService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public addShoppingListItemsFromMealPlan(id: string, mealPlanId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PlanningShoppingListDetail>;
-    public addShoppingListItemsFromMealPlan(id: string, mealPlanId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PlanningShoppingListDetail>>;
-    public addShoppingListItemsFromMealPlan(id: string, mealPlanId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PlanningShoppingListDetail>>;
+    public addShoppingListItemsFromMealPlan(id: string, mealPlanId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersShoppingListGenerationResult>;
+    public addShoppingListItemsFromMealPlan(id: string, mealPlanId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersShoppingListGenerationResult>>;
+    public addShoppingListItemsFromMealPlan(id: string, mealPlanId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersShoppingListGenerationResult>>;
     public addShoppingListItemsFromMealPlan(id: string, mealPlanId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling addShoppingListItemsFromMealPlan.');
@@ -176,7 +178,7 @@ export class ShoppingListsService extends BaseService {
 
         let localVarPath = `/api/v1/user/shopping-lists/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/items/from-meal-plan/${this.configuration.encodeParam({name: "mealPlanId", value: mealPlanId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<PlanningShoppingListDetail>('post', `${basePath}${localVarPath}`,
+        return this.httpClient.request<HandlersShoppingListGenerationResult>('post', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,
@@ -199,9 +201,9 @@ export class ShoppingListsService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public addShoppingListItemsFromRecipe(id: string, recipeId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<PlanningShoppingListDetail>;
-    public addShoppingListItemsFromRecipe(id: string, recipeId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<PlanningShoppingListDetail>>;
-    public addShoppingListItemsFromRecipe(id: string, recipeId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<PlanningShoppingListDetail>>;
+    public addShoppingListItemsFromRecipe(id: string, recipeId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersShoppingListGenerationResult>;
+    public addShoppingListItemsFromRecipe(id: string, recipeId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersShoppingListGenerationResult>>;
+    public addShoppingListItemsFromRecipe(id: string, recipeId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersShoppingListGenerationResult>>;
     public addShoppingListItemsFromRecipe(id: string, recipeId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling addShoppingListItemsFromRecipe.');
@@ -240,7 +242,7 @@ export class ShoppingListsService extends BaseService {
 
         let localVarPath = `/api/v1/user/shopping-lists/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/items/from-recipe/${this.configuration.encodeParam({name: "recipeId", value: recipeId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<PlanningShoppingListDetail>('post', `${basePath}${localVarPath}`,
+        return this.httpClient.request<HandlersShoppingListGenerationResult>('post', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,
