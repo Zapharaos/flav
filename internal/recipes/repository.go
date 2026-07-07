@@ -61,6 +61,11 @@ type Repository interface {
 	// (kind is LibraryIngredient or LibraryUtensil). Used to keep autofetch idempotent.
 	LibraryHasImage(kind string, id uuid.UUID) (bool, error)
 
+	// SetLibraryImageFetchStatus records the outcome of an image autofetch attempt for
+	// a library entry (status is one of the ImageFetch* constants) and stamps the
+	// attempt time. Best-effort: a missing row is a no-op.
+	SetLibraryImageFetchStatus(kind string, id uuid.UUID, status string) error
+
 	// --- Shared utensil library (app-level) ---
 
 	ListUtensils(search string, limit uint64) ([]Utensil, error)

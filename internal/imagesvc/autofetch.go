@@ -47,12 +47,16 @@ const downloadUserAgent = "flav-backend/1.0 (+https://github.com/Zapharaos/flav-
 // check LibraryHasImage first (the async worker does).
 func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err error) {
 	if storage.R() == nil {
+		setFetchStatus(kind, id, recipes.ImageFetchUnavailable)
 		return false, ErrStorageUnavailable
 	}
 	provider := imagesearch.R()
 	if provider == nil {
+		setFetchStatus(kind, id, recipes.ImageFetchUnavailable)
 		return false, ErrImageSearchUnavailable
 	}
+
+	setFetchStatus(kind, id, recipes.ImageFetchRunning)
 
 	ctx, cancel := context.WithTimeout(context.Background(), autofetchTimeout())
 	defer cancel()
@@ -64,15 +68,18 @@ func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err
 
 	res, found, err := provider.Search(ctx, name, category)
 	if err != nil {
+		setFetchStatus(kind, id, recipes.ImageFetchFailed)
 		return false, err
 	}
 	if !found {
+		setFetchStatus(kind, id, recipes.ImageFetchNoMatch)
 		zap.L().Debug("autofetch: no image match", zap.String("name", name))
 		return false, nil
 	}
 
 	data, contentType, err := fetchImageBytes(ctx, res.ImageURL, autofetchMaxBytes())
 	if err != nil {
+		setFetchStatus(kind, id, recipes.ImageFetchFailed)
 		return false, err
 	}
 
@@ -81,6 +88,7 @@ func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err
 	key := kind + "s/" + id.String() + "/" + imgID.String() + ext
 	size, err := storage.R().Save(key, bytes.NewReader(data))
 	if err != nil {
+		setFetchStatus(kind, id, recipes.ImageFetchFailed)
 		return false, err
 	}
 
@@ -92,6 +100,7 @@ func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err
 		}
 		if err := recipes.R().CreateUtensilImage(meta); err != nil {
 			cleanupBlob(key)
+			setFetchStatus(kind, id, recipes.ImageFetchFailed)
 			return false, err
 		}
 	} else {
@@ -101,12 +110,27 @@ func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err
 		}
 		if err := recipes.R().CreateIngredientImage(meta); err != nil {
 			cleanupBlob(key)
+			setFetchStatus(kind, id, recipes.ImageFetchFailed)
 			return false, err
 		}
 	}
+	setFetchStatus(kind, id, recipes.ImageFetchSucceeded)
 	zap.L().Info("autofetch: stored image",
 		zap.String("kind", kind), zap.String("name", name), zap.String("source", res.PageURL))
 	return true, nil
+}
+
+// setFetchStatus best-effort records the autofetch status of a library entry. Used
+// by both the async worker and the synchronous admin refetch so the frontend can
+// observe progress. A failure to persist the status never fails the fetch itself.
+func setFetchStatus(kind string, id uuid.UUID, status string) {
+	if recipes.R() == nil {
+		return
+	}
+	if err := recipes.R().SetLibraryImageFetchStatus(kind, id, status); err != nil {
+		zap.L().Warn("autofetch: set status failed",
+			zap.String("kind", kind), zap.String("status", status), zap.Error(err))
+	}
 }
 
 // fetchImageBytes downloads rawurl under strict guards: https only, host allowlist
@@ -255,11 +279,13 @@ func autofetchWorker() {
 		if recipes.R() == nil {
 			continue
 		}
-		// Idempotency: skip entries that already have an image.
+		// Idempotency: skip entries that already have an image, but reflect that in
+		// the status so a still-"pending" row settles to "succeeded".
 		if has, err := recipes.R().LibraryHasImage(job.kind, job.id); err != nil {
 			zap.L().Warn("autofetch: LibraryHasImage failed", zap.Error(err))
 			continue
 		} else if has {
+			setFetchStatus(job.kind, job.id, recipes.ImageFetchSucceeded)
 			continue
 		}
 		if _, err := FetchLibraryImage(job.kind, job.id, job.name); err != nil {
@@ -283,6 +309,10 @@ func EnqueueAutofetch(kind string, id uuid.UUID, name string) {
 	select {
 	case ch <- autofetchJob{kind: kind, id: id, name: name}:
 	default:
+		// Queue saturated: the entry was created "pending" but no worker will pick it
+		// up. Settle it to "failed" (retryable) off the creating goroutine so the hook
+		// stays non-blocking and the frontend does not spin forever.
 		zap.L().Warn("autofetch: queue full, dropping job", zap.String("name", name))
+		go setFetchStatus(kind, id, recipes.ImageFetchFailed)
 	}
 }

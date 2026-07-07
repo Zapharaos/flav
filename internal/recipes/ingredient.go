@@ -22,6 +22,12 @@ type Ingredient struct {
 	ID        uuid.UUID  `json:"id" db:"id"`
 	Name      string     `json:"name" db:"name"`
 	CreatedBy *uuid.UUID `json:"createdBy,omitempty" db:"created_by"`
+	// ImageFetchStatus reflects the best-effort Wikimedia image autofetch (see the
+	// ImageFetch* constants). Lets clients show a spinner while pending/running and a
+	// settled state otherwise. ImageFetchAttemptedAt is the last attempt time (nil if
+	// none). Both are read-only; only the autofetch machinery writes them.
+	ImageFetchStatus      string     `json:"imageFetchStatus" db:"image_fetch_status" enums:"idle,pending,running,succeeded,no_match,failed,unavailable"`
+	ImageFetchAttemptedAt *time.Time `json:"imageFetchAttemptedAt,omitempty" db:"image_fetch_attempted_at"`
 	dbutils.ModelTimes
 }
 

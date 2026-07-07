@@ -90,3 +90,11 @@ only course and diet are controlled this way.
 - Ingredients & utensils are a global shared library; admins supervise/merge them.
 - Image autofetch (Wikimedia) is best-effort and asynchronous; it never runs inside
   a request transaction (enqueued via the `recipes.SetLibraryEntryCreatedHook` hook).
+  Its outcome is observable: every ingredient/utensil carries an `image_fetch_status`
+  (`idle`/`pending`/`running`/`succeeded`/`no_match`/`failed`/`unavailable` — see the
+  `recipes.ImageFetch*` constants, the source of truth, mirrored by the DB CHECK in
+  `migrations/20260707000000_add_library_image_fetch_status.sql` and the `enums:"…"`
+  tags) plus `image_fetch_attempted_at`. The initial value is decided atomically at
+  insert (`pending` when the hook is wired, else `idle`); the worker and the manual
+  admin refetch (`FetchLibraryImage`) then drive it to a terminal state. The frontend
+  polls it: `pending`/`running` = spinner, everything else = settled.

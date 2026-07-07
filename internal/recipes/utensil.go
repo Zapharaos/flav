@@ -21,6 +21,10 @@ type Utensil struct {
 	ID        uuid.UUID  `json:"id" db:"id"`
 	Name      string     `json:"name" db:"name"`
 	CreatedBy *uuid.UUID `json:"createdBy,omitempty" db:"created_by"`
+	// ImageFetchStatus / ImageFetchAttemptedAt mirror Ingredient: the outcome of the
+	// best-effort image autofetch (see the ImageFetch* constants). Read-only.
+	ImageFetchStatus      string     `json:"imageFetchStatus" db:"image_fetch_status" enums:"idle,pending,running,succeeded,no_match,failed,unavailable"`
+	ImageFetchAttemptedAt *time.Time `json:"imageFetchAttemptedAt,omitempty" db:"image_fetch_attempted_at"`
 	dbutils.ModelTimes
 }
 

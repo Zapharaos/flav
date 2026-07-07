@@ -247,3 +247,19 @@ func (r *PostgresRepository) LibraryHasImage(kind string, id uuid.UUID) (bool, e
 	).Scan(&exists)
 	return exists, err
 }
+
+// SetLibraryImageFetchStatus records the outcome of an image autofetch attempt for a
+// shared library entry (kind is LibraryIngredient or LibraryUtensil) and stamps
+// image_fetch_attempted_at. status is one of the ImageFetch* constants. Best-effort:
+// a missing/deleted row is a silent no-op.
+func (r *PostgresRepository) SetLibraryImageFetchStatus(kind string, id uuid.UUID, status string) error {
+	tbl := ingredientTable
+	if kind == LibraryUtensil {
+		tbl = utensilTable
+	}
+	_, err := r.conn.Exec(
+		`UPDATE `+tbl+` SET image_fetch_status = $1, image_fetch_attempted_at = NOW() WHERE id = $2`,
+		status, id,
+	)
+	return err
+}

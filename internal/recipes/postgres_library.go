@@ -11,7 +11,24 @@ import (
 	"github.com/google/uuid"
 )
 
-var libraryFields = []string{"id", "name", "created_by", "updated_at", "created_at"}
+var libraryFields = []string{
+	"id", "name", "created_by", "image_fetch_status", "image_fetch_attempted_at",
+	"updated_at", "created_at",
+}
+
+// initialImageFetchStatus is the status a newly-created library entry starts in:
+// Pending when a library-creation hook is registered (autofetch is wired, so a
+// worker will process it), Idle otherwise (autofetch disabled — images are managed
+// manually). Deciding it here, atomically in the INSERT, avoids a stuck "pending"
+// row when autofetch is off and keeps the hook itself free of DB writes.
+func initialImageFetchStatus() string {
+	_hookMu.RLock()
+	defer _hookMu.RUnlock()
+	if libraryEntryCreatedFn != nil {
+		return ImageFetchPending
+	}
+	return ImageFetchIdle
+}
 
 // --- Ingredients (shared library) --------------------------------------------
 
@@ -110,9 +127,9 @@ func (r *PostgresRepository) insertLibrary(table, kind string, createdBy uuid.UU
 	id := uuid.New()
 	now := utils.GetNowTZ()
 	_, err := r.conn.Exec(
-		`INSERT INTO `+table+` (id, name, created_by, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $4)`,
-		id, name, createdBy, now,
+		`INSERT INTO `+table+` (id, name, created_by, image_fetch_status, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $5)`,
+		id, name, createdBy, initialImageFetchStatus(), now,
 	)
 	if err != nil {
 		return uuid.Nil, err
@@ -136,11 +153,11 @@ func (r *PostgresRepository) resolveLibrary(table, kind string, createdBy uuid.U
 	newID := uuid.New()
 	var createdID uuid.UUID
 	err := r.conn.QueryRow(
-		`INSERT INTO `+table+` (id, name, created_by, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $4)
+		`INSERT INTO `+table+` (id, name, created_by, image_fetch_status, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $5)
 		 ON CONFLICT (lower(name)) DO NOTHING
 		 RETURNING id`,
-		newID, name, createdBy, now,
+		newID, name, createdBy, initialImageFetchStatus(), now,
 	).Scan(&createdID)
 	if err == nil {
 		fireLibraryEntryCreated(kind, createdID, name)

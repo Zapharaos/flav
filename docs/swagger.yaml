@@ -718,6 +718,23 @@ definitions:
         type: string
       id:
         type: string
+      imageFetchAttemptedAt:
+        type: string
+      imageFetchStatus:
+        description: |-
+          ImageFetchStatus reflects the best-effort Wikimedia image autofetch (see the
+          ImageFetch* constants). Lets clients show a spinner while pending/running and a
+          settled state otherwise. ImageFetchAttemptedAt is the last attempt time (nil if
+          none). Both are read-only; only the autofetch machinery writes them.
+        enum:
+        - idle
+        - pending
+        - running
+        - succeeded
+        - no_match
+        - failed
+        - unavailable
+        type: string
       name:
         type: string
       updatedAt:
@@ -763,6 +780,20 @@ definitions:
         type: string
       imageCount:
         type: integer
+      imageFetchStatus:
+        description: |-
+          ImageFetchStatus surfaces the autofetch outcome so admins can spot entries that
+          found no image or errored and trigger a manual refetch (see the ImageFetch*
+          constants).
+        enum:
+        - idle
+        - pending
+        - running
+        - succeeded
+        - no_match
+        - failed
+        - unavailable
+        type: string
       name:
         type: string
       updatedAt:
@@ -1342,6 +1373,21 @@ definitions:
       createdBy:
         type: string
       id:
+        type: string
+      imageFetchAttemptedAt:
+        type: string
+      imageFetchStatus:
+        description: |-
+          ImageFetchStatus / ImageFetchAttemptedAt mirror Ingredient: the outcome of the
+          best-effort image autofetch (see the ImageFetch* constants). Read-only.
+        enum:
+        - idle
+        - pending
+        - running
+        - succeeded
+        - no_match
+        - failed
+        - unavailable
         type: string
       name:
         type: string
