@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -25,7 +25,7 @@ import {
   ShoppingListsService,
 } from '@core/api';
 import { ApiError } from '@core/auth';
-import { LibraryLookupService, RecipeFacade } from '@core/recipes';
+import { LibraryLookupService } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
@@ -37,7 +37,7 @@ import {
   ShareRequest,
 } from '@shared/components/share-panel/share-panel.component';
 import { canEdit, isOwner } from '@shared/utils/permission';
-import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
+import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.component';
 
 @Component({
   selector: 'app-shopping-list-detail',
@@ -53,11 +53,12 @@ import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
     Skeleton,
     SelectButton,
     NgTemplateOutlet,
+    DatePipe,
     OwnerBadgeComponent,
     SharePanelComponent,
     ComboboxComponent,
     LibraryThumbComponent,
-    RecipeCoverComponent,
+    RecipePickerDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shopping-list-detail.component.html',
@@ -67,7 +68,6 @@ export class ShoppingListDetailComponent implements OnInit {
   private readonly api = inject(ShoppingListsService);
   private readonly mealPlansApi = inject(MealPlansService);
   private readonly libraryLookup = inject(LibraryLookupService);
-  private readonly facade = inject(RecipeFacade);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -87,10 +87,18 @@ export class ShoppingListDetailComponent implements OnInit {
 
   protected readonly list = signal<PlanningShoppingListDetail | null>(null);
   protected readonly loading = signal(false);
-  protected readonly myRecipes = signal<RecipesRecipeWithRelations[]>([]);
   protected readonly myMealPlans = signal<PlanningMealPlan[]>([]);
   protected readonly recipePickerOpen = signal(false);
   protected readonly mealPlanPickerOpen = signal(false);
+  /** Meal-plan picker: search text + active/archived filter (active by default). */
+  protected readonly mealPlanSearch = signal('');
+  protected readonly mealPlanArchived = signal(false);
+  protected readonly mealPlanLoading = signal(false);
+  protected readonly filteredMealPlans = computed(() => {
+    const q = this.mealPlanSearch().trim().toLowerCase();
+    const plans = this.myMealPlans();
+    return q ? plans.filter((p) => (p.name ?? '').toLowerCase().includes(q)) : plans;
+  });
   protected readonly shareOpen = signal(false);
   protected readonly sharing = signal(false);
   protected readonly shares = signal<PlanningShoppingListShare[]>([]);
@@ -106,11 +114,18 @@ export class ShoppingListDetailComponent implements OnInit {
 
   protected readonly owner = computed(() => isOwner(this.list()?.permission));
   protected readonly editable = computed(() => canEdit(this.list()?.permission));
+  protected readonly archived = computed(() => !!this.list()?.archivedAt);
   protected readonly items = computed(() =>
     [...(this.list()?.items ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
   );
   /** Backend-computed "by recipe" view; the manual bucket (no recipeId) sorts last. */
   protected readonly byRecipe = computed<PlanningRecipeGroup[]>(() => this.list()?.byRecipe ?? []);
+  /** Recipe ids already contributing to this list — highlighted in the recipe picker. */
+  protected readonly listRecipeIds = computed(() =>
+    this.byRecipe()
+      .map((g) => g.recipeId)
+      .filter((id): id is string => !!id),
+  );
   /** Backend-computed "by ingredient" view, already sorted alphabetically. */
   protected readonly byIngredient = computed<PlanningAggregatedIngredient[]>(
     () => this.list()?.byIngredient ?? [],
@@ -302,13 +317,6 @@ export class ShoppingListDetailComponent implements OnInit {
       });
   }
 
-  protected openRecipePicker(): void {
-    this.recipePickerOpen.set(true);
-    this.facade.list({ limit: 200, sortBy: 'title', sortDir: 'asc' }).subscribe((res) =>
-      this.myRecipes.set(res.items ?? []),
-    );
-  }
-
   protected generateFromRecipe(r: RecipesRecipeWithRelations): void {
     if (!r.id) {
       return;
@@ -326,8 +334,27 @@ export class ShoppingListDetailComponent implements OnInit {
   }
 
   protected openMealPlanPicker(): void {
+    this.mealPlanSearch.set('');
+    this.mealPlanArchived.set(false);
     this.mealPlanPickerOpen.set(true);
-    this.mealPlansApi.listMealPlans().subscribe((p) => this.myMealPlans.set(p));
+    this.loadMealPlans();
+  }
+
+  /** (Re)load the meal-plan picker list for the active/archived filter. */
+  protected loadMealPlans(): void {
+    this.mealPlanLoading.set(true);
+    this.mealPlansApi.listMealPlans(this.mealPlanArchived()).subscribe({
+      next: (p) => {
+        this.myMealPlans.set(p);
+        this.mealPlanLoading.set(false);
+      },
+      error: () => this.mealPlanLoading.set(false),
+    });
+  }
+
+  protected onMealPlanTabChange(archived: boolean): void {
+    this.mealPlanArchived.set(archived);
+    this.loadMealPlans();
   }
 
   protected generateFromMealPlan(p: PlanningMealPlan): void {
@@ -372,6 +399,22 @@ export class ShoppingListDetailComponent implements OnInit {
         this.toast('share.revoked');
         this.api.listShoppingListShares(this.id()).subscribe((s) => this.shares.set(s));
       },
+      error: (err: ApiError) => this.error(err),
+    });
+  }
+
+  /** Archive or restore the list; the endpoint returns the refreshed detail. */
+  protected toggleArchive(): void {
+    const id = this.id();
+    const req = this.archived()
+      ? this.api.unarchiveShoppingList(id)
+      : this.api.archiveShoppingList(id);
+    req.subscribe({
+      next: (detail) => {
+        this.list.set(detail);
+        this.toast(this.archived() ? 'shoppingLists.archived' : 'shoppingLists.restored');
+      },
+      // A 400 shopping-list-name-conflict on restore is surfaced with its localized message.
       error: (err: ApiError) => this.error(err),
     });
   }

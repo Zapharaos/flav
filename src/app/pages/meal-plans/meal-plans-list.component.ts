@@ -31,6 +31,8 @@ export class MealPlansListComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly dialogOpen = signal(false);
+  /** Active vs archived tab; archived plans are a disjoint set fetched with ?archived=true. */
+  protected readonly archived = signal(false);
 
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -81,9 +83,14 @@ export class MealPlansListComponent implements OnInit {
     });
   }
 
+  protected onTabChange(archived: boolean): void {
+    this.archived.set(archived);
+    this.load();
+  }
+
   private load(): void {
     this.loading.set(true);
-    this.api.listMealPlans().subscribe({
+    this.api.listMealPlans(this.archived()).subscribe({
       next: (p) => {
         this.plans.set(p);
         this.loading.set(false);

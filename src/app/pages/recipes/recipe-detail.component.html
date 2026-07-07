@@ -14,6 +14,7 @@
             }
           </div>
           <div class="flex items-center gap-2">
+            <p-button size="small" [severity]="r.isFavorite ? 'warn' : 'secondary'" [text]="r.isFavorite" [icon]="r.isFavorite ? 'pi pi-star-fill' : 'pi pi-star'" [label]="(r.isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate" (onClick)="toggleFavorite()" />
             <p-button size="small" severity="secondary" icon="pi pi-file-pdf" [label]="'recipes.export' | translate" [loading]="exporting()" (onClick)="exportPdf()" />
             <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
             <p-button size="small" severity="secondary" icon="pi pi-pencil" [label]="'common.edit' | translate" [routerLink]="['/app/recipes', r.id, 'edit']" />
@@ -111,10 +112,11 @@
           <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
             <h2 class="text-base font-semibold m-0">{{ 'recipes.field.utensils' | translate }}</h2>
             <div class="flex flex-wrap gap-2">
-              @for (u of r.utensils ?? []; track u.id) {
+              @for (u of orderedUtensils(); track u.utensilId ?? u.name) {
                 <span class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-surface-100 dark:bg-surface-800 text-sm">
-                  <app-library-thumb kind="utensil" [id]="u.id" size="2rem" />
+                  <app-library-thumb kind="utensil" [id]="u.utensilId" size="2rem" />
                   {{ u.name }}
+                  @if (u.note) { <span class="text-surface-400">— {{ u.note }}</span> }
                 </span>
               }
             </div>

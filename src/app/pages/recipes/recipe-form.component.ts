@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal, WritableSignal } from '@angular/core';
 import {
   FormArray,
   FormControl,
@@ -79,7 +79,6 @@ export class RecipeFormComponent implements OnInit {
   protected readonly cuisineValue = signal('');
   protected readonly categories = signal<string[]>([]);
   protected readonly tags = signal<string[]>([]);
-  protected readonly utensils = signal<string[]>([]);
 
   protected readonly cuisineNames = signal<string[]>([]);
   protected readonly categoryNames = signal<string[]>([]);
@@ -121,6 +120,10 @@ export class RecipeFormComponent implements OnInit {
   private readonly stagedIngredientImages = signal<Map<FormGroup, { file: File; url: string }>>(
     new Map(),
   );
+  /** Same staging mechanism as {@link stagedIngredientImages}, for new utensil rows. */
+  private readonly stagedUtensilImages = signal<Map<FormGroup, { file: File; url: string }>>(
+    new Map(),
+  );
   protected uploadRole = 'gallery';
   protected readonly imageRoleOptions = computed(() =>
     (['cover', 'gallery'] as const).map((value) => ({
@@ -146,11 +149,15 @@ export class RecipeFormComponent implements OnInit {
     sourceLink: new FormControl('', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
     ingredients: new FormArray<FormGroup>([]),
+    utensils: new FormArray<FormGroup>([]),
     steps: new FormArray<FormGroup>([]),
   });
 
   get ingredients(): FormArray<FormGroup> {
     return this.form.controls.ingredients;
+  }
+  get utensils(): FormArray<FormGroup> {
+    return this.form.controls.utensils;
   }
   get steps(): FormArray<FormGroup> {
     return this.form.controls.steps;
@@ -158,8 +165,10 @@ export class RecipeFormComponent implements OnInit {
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
-      for (const img of this.stagedIngredientImages().values()) {
-        URL.revokeObjectURL(img.url);
+      for (const store of [this.stagedIngredientImages, this.stagedUtensilImages]) {
+        for (const img of store().values()) {
+          URL.revokeObjectURL(img.url);
+        }
       }
     });
     this.loadSuggestions();
@@ -190,7 +199,7 @@ export class RecipeFormComponent implements OnInit {
     );
   }
   protected removeIngredient(i: number): void {
-    this.clearStagedIngredientImage(this.ingredients.at(i));
+    this.clearStagedImage(this.stagedIngredientImages, this.ingredients.at(i));
     this.ingredients.removeAt(i);
   }
 
@@ -198,33 +207,53 @@ export class RecipeFormComponent implements OnInit {
   protected stagedIngredientImage(ing: FormGroup): { url: string } | undefined {
     return this.stagedIngredientImages().get(ing);
   }
+  /** Staged (not-yet-uploaded) image for a new utensil row, if any. */
+  protected stagedUtensilImage(u: FormGroup): { url: string } | undefined {
+    return this.stagedUtensilImages().get(u);
+  }
 
   /** Pick/replace the local image staged for a new ingredient row (no upload yet). */
   protected stageIngredientImage(ing: FormGroup, event: Event, input: HTMLInputElement): void {
+    this.stageImage(this.stagedIngredientImages, ing, event, input);
+  }
+  /** Pick/replace the local image staged for a new utensil row (no upload yet). */
+  protected stageUtensilImage(u: FormGroup, event: Event, input: HTMLInputElement): void {
+    this.stageImage(this.stagedUtensilImages, u, event, input);
+  }
+
+  private stageImage(
+    store: WritableSignal<Map<FormGroup, { file: File; url: string }>>,
+    group: FormGroup,
+    event: Event,
+    input: HTMLInputElement,
+  ): void {
     const file = (event.target as HTMLInputElement).files?.[0];
     input.value = '';
     if (!file || !file.type.startsWith('image/')) {
       return;
     }
-    const next = new Map(this.stagedIngredientImages());
-    const prev = next.get(ing);
+    const next = new Map(store());
+    const prev = next.get(group);
     if (prev) {
       URL.revokeObjectURL(prev.url);
     }
-    next.set(ing, { file, url: URL.createObjectURL(file) });
-    this.stagedIngredientImages.set(next);
+    next.set(group, { file, url: URL.createObjectURL(file) });
+    store.set(next);
   }
 
-  private clearStagedIngredientImage(ing: FormGroup): void {
-    const map = this.stagedIngredientImages();
-    const prev = map.get(ing);
+  private clearStagedImage(
+    store: WritableSignal<Map<FormGroup, { file: File; url: string }>>,
+    group: FormGroup,
+  ): void {
+    const map = store();
+    const prev = map.get(group);
     if (!prev) {
       return;
     }
     URL.revokeObjectURL(prev.url);
     const next = new Map(map);
-    next.delete(ing);
-    this.stagedIngredientImages.set(next);
+    next.delete(group);
+    store.set(next);
   }
 
   // ── Ingredient drag-and-drop reordering (native HTML5 DnD) ────────────────
@@ -262,6 +291,57 @@ export class RecipeFormComponent implements OnInit {
   protected onIngredientDragEnd(): void {
     this.dragIngredientIndex.set(null);
     this.dragOverIngredientIndex.set(null);
+  }
+
+  // ── Utensils (editable rows: name + optional note, same pattern as ingredients) ──
+  protected addUtensil(): void {
+    this.utensils.push(
+      new FormGroup({
+        name: new FormControl('', { nonNullable: true }),
+        note: new FormControl('', { nonNullable: true }),
+      }),
+    );
+  }
+  protected removeUtensil(i: number): void {
+    this.clearStagedImage(this.stagedUtensilImages, this.utensils.at(i));
+    this.utensils.removeAt(i);
+  }
+
+  // ── Utensil drag-and-drop reordering (native HTML5 DnD) ───────────────────
+  protected readonly dragUtensilIndex = signal<number | null>(null);
+  protected readonly dragOverUtensilIndex = signal<number | null>(null);
+
+  protected onUtensilDragStart(event: DragEvent, index: number): void {
+    this.dragUtensilIndex.set(index);
+    // Firefox refuses to start a drag unless data is set; 'move' hides the copy cursor.
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(index));
+    }
+  }
+  protected onUtensilDragOver(event: DragEvent, index: number): void {
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    this.dragOverUtensilIndex.set(index);
+  }
+  protected onUtensilDrop(event: DragEvent, index: number): void {
+    // Stop the browser's default drop (e.g. inserting the dragged text into an input).
+    event.preventDefault();
+    const from = this.dragUtensilIndex();
+    this.dragUtensilIndex.set(null);
+    this.dragOverUtensilIndex.set(null);
+    if (from === null || from === index) {
+      return;
+    }
+    const control = this.utensils.at(from);
+    this.utensils.removeAt(from);
+    this.utensils.insert(index, control);
+  }
+  protected onUtensilDragEnd(): void {
+    this.dragUtensilIndex.set(null);
+    this.dragOverUtensilIndex.set(null);
   }
 
   protected addStep(): void {
@@ -450,6 +530,12 @@ export class RecipeFormComponent implements OnInit {
             uploads.push(this.libraryImages.addImageByName('ingredient', name, img.file));
           }
         }
+        for (const [group, img] of this.stagedUtensilImages()) {
+          const name = (group.get('name')?.value as string)?.trim();
+          if (name) {
+            uploads.push(this.libraryImages.addImageByName('utensil', name, img.file));
+          }
+        }
         if (uploads.length) {
           forkJoin(uploads).subscribe({ next: finish, error: finish });
         } else {
@@ -486,7 +572,12 @@ export class RecipeFormComponent implements OnInit {
       diets: this.diets as RecipesRecipeInput.DietsEnum[],
       categories: this.categories(),
       tags: this.tags(),
-      utensils: this.utensils(),
+      utensils: this.utensils.getRawValue()
+        .filter((u) => (u['name'] as string)?.trim())
+        .map((u) => ({
+          name: (u['name'] as string).trim(),
+          note: (u['note'] as string) || undefined,
+        })),
       ingredients: this.ingredients.getRawValue()
         .filter((i) => (i['name'] as string)?.trim())
         .map((i) => ({
@@ -528,7 +619,15 @@ export class RecipeFormComponent implements OnInit {
     this.diets = [...(r.diets ?? [])];
     this.categories.set((r.categories ?? []).map((c) => c.name ?? '').filter(Boolean));
     this.tags.set((r.tags ?? []).map((t) => t.name ?? '').filter(Boolean));
-    this.utensils.set((r.utensils ?? []).map((u) => u.name ?? '').filter(Boolean));
+    this.utensils.clear();
+    for (const u of [...(r.utensils ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))) {
+      this.utensils.push(
+        new FormGroup({
+          name: new FormControl(u.name ?? '', { nonNullable: true }),
+          note: new FormControl(u.note ?? '', { nonNullable: true }),
+        }),
+      );
+    }
     this.ingredients.clear();
     for (const ing of r.ingredients ?? []) {
       this.ingredients.push(

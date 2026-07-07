@@ -31,6 +31,8 @@ export class ShoppingListsListComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly dialogOpen = signal(false);
+  /** Active vs archived tab; archived lists are a disjoint set fetched with ?archived=true. */
+  protected readonly archived = signal(false);
 
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -81,9 +83,14 @@ export class ShoppingListsListComponent implements OnInit {
     });
   }
 
+  protected onTabChange(archived: boolean): void {
+    this.archived.set(archived);
+    this.load();
+  }
+
   private load(): void {
     this.loading.set(true);
-    this.api.listShoppingLists().subscribe({
+    this.api.listShoppingLists(this.archived()).subscribe({
       next: (l) => {
         this.lists.set(l);
         this.loading.set(false);

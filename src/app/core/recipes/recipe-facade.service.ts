@@ -28,6 +28,16 @@ export class RecipeFacade {
     return this.recipes.listRecipes(...listArgs(q));
   }
 
+  /** Owned recipes flagged as favorite — same filters/sort/pagination as {@link list}. */
+  favorites(q: RecipeQuery): Observable<RecipesListResult> {
+    return this.recipes.listFavoriteRecipes(...listArgs(q));
+  }
+
+  /** Toggle a recipe's personal favorite flag (idempotent 204 on both paths). */
+  setFavorite(id: string, on: boolean): Observable<unknown> {
+    return on ? this.recipes.addFavorite(id) : this.recipes.removeFavorite(id);
+  }
+
   stats(q: RecipeQuery): Observable<RecipesStats> {
     return this.recipes.getRecipeStats(...statsArgs(q));
   }

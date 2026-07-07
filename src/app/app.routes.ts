@@ -71,6 +71,12 @@ export const routes: Routes = [
           import('@pages/recipes/recipe-form.component').then((m) => m.RecipeFormComponent),
       },
       {
+        path: 'app/favorites',
+        data: { favorites: true },
+        loadComponent: () =>
+          import('@pages/recipes/recipes-list.component').then((m) => m.RecipesListComponent),
+      },
+      {
         path: 'app/recipes/:id',
         loadComponent: () =>
           import('@pages/recipes/recipe-detail.component').then((m) => m.RecipeDetailComponent),

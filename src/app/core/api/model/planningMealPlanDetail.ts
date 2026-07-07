@@ -11,11 +11,14 @@ import { PlanningMealPlanEntry } from './planningMealPlanEntry';
 
 
 export interface PlanningMealPlanDetail { 
+    archivedAt?: string;
     createdAt?: string;
     description?: string;
     entries?: Array<PlanningMealPlanEntry>;
     entryCount?: number;
+    firstScheduledAt?: string;
     id?: string;
+    lastScheduledAt?: string;
     name?: string;
     ownerEmail?: string;
     ownerName?: string;

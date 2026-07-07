@@ -21,8 +21,6 @@ import { HandlersMergeInput } from '../model/handlersMergeInput';
 // @ts-ignore
 import { HandlersNameInput } from '../model/handlersNameInput';
 // @ts-ignore
-import { RecipesImageFetchEventPage } from '../model/recipesImageFetchEventPage';
-// @ts-ignore
 import { RecipesLibraryStat } from '../model/recipesLibraryStat';
 // @ts-ignore
 import { RecipesLibraryStatList } from '../model/recipesLibraryStatList';
@@ -30,8 +28,6 @@ import { RecipesLibraryStatList } from '../model/recipesLibraryStatList';
 import { RecipesUtensil } from '../model/recipesUtensil';
 // @ts-ignore
 import { RecipesUtensilImage } from '../model/recipesUtensilImage';
-// @ts-ignore
-import { RenderBooleanResponse } from '../model/renderBooleanResponse';
 // @ts-ignore
 import { RenderCountResponse } from '../model/renderCountResponse';
 // @ts-ignore
@@ -417,145 +413,6 @@ export class UtensilsService extends BaseService {
     }
 
     /**
-     * List image-autofetch trace events (admin)
-     * Returns a filterable, most-recent-first, paginated log of every Wikimedia image-autofetch attempt (auto and manual) for shared library entries, with the outcome, error text, matched source, timing and trigger. Use entryId to see a single entry\&#39;s history. (Permission: &lt;b&gt;admin.library.images.read&lt;/b&gt;)
-     * @endpoint get /api/v1/admin/library/image-fetch-events
-     * @param entryKind filter by kind: ingredient | utensil
-     * @param entryId scope to one entry\&#39;s history
-     * @param statuses comma-separated outcomes: succeeded, no_match, failed, unavailable
-     * @param trigger filter by trigger: autofetch | admin_refetch
-     * @param from inclusive lower bound (RFC3339 or YYYY-MM-DD)
-     * @param to inclusive upper bound (RFC3339 or YYYY-MM-DD)
-     * @param page 1-based page number
-     * @param pageSize page size (default 50, max 200)
-     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
-     * @param reportProgress flag to report request and response progress.
-     * @param options additional options
-     */
-    public listImageFetchEventsAdmin(entryKind?: string, entryId?: string, statuses?: string, trigger?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesImageFetchEventPage>;
-    public listImageFetchEventsAdmin(entryKind?: string, entryId?: string, statuses?: string, trigger?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesImageFetchEventPage>>;
-    public listImageFetchEventsAdmin(entryKind?: string, entryId?: string, statuses?: string, trigger?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesImageFetchEventPage>>;
-    public listImageFetchEventsAdmin(entryKind?: string, entryId?: string, statuses?: string, trigger?: string, from?: string, to?: string, page?: number, pageSize?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
-
-        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'entryKind',
-            <any>entryKind,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'entryId',
-            <any>entryId,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'statuses',
-            <any>statuses,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'trigger',
-            <any>trigger,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'from',
-            <any>from,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'to',
-            <any>to,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'page',
-            <any>page,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'pageSize',
-            <any>pageSize,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        let localVarHeaders = this.defaultHeaders;
-
-        // authentication (Bearer) required
-        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
-
-        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
-        ]);
-        if (localVarHttpHeaderAcceptSelected !== undefined) {
-            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
-        }
-
-        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
-
-        const localVarTransferCache: boolean = options?.transferCache ?? true;
-
-
-        let responseType_: 'text' | 'json' | 'blob' = 'json';
-        if (localVarHttpHeaderAcceptSelected) {
-            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
-                responseType_ = 'text';
-            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
-                responseType_ = 'json';
-            } else {
-                responseType_ = 'blob';
-            }
-        }
-
-        let localVarPath = `/api/v1/admin/library/image-fetch-events`;
-        const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<RecipesImageFetchEventPage>('get', `${basePath}${localVarPath}`,
-            {
-                context: localVarHttpContext,
-                params: localVarQueryParameters.toHttpParams(),
-                responseType: <any>responseType_,
-                ...(withCredentials ? { withCredentials } : {}),
-                headers: localVarHeaders,
-                observe: observe,
-                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
-                reportProgress: reportProgress
-            }
-        );
-    }
-
-    /**
      * List a utensil\&#39;s images
      * Lists the images attached to a shared utensil.
      * @endpoint get /api/v1/user/utensils/{id}/images
@@ -888,66 +745,6 @@ export class UtensilsService extends BaseService {
     }
 
     /**
-     * Fetch an illustrative image for a utensil (admin)
-     * Looks up an image for the utensil on the configured web provider (Wikimedia) and attaches it. Returns {value:true} if an image was stored, {value:false} if none was found. (Permission: &lt;b&gt;admin.utensils.update&lt;/b&gt;)
-     * @endpoint post /api/v1/admin/utensils/{id}/image/refetch
-     * @param id utensil id
-     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
-     * @param reportProgress flag to report request and response progress.
-     * @param options additional options
-     */
-    public refetchUtensilImage(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RenderBooleanResponse>;
-    public refetchUtensilImage(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RenderBooleanResponse>>;
-    public refetchUtensilImage(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RenderBooleanResponse>>;
-    public refetchUtensilImage(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
-        if (id === null || id === undefined) {
-            throw new Error('Required parameter id was null or undefined when calling refetchUtensilImage.');
-        }
-
-        let localVarHeaders = this.defaultHeaders;
-
-        // authentication (Bearer) required
-        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
-
-        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
-        ]);
-        if (localVarHttpHeaderAcceptSelected !== undefined) {
-            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
-        }
-
-        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
-
-        const localVarTransferCache: boolean = options?.transferCache ?? true;
-
-
-        let responseType_: 'text' | 'json' | 'blob' = 'json';
-        if (localVarHttpHeaderAcceptSelected) {
-            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
-                responseType_ = 'text';
-            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
-                responseType_ = 'json';
-            } else {
-                responseType_ = 'blob';
-            }
-        }
-
-        let localVarPath = `/api/v1/admin/utensils/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/image/refetch`;
-        const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<RenderBooleanResponse>('post', `${basePath}${localVarPath}`,
-            {
-                context: localVarHttpContext,
-                responseType: <any>responseType_,
-                ...(withCredentials ? { withCredentials } : {}),
-                headers: localVarHeaders,
-                observe: observe,
-                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
-                reportProgress: reportProgress
-            }
-        );
-    }
-
-    /**
      * Rename a shared utensil
      * Renames a utensil in the shared library. (Permission: &lt;b&gt;admin.utensils.update&lt;/b&gt;)
      * @endpoint put /api/v1/admin/utensils/{id}
@@ -1093,6 +890,93 @@ export class UtensilsService extends BaseService {
         }
 
         let localVarPath = `/api/v1/admin/utensils/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/images`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<RecipesUtensilImage>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: localVarConvertFormParamsToString ? localVarFormParams.toString() : localVarFormParams,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Attach an image to a shared utensil (any user)
+     * Attaches an image to a shared utensil. Open to any authenticated user, but only when the utensil has no image yet — replacing an existing image is admin-only. Multipart form: \&quot;file\&quot;.
+     * @endpoint post /api/v1/user/utensils/{id}/images
+     * @param id utensil id
+     * @param file image to upload
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public uploadUtensilImageUser(id: string, file: Blob, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesUtensilImage>;
+    public uploadUtensilImageUser(id: string, file: Blob, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesUtensilImage>>;
+    public uploadUtensilImageUser(id: string, file: Blob, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesUtensilImage>>;
+    public uploadUtensilImageUser(id: string, file: Blob, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling uploadUtensilImageUser.');
+        }
+        if (file === null || file === undefined) {
+            throw new Error('Required parameter file was null or undefined when calling uploadUtensilImageUser.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'multipart/form-data'
+        ];
+
+        const canConsumeForm = this.canConsumeForm(consumes);
+
+        let localVarFormParams: { append(param: string, value: any): any; };
+        let localVarUseForm = false;
+        let localVarConvertFormParamsToString = false;
+        // use FormData to transmit files using content-type "multipart/form-data"
+        // see https://stackoverflow.com/questions/4007969/application-x-www-form-urlencoded-or-multipart-form-data
+        localVarUseForm = canConsumeForm;
+        if (localVarUseForm) {
+            localVarFormParams = new FormData();
+        } else {
+            localVarFormParams = new HttpParams({encoder: this.encoder});
+        }
+
+        if (file !== undefined) {
+            localVarFormParams = localVarFormParams.append('file', <any>file) as any || localVarFormParams;
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/utensils/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/images`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<RecipesUtensilImage>('post', `${basePath}${localVarPath}`,
             {

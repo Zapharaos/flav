@@ -32,6 +32,7 @@
     "admin": "Administration",
     "settings": "Paramètres",
     "recipes": "Recettes",
+    "favorites": "Favoris",
     "shared": "Partagé avec moi",
     "collections": "Collections",
     "mealPlans": "Plans de repas",
@@ -360,6 +361,7 @@
       "refetch": "Récupérer auto",
       "upload": "Téléverser",
       "replaceImage": "Remplacer",
+      "download": "Télécharger",
       "imagesEmpty": "Aucune image.",
       "actions": "Actions",
       "merge": "Fusionner dans…",
@@ -552,7 +554,19 @@
     "deleteConfirmHeader": "Supprimer la recette",
     "export": "Exporter en PDF",
     "exported": "Recette exportée.",
+    "favorite": "Ajouter aux favoris",
+    "unfavorite": "Retirer des favoris",
+    "favorites": {
+      "title": "Mes favoris",
+      "subtitle": "Vos recettes favorites, réunies au même endroit.",
+      "empty": "Aucune recette favorite."
+    },
+    "picker": {
+      "title": "Ajouter une recette",
+      "added": "Ajoutée"
+    },
     "emptyIngredients": "Aucun ingrédient.",
+    "emptyUtensils": "Aucun ustensile.",
     "emptySteps": "Aucune étape.",
     "stats": {
       "count": "Recettes",
@@ -596,9 +610,11 @@
       "createTitle": "Nouvelle recette",
       "editTitle": "Modifier la recette",
       "addIngredient": "Ajouter un ingrédient",
+      "addUtensil": "Ajouter un ustensile",
       "addStep": "Ajouter une étape",
       "dragStep": "Glisser pour réordonner",
       "dragIngredient": "Glisser pour réordonner",
+      "dragUtensil": "Glisser pour réordonner",
       "attachImage": "Ajouter une image",
       "imageAttached": "Image ajoutée",
       "sectionIdentity": "Identité",
@@ -632,6 +648,7 @@
       "addUtensil": "Choisir ou taper pour créer…",
       "ingredients": "Ingrédients",
       "ingredientName": "Ingrédient",
+      "utensilName": "Ustensile",
       "qty": "Qté",
       "unit": "Unité",
       "note": "Note",
@@ -644,7 +661,8 @@
       "pickOrType": "Choisir ou taper pour créer…",
       "createOption": "Créer « {{name}} »",
       "typeToCreate": "Tapez un nom pour le créer.",
-      "ingredient": "Ingrédient"
+      "ingredient": "Ingrédient",
+      "utensil": "Ustensile"
     },
     "hint": {
       "status": "Brouillon = privé, Publiée = visible, Archivée = masquée des listes.",
@@ -719,7 +737,20 @@
     "dragEntry": "Glisser pour réordonner",
     "emptyEntries": "Aucune entrée.",
     "createShoppingList": "Créer une liste de courses",
-    "createListHint": "Une liste de courses sera créée à partir des recettes de ce plan. Les entrées en texte libre sont ignorées."
+    "createListHint": "Une liste de courses sera créée à partir des recettes de ce plan. Les entrées en texte libre sont ignorées.",
+    "filterActive": "Actifs",
+    "filterArchived": "Archivés",
+    "emptyArchived": "Aucun plan de repas archivé.",
+    "archive": "Archiver",
+    "restore": "Restaurer",
+    "archived": "Plan de repas archivé.",
+    "restored": "Plan de repas restauré.",
+    "cooked": "Cuisiné",
+    "schedule": "Planifier",
+    "entries": "Entrées",
+    "recipeCount": "{{ count }} recette(s)",
+    "searchPlaceholder": "Rechercher un plan…",
+    "addFreeTextNamed": "Ajouter « {{name}} » en texte"
   },
   "shoppingLists": {
     "title": "Listes de courses",
@@ -752,7 +783,15 @@
     "removeRecipeConfirm": "Retirer tous les articles issus de « {{recipe}} » ?",
     "removeRecipeConfirmHeader": "Retirer la recette",
     "removedCount": "{{count}} article(s) retiré(s).",
-    "shareHint": "Donnez « Édition » pour laisser l'autre personne cocher et ajouter des articles."
+    "shareHint": "Donnez « Édition » pour laisser l'autre personne cocher et ajouter des articles.",
+    "filterActive": "Actives",
+    "filterArchived": "Archivées",
+    "emptyArchived": "Aucune liste de courses archivée.",
+    "archive": "Archiver",
+    "restore": "Restaurer",
+    "archived": "Liste de courses archivée.",
+    "restored": "Liste de courses restaurée.",
+    "importFrom": "Importer :"
   },
   "shared": {
     "recipes": {

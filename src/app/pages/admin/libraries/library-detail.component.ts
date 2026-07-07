@@ -14,8 +14,9 @@ import { Tag } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 
 import { RecipesLibraryStat } from '@core/api';
-import { LibraryAdminService, LibraryImage, LibraryKind } from '@core/admin';
-import { ApiError } from '@core/auth';
+import { LibraryAdminService, LibraryImage, LibraryKind, PERM } from '@core/admin';
+import { ApiError, AuthService } from '@core/auth';
+import { LibraryImageKind, LibraryImageService } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 
@@ -40,6 +41,8 @@ import { AuthImageComponent } from '@shared/components/auth-image/auth-image.com
 })
 export class LibraryDetailComponent implements OnInit {
   private readonly api = inject(LibraryAdminService);
+  private readonly libraryImages = inject(LibraryImageService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -71,6 +74,17 @@ export class LibraryDetailComponent implements OnInit {
   );
   /** Single image per entry (the backend enforces 0 or 1). */
   protected readonly image = computed<LibraryImage | null>(() => this.images()[0] ?? null);
+
+  /**
+   * Whether the current user may replace/delete this entry's image (admin routes).
+   * Non-admins may only ADD a first image (user route) when none exists; the
+   * backend enforces the same rule and answers 403 `library-image-admin-only`.
+   */
+  protected readonly canManageImages = computed(() =>
+    this.auth.hasPermission(
+      this.kind() === 'ingredients' ? PERM.ingredients.update : PERM.utensils.update,
+    ),
+  );
 
   protected imgLoader(img: LibraryImage): (() => Observable<Blob>) | null {
     if (!img.id) {
@@ -105,14 +119,26 @@ export class LibraryDetailComponent implements OnInit {
     if (!file) {
       return;
     }
-    this.api.uploadImage(this.kind(), this.id(), file).subscribe({
-      next: () => {
-        input.value = '';
-        this.toast('admin.library.uploaded');
-        this.loadImages();
-      },
-      error: (err: ApiError) => this.error(err),
-    });
+    const done = (): void => {
+      input.value = '';
+      this.toast('admin.library.uploaded');
+      this.loadImages();
+    };
+    const fail = (err: ApiError): void => {
+      input.value = '';
+      this.error(err);
+    };
+    // Admins add/replace via the admin route. Non-admins may only ADD a first
+    // image via the user route (and only when none exists); anything else is
+    // rejected by the backend with a 403 `library-image-admin-only`.
+    if (this.canManageImages()) {
+      this.api.uploadImage(this.kind(), this.id(), file).subscribe({ next: done, error: fail });
+    } else if (!this.image()) {
+      const kind: LibraryImageKind = this.kind() === 'ingredients' ? 'ingredient' : 'utensil';
+      this.libraryImages
+        .addImageByName(kind, this.entry()?.name ?? '', file, this.id())
+        .subscribe({ next: done, error: fail });
+    }
   }
 
   protected deleteImage(img: LibraryImage): void {
@@ -121,6 +147,26 @@ export class LibraryDetailComponent implements OnInit {
     }
     this.api.deleteImage(this.kind(), this.id(), img.id).subscribe({
       next: () => this.loadImages(),
+      error: (err: ApiError) => this.error(err),
+    });
+  }
+
+  /** Read-only affordance for non-admins: download the existing image. */
+  protected download(img: LibraryImage): void {
+    if (!img.id) {
+      return;
+    }
+    this.api.downloadImage(this.kind(), this.id(), img.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = img.fileName || 'image';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      },
       error: (err: ApiError) => this.error(err),
     });
   }

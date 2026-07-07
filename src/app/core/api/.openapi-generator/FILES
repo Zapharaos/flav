@@ -57,6 +57,7 @@ model/planningMealPlan.ts
 model/planningMealPlanDetail.ts
 model/planningMealPlanEntry.ts
 model/planningMealPlanEntryInput.ts
+model/planningMealPlanEntryPatch.ts
 model/planningMealPlanInput.ts
 model/planningMealPlanShare.ts
 model/planningRecipeGroup.ts
@@ -72,8 +73,6 @@ model/planningShoppingListShare.ts
 model/recipesCollection.ts
 model/recipesCollectionInput.ts
 model/recipesCollectionShare.ts
-model/recipesImageFetchEvent.ts
-model/recipesImageFetchEventPage.ts
 model/recipesIngredient.ts
 model/recipesIngredientImage.ts
 model/recipesIngredientInput.ts
@@ -87,6 +86,7 @@ model/recipesRecipeInput.ts
 model/recipesRecipePatch.ts
 model/recipesRecipeShare.ts
 model/recipesRecipeStep.ts
+model/recipesRecipeUtensil.ts
 model/recipesRecipeWithRelations.ts
 model/recipesReference.ts
 model/recipesSharedCollection.ts
@@ -95,8 +95,8 @@ model/recipesStats.ts
 model/recipesStepInput.ts
 model/recipesUtensil.ts
 model/recipesUtensilImage.ts
+model/recipesUtensilInput.ts
 model/recipesVocabulary.ts
-model/renderBooleanResponse.ts
 model/renderCountResponse.ts
 model/renderErrorResponse.ts
 model/rolesRole.ts

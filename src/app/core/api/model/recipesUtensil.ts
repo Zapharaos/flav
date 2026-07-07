@@ -13,25 +13,7 @@ export interface RecipesUtensil {
     createdAt?: string;
     createdBy?: string;
     id?: string;
-    imageFetchAttemptedAt?: string;
-    /**
-     * ImageFetchStatus / ImageFetchAttemptedAt mirror Ingredient: the outcome of the best-effort image autofetch (see the ImageFetch* constants). Read-only.
-     */
-    imageFetchStatus?: RecipesUtensil.ImageFetchStatusEnum;
     name?: string;
     updatedAt?: string;
 }
-export namespace RecipesUtensil {
-    export const ImageFetchStatusEnum = {
-        Idle: 'idle',
-        Pending: 'pending',
-        Running: 'running',
-        Succeeded: 'succeeded',
-        NoMatch: 'no_match',
-        Failed: 'failed',
-        Unavailable: 'unavailable'
-    } as const;
-    export type ImageFetchStatusEnum = typeof ImageFetchStatusEnum[keyof typeof ImageFetchStatusEnum];
-}
-
 

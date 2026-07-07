@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { MessageService } from 'primeng/api';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { ButtonModule } from 'primeng/button';
 import { Drawer } from 'primeng/drawer';
@@ -46,8 +47,13 @@ const PAGE_SIZE = 24;
 export class RecipesListComponent implements OnInit {
   private readonly facade = inject(RecipeFacade);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
+  private readonly messages = inject(MessageService);
   protected readonly vocab = inject(VocabService);
   protected readonly density = inject(RecipeDensityService);
+
+  /** When true, the page shows the "My favorites" listing (bound from route data). */
+  readonly favorites = input(false);
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly recipes = signal<RecipesRecipeWithRelations[]>([]);
@@ -120,6 +126,32 @@ export class RecipesListComponent implements OnInit {
     }
   }
 
+  /**
+   * Optimistically flip a recipe's favorite flag. In the favorites view an
+   * un-favorite also drops the row; any failure reverts the local change.
+   */
+  protected toggleFavorite(r: RecipesRecipeWithRelations, next: boolean): void {
+    if (!r.id) {
+      return;
+    }
+    const before = this.recipes();
+    if (this.favorites() && !next) {
+      this.recipes.set(before.filter((x) => x.id !== r.id));
+    } else {
+      this.recipes.set(before.map((x) => (x.id === r.id ? { ...x, isFavorite: next } : x)));
+    }
+    this.facade.setFavorite(r.id, next).subscribe({
+      error: () => {
+        this.recipes.set(before);
+        this.messages.add({
+          severity: 'error',
+          summary: this.translate.instant('toast.error'),
+          detail: this.translate.instant('errors.generic'),
+        });
+      },
+    });
+  }
+
   private query(): RecipeQuery {
     const [sortBy, sortDir] = this.sort.split(':');
     return {
@@ -138,7 +170,8 @@ export class RecipesListComponent implements OnInit {
   private load(): void {
     this.loading.set(true);
     const q = this.query();
-    this.facade.list(q).subscribe({
+    const source = this.favorites() ? this.facade.favorites(q) : this.facade.list(q);
+    source.subscribe({
       next: (res) => {
         this.recipes.set(res.items ?? []);
         this.total.set(res.total ?? 0);
@@ -146,6 +179,9 @@ export class RecipesListComponent implements OnInit {
       },
       error: () => this.loading.set(false),
     });
-    this.facade.stats(q).subscribe({ next: (s) => this.stats.set(s), error: () => {} });
+    // Stats bar is only shown for the full library, not the favorites view.
+    if (!this.favorites()) {
+      this.facade.stats(q).subscribe({ next: (s) => this.stats.set(s), error: () => {} });
+    }
   }
 }

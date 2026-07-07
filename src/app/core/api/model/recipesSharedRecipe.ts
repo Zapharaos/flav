@@ -7,11 +7,11 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
-import { RecipesUtensil } from './recipesUtensil';
 import { RecipesRecipeStep } from './recipesRecipeStep';
 import { RecipesReference } from './recipesReference';
 import { RecipesRecipeImage } from './recipesRecipeImage';
 import { RecipesRecipeIngredient } from './recipesRecipeIngredient';
+import { RecipesRecipeUtensil } from './recipesRecipeUtensil';
 
 
 export interface RecipesSharedRecipe { 
@@ -32,6 +32,10 @@ export interface RecipesSharedRecipe {
     id?: string;
     images?: Array<RecipesRecipeImage>;
     ingredients?: Array<RecipesRecipeIngredient>;
+    /**
+     * IsFavorite reports whether the requesting user has favorited this recipe. It is populated only on the owner\'s own reads (Get/List/favorites); other read paths (shared, collection) leave it false.
+     */
+    isFavorite?: boolean;
     note?: string;
     nutriScore?: string;
     ownerEmail?: string;
@@ -56,7 +60,7 @@ export interface RecipesSharedRecipe {
     totalTimeMinutes?: number;
     updatedAt?: string;
     userId?: string;
-    utensils?: Array<RecipesUtensil>;
+    utensils?: Array<RecipesRecipeUtensil>;
 }
 export namespace RecipesSharedRecipe {
     export const CourseEnum = {

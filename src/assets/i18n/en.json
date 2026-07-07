@@ -32,6 +32,7 @@
     "admin": "Administration",
     "settings": "Settings",
     "recipes": "Recipes",
+    "favorites": "Favorites",
     "shared": "Shared with me",
     "collections": "Collections",
     "mealPlans": "Meal plans",
@@ -360,6 +361,7 @@
       "refetch": "Auto-fetch",
       "upload": "Upload",
       "replaceImage": "Replace",
+      "download": "Download",
       "imagesEmpty": "No images.",
       "actions": "Actions",
       "merge": "Merge into…",
@@ -552,7 +554,19 @@
     "deleteConfirmHeader": "Delete recipe",
     "export": "Export PDF",
     "exported": "Recipe exported.",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites",
+    "favorites": {
+      "title": "My favorites",
+      "subtitle": "Your starred recipes, all in one place.",
+      "empty": "No favorite recipes yet."
+    },
+    "picker": {
+      "title": "Add a recipe",
+      "added": "Added"
+    },
     "emptyIngredients": "No ingredients.",
+    "emptyUtensils": "No utensils.",
     "emptySteps": "No steps.",
     "stats": {
       "count": "Recipes",
@@ -596,9 +610,11 @@
       "createTitle": "New recipe",
       "editTitle": "Edit recipe",
       "addIngredient": "Add ingredient",
+      "addUtensil": "Add utensil",
       "addStep": "Add step",
       "dragStep": "Drag to reorder",
       "dragIngredient": "Drag to reorder",
+      "dragUtensil": "Drag to reorder",
       "attachImage": "Add an image",
       "imageAttached": "Image added",
       "sectionIdentity": "Identity",
@@ -632,6 +648,7 @@
       "addUtensil": "Pick or type to create…",
       "ingredients": "Ingredients",
       "ingredientName": "Ingredient",
+      "utensilName": "Utensil",
       "qty": "Qty",
       "unit": "Unit",
       "note": "Note",
@@ -644,7 +661,8 @@
       "pickOrType": "Pick or type to create…",
       "createOption": "Create “{{name}}”",
       "typeToCreate": "Type a name to create it.",
-      "ingredient": "Ingredient"
+      "ingredient": "Ingredient",
+      "utensil": "Utensil"
     },
     "hint": {
       "status": "Draft = private, Published = visible, Archived = hidden from lists.",
@@ -719,7 +737,20 @@
     "dragEntry": "Drag to reorder",
     "emptyEntries": "No entries yet.",
     "createShoppingList": "Create shopping list",
-    "createListHint": "A shopping list will be created from this plan's recipes. Free-text entries are ignored."
+    "createListHint": "A shopping list will be created from this plan's recipes. Free-text entries are ignored.",
+    "filterActive": "Active",
+    "filterArchived": "Archived",
+    "emptyArchived": "No archived meal plans.",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archived": "Meal plan archived.",
+    "restored": "Meal plan restored.",
+    "cooked": "Cooked",
+    "schedule": "Schedule",
+    "entries": "Entries",
+    "recipeCount": "{{ count }} recipe(s)",
+    "searchPlaceholder": "Search a plan…",
+    "addFreeTextNamed": "Add “{{name}}” as text"
   },
   "shoppingLists": {
     "title": "Shopping lists",
@@ -752,7 +783,15 @@
     "removeRecipeConfirm": "Remove all items from “{{recipe}}”?",
     "removeRecipeConfirmHeader": "Remove recipe",
     "removedCount": "{{count}} item(s) removed.",
-    "shareHint": "Give “Edit” so the other person can check items off and add their own."
+    "shareHint": "Give “Edit” so the other person can check items off and add their own.",
+    "filterActive": "Active",
+    "filterArchived": "Archived",
+    "emptyArchived": "No archived shopping lists.",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archived": "Shopping list archived.",
+    "restored": "Shopping list restored.",
+    "importFrom": "Import:"
   },
   "shared": {
     "recipes": {

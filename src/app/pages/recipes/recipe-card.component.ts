@@ -14,6 +14,7 @@ export interface RecipeCardData {
   difficulty?: string;
   totalTimeMinutes?: number;
   images?: RecipesRecipeImage[];
+  isFavorite?: boolean;
 }
 
 /** Grid card for a recipe: cover image, title, course/difficulty and time. */
@@ -27,5 +28,9 @@ export class RecipeCardComponent {
   protected readonly vocab = inject(VocabService);
 
   readonly recipe = input.required<RecipeCardData>();
+  /** Show the favorite star overlay (owned recipes only; off for shared cards). */
+  readonly showFavorite = input(false);
   readonly open = output<void>();
+  /** Emits the desired next favorite state when the star is clicked. */
+  readonly favoriteToggle = output<boolean>();
 }

@@ -138,6 +138,98 @@
             </div>
           </section>
 
+          <!-- Utensils -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-semibold m-0">{{ 'recipes.field.utensils' | translate }}</h2>
+              <p-button type="button" size="small" [text]="true" icon="pi pi-plus" [label]="'recipes.form.addUtensil' | translate" (onClick)="addUtensil()" />
+            </div>
+            <div formArrayName="utensils" class="flex flex-col">
+              @if (utensils.length) {
+                <div class="hidden sm:grid grid-cols-[18px_minmax(0,1fr)_minmax(0,0.9fr)_28px] gap-2 items-center px-1 pb-2 border-b border-surface-200 dark:border-surface-800">
+                  <span></span>
+                  <span class="text-[11px] font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.utensil' | translate }}</span>
+                  <span class="text-[11px] font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.note' | translate }}</span>
+                  <span></span>
+                </div>
+              }
+              <div class="divide-y divide-surface-200 dark:divide-surface-800">
+                @for (u of utensils.controls; track u) {
+                  <div
+                    [formGroupName]="$index"
+                    (dragover)="onUtensilDragOver($event, $index)"
+                    (drop)="onUtensilDrop($event, $index)"
+                    class="recipe-line group/row grid grid-cols-2 sm:grid-cols-[18px_minmax(0,1fr)_minmax(0,0.9fr)_28px] gap-x-2 gap-y-2 items-center px-1 py-2.5 rounded-md transition-shadow"
+                    [class.opacity-40]="dragUtensilIndex() === $index"
+                    [class.ring-1]="dragOverUtensilIndex() === $index && dragUtensilIndex() !== $index"
+                    [class.ring-primary-400]="dragOverUtensilIndex() === $index && dragUtensilIndex() !== $index">
+                    <span
+                      draggable="true"
+                      (dragstart)="onUtensilDragStart($event, $index)"
+                      (dragend)="onUtensilDragEnd()"
+                      class="hidden sm:flex justify-center cursor-grab active:cursor-grabbing text-surface-300 dark:text-surface-600 hover:text-surface-500 dark:hover:text-surface-400 opacity-0 group-hover/row:opacity-100 transition-opacity"
+                      [title]="'recipes.form.dragUtensil' | translate">
+                      <i class="pi pi-ellipsis-v !text-[11px]"></i>
+                      <i class="pi pi-ellipsis-v !text-[11px] -ml-[5px]"></i>
+                    </span>
+                    <div class="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2">
+                      <span class="w-8 h-8 shrink-0 flex items-center justify-center">
+                        @if (utensilIdByName($any(u).controls.name.value); as libId) {
+                          <!-- Existing shared-library utensil: its image is read-only here
+                               and managed from the admin library, not from a recipe. -->
+                          <app-library-thumb kind="utensil" [id]="libId" size="2rem" />
+                        } @else if ($any(u).controls.name.value?.trim()) {
+                          <!-- Not yet in the library: stage an image locally; it is uploaded
+                               only after the recipe (and thus the entry) is saved. -->
+                          <input #uteImg type="file" accept="image/*" class="hidden" (change)="stageUtensilImage($any(u), $event, uteImg)" />
+                          @if (stagedUtensilImage($any(u)); as staged) {
+                            <button
+                              type="button"
+                              class="group/thumb relative w-8 h-8 rounded-full overflow-hidden border border-surface-200 dark:border-surface-700"
+                              (click)="uteImg.click()"
+                              [title]="'recipes.form.attachImage' | translate">
+                              <img [src]="staged.url" alt="" class="w-full h-full object-cover" />
+                              <span class="absolute inset-0 hidden group-hover/thumb:flex items-center justify-center bg-black/40 text-white">
+                                <i class="pi pi-pencil !text-[10px]"></i>
+                              </span>
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="w-8 h-8 rounded-full inline-flex items-center justify-center border border-dashed border-surface-300 dark:border-surface-600 hover:border-primary-400"
+                              (click)="uteImg.click()"
+                              [title]="'recipes.form.attachImage' | translate">
+                              <i class="pi pi-camera !text-[10px] text-surface-400"></i>
+                            </button>
+                          }
+                        }
+                      </span>
+                      <app-combobox
+                        class="flex-1 min-w-0"
+                        [options]="utensilNames()"
+                        [value]="$any(u).controls.name.value"
+                        (valueChange)="$any(u).controls.name.setValue($event)"
+                        imageKind="utensil"
+                        [showValueThumb]="false"
+                        [idResolver]="utensilIdResolver"
+                        [placeholder]="'recipes.field.utensilName' | translate" />
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 min-w-0">
+                      <input pInputText pSize="small" formControlName="note" [placeholder]="'recipes.field.note' | translate" class="w-full" />
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 flex justify-end sm:justify-center">
+                      <button type="button" class="text-surface-400 hover:text-red-500 px-1 shrink-0" (click)="removeUtensil($index)">
+                        <i class="pi pi-trash text-sm"></i>
+                      </button>
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="text-sm text-surface-500 m-0 py-2">{{ 'recipes.emptyUtensils' | translate }}</p>
+                }
+              </div>
+            </div>
+          </section>
+
           <!-- Steps -->
           <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-3">
             <div class="flex items-center justify-between">
@@ -340,17 +432,6 @@
                 [values]="tags()"
                 (valuesChange)="tags.set($event)"
                 [placeholder]="'recipes.field.addTag' | translate" />
-            </div>
-            <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.utensils' | translate }}</label>
-              <app-combobox
-                [multiple]="true"
-                [options]="utensilNames()"
-                [values]="utensils()"
-                (valuesChange)="utensils.set($event)"
-                imageKind="utensil"
-                [idResolver]="utensilIdResolver"
-                [placeholder]="'recipes.field.addUtensil' | translate" />
             </div>
           </section>
 

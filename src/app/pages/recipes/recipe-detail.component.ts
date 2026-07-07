@@ -16,6 +16,7 @@ import {
   RecipeSharingService,
 } from '@core/api';
 import { ApiError } from '@core/auth';
+import { RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
@@ -47,6 +48,7 @@ import { RecipeDetailSkeletonComponent } from './recipe-detail-skeleton.componen
 export class RecipeDetailComponent implements OnInit {
   private readonly recipesApi = inject(RecipesService);
   private readonly sharingApi = inject(RecipeSharingService);
+  private readonly facade = inject(RecipeFacade);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -74,6 +76,10 @@ export class RecipeDetailComponent implements OnInit {
     [...(this.recipe()?.steps ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
   );
 
+  protected readonly orderedUtensils = computed(() =>
+    [...(this.recipe()?.utensils ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
+  );
+
   protected readonly shareEntries = computed<ShareEntry[]>(() =>
     this.shares().map((s) => ({
       userId: s.sharedWithId ?? '',
@@ -94,6 +100,22 @@ export class RecipeDetailComponent implements OnInit {
     }
     const imageId = img.id;
     return () => this.recipesApi.downloadRecipeImage(recipeId, imageId);
+  }
+
+  /** Optimistically flip the favorite flag; revert + toast on failure. */
+  protected toggleFavorite(): void {
+    const r = this.recipe();
+    if (!r?.id) {
+      return;
+    }
+    const next = !r.isFavorite;
+    this.recipe.set({ ...r, isFavorite: next });
+    this.facade.setFavorite(r.id, next).subscribe({
+      error: (err: ApiError) => {
+        this.recipe.set({ ...r, isFavorite: !next });
+        this.error(err);
+      },
+    });
   }
 
   protected openShare(): void {

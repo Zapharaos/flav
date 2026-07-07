@@ -8,9 +8,27 @@
           <a routerLink="/app/shared/meal-plans" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm text-surface-500 hover:text-primary-500 border border-surface-200 dark:border-surface-800">
             <i class="pi pi-users text-xs"></i>{{ 'shared.mealPlans.title' | translate }}
           </a>
-          <p-button icon="pi pi-plus" [label]="'mealPlans.create' | translate" (onClick)="openCreate()" />
+          @if (!archived()) {
+            <p-button icon="pi pi-plus" [label]="'mealPlans.create' | translate" (onClick)="openCreate()" />
+          }
         </div>
       </header>
+
+      <!-- Active / Archived tabs -->
+      <nav class="flex items-center gap-4 border-b border-surface-200 dark:border-surface-800 -mt-2">
+        <button type="button" (click)="onTabChange(false)"
+          class="relative -mb-px h-9 px-1 text-sm border-b-2 transition-colors"
+          [class.border-primary-500]="!archived()" [class.text-primary-600]="!archived()" [class.dark:text-primary-400]="!archived()" [class.font-semibold]="!archived()"
+          [class.border-transparent]="archived()" [class.text-surface-500]="archived()" [class.hover:text-surface-800]="archived()" [class.dark:hover:text-surface-200]="archived()">
+          {{ 'mealPlans.filterActive' | translate }}
+        </button>
+        <button type="button" (click)="onTabChange(true)"
+          class="relative -mb-px h-9 px-1 text-sm border-b-2 transition-colors"
+          [class.border-primary-500]="archived()" [class.text-primary-600]="archived()" [class.dark:text-primary-400]="archived()" [class.font-semibold]="archived()"
+          [class.border-transparent]="!archived()" [class.text-surface-500]="!archived()" [class.hover:text-surface-800]="!archived()" [class.dark:hover:text-surface-200]="!archived()">
+          {{ 'mealPlans.filterArchived' | translate }}
+        </button>
+      </nav>
 
       @if (loading()) {
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -19,7 +37,7 @@
           }
         </div>
       } @else if (plans().length === 0) {
-        <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ 'mealPlans.empty' | translate }}</div>
+        <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ (archived() ? 'mealPlans.emptyArchived' : 'mealPlans.empty') | translate }}</div>
       } @else {
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           @for (p of plans(); track p.id) {

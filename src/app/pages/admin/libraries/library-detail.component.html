@@ -24,12 +24,19 @@
             </div>
             <input #libFileInput type="file" accept="image/*" class="hidden" (change)="upload($event)" />
             <div class="flex items-center gap-1">
-              <p-button size="small" severity="secondary" [rounded]="true" [text]="true" icon="pi pi-upload"
-                [pTooltip]="(image() ? 'admin.library.replaceImage' : 'admin.library.upload') | translate"
-                (onClick)="libFileInput.click()" />
+              @if (canManageImages() || !image()) {
+                <p-button size="small" severity="secondary" [rounded]="true" [text]="true" icon="pi pi-upload"
+                  [pTooltip]="(image() ? 'admin.library.replaceImage' : 'admin.library.upload') | translate"
+                  (onClick)="libFileInput.click()" />
+              }
               @if (image(); as img) {
-                <p-button size="small" severity="danger" [rounded]="true" [text]="true" icon="pi pi-trash"
-                  [pTooltip]="'common.delete' | translate" (onClick)="deleteImage(img)" />
+                @if (canManageImages()) {
+                  <p-button size="small" severity="danger" [rounded]="true" [text]="true" icon="pi pi-trash"
+                    [pTooltip]="'common.delete' | translate" (onClick)="deleteImage(img)" />
+                } @else {
+                  <p-button size="small" severity="secondary" [rounded]="true" [text]="true" icon="pi pi-download"
+                    [pTooltip]="'admin.library.download' | translate" (onClick)="download(img)" />
+                }
               }
             </div>
           </section>

@@ -10,10 +10,13 @@
 
 
 export interface PlanningMealPlan { 
+    archivedAt?: string;
     createdAt?: string;
     description?: string;
     entryCount?: number;
+    firstScheduledAt?: string;
     id?: string;
+    lastScheduledAt?: string;
     name?: string;
     updatedAt?: string;
     userId?: string;

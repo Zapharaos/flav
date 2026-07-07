@@ -11,7 +11,8 @@
 
 export interface PlanningMealPlanEntryInput { 
     label?: string;
-    position?: number;
     recipeId?: string;
+    scheduledAt?: string;
+    servings?: number;
 }
 

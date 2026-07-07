@@ -10,6 +10,7 @@
 
 
 export interface PlanningSharedShoppingList { 
+    archivedAt?: string;
     createdAt?: string;
     description?: string;
     id?: string;

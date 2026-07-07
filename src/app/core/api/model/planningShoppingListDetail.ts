@@ -13,6 +13,7 @@ import { PlanningRecipeGroup } from './planningRecipeGroup';
 
 
 export interface PlanningShoppingListDetail { 
+    archivedAt?: string;
     byIngredient?: Array<PlanningAggregatedIngredient>;
     byRecipe?: Array<PlanningRecipeGroup>;
     createdAt?: string;

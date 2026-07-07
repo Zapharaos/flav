@@ -1,20 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { Checkbox } from 'primeng/checkbox';
+import { DatePicker } from 'primeng/datepicker';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
-import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 
 import {
   MealPlansService,
   PlanningMealPlanDetail,
   PlanningMealPlanEntry,
-  PlanningMealPlanEntryInput,
   PlanningMealPlanShare,
   RecipesRecipeWithRelations,
   ShoppingListsService,
@@ -30,21 +31,25 @@ import {
 } from '@shared/components/share-panel/share-panel.component';
 import { canEdit, isOwner } from '@shared/utils/permission';
 import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
+import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.component';
 
 @Component({
   selector: 'app-meal-plan-detail',
   imports: [
     FormsModule,
+    DatePipe,
     RouterLink,
     TranslatePipe,
     ButtonModule,
+    Checkbox,
+    DatePicker,
     Dialog,
     InputText,
-    Select,
     Skeleton,
     OwnerBadgeComponent,
     SharePanelComponent,
     RecipeCoverComponent,
+    RecipePickerDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './meal-plan-detail.component.html',
@@ -68,18 +73,40 @@ export class MealPlanDetailComponent implements OnInit {
   protected readonly shares = signal<PlanningMealPlanShare[]>([]);
   protected readonly createListOpen = signal(false);
   protected readonly creatingList = signal(false);
-  protected selectedRecipeId: string | null = null;
-  protected freeText = '';
+  protected readonly pickerOpen = signal(false);
   protected newListName = '';
 
   protected readonly owner = computed(() => isOwner(this.plan()?.permission));
   protected readonly editable = computed(() => canEdit(this.plan()?.permission));
+  protected readonly archived = computed(() => !!this.plan()?.archivedAt);
+  /**
+   * Entries ordered by their scheduled time (ascending); unscheduled entries
+   * sink to the bottom, ordered by creation. Ordering is date-driven now — the
+   * backend no longer relies on a manual position.
+   */
   protected readonly entries = computed(() =>
-    [...(this.plan()?.entries ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
+    [...(this.plan()?.entries ?? [])].sort((a, b) => {
+      if (a.scheduledAt && b.scheduledAt) {
+        return a.scheduledAt.localeCompare(b.scheduledAt);
+      }
+      if (a.scheduledAt) {
+        return -1;
+      }
+      if (b.scheduledAt) {
+        return 1;
+      }
+      return (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+    }),
   );
   /** recipeId → full recipe, so entries (which only carry id/title) can show a cover. */
   protected readonly recipesById = computed(
     () => new Map(this.myRecipes().map((r) => [r.id, r])),
+  );
+  /** Recipe ids already in the plan — highlighted in the picker. */
+  protected readonly addedRecipeIds = computed(() =>
+    (this.plan()?.entries ?? [])
+      .map((e) => e.recipeId)
+      .filter((id): id is string => !!id),
   );
   protected readonly shareEntries = computed<ShareEntry[]>(() =>
     this.shares().map((s) => ({
@@ -101,26 +128,21 @@ export class MealPlanDetailComponent implements OnInit {
     return id ? this.recipesById().get(id) ?? null : null;
   }
 
-  protected addRecipeEntry(): void {
-    if (!this.selectedRecipeId) {
+  /** Add a recipe entry picked from the search dialog (ordering is date-driven now). */
+  protected onPickRecipe(r: RecipesRecipeWithRelations): void {
+    if (!r.id) {
       return;
     }
-    this.mutate(
-      this.api.addMealPlanEntry(this.id(), {
-        recipeId: this.selectedRecipeId,
-        position: this.entries().length,
-      }),
-    );
-    this.selectedRecipeId = null;
+    this.mutate(this.api.addMealPlanEntry(this.id(), { recipeId: r.id }));
   }
 
-  protected addTextEntry(): void {
-    const label = this.freeText.trim();
-    if (!label) {
+  /** Add a free-text entry (offered by the picker when a search has no match). */
+  protected onPickFreeText(label: string): void {
+    const text = label.trim();
+    if (!text) {
       return;
     }
-    this.mutate(this.api.addMealPlanEntry(this.id(), { label, position: this.entries().length }));
-    this.freeText = '';
+    this.mutate(this.api.addMealPlanEntry(this.id(), { label: text }));
   }
 
   protected removeEntry(e: PlanningMealPlanEntry): void {
@@ -129,82 +151,63 @@ export class MealPlanDetailComponent implements OnInit {
     }
   }
 
-  // ── Entry drag-and-drop reordering (native HTML5 DnD) ─────────────────────
-  protected readonly dragEntryIndex = signal<number | null>(null);
-  protected readonly dragOverEntryIndex = signal<number | null>(null);
-
-  protected onEntryDragStart(event: DragEvent, index: number): void {
-    this.dragEntryIndex.set(index);
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', String(index));
+  /**
+   * Memoized entryId → Date map. The datepicker binds `[ngModel]="scheduledDate(e)"`;
+   * returning a fresh `Date` on every change-detection pass would make NgModel see a
+   * new reference each cycle and re-enter writeValue endlessly (freeze). The map is
+   * rebuilt only when the plan changes, so references stay stable between cycles.
+   */
+  private readonly entryDates = computed(() => {
+    const map = new Map<string, Date>();
+    for (const e of this.plan()?.entries ?? []) {
+      if (e.id && e.scheduledAt) {
+        map.set(e.id, new Date(e.scheduledAt));
+      }
     }
+    return map;
+  });
+
+  /** Stable Date for the picker (null when unset). */
+  protected scheduledDate(e: PlanningMealPlanEntry): Date | null {
+    return e.id ? this.entryDates().get(e.id) ?? null : null;
   }
 
-  protected onEntryDragOver(event: DragEvent, index: number): void {
-    if (this.dragEntryIndex() === null) {
+  /**
+   * Toggle the shared "cooked" checkbox via the lightweight status patch
+   * (cooked is not part of MealPlanEntryInput, so it survives structural edits).
+   */
+  protected toggleCooked(e: PlanningMealPlanEntry, cooked: boolean): void {
+    if (!e.id || !this.editable()) {
       return;
     }
-    event.preventDefault();
-    this.dragOverEntryIndex.set(index);
+    this.mutate(this.api.patchMealPlanEntry(this.id(), e.id, { cooked }));
   }
 
-  protected onEntryDragEnd(): void {
-    this.dragEntryIndex.set(null);
-    this.dragOverEntryIndex.set(null);
-  }
-
-  protected onEntryDrop(event: DragEvent, index: number): void {
-    event.preventDefault();
-    const from = this.dragEntryIndex();
-    this.dragEntryIndex.set(null);
-    this.dragOverEntryIndex.set(null);
-    if (from === null || from === index) {
+  /**
+   * Set/clear an entry's scheduled time. Setting uses the lightweight status
+   * patch; clearing needs the full PUT because the patch treats null/absent as
+   * "unchanged" and cannot un-schedule.
+   */
+  protected onScheduleChange(e: PlanningMealPlanEntry, date: Date | null): void {
+    if (!e.id || !this.editable()) {
       return;
     }
-    this.reorder(from, index);
-  }
-
-  /** Move an entry, optimistically renumber positions, then persist the changes. */
-  private reorder(from: number, to: number): void {
-    const detail = this.plan();
-    if (!detail) {
-      return;
+    if (date) {
+      this.mutate(
+        this.api.patchMealPlanEntry(this.id(), e.id, { scheduledAt: date.toISOString() }),
+      );
+    } else {
+      // The status patch can't null a schedule (null = unchanged); the full PUT is
+      // authoritative, so omitting scheduledAt clears it. Keep the other fields
+      // (servings) so the authoritative PUT doesn't wipe them.
+      this.mutate(
+        this.api.updateMealPlanEntry(this.id(), e.id, {
+          recipeId: e.recipeId,
+          label: e.label,
+          servings: e.servings,
+        }),
+      );
     }
-    const list = [...this.entries()];
-    const [moved] = list.splice(from, 1);
-    list.splice(to, 0, moved);
-    const updates = list
-      .map((e, i) => ({ e, i }))
-      .filter(({ e, i }) => e.id && (e.position ?? i) !== i)
-      .map(({ e, i }) => ({
-        id: e.id!,
-        input: { recipeId: e.recipeId, label: e.label, position: i } as PlanningMealPlanEntryInput,
-      }));
-    this.plan.set({ ...detail, entries: list.map((e, i) => ({ ...e, position: i })) });
-    if (updates.length) {
-      this.persistPositions(updates, 0);
-    }
-  }
-
-  private persistPositions(
-    updates: { id: string; input: PlanningMealPlanEntryInput }[],
-    i: number,
-  ): void {
-    const u = updates[i];
-    this.api.updateMealPlanEntry(this.id(), u.id, u.input).subscribe({
-      next: (detail) => {
-        if (i < updates.length - 1) {
-          this.persistPositions(updates, i + 1);
-        } else {
-          this.plan.set(detail);
-        }
-      },
-      error: (err: ApiError) => {
-        this.error(err);
-        this.load();
-      },
-    });
   }
 
   protected openShare(): void {
@@ -233,6 +236,20 @@ export class MealPlanDetailComponent implements OnInit {
         this.toast('share.revoked');
         this.api.listMealPlanShares(this.id()).subscribe((s) => this.shares.set(s));
       },
+      error: (err: ApiError) => this.error(err),
+    });
+  }
+
+  /** Archive or restore the plan; the endpoint returns the refreshed detail. */
+  protected toggleArchive(): void {
+    const id = this.id();
+    const req = this.archived() ? this.api.unarchiveMealPlan(id) : this.api.archiveMealPlan(id);
+    req.subscribe({
+      next: (detail) => {
+        this.plan.set(detail);
+        this.toast(this.archived() ? 'mealPlans.archived' : 'mealPlans.restored');
+      },
+      // A 400 meal-plan-name-conflict on restore is surfaced with its localized message.
       error: (err: ApiError) => this.error(err),
     });
   }

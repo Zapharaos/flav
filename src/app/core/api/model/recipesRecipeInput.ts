@@ -8,6 +8,7 @@
  * Do not edit the class manually.
  */
 import { RecipesIngredientInput } from './recipesIngredientInput';
+import { RecipesUtensilInput } from './recipesUtensilInput';
 import { RecipesStepInput } from './recipesStepInput';
 
 
@@ -40,7 +41,7 @@ export interface RecipesRecipeInput {
     sugarG?: number;
     tags?: Array<string>;
     title?: string;
-    utensils?: Array<string>;
+    utensils?: Array<RecipesUtensilInput>;
 }
 export namespace RecipesRecipeInput {
     export const CourseEnum = {

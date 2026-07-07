@@ -13,25 +13,7 @@ export interface RecipesIngredient {
     createdAt?: string;
     createdBy?: string;
     id?: string;
-    imageFetchAttemptedAt?: string;
-    /**
-     * ImageFetchStatus reflects the best-effort Wikimedia image autofetch (see the ImageFetch* constants). Lets clients show a spinner while pending/running and a settled state otherwise. ImageFetchAttemptedAt is the last attempt time (nil if none). Both are read-only; only the autofetch machinery writes them.
-     */
-    imageFetchStatus?: RecipesIngredient.ImageFetchStatusEnum;
     name?: string;
     updatedAt?: string;
 }
-export namespace RecipesIngredient {
-    export const ImageFetchStatusEnum = {
-        Idle: 'idle',
-        Pending: 'pending',
-        Running: 'running',
-        Succeeded: 'succeeded',
-        NoMatch: 'no_match',
-        Failed: 'failed',
-        Unavailable: 'unavailable'
-    } as const;
-    export type ImageFetchStatusEnum = typeof ImageFetchStatusEnum[keyof typeof ImageFetchStatusEnum];
-}
-
 

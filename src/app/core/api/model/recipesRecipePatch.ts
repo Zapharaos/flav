@@ -38,6 +38,6 @@ export interface RecipesRecipePatch {
     sugarG?: number;
     tags?: Array<string>;
     title?: string;
-    utensils?: Array<string>;
+    utensils?: Array<object>;
 }
 

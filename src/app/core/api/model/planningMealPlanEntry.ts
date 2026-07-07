@@ -10,13 +10,15 @@
 
 
 export interface PlanningMealPlanEntry { 
+    cooked?: boolean;
     createdAt?: string;
     id?: string;
     label?: string;
     mealPlanId?: string;
-    position?: number;
     recipeId?: string;
     recipeTitle?: string;
+    scheduledAt?: string;
+    servings?: number;
     updatedAt?: string;
 }
 
