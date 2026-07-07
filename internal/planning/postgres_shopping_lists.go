@@ -161,6 +161,8 @@ func (r *PostgresRepository) GetShoppingList(actorID, id uuid.UUID) (ShoppingLis
 		return ShoppingListDetail{}, false, err
 	}
 	detail.Items = items
+	detail.ByRecipe = GroupByRecipe(items)
+	detail.ByIngredient = AggregateByIngredient(items)
 	return detail, true, nil
 }
 
@@ -168,6 +170,7 @@ func (r *PostgresRepository) GetShoppingList(actorID, id uuid.UUID) (ShoppingLis
 func (r *PostgresRepository) listShoppingItems(listID uuid.UUID) ([]ShoppingListItem, error) {
 	rows, err := r.conn.Query(
 		`SELECT id, shopping_list_id, position, name, quantity, unit, checked,
+		        ingredient_id, source_recipe_id, source_recipe_title,
 		        updated_at, created_at
 		 FROM `+shoppingItemTable+`
 		 WHERE shopping_list_id = $1
@@ -190,9 +193,11 @@ func (r *PostgresRepository) AddShoppingListItem(actorID, listID uuid.UUID, inpu
 	now := utils.GetNowTZ()
 	_, err := r.conn.Exec(
 		`INSERT INTO `+shoppingItemTable+`
-		 (id, shopping_list_id, position, name, quantity, unit, checked, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, false, $7, $7)`,
-		id, listID, input.Position, input.Name, input.Quantity, input.Unit, now,
+		 (id, shopping_list_id, position, name, quantity, unit, checked,
+		  ingredient_id, source_recipe_id, source_recipe_title, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, false, $7, $8, $9, $10, $10)`,
+		id, listID, input.Position, input.Name, input.Quantity, input.Unit,
+		input.IngredientID, input.SourceRecipeID, input.SourceRecipeTitle, now,
 	)
 	if err != nil {
 		return uuid.Nil, err
@@ -231,9 +236,11 @@ func (r *PostgresRepository) AddShoppingListItems(actorID, listID uuid.UUID, ite
 	for i, it := range items {
 		if _, err := tx.Exec(
 			`INSERT INTO `+shoppingItemTable+`
-			 (id, shopping_list_id, position, name, quantity, unit, checked, updated_at, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, false, $7, $7)`,
-			uuid.New(), listID, base+i, it.Name, it.Quantity, it.Unit, now,
+			 (id, shopping_list_id, position, name, quantity, unit, checked,
+			  ingredient_id, source_recipe_id, source_recipe_title, updated_at, created_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, false, $7, $8, $9, $10, $10)`,
+			uuid.New(), listID, base+i, it.Name, it.Quantity, it.Unit,
+			it.IngredientID, it.SourceRecipeID, it.SourceRecipeTitle, now,
 		); err != nil {
 			return 0, err
 		}

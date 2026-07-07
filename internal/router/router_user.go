@@ -174,6 +174,8 @@ func (router *Router) buildShoppingLists() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", handlers.ListShoppingLists)
 		r.Post("/", handlers.CreateShoppingList)
+		// One-shot: create a new list populated from a meal plan (static, before "/{id}").
+		r.Post("/from-meal-plan/{mealPlanId}", handlers.CreateShoppingListFromMealPlan)
 		r.Get("/{id}", handlers.GetShoppingList)
 		r.Put("/{id}", handlers.UpdateShoppingList)
 		r.Delete("/{id}", handlers.DeleteShoppingList)

@@ -45,16 +45,22 @@ func decodeShoppingItemInput(w http.ResponseWriter, r *http.Request) (planning.S
 	return input, true
 }
 
-// recipeIngredientsToItems flattens a recipe's ingredient lines into shopping-list
-// item inputs (name, quantity, unit), in order. Positions are assigned by
-// AddShoppingListItems (appended after the list's existing items).
-func recipeIngredientsToItems(ings []recipes.RecipeIngredient) []planning.ShoppingListItemInput {
-	items := make([]planning.ShoppingListItemInput, 0, len(ings))
-	for _, ing := range ings {
+// recipeToItems flattens a recipe's ingredient lines into shopping-list item inputs,
+// carrying each line's source (the global ingredient id and the recipe id + title
+// snapshot) so the read side can group by recipe and aggregate by ingredient. Positions
+// are assigned by AddShoppingListItems (appended after the list's existing items).
+func recipeToItems(rec recipes.RecipeWithRelations) []planning.ShoppingListItemInput {
+	recipeID := rec.ID
+	items := make([]planning.ShoppingListItemInput, 0, len(rec.Ingredients))
+	for _, ing := range rec.Ingredients {
+		ingredientID := ing.IngredientID
 		items = append(items, planning.ShoppingListItemInput{
-			Name:     ing.Name,
-			Quantity: ing.Quantity,
-			Unit:     ing.Unit,
+			Name:              ing.Name,
+			Quantity:          ing.Quantity,
+			Unit:              ing.Unit,
+			IngredientID:      &ingredientID,
+			SourceRecipeID:    &recipeID,
+			SourceRecipeTitle: rec.Title,
 		})
 	}
 	return items
@@ -444,7 +450,7 @@ func AddShoppingListItemsFromRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := recipeIngredientsToItems(rec.Ingredients)
+	items := recipeToItems(rec)
 	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
 	if err != nil {
 		writeShoppingItemError(w, r, err, "Add recipe ingredients to shopping list")
@@ -494,8 +500,22 @@ func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Entries reference the plan owner's recipes, so resolve them with the owner's
-	// access — a meal-plan recipient need not also hold a grant on each recipe.
+	items, ok := mealPlanItems(w, r, plan)
+	if !ok {
+		return
+	}
+	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
+	if err != nil {
+		writeShoppingItemError(w, r, err, "Add meal plan ingredients to shopping list")
+		return
+	}
+	writeShoppingListGeneration(w, r, actorID, listID, added)
+}
+
+// mealPlanItems resolves every recipe entry of a meal plan (with the plan owner's
+// access, since entries reference the owner's recipes) into enriched shopping-list item
+// inputs. Free-text entries and recipes the owner can no longer access are skipped.
+func mealPlanItems(w http.ResponseWriter, r *http.Request, plan planning.MealPlanDetail) ([]planning.ShoppingListItemInput, bool) {
 	var items []planning.ShoppingListItemInput
 	for _, e := range plan.Entries {
 		if e.RecipeID == nil {
@@ -504,12 +524,77 @@ func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
 		rec, _, ok, err := recipes.R().GetSharedRecipe(plan.UserID, *e.RecipeID)
 		if err != nil {
 			render.Error(w, r, err, "Load recipe for shopping list")
-			return
+			return nil, false
 		}
 		if !ok {
 			continue
 		}
-		items = append(items, recipeIngredientsToItems(rec.Ingredients)...)
+		items = append(items, recipeToItems(rec)...)
+	}
+	return items, true
+}
+
+// CreateShoppingListFromMealPlan godoc
+//
+//	@ID				CreateShoppingListFromMealPlan
+//	@Summary		Create a shopping list from a meal plan
+//	@Description	Creates a new shopping list and populates it with the ingredients of every recipe entry in a meal plan you can access, in one call. Free-text entries are ignored. The optional body sets the name/description; when the name is empty it defaults to the meal plan's name. Returns the created list and the number of items added.
+//	@Tags			Shopping Lists
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			mealPlanId	path		string						true	"meal plan id"	format(uuid)
+//	@Param			request		body		planning.ShoppingListInput	false	"optional name/description"
+//	@Success		200			{object}	shoppingListGenerationResult	"created list + number of items added"
+//	@Failure		400			{object}	render.ErrorResponse	"Bad Request / shopping-list-name-conflict"
+//	@Failure		401			{string}	string					"Unauthorized"
+//	@Failure		404			{string}	string					"Not Found"
+//	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/from-meal-plan/{mealPlanId} [post]
+func CreateShoppingListFromMealPlan(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	mealPlanID, ok := ParseParamUUID(w, r, "mealPlanId")
+	if !ok {
+		return
+	}
+
+	plan, found, err := planning.R().GetMealPlan(actorID, mealPlanID)
+	if err != nil {
+		render.Error(w, r, err, "Load meal plan for shopping list")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	// Body is optional; an empty/absent name falls back to the meal plan's name.
+	var input planning.ShoppingListInput
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&input)
+	}
+	input.Normalize()
+	if input.Name == "" {
+		input.Name = plan.Name
+	}
+
+	listID, err := planning.R().CreateShoppingList(actorID, input)
+	if err != nil {
+		if errors.Is(err, planning.ErrShoppingListNameConflict) {
+			render.BadRequest(w, r, err)
+			return
+		}
+		render.Error(w, r, err, "Create shopping list from meal plan")
+		return
+	}
+
+	items, ok := mealPlanItems(w, r, plan)
+	if !ok {
+		return
 	}
 	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
 	if err != nil {

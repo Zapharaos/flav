@@ -1,0 +1,178 @@
+package planning
+
+import (
+	"testing"
+
+	"github.com/google/uuid"
+)
+
+func ptr(f float64) *float64 { return &f }
+
+func idPtr(u uuid.UUID) *uuid.UUID { return &u }
+
+// item is a small helper to build a ShoppingListItem for the aggregation tests.
+func item(name string, qty *float64, unit string, ing *uuid.UUID, recipe *uuid.UUID, recipeTitle string, checked bool) ShoppingListItem {
+	return ShoppingListItem{
+		ID:                uuid.New(),
+		Name:              name,
+		Quantity:          qty,
+		Unit:              unit,
+		Checked:           checked,
+		IngredientID:      ing,
+		SourceRecipeID:    recipe,
+		SourceRecipeTitle: recipeTitle,
+	}
+}
+
+func TestUnitFamily(t *testing.T) {
+	cases := []struct {
+		unit   string
+		family string
+		factor float64
+		ok     bool
+	}{
+		{"g", "mass", 1, true},
+		{"kg", "mass", 1000, true},
+		{"mg", "mass", 0.001, true},
+		{"ML", "volume", 1, true}, // case-insensitive
+		{"l", "volume", 1000, true},
+		{"cup", "", 0, false},
+		{"piece", "", 0, false},
+		{"", "", 0, false},
+	}
+	for _, c := range cases {
+		family, factor, ok := unitFamily(c.unit)
+		if family != c.family || factor != c.factor || ok != c.ok {
+			t.Errorf("unitFamily(%q) = (%q, %v, %v), want (%q, %v, %v)",
+				c.unit, family, factor, ok, c.family, c.factor, c.ok)
+		}
+	}
+}
+
+// TestAggregateSameUnit: 400g + 600g of the same ingredient sum to 1kg (pretty display).
+func TestAggregateSameUnit(t *testing.T) {
+	courgette := uuid.New()
+	rA, rB := uuid.New(), uuid.New()
+	items := []ShoppingListItem{
+		item("Courgette", ptr(400), "g", &courgette, &rA, "Ratatouille", false),
+		item("Courgette", ptr(600), "g", &courgette, &rB, "Gratin", false),
+	}
+	got := AggregateByIngredient(items)
+	if len(got) != 1 {
+		t.Fatalf("expected 1 aggregated group, got %d", len(got))
+	}
+	g := got[0]
+	if !g.QuantityKnown || g.Quantity == nil || *g.Quantity != 1 || g.Unit != "kg" {
+		t.Errorf("expected 1 kg, got quantity=%v unit=%q known=%v", g.Quantity, g.Unit, g.QuantityKnown)
+	}
+	if len(g.Sources) != 2 {
+		t.Errorf("expected 2 sources, got %d", len(g.Sources))
+	}
+}
+
+// TestAggregateMetricNormalization: 400g + 0.6kg merge into one 1kg group.
+func TestAggregateMetricNormalization(t *testing.T) {
+	courgette := uuid.New()
+	items := []ShoppingListItem{
+		item("Courgette", ptr(400), "g", &courgette, nil, "", false),
+		item("Courgette", ptr(0.6), "kg", &courgette, nil, "", false),
+	}
+	got := AggregateByIngredient(items)
+	if len(got) != 1 {
+		t.Fatalf("expected 1 group after metric normalization, got %d", len(got))
+	}
+	if got[0].Quantity == nil || *got[0].Quantity != 1 || got[0].Unit != "kg" {
+		t.Errorf("expected 1 kg, got quantity=%v unit=%q", got[0].Quantity, got[0].Unit)
+	}
+}
+
+// TestAggregateNonConvertibleUnitsSeparate: same ingredient in g and in "piece" stay apart.
+func TestAggregateNonConvertibleUnitsSeparate(t *testing.T) {
+	garlic := uuid.New()
+	items := []ShoppingListItem{
+		item("Garlic", ptr(10), "g", &garlic, nil, "", false),
+		item("Garlic", ptr(2), "clove", &garlic, nil, "", false),
+	}
+	got := AggregateByIngredient(items)
+	if len(got) != 2 {
+		t.Fatalf("expected 2 groups (g vs clove), got %d", len(got))
+	}
+}
+
+// TestAggregateUnknownQuantity: a nil quantity contribution makes the total unknown but
+// keeps the sources.
+func TestAggregateUnknownQuantity(t *testing.T) {
+	salt := uuid.New()
+	items := []ShoppingListItem{
+		item("Salt", ptr(5), "g", &salt, nil, "", false),
+		item("Salt", nil, "g", &salt, nil, "", false), // "to taste"
+	}
+	got := AggregateByIngredient(items)
+	if len(got) != 1 {
+		t.Fatalf("expected 1 group, got %d", len(got))
+	}
+	if got[0].QuantityKnown || got[0].Quantity != nil {
+		t.Errorf("expected unknown quantity, got known=%v quantity=%v", got[0].QuantityKnown, got[0].Quantity)
+	}
+	if len(got[0].Sources) != 2 {
+		t.Errorf("expected 2 sources retained, got %d", len(got[0].Sources))
+	}
+}
+
+// TestAggregateManualByName: manual items (no ingredient id) merge on their lowercased name.
+func TestAggregateManualByName(t *testing.T) {
+	items := []ShoppingListItem{
+		item("Tomatoes", ptr(2), "piece", nil, nil, "", false),
+		item("tomatoes", ptr(3), "piece", nil, nil, "", false),
+	}
+	got := AggregateByIngredient(items)
+	if len(got) != 1 {
+		t.Fatalf("expected manual items to merge by name, got %d groups", len(got))
+	}
+	if got[0].Quantity == nil || *got[0].Quantity != 5 {
+		t.Errorf("expected 5 pieces, got %v", got[0].Quantity)
+	}
+}
+
+// TestAggregateAlphabeticalAndChecked: groups sorted by name; checked only when all checked.
+func TestAggregateAlphabeticalAndChecked(t *testing.T) {
+	items := []ShoppingListItem{
+		item("Zucchini", ptr(1), "kg", idPtr(uuid.New()), nil, "", true),
+		item("Apple", ptr(2), "piece", idPtr(uuid.New()), nil, "", true),
+		item("Apple", ptr(1), "piece", nil, nil, "", false), // note: different id/name key
+	}
+	got := AggregateByIngredient(items)
+	if got[0].Name != "Apple" || got[len(got)-1].Name != "Zucchini" {
+		t.Errorf("expected alphabetical order, got %q..%q", got[0].Name, got[len(got)-1].Name)
+	}
+	// Zucchini is a single checked item → checked.
+	var zucchini *AggregatedIngredient
+	for i := range got {
+		if got[i].Name == "Zucchini" {
+			zucchini = &got[i]
+		}
+	}
+	if zucchini == nil || !zucchini.Checked {
+		t.Errorf("expected Zucchini group to be checked")
+	}
+}
+
+// TestGroupByRecipe: items group by source recipe; manual bucket sorts last.
+func TestGroupByRecipe(t *testing.T) {
+	rA, rB := uuid.New(), uuid.New()
+	items := []ShoppingListItem{
+		item("Onion", ptr(1), "piece", nil, &rB, "Zuppa", false),
+		item("Carrot", ptr(2), "piece", nil, &rA, "Aioli", false),
+		item("Bread", ptr(1), "piece", nil, nil, "", false), // manual
+	}
+	got := GroupByRecipe(items)
+	if len(got) != 3 {
+		t.Fatalf("expected 3 groups, got %d", len(got))
+	}
+	if got[0].RecipeTitle != "Aioli" || got[1].RecipeTitle != "Zuppa" {
+		t.Errorf("expected recipe groups sorted by title, got %q then %q", got[0].RecipeTitle, got[1].RecipeTitle)
+	}
+	if got[2].RecipeID != nil {
+		t.Errorf("expected manual bucket last, got %v", got[2].RecipeID)
+	}
+}

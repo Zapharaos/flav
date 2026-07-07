@@ -398,6 +398,40 @@ definitions:
       value:
         type: string
     type: object
+  planning.AggregatedIngredient:
+    properties:
+      checked:
+        type: boolean
+      ingredientId:
+        type: string
+      name:
+        type: string
+      quantity:
+        type: number
+      quantityKnown:
+        type: boolean
+      sources:
+        items:
+          $ref: '#/definitions/planning.AggregatedSource'
+        type: array
+      unit:
+        type: string
+    type: object
+  planning.AggregatedSource:
+    properties:
+      checked:
+        type: boolean
+      itemId:
+        type: string
+      quantity:
+        type: number
+      recipeId:
+        type: string
+      recipeTitle:
+        type: string
+      unit:
+        type: string
+    type: object
   planning.MealPlan:
     properties:
       createdAt:
@@ -498,6 +532,17 @@ definitions:
       updatedAt:
         type: string
     type: object
+  planning.RecipeGroup:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/planning.ShoppingListItem'
+        type: array
+      recipeId:
+        type: string
+      recipeTitle:
+        type: string
+    type: object
   planning.SharedMealPlan:
     properties:
       createdAt:
@@ -563,6 +608,14 @@ definitions:
     type: object
   planning.ShoppingListDetail:
     properties:
+      byIngredient:
+        items:
+          $ref: '#/definitions/planning.AggregatedIngredient'
+        type: array
+      byRecipe:
+        items:
+          $ref: '#/definitions/planning.RecipeGroup'
+        type: array
       createdAt:
         type: string
       description:
@@ -603,6 +656,8 @@ definitions:
         type: string
       id:
         type: string
+      ingredientId:
+        type: string
       name:
         type: string
       position:
@@ -611,6 +666,10 @@ definitions:
         type: number
       shoppingListId:
         type: string
+      sourceRecipeId:
+        type: string
+      sourceRecipeTitle:
+        type: string
       unit:
         type: string
       updatedAt:
@@ -618,12 +677,18 @@ definitions:
     type: object
   planning.ShoppingListItemInput:
     properties:
+      ingredientId:
+        type: string
       name:
         type: string
       position:
         type: integer
       quantity:
         type: number
+      sourceRecipeId:
+        type: string
+      sourceRecipeTitle:
+        type: string
       unit:
         type: string
     type: object
@@ -7252,6 +7317,56 @@ paths:
       security:
       - Bearer: []
       summary: Revoke a shopping list share
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/from-meal-plan/{mealPlanId}:
+    post:
+      consumes:
+      - application/json
+      description: Creates a new shopping list and populates it with the ingredients
+        of every recipe entry in a meal plan you can access, in one call. Free-text
+        entries are ignored. The optional body sets the name/description; when the
+        name is empty it defaults to the meal plan's name. Returns the created list
+        and the number of items added.
+      operationId: CreateShoppingListFromMealPlan
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: mealPlanId
+        required: true
+        type: string
+      - description: optional name/description
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/planning.ShoppingListInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created list + number of items added
+          schema:
+            $ref: '#/definitions/handlers.shoppingListGenerationResult'
+        "400":
+          description: Bad Request / shopping-list-name-conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a shopping list from a meal plan
       tags:
       - Shopping Lists
   /api/v1/user/utensils:

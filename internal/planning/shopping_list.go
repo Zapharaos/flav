@@ -35,15 +35,21 @@ type ShoppingList struct {
 	ItemCount int `json:"itemCount" db:"item_count"`
 }
 
-// ShoppingListItem is one line of a shopping list.
+// ShoppingListItem is one line of a shopping list. When the item was generated from a
+// recipe (directly or via a meal plan) it carries its source: the global IngredientID
+// (aggregation key) and the originating recipe (id + title snapshot). Manually added
+// items leave these empty.
 type ShoppingListItem struct {
-	ID             uuid.UUID `json:"id" db:"id"`
-	ShoppingListID uuid.UUID `json:"shoppingListId" db:"shopping_list_id"`
-	Position       int       `json:"position" db:"position"`
-	Name           string    `json:"name" db:"name"`
-	Quantity       *float64  `json:"quantity,omitempty" db:"quantity"`
-	Unit           string    `json:"unit" db:"unit"`
-	Checked        bool      `json:"checked" db:"checked"`
+	ID                uuid.UUID  `json:"id" db:"id"`
+	ShoppingListID    uuid.UUID  `json:"shoppingListId" db:"shopping_list_id"`
+	Position          int        `json:"position" db:"position"`
+	Name              string     `json:"name" db:"name"`
+	Quantity          *float64   `json:"quantity,omitempty" db:"quantity"`
+	Unit              string     `json:"unit" db:"unit"`
+	Checked           bool       `json:"checked" db:"checked"`
+	IngredientID      *uuid.UUID `json:"ingredientId,omitempty" db:"ingredient_id"`
+	SourceRecipeID    *uuid.UUID `json:"sourceRecipeId,omitempty" db:"source_recipe_id"`
+	SourceRecipeTitle string     `json:"sourceRecipeTitle,omitempty" db:"source_recipe_title"`
 	dbutils.ModelTimes
 }
 
@@ -68,18 +74,23 @@ func (in ShoppingListInput) IsValid() (bool, error) {
 }
 
 // ShoppingListItemInput is the create payload for a single item, also used in bulk by
-// the recipe/meal-plan generators.
+// the recipe/meal-plan generators. The source fields (IngredientID, SourceRecipeID,
+// SourceRecipeTitle) are populated by the generators; a manual add leaves them empty.
 type ShoppingListItemInput struct {
-	Name     string   `json:"name"`
-	Quantity *float64 `json:"quantity"`
-	Unit     string   `json:"unit"`
-	Position int      `json:"position"`
+	Name              string     `json:"name"`
+	Quantity          *float64   `json:"quantity"`
+	Unit              string     `json:"unit"`
+	Position          int        `json:"position"`
+	IngredientID      *uuid.UUID `json:"ingredientId,omitempty"`
+	SourceRecipeID    *uuid.UUID `json:"sourceRecipeId,omitempty"`
+	SourceRecipeTitle string     `json:"sourceRecipeTitle,omitempty"`
 }
 
 // Normalize trims the name and unit.
 func (in *ShoppingListItemInput) Normalize() {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Unit = strings.TrimSpace(in.Unit)
+	in.SourceRecipeTitle = strings.TrimSpace(in.SourceRecipeTitle)
 }
 
 // IsValid requires a non-empty item name.
@@ -125,11 +136,15 @@ type SharedShoppingList struct {
 }
 
 // ShoppingListDetail is a list with its ordered items, the owner's identity and the
-// viewer's effective permission. Serves both the owner and shared recipients.
+// viewer's effective permission. Serves both the owner and shared recipients. Items is
+// the flat source of truth; ByRecipe and ByIngredient are two server-computed views over
+// it (see aggregation.go) so the frontend can toggle the display without a refetch.
 type ShoppingListDetail struct {
 	ShoppingList
-	OwnerEmail string             `json:"ownerEmail" db:"owner_email"`
-	OwnerName  string             `json:"ownerName" db:"owner_name"`
-	Permission string             `json:"permission" db:"permission"`
-	Items      []ShoppingListItem `json:"items"`
+	OwnerEmail   string                 `json:"ownerEmail" db:"owner_email"`
+	OwnerName    string                 `json:"ownerName" db:"owner_name"`
+	Permission   string                 `json:"permission" db:"permission"`
+	Items        []ShoppingListItem     `json:"items"`
+	ByRecipe     []RecipeGroup          `json:"byRecipe"`
+	ByIngredient []AggregatedIngredient `json:"byIngredient"`
 }

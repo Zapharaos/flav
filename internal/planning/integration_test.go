@@ -276,5 +276,66 @@ func TestRepoShoppingListSharing(t *testing.T) {
 	}
 }
 
+// insertIngredient adds a shared-library ingredient directly and returns its id, for use
+// as a source key on generated shopping-list items.
+func insertIngredient(t *testing.T, db *sqlx.DB, name string) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	db.MustExec(`INSERT INTO ingredients (id, name, updated_at) VALUES ($1, $2, now())`, id, name)
+	return id
+}
+
+// TestRepoShoppingItemSourceAndAggregation verifies that generated items persist their
+// source (ingredient id + recipe id/title) and that GetShoppingList derives both views:
+// the same ingredient across two recipes aggregates to a single summed line while
+// GroupByRecipe keeps one group per recipe.
+func TestRepoShoppingItemSourceAndAggregation(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+
+	listID, err := repo.CreateShoppingList(owner, ShoppingListInput{Name: "From plan"})
+	if err != nil {
+		t.Fatalf("CreateShoppingList: %v", err)
+	}
+
+	courgette := insertIngredient(t, db, "Courgette "+uuid.NewString())
+	rA := insertRecipe(t, db, owner, "Ratatouille "+uuid.NewString())
+	rB := insertRecipe(t, db, owner, "Gratin "+uuid.NewString())
+
+	rAID, rBID, ingID := rA, rB, courgette
+	n, err := repo.AddShoppingListItems(owner, listID, []ShoppingListItemInput{
+		{Name: "Courgette", Quantity: fp(400), Unit: "g", IngredientID: &ingID, SourceRecipeID: &rAID, SourceRecipeTitle: "Ratatouille"},
+		{Name: "Courgette", Quantity: fp(600), Unit: "g", IngredientID: &ingID, SourceRecipeID: &rBID, SourceRecipeTitle: "Gratin"},
+	})
+	if err != nil || n != 2 {
+		t.Fatalf("AddShoppingListItems: n=%d err=%v", n, err)
+	}
+
+	d, found, err := repo.GetShoppingList(owner, listID)
+	if err != nil || !found {
+		t.Fatalf("GetShoppingList: found=%v err=%v", found, err)
+	}
+
+	// Source columns round-trip.
+	for _, it := range d.Items {
+		if it.IngredientID == nil || *it.IngredientID != courgette || it.SourceRecipeID == nil || it.SourceRecipeTitle == "" {
+			t.Fatalf("item source not persisted: %+v", it)
+		}
+	}
+
+	// Aggregated by ingredient: one 1 kg line with two sources.
+	if len(d.ByIngredient) != 1 {
+		t.Fatalf("ByIngredient = %d groups, want 1", len(d.ByIngredient))
+	}
+	agg := d.ByIngredient[0]
+	if agg.Quantity == nil || *agg.Quantity != 1 || agg.Unit != "kg" || len(agg.Sources) != 2 {
+		t.Errorf("aggregated group = %+v, want 1 kg with 2 sources", agg)
+	}
+
+	// Grouped by recipe: two groups.
+	if len(d.ByRecipe) != 2 {
+		t.Errorf("ByRecipe = %d groups, want 2", len(d.ByRecipe))
+	}
+}
+
 func fp(f float64) *float64 { return &f }
 func bp(b bool) *bool       { return &b }

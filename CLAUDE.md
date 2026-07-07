@@ -82,6 +82,20 @@ only course and diet are controlled this way.
   items off. One endpoint tree per entity serves both owners and edit-recipients; the
   `/shared/...` routes only *list* what has been shared with you. No MCP tools yet
   (parity with named collections, which are HTTP-only).
+- Shopping-list items generated from a recipe/meal plan carry their **source**:
+  `ingredient_id` (the global library id — the aggregation key), `source_recipe_id` and
+  a `source_recipe_title` **snapshot** (kept on the row, unlike `meal_plan_entries` which
+  join the title at read, because a recipient may not have access to the recipe and
+  `ON DELETE SET NULL` erases the id). Manually added items leave these empty. From this,
+  `GetShoppingList` derives two server-computed views on `ShoppingListDetail` alongside
+  the flat `Items` (the source of truth): `ByRecipe` (grouped by originating recipe,
+  manual bucket last) and `ByIngredient` (one line per ingredient, quantities summed
+  across recipes with the per-recipe breakdown kept in `Sources`). Aggregation
+  (`internal/planning/aggregation.go`) is **pure/DB-free** and normalizes only the metric
+  families (mass mg/g/kg → base g, volume ml/cl/dl/l → base ml; e.g. 400 g + 0.6 kg = 1 kg);
+  every other unit — and `""` — groups on its exact code. `POST /shopping-lists/from-meal-plan/{mealPlanId}`
+  creates a new list populated from a plan in one call (name defaults to the plan's);
+  the existing `.../items/from-recipe|from-meal-plan` routes append to an existing list.
 - In-app notifications live in their own `notifications` domain/table (kept separate
   from `auth_events`, which is a security/audit log). Sharing emits one to the
   recipient, best-effort, from the share handlers (never fails the share) — recipe,
