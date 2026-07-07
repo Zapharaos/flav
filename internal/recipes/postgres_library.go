@@ -245,18 +245,20 @@ func (r *PostgresRepository) resolveIngredientLines(userID uuid.UUID, inputs []I
 	return lines, nil
 }
 
-// resolveUtensilIDs resolves (creating if needed) a set of utensils by name.
-func (r *PostgresRepository) resolveUtensilIDs(userID uuid.UUID, names []string) ([]uuid.UUID, error) {
-	ids := make([]uuid.UUID, 0, len(names))
-	for _, n := range names {
-		if strings.TrimSpace(n) == "" {
+// resolveUtensilLines resolves each input line's utensil name to a shared library
+// id (creating it if new) and returns insert-ready lines (mirrors
+// resolveIngredientLines).
+func (r *PostgresRepository) resolveUtensilLines(userID uuid.UUID, inputs []UtensilInput) ([]utensilLine, error) {
+	lines := make([]utensilLine, 0, len(inputs))
+	for _, in := range inputs {
+		if strings.TrimSpace(in.Name) == "" {
 			continue
 		}
-		id, err := r.ResolveUtensil(userID, n)
+		id, err := r.ResolveUtensil(userID, in.Name)
 		if err != nil {
 			return nil, err
 		}
-		ids = append(ids, id)
+		lines = append(lines, utensilLine{UtensilID: id, Note: in.Note})
 	}
-	return ids, nil
+	return lines, nil
 }

@@ -68,7 +68,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 	if err != nil {
 		return uuid.Nil, err
 	}
-	utensilIDs, err := r.resolveUtensilIDs(userID, input.Utensils)
+	utensilLines, err := r.resolveUtensilLines(userID, input.Utensils)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -106,7 +106,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 	if err := setIngredientLines(tx, id, lines); err != nil {
 		return uuid.Nil, err
 	}
-	if err := setUtensilLinks(tx, id, utensilIDs); err != nil {
+	if err := setUtensilLines(tx, id, utensilLines); err != nil {
 		return uuid.Nil, err
 	}
 	if err := setRefLinks(tx, categoryLinkTable, id, userID, categoryIDs, KindCategory); err != nil {
@@ -222,12 +222,12 @@ func (r *PostgresRepository) pageRecipesWhere(where sq.Sqlizer, filter ListFilte
 func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) error {
 	// Resolve by-name collections up front (outside the tx, idempotent creates).
 	var (
-		cuisineID   *uuid.UUID
-		lines       []ingredientLine
-		utensilIDs  []uuid.UUID
-		categoryIDs []uuid.UUID
-		tagIDs      []uuid.UUID
-		err         error
+		cuisineID    *uuid.UUID
+		lines        []ingredientLine
+		utensilLines []utensilLine
+		categoryIDs  []uuid.UUID
+		tagIDs       []uuid.UUID
+		err          error
 	)
 	if patch.Cuisine.Present {
 		if cuisineID, err = r.resolveCuisine(userID, patch.Cuisine.Value); err != nil {
@@ -240,7 +240,7 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 		}
 	}
 	if patch.Utensils.Present {
-		if utensilIDs, err = r.resolveUtensilIDs(userID, patch.Utensils.Value); err != nil {
+		if utensilLines, err = r.resolveUtensilLines(userID, patch.Utensils.Value); err != nil {
 			return err
 		}
 	}
@@ -313,7 +313,7 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 		}
 	}
 	if patch.Utensils.Present {
-		if err := setUtensilLinks(tx, id, utensilIDs); err != nil {
+		if err := setUtensilLines(tx, id, utensilLines); err != nil {
 			return err
 		}
 	}
@@ -425,7 +425,7 @@ func (r *PostgresRepository) attachRelations(list []Recipe) ([]RecipeWithRelatio
 		result[i] = RecipeWithRelations{
 			Recipe:      list[i],
 			Ingredients: []RecipeIngredient{},
-			Utensils:    []Utensil{},
+			Utensils:    []RecipeUtensil{},
 			Steps:       []RecipeStep{},
 			Categories:  []Reference{},
 			Tags:        []Reference{},
@@ -538,20 +538,20 @@ func (r *PostgresRepository) getIngredients(recipeIDs []uuid.UUID) (map[uuid.UUI
 	return out, nil
 }
 
-// utensilLinkRow is the scan target when loading a recipe's utensils.
+// utensilLinkRow is the scan target when loading a recipe's utensil lines joined
+// with their shared utensil (for the name).
 type utensilLinkRow struct {
-	RecipeID uuid.UUID `db:"recipe_id"`
-	Utensil
+	RecipeUtensil
 }
 
-func (r *PostgresRepository) getUtensils(recipeIDs []uuid.UUID) (map[uuid.UUID][]Utensil, error) {
-	out := make(map[uuid.UUID][]Utensil)
+func (r *PostgresRepository) getUtensils(recipeIDs []uuid.UUID) (map[uuid.UUID][]RecipeUtensil, error) {
+	out := make(map[uuid.UUID][]RecipeUtensil)
 	rows, err := dbutils.NewStatement(r.conn).
-		Select("l.recipe_id", "u.id", "u.name", "u.created_by", "u.updated_at", "u.created_at").
-		From(utensilLinkTable + " l").
-		Join(utensilTable + " u ON u.id = l.utensil_id").
+		Select("l.recipe_id", "u.id AS utensil_id", "u.name", "l.position", "l.note").
+		From(utensilLinkTable+" l").
+		Join(utensilTable+" u ON u.id = l.utensil_id").
 		Where(sq.Eq{"l.recipe_id": recipeIDs}).
-		OrderBy("lower(u.name) asc").
+		OrderBy("l.recipe_id", "l.position asc").
 		Query()
 	if err != nil {
 		return nil, err
@@ -563,7 +563,7 @@ func (r *PostgresRepository) getUtensils(recipeIDs []uuid.UUID) (map[uuid.UUID][
 		return nil, err
 	}
 	for _, it := range items {
-		out[it.RecipeID] = append(out[it.RecipeID], it.Utensil)
+		out[it.RecipeID] = append(out[it.RecipeID], it.RecipeUtensil)
 	}
 	return out, nil
 }
@@ -708,6 +708,13 @@ type ingredientLine struct {
 	Note         string
 }
 
+// utensilLine is a resolved recipe utensil ready to insert (mirror of
+// ingredientLine, without quantity/unit).
+type utensilLine struct {
+	UtensilID uuid.UUID
+	Note      string
+}
+
 // setIngredientLines replaces a recipe's ingredient lines.
 func setIngredientLines(tx *sql.Tx, recipeID uuid.UUID, lines []ingredientLine) error {
 	if _, err := tx.Exec(`DELETE FROM `+recipeIngredientTbl+` WHERE recipe_id=$1`, recipeID); err != nil {
@@ -726,17 +733,19 @@ func setIngredientLines(tx *sql.Tx, recipeID uuid.UUID, lines []ingredientLine) 
 	return nil
 }
 
-// setUtensilLinks replaces a recipe's utensil links. utensilIDs are already
-// resolved to existing shared-library rows, so the FK guards existence.
-func setUtensilLinks(tx *sql.Tx, recipeID uuid.UUID, utensilIDs []uuid.UUID) error {
+// setUtensilLines replaces a recipe's utensil lines (ordered, with an optional
+// note). utensilIDs are already resolved to existing shared-library rows, so the
+// FK guards existence; the composite PK collapses a utensil listed twice (the
+// first position/note wins).
+func setUtensilLines(tx *sql.Tx, recipeID uuid.UUID, lines []utensilLine) error {
 	if _, err := tx.Exec(`DELETE FROM `+utensilLinkTable+` WHERE recipe_id=$1`, recipeID); err != nil {
 		return err
 	}
-	for _, uid := range utensilIDs {
+	for i, l := range lines {
 		if _, err := tx.Exec(
-			`INSERT INTO `+utensilLinkTable+` (recipe_id, utensil_id)
-			 VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-			recipeID, uid,
+			`INSERT INTO `+utensilLinkTable+` (recipe_id, utensil_id, position, note)
+			 VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+			recipeID, l.UtensilID, i, l.Note,
 		); err != nil {
 			return err
 		}

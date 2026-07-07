@@ -58,6 +58,11 @@ type recipeIngredientInput struct {
 	Note     string   `json:"note,omitempty" jsonschema:"Optional note (e.g. 'finely chopped')"`
 }
 
+type recipeUtensilInput struct {
+	Name string `json:"name" jsonschema:"Utensil name; resolved against the shared library and created if new"`
+	Note string `json:"note,omitempty" jsonschema:"Optional note (e.g. 'large size')"`
+}
+
 type recipeStepInput struct {
 	Title           string `json:"title,omitempty" jsonschema:"Optional short step title"`
 	Instruction     string `json:"instruction" jsonschema:"The step instruction text"`
@@ -96,7 +101,7 @@ type recipeCreateInput struct {
 	Note       string `json:"note,omitempty"`
 
 	Ingredients []recipeIngredientInput `json:"ingredients,omitempty" jsonschema:"Ordered ingredient lines"`
-	Utensils    []string                `json:"utensils,omitempty" jsonschema:"Utensil names; created in the shared library if new"`
+	Utensils    []recipeUtensilInput    `json:"utensils,omitempty" jsonschema:"Ordered utensil lines; names created in the shared library if new"`
 	Steps       []recipeStepInput       `json:"steps,omitempty" jsonschema:"Ordered preparation steps"`
 	Categories  []string                `json:"categories,omitempty" jsonschema:"Category names; created if new"`
 	Tags        []string                `json:"tags,omitempty" jsonschema:"Tag names; created if new"`
@@ -125,7 +130,7 @@ type recipePatchInput struct {
 	Note       *string `json:"note,omitempty"`
 
 	Ingredients *[]recipeIngredientInput `json:"ingredients,omitempty" jsonschema:"Replace the whole ingredient list"`
-	Utensils    *[]string                `json:"utensils,omitempty" jsonschema:"Replace the whole utensil set"`
+	Utensils    *[]recipeUtensilInput    `json:"utensils,omitempty" jsonschema:"Replace the whole utensil list"`
 	Steps       *[]recipeStepInput       `json:"steps,omitempty" jsonschema:"Replace the whole step list"`
 	Categories  *[]string                `json:"categories,omitempty" jsonschema:"Replace the whole category set"`
 	Tags        *[]string                `json:"tags,omitempty" jsonschema:"Replace the whole tag set"`
@@ -213,7 +218,7 @@ func toolRecipeCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeC
 		SourceLink:      in.SourceLink,
 		Note:            in.Note,
 		Ingredients:     toIngredientInputs(in.Ingredients),
-		Utensils:        in.Utensils,
+		Utensils:        toUtensilInputs(in.Utensils),
 		Steps:           toStepInputs(in.Steps),
 		Categories:      in.Categories,
 		Tags:            in.Tags,
@@ -267,7 +272,7 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 		patch.Ingredients = utils.Optional[[]recipes.IngredientInput]{Present: true, Value: toIngredientInputs(*in.Ingredients)}
 	}
 	if in.Utensils != nil {
-		patch.Utensils = utils.Optional[[]string]{Present: true, Value: *in.Utensils}
+		patch.Utensils = utils.Optional[[]recipes.UtensilInput]{Present: true, Value: toUtensilInputs(*in.Utensils)}
 	}
 	if in.Steps != nil {
 		patch.Steps = utils.Optional[[]recipes.StepInput]{Present: true, Value: toStepInputs(*in.Steps)}
@@ -365,6 +370,14 @@ func toIngredientInputs(in []recipeIngredientInput) []recipes.IngredientInput {
 	out := make([]recipes.IngredientInput, 0, len(in))
 	for _, i := range in {
 		out = append(out, recipes.IngredientInput{Name: i.Name, Quantity: i.Quantity, Unit: i.Unit, Note: i.Note})
+	}
+	return out
+}
+
+func toUtensilInputs(in []recipeUtensilInput) []recipes.UtensilInput {
+	out := make([]recipes.UtensilInput, 0, len(in))
+	for _, u := range in {
+		out = append(out, recipes.UtensilInput{Name: u.Name, Note: u.Note})
 	}
 	return out
 }

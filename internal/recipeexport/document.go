@@ -194,7 +194,11 @@ func addUtensilsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations)
 	}
 	names := make([]string, 0, len(rec.Utensils))
 	for _, u := range rec.Utensils {
-		names = append(names, u.Name)
+		if u.Note != "" {
+			names = append(names, u.Name+" ("+u.Note+")")
+		} else {
+			names = append(names, u.Name)
+		}
 	}
 	doc.Section(2, "Ustensiles", spit.UnorderedList(names...))
 }

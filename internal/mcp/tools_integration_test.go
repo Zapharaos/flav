@@ -54,7 +54,7 @@ func TestMCPRecipeToolFlow(t *testing.T) {
 		Categories:      []string{"main"},
 		Tags:            []string{"quick"},
 		Ingredients:     []recipeIngredientInput{{Name: "pasta", Quantity: fptr(200), Unit: "g"}},
-		Utensils:        []string{"pot"},
+		Utensils:        []recipeUtensilInput{{Name: "pot"}},
 		Steps:           []recipeStepInput{{Instruction: "Boil the pasta"}},
 		PrepTimeMinutes: 5,
 		CookTimeMinutes: 10,

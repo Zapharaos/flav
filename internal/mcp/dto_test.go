@@ -32,7 +32,7 @@ func TestToRecipeDTO(t *testing.T) {
 		},
 		Cuisine:     &recipes.Reference{Name: "French"},
 		Ingredients: []recipes.RecipeIngredient{{Name: "dark chocolate", Quantity: fptr(200), Unit: "g"}},
-		Utensils:    []recipes.Utensil{{Name: "whisk"}},
+		Utensils:    []recipes.RecipeUtensil{{Name: "whisk", Note: "large"}},
 		Steps:       []recipes.RecipeStep{{ID: stepID, Position: 0, Instruction: "Melt", DurationMinutes: 5}},
 		Categories:  []recipes.Reference{{Name: "dessert"}},
 		Tags:        []recipes.Reference{{Name: "veggie"}},
@@ -53,7 +53,7 @@ func TestToRecipeDTO(t *testing.T) {
 	if len(d.Ingredients) != 1 || d.Ingredients[0].Name != "dark chocolate" || d.Ingredients[0].Quantity == nil || *d.Ingredients[0].Quantity != 200 {
 		t.Fatalf("ingredients mapping wrong: %+v", d.Ingredients)
 	}
-	if len(d.Utensils) != 1 || d.Utensils[0] != "whisk" {
+	if len(d.Utensils) != 1 || d.Utensils[0].Name != "whisk" || d.Utensils[0].Note != "large" {
 		t.Fatalf("utensils = %v", d.Utensils)
 	}
 	if len(d.Steps) != 1 || d.Steps[0].ID != stepID.String() {

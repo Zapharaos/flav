@@ -82,7 +82,7 @@ func TestRepoUtensilMergeDedupesLinks(t *testing.T) {
 	bID, _ := repo.ResolveUtensil(uid, nameB)
 
 	// One recipe links BOTH utensils.
-	in := RecipeInput{Title: "Two utensils", Utensils: []string{nameA, nameB}}
+	in := RecipeInput{Title: "Two utensils", Utensils: []UtensilInput{{Name: nameA}, {Name: nameB}}}
 	in.Normalize()
 	recipeID, err := repo.Create(uid, in)
 	if err != nil {
@@ -96,10 +96,10 @@ func TestRepoUtensilMergeDedupesLinks(t *testing.T) {
 	rec, _, _ := repo.Get(uid, recipeID)
 	countA := 0
 	for _, u := range rec.Utensils {
-		if u.ID == bID {
+		if u.UtensilID == bID {
 			t.Error("recipe still links the merged-away utensil")
 		}
-		if u.ID == aID {
+		if u.UtensilID == aID {
 			countA++
 		}
 	}

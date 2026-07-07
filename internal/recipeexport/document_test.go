@@ -92,7 +92,7 @@ func sampleRecipe() recipes.RecipeWithRelations {
 			{Name: "Pommes", Quantity: &q, Unit: "g"},
 			{Name: "Pâte brisée", Note: "maison"},
 		},
-		Utensils: []recipes.Utensil{{Name: "Moule à tarte"}},
+		Utensils: []recipes.RecipeUtensil{{Name: "Moule à tarte"}},
 		Steps: []recipes.RecipeStep{
 			{Position: 1, Title: "Préchauffer", Instruction: "Préchauffer le four", DurationMinutes: 10},
 			{Position: 2, Instruction: "Disposer les pommes"},

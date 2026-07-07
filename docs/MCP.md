@@ -113,8 +113,10 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
   or creates them. You rarely need the reference tools directly.
 - **Ingredients & utensils are a shared library, addressed by name.** Passing
   `ingredients: [{ "name": "flour", "quantity": 200, "unit": "g" }]` or
-  `utensils: ["whisk"]` resolves the shared entry or adds it. Every user contributes
-  to and benefits from the same catalogue.
+  `utensils: [{ "name": "whisk", "note": "large" }]` resolves the shared entry or
+  adds it. Every user contributes to and benefits from the same catalogue. Utensil
+  lines mirror ingredient lines but carry no quantity/unit — just an ordered `name`
+  with an optional `note`.
 - **Course** is a single meal-role enum; **diets** are a fixed controlled
   vocabulary (unlike free-form tags). Diet list filters are ANDed (a recipe must
   carry every requested diet), whereas category/tag filters match any.
@@ -202,7 +204,7 @@ recipe_create {
     { "name": "dark chocolate", "quantity": 200, "unit": "g" },
     { "name": "egg", "quantity": 6 }
   ],
-  "utensils": ["whisk", "mixing bowl"],
+  "utensils": [{ "name": "whisk" }, { "name": "mixing bowl", "note": "large" }],
   "steps": [
     { "instruction": "Melt the chocolate.", "durationMinutes": 5 },
     { "instruction": "Whip the whites and fold in.", "durationMinutes": 10 }

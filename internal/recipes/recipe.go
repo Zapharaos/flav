@@ -169,7 +169,7 @@ type RecipeWithRelations struct {
 	Recipe
 	Cuisine     *Reference         `json:"cuisine"`
 	Ingredients []RecipeIngredient `json:"ingredients"`
-	Utensils    []Utensil          `json:"utensils"`
+	Utensils    []RecipeUtensil    `json:"utensils"`
 	Steps       []RecipeStep       `json:"steps"`
 	Categories  []Reference        `json:"categories"`
 	Tags        []Reference        `json:"tags"`
@@ -207,7 +207,7 @@ type RecipeInput struct {
 	Note       string `json:"note"`
 
 	Ingredients []IngredientInput `json:"ingredients"`
-	Utensils    []string          `json:"utensils"`
+	Utensils    []UtensilInput    `json:"utensils"`
 	Steps       []StepInput       `json:"steps"`
 	Categories  []string          `json:"categories"`
 	Tags        []string          `json:"tags"`
@@ -299,7 +299,7 @@ type RecipePatch struct {
 	Note       utils.Optional[string] `json:"note" swaggertype:"string"`
 
 	Ingredients utils.Optional[[]IngredientInput] `json:"ingredients" swaggertype:"array,object"`
-	Utensils    utils.Optional[[]string]          `json:"utensils" swaggertype:"array,string"`
+	Utensils    utils.Optional[[]UtensilInput]    `json:"utensils" swaggertype:"array,object"`
 	Steps       utils.Optional[[]StepInput]       `json:"steps" swaggertype:"array,object"`
 	Categories  utils.Optional[[]string]          `json:"categories" swaggertype:"array,string"`
 	Tags        utils.Optional[[]string]          `json:"tags" swaggertype:"array,string"`

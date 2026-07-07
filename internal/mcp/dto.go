@@ -35,6 +35,11 @@ type recipeIngredientDTO struct {
 	Note     string   `json:"note,omitempty"`
 }
 
+type recipeUtensilDTO struct {
+	Name string `json:"name"`
+	Note string `json:"note,omitempty"`
+}
+
 type recipeStepDTO struct {
 	ID              string `json:"id"`
 	Position        int    `json:"position"`
@@ -84,7 +89,7 @@ type recipeDTO struct {
 	Note       string `json:"note,omitempty"`
 
 	Ingredients []recipeIngredientDTO `json:"ingredients"`
-	Utensils    []string              `json:"utensils"`
+	Utensils    []recipeUtensilDTO    `json:"utensils"`
 	Steps       []recipeStepDTO       `json:"steps"`
 	Categories  []string              `json:"categories"`
 	Tags        []string              `json:"tags"`
@@ -137,9 +142,9 @@ func toRecipeDTO(rec recipes.RecipeWithRelations) recipeDTO {
 			Name: i.Name, Quantity: i.Quantity, Unit: i.Unit, Note: i.Note,
 		})
 	}
-	utensils := make([]string, 0, len(rec.Utensils))
+	utensils := make([]recipeUtensilDTO, 0, len(rec.Utensils))
 	for _, u := range rec.Utensils {
-		utensils = append(utensils, u.Name)
+		utensils = append(utensils, recipeUtensilDTO{Name: u.Name, Note: u.Note})
 	}
 	steps := make([]recipeStepDTO, 0, len(rec.Steps))
 	for _, s := range rec.Steps {

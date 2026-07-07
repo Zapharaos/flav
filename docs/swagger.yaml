@@ -312,7 +312,7 @@ definitions:
         type: string
       utensils:
         items:
-          $ref: '#/definitions/recipes.Utensil'
+          $ref: '#/definitions/recipes.RecipeUtensil'
         type: array
     type: object
   handlers.shoppingListGenerationResult:
@@ -1052,7 +1052,7 @@ definitions:
         type: string
       utensils:
         items:
-          type: string
+          $ref: '#/definitions/recipes.UtensilInput'
         type: array
     type: object
   recipes.RecipePatch:
@@ -1125,7 +1125,7 @@ definitions:
         type: string
       utensils:
         items:
-          type: string
+          type: object
         type: array
     type: object
   recipes.RecipeShare:
@@ -1166,6 +1166,19 @@ definitions:
       recipeId:
         type: string
       title:
+        type: string
+    type: object
+  recipes.RecipeUtensil:
+    properties:
+      name:
+        type: string
+      note:
+        type: string
+      position:
+        type: integer
+      recipeId:
+        type: string
+      utensilId:
         type: string
     type: object
   recipes.RecipeWithRelations:
@@ -1270,7 +1283,7 @@ definitions:
         type: string
       utensils:
         items:
-          $ref: '#/definitions/recipes.Utensil'
+          $ref: '#/definitions/recipes.RecipeUtensil'
         type: array
     type: object
   recipes.Reference:
@@ -1421,7 +1434,7 @@ definitions:
         type: string
       utensils:
         items:
-          $ref: '#/definitions/recipes.Utensil'
+          $ref: '#/definitions/recipes.RecipeUtensil'
         type: array
     type: object
   recipes.Stats:
@@ -1476,6 +1489,13 @@ definitions:
       userId:
         type: string
       utensilId:
+        type: string
+    type: object
+  recipes.UtensilInput:
+    properties:
+      name:
+        type: string
+      note:
         type: string
     type: object
   recipes.Vocabulary:

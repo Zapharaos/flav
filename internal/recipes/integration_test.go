@@ -59,7 +59,7 @@ func sampleInput() RecipeInput {
 			{Name: "dark chocolate", Quantity: fp(200), Unit: "g"},
 			{Name: "egg", Quantity: fp(6)},
 		},
-		Utensils: []string{"whisk", "bowl"},
+		Utensils: []UtensilInput{{Name: "whisk"}, {Name: "bowl"}},
 		Steps:    []StepInput{{Instruction: "Melt the chocolate"}, {Instruction: "Fold the whites"}},
 		Status:   StatusPublished,
 	}

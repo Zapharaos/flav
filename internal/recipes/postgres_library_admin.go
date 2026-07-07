@@ -134,8 +134,8 @@ func (r *PostgresRepository) MergeUtensils(sourceID, targetID uuid.UUID) error {
 	return r.mergeLibrary(sourceID, targetID, utensilTable, ErrUtensilNotFound, func(tx *sql.Tx) error {
 		// Re-point links, skipping recipes that already link the target (PK conflict).
 		if _, err := tx.Exec(
-			`INSERT INTO `+utensilLinkTable+` (recipe_id, utensil_id)
-			 SELECT recipe_id, $1 FROM `+utensilLinkTable+` WHERE utensil_id = $2
+			`INSERT INTO `+utensilLinkTable+` (recipe_id, utensil_id, position, note)
+			 SELECT recipe_id, $1, position, note FROM `+utensilLinkTable+` WHERE utensil_id = $2
 			 ON CONFLICT DO NOTHING`,
 			targetID, sourceID,
 		); err != nil {

@@ -140,7 +140,7 @@ func recipeToInput(rec RecipeWithRelations) RecipeInput {
 		})
 	}
 	for _, u := range rec.Utensils {
-		in.Utensils = append(in.Utensils, u.Name)
+		in.Utensils = append(in.Utensils, UtensilInput{Name: u.Name, Note: u.Note})
 	}
 	for _, s := range rec.Steps {
 		in.Steps = append(in.Steps, StepInput{

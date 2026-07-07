@@ -53,7 +53,7 @@ func TestRecipeToInput(t *testing.T) {
 		},
 		Cuisine:     &Reference{Name: "French", Kind: KindCuisine},
 		Ingredients: []RecipeIngredient{{Name: "flour", Quantity: fp(200), Unit: "g", Note: "sifted"}},
-		Utensils:    []Utensil{{Name: "whisk"}, {Name: "bowl"}},
+		Utensils:    []RecipeUtensil{{Name: "whisk"}, {Name: "bowl"}},
 		Steps:       []RecipeStep{{ID: stepID, Title: "Mix", Instruction: "Mix it", DurationMinutes: 5}},
 		Categories:  []Reference{{Name: "dessert"}},
 		Tags:        []Reference{{Name: "sweet"}},
@@ -71,7 +71,7 @@ func TestRecipeToInput(t *testing.T) {
 	if len(in.Ingredients) != 1 || in.Ingredients[0].Name != "flour" || in.Ingredients[0].Unit != "g" {
 		t.Errorf("ingredients not copied: %+v", in.Ingredients)
 	}
-	if len(in.Utensils) != 2 || in.Utensils[0] != "whisk" {
+	if len(in.Utensils) != 2 || in.Utensils[0].Name != "whisk" {
 		t.Errorf("utensils not copied: %+v", in.Utensils)
 	}
 	if len(in.Categories) != 1 || in.Categories[0] != "dessert" || len(in.Tags) != 1 || in.Tags[0] != "sweet" {
