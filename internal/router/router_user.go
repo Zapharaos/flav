@@ -67,6 +67,7 @@ func (router *Router) buildUser() func(r chi.Router) {
 			r.Get("/", handlers.ListUtensils)
 			r.Post("/", handlers.CreateUtensil)
 			r.Get("/{id}/images", handlers.ListUtensilImages)
+			r.Post("/{id}/images", handlers.UploadUtensilImageUser)
 			r.Get("/{id}/images/{imageId}", handlers.DownloadUtensilImage)
 		})
 		r.Route("/mcp/tokens", func(r chi.Router) {
@@ -184,6 +185,7 @@ func (router *Router) buildShoppingLists() func(r chi.Router) {
 		// before the "/{itemId}" param routes.
 		r.Post("/{id}/items", handlers.AddShoppingListItem)
 		r.Post("/{id}/items/from-recipe/{recipeId}", handlers.AddShoppingListItemsFromRecipe)
+		r.Delete("/{id}/items/from-recipe/{recipeId}", handlers.RemoveShoppingListRecipe)
 		r.Post("/{id}/items/from-meal-plan/{mealPlanId}", handlers.AddShoppingListItemsFromMealPlan)
 		r.Put("/{id}/items/{itemId}", handlers.UpdateShoppingListItem)
 		r.Delete("/{id}/items/{itemId}", handlers.RemoveShoppingListItem)
@@ -206,13 +208,15 @@ func (router *Router) buildReferences() func(r chi.Router) {
 	}
 }
 
-// buildIngredients contains the shared-library read/add routes plus image reads.
-// Editing/deleting ingredients and managing their images is admin-only.
+// buildIngredients contains the shared-library read/add routes plus image reads and
+// a user image upload (any user may add a FIRST image; replacing/deleting an existing
+// image and renaming/deleting the entry stay admin-only).
 func (router *Router) buildIngredients() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", handlers.ListIngredients)
 		r.Post("/", handlers.CreateIngredient)
 		r.Get("/{id}/images", handlers.ListIngredientImages)
+		r.Post("/{id}/images", handlers.UploadIngredientImageUser)
 		r.Get("/{id}/images/{imageId}", handlers.DownloadIngredientImage)
 	}
 }

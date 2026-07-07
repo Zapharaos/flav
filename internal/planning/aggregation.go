@@ -8,9 +8,11 @@ import (
 )
 
 // This file holds the pure, DB-free logic that derives two views over a shopping
-// list's flat items: GroupByRecipe (items grouped by their originating recipe) and
-// AggregateByIngredient (one line per ingredient, quantities summed across recipes while
-// keeping the per-recipe breakdown). Both are attached to ShoppingListDetail at read time.
+// list's flat items, both built on the same aggregation (AggregateByIngredient):
+//   - ByIngredient: aggregate ALL items → one line per ingredient.
+//   - ByRecipe (GroupByRecipe): partition items by originating recipe, then aggregate
+//     WITHIN each partition (and within the manual bucket).
+// Both are attached to ShoppingListDetail at read time.
 
 // AggregatedSource is one recipe's (or manual item's) contribution to an aggregated
 // ingredient line: the underlying item, its original quantity/unit and checked state.
@@ -37,12 +39,13 @@ type AggregatedIngredient struct {
 	Sources       []AggregatedSource `json:"sources"`
 }
 
-// RecipeGroup is the shopping list's items grouped by their originating recipe. A nil
-// RecipeID (empty RecipeTitle) is the bucket for manually added items.
+// RecipeGroup is the shopping list grouped by originating recipe, with the group's items
+// aggregated by ingredient (same rule as the by-ingredient view, applied within the
+// group). A nil RecipeID (empty RecipeTitle) is the bucket for manually added items.
 type RecipeGroup struct {
-	RecipeID    *uuid.UUID         `json:"recipeId,omitempty"`
-	RecipeTitle string             `json:"recipeTitle"`
-	Items       []ShoppingListItem `json:"items"`
+	RecipeID    *uuid.UUID             `json:"recipeId,omitempty"`
+	RecipeTitle string                 `json:"recipeTitle"`
+	Ingredients []AggregatedIngredient `json:"ingredients"`
 }
 
 // unitFamily maps a unit code to a metric family and its factor to the family's base
@@ -101,11 +104,14 @@ type aggBucket struct {
 	sources       []AggregatedSource
 }
 
-// AggregateByIngredient collapses the list's items into one line per (ingredient, unit
-// family): quantities are summed (metric families converted to a common base), sources
-// keep each recipe's original contribution, and the result is sorted alphabetically by
-// name. Items are keyed by IngredientID when present, else by their lowercased name, so
-// the same shared ingredient across recipes — or a repeated manual entry — merges.
+// AggregateByIngredient collapses items into one line per (ingredient, unit family).
+// Ingredients are matched by their normalized NAME — library names are unique
+// (case-insensitive) and recipe lines denormalize that name, so a manually added
+// "Courgette" merges with a recipe's "Courgette" regardless of whether the manual item
+// carries an ingredient id. Whenever two lines match, their quantities sum, no matter the
+// context (across recipes, twice within one recipe, or manual + recipe). Metric families
+// convert to a common base (400 g + 0.6 kg = 1 kg); every other unit groups on its exact
+// code. Each contributing item is kept in Sources; the result is sorted by name.
 func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 	buckets := make(map[string]*aggBucket)
 	var order []string
@@ -113,13 +119,10 @@ func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 	for _, it := range items {
 		family, factor, metric := unitFamily(it.Unit)
 
-		// Identity: the global ingredient id when known, else the normalized name.
-		var idKey string
-		if it.IngredientID != nil {
-			idKey = "i:" + it.IngredientID.String()
-		} else {
-			idKey = "n:" + strings.ToLower(strings.TrimSpace(it.Name))
-		}
+		// Identity: the normalized name (unique per library ingredient, and consistent
+		// with what a manual entry types), never the id — that is what lets manual and
+		// recipe lines for the same ingredient merge.
+		idKey := "n:" + strings.ToLower(strings.TrimSpace(it.Name))
 		// Unit bucket: metric family, else the exact (trimmed, lowercased) unit.
 		unitKey := "u:" + strings.ToLower(strings.TrimSpace(it.Unit))
 		if metric {
@@ -130,7 +133,6 @@ func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 		b := buckets[key]
 		if b == nil {
 			b = &aggBucket{
-				ingredientID:  it.IngredientID,
 				name:          it.Name,
 				quantityKnown: true,
 				checked:       true,
@@ -142,6 +144,11 @@ func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 			}
 			buckets[key] = b
 			order = append(order, key)
+		}
+		// Keep the first known ingredient id for the aggregated line (a manual line may
+		// not have one, but a recipe line for the same name does).
+		if b.ingredientID == nil && it.IngredientID != nil {
+			b.ingredientID = it.IngredientID
 		}
 
 		if it.Quantity == nil {
@@ -208,7 +215,12 @@ func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 // order within each group. Groups are sorted alphabetically by recipe title; manually
 // added items (no source recipe) go into a trailing nil-recipe bucket.
 func GroupByRecipe(items []ShoppingListItem) []RecipeGroup {
-	groups := make(map[string]*RecipeGroup)
+	type partition struct {
+		recipeID *uuid.UUID
+		title    string
+		items    []ShoppingListItem
+	}
+	parts := make(map[string]*partition)
 	var order []string
 
 	for _, it := range items {
@@ -216,18 +228,25 @@ func GroupByRecipe(items []ShoppingListItem) []RecipeGroup {
 		if it.SourceRecipeID != nil {
 			key = it.SourceRecipeID.String()
 		}
-		g := groups[key]
-		if g == nil {
-			g = &RecipeGroup{RecipeID: it.SourceRecipeID, RecipeTitle: it.SourceRecipeTitle}
-			groups[key] = g
+		p := parts[key]
+		if p == nil {
+			p = &partition{recipeID: it.SourceRecipeID, title: it.SourceRecipeTitle}
+			parts[key] = p
 			order = append(order, key)
 		}
-		g.Items = append(g.Items, it)
+		p.items = append(p.items, it)
 	}
 
 	result := make([]RecipeGroup, 0, len(order))
 	for _, key := range order {
-		result = append(result, *groups[key])
+		p := parts[key]
+		// Aggregate within the group: the same ingredient repeated in one recipe (or
+		// among the manual items) collapses into a single summed line.
+		result = append(result, RecipeGroup{
+			RecipeID:    p.recipeID,
+			RecipeTitle: p.title,
+			Ingredients: AggregateByIngredient(p.items),
+		})
 	}
 	sort.SliceStable(result, func(i, j int) bool {
 		// Manual bucket (nil recipe / empty title) sorts last.

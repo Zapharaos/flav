@@ -58,19 +58,8 @@ type Repository interface {
 	DeleteUtensilImage(id uuid.UUID) (UtensilImage, error)
 
 	// LibraryHasImage reports whether an ingredient/utensil already has an image
-	// (kind is LibraryIngredient or LibraryUtensil). Used to keep autofetch idempotent.
+	// (kind is LibraryIngredient or LibraryUtensil).
 	LibraryHasImage(kind string, id uuid.UUID) (bool, error)
-
-	// SetLibraryImageFetchStatus records the outcome of an image autofetch attempt for
-	// a library entry (status is one of the ImageFetch* constants) and stamps the
-	// attempt time. Best-effort: a missing row is a no-op.
-	SetLibraryImageFetchStatus(kind string, id uuid.UUID, status string) error
-
-	// RecordImageFetchEvent appends one attempt to the image-autofetch trace log.
-	RecordImageFetchEvent(ev ImageFetchEvent) error
-	// ListImageFetchEvents returns a filtered, most-recent-first, paginated page of
-	// the image-autofetch log (admin observability).
-	ListImageFetchEvents(f ImageFetchEventFilter) (ImageFetchEventPage, error)
 
 	// --- Shared utensil library (app-level) ---
 

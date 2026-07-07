@@ -6,10 +6,7 @@ import (
 
 	"github.com/Zapharaos/flav-backend/internal/auth/sso"
 	"github.com/Zapharaos/flav-backend/internal/database"
-	"github.com/Zapharaos/flav-backend/internal/imagesearch"
-	"github.com/Zapharaos/flav-backend/internal/imagesvc"
 	"github.com/Zapharaos/flav-backend/internal/kvstore"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/Zapharaos/flav-backend/internal/storage"
 	"github.com/Zapharaos/flav-backend/internal/utils"
 	"github.com/redis/go-redis/v9"
@@ -68,39 +65,6 @@ func Init(version, buildDate string) {
 	// Initialize the ephemeral key-value store (JWT revocation, SSO flow state,
 	// login throttle). In-memory by default; Redis when redis.enabled is true.
 	utils.RunInitWithTime(initKVStore, "Initializing key-value store")
-
-	// Wire the web image-lookup provider and (optionally) the autofetch workers.
-	utils.RunInitWithTime(initImages, "Initializing image lookup")
-}
-
-// initImages configures the web image-lookup provider used to illustrate shared
-// ingredients/utensils and, when images.autofetch_on_create is enabled, starts the
-// background worker pool and registers the library-creation hook. When no provider
-// is configured the feature (including the manual admin refetch) stays disabled.
-func initImages() {
-	provider := viper.GetString("images.provider")
-	if provider == "" {
-		zap.L().Info("Image lookup disabled (images.provider is empty)")
-		return
-	}
-
-	timeout := time.Duration(viper.GetInt("images.timeout_seconds")) * time.Second
-	switch provider {
-	case "wikimedia":
-		imagesearch.ReplaceGlobals(imagesearch.NewWikimedia(
-			viper.GetString("images.wikimedia_lang"), timeout, viper.GetFloat64("images.min_match")))
-	default:
-		zap.L().Warn("Unknown images.provider, image lookup disabled", zap.String("provider", provider))
-		return
-	}
-	zap.L().Info("Image lookup provider ready", zap.String("provider", provider))
-
-	if !viper.GetBool("images.autofetch_on_create") {
-		zap.L().Info("Image autofetch-on-create disabled (manual refetch still available)")
-		return
-	}
-	imagesvc.StartAutofetch(viper.GetInt("images.autofetch_workers"), viper.GetInt("images.autofetch_queue_size"))
-	recipes.SetLibraryEntryCreatedHook(imagesvc.EnqueueAutofetch)
 }
 
 // initKVStore selects the key-value backend. When redis.enabled is false (the

@@ -335,6 +335,20 @@ func TestRepoShoppingItemSourceAndAggregation(t *testing.T) {
 	if len(d.ByRecipe) != 2 {
 		t.Errorf("ByRecipe = %d groups, want 2", len(d.ByRecipe))
 	}
+
+	// Removing a whole recipe drops only its items.
+	removed, err := repo.RemoveShoppingListItemsByRecipe(owner, listID, rA)
+	if err != nil || removed != 1 {
+		t.Fatalf("RemoveShoppingListItemsByRecipe: removed=%d err=%v", removed, err)
+	}
+	d, _, _ = repo.GetShoppingList(owner, listID)
+	if len(d.Items) != 1 || d.Items[0].SourceRecipeID == nil || *d.Items[0].SourceRecipeID != rB {
+		t.Fatalf("after removal, items = %+v, want only recipe B's", d.Items)
+	}
+	// A single remaining recipe no longer aggregates: one standalone line of 600 g.
+	if len(d.ByIngredient) != 1 || d.ByIngredient[0].Quantity == nil || *d.ByIngredient[0].Quantity != 600 {
+		t.Errorf("ByIngredient after removal = %+v, want single 600 g line", d.ByIngredient)
+	}
 }
 
 func fp(f float64) *float64 { return &f }

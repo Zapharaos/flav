@@ -24,10 +24,6 @@ type LibraryStat struct {
 	CreatedBy  *uuid.UUID `json:"createdBy,omitempty" db:"created_by"`
 	UsageCount int64      `json:"usageCount" db:"usage_count"`
 	ImageCount int64      `json:"imageCount" db:"image_count"`
-	// ImageFetchStatus surfaces the autofetch outcome so admins can spot entries that
-	// found no image or errored and trigger a manual refetch (see the ImageFetch*
-	// constants).
-	ImageFetchStatus string `json:"imageFetchStatus" db:"image_fetch_status" enums:"idle,pending,running,succeeded,no_match,failed,unavailable"`
 	dbutils.ModelTimes
 }
 

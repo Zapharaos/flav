@@ -91,6 +91,9 @@ func UploadIngredientImage(userID, ingredientID uuid.UUID, fileName, mimeType st
 		return recipes.IngredientImage{}, err
 	}
 
+	// Single-image model: an upload replaces any existing image for this ingredient.
+	removeExistingIngredientImages(ingredientID)
+
 	uid := userID
 	img := recipes.IngredientImage{
 		ID:           imgID,
@@ -107,6 +110,40 @@ func UploadIngredientImage(userID, ingredientID uuid.UUID, fileName, mimeType st
 		return recipes.IngredientImage{}, err
 	}
 	return img, nil
+}
+
+// removeExistingIngredientImages deletes the image (blob + metadata row) currently
+// attached to an ingredient, if any, so upload/refetch replaces rather than adds it
+// (the single-image model). Best-effort: failures are ignored.
+func removeExistingIngredientImages(ingredientID uuid.UUID) {
+	if recipes.R() == nil {
+		return
+	}
+	imgs, err := recipes.R().ListIngredientImages(ingredientID)
+	if err != nil {
+		return
+	}
+	for _, old := range imgs {
+		if _, derr := recipes.R().DeleteIngredientImage(old.ID); derr == nil {
+			cleanupBlob(old.StorageKey)
+		}
+	}
+}
+
+// removeExistingUtensilImages is the utensil mirror of removeExistingIngredientImages.
+func removeExistingUtensilImages(utensilID uuid.UUID) {
+	if recipes.R() == nil {
+		return
+	}
+	imgs, err := recipes.R().ListUtensilImages(utensilID)
+	if err != nil {
+		return
+	}
+	for _, old := range imgs {
+		if _, derr := recipes.R().DeleteUtensilImage(old.ID); derr == nil {
+			cleanupBlob(old.StorageKey)
+		}
+	}
 }
 
 // OpenIngredientImage returns an ingredient image's metadata and a reader over its

@@ -22,12 +22,6 @@ type Ingredient struct {
 	ID        uuid.UUID  `json:"id" db:"id"`
 	Name      string     `json:"name" db:"name"`
 	CreatedBy *uuid.UUID `json:"createdBy,omitempty" db:"created_by"`
-	// ImageFetchStatus reflects the best-effort Wikimedia image autofetch (see the
-	// ImageFetch* constants). Lets clients show a spinner while pending/running and a
-	// settled state otherwise. ImageFetchAttemptedAt is the last attempt time (nil if
-	// none). Both are read-only; only the autofetch machinery writes them.
-	ImageFetchStatus      string     `json:"imageFetchStatus" db:"image_fetch_status" enums:"idle,pending,running,succeeded,no_match,failed,unavailable"`
-	ImageFetchAttemptedAt *time.Time `json:"imageFetchAttemptedAt,omitempty" db:"image_fetch_attempted_at"`
 	dbutils.ModelTimes
 }
 
@@ -39,13 +33,14 @@ func (in Ingredient) IsValid() (bool, error) {
 	return true, nil
 }
 
-// IngredientImage is metadata about a picture attached to a shared ingredient. The
-// bytes live in storage under StorageKey, which is never exposed over the API.
+// IngredientImage is metadata about the picture attached to a shared ingredient. An
+// ingredient has AT MOST ONE image (enforced by a UNIQUE constraint on ingredient_id);
+// uploading or refetching replaces it. The bytes live in storage under StorageKey,
+// which is never exposed over the API.
 type IngredientImage struct {
 	ID           uuid.UUID  `json:"id" db:"id"`
 	IngredientID uuid.UUID  `json:"ingredientId" db:"ingredient_id"`
 	UserID       *uuid.UUID `json:"userId,omitempty" db:"user_id"`
-	Position     int        `json:"position" db:"position"`
 	FileName     string     `json:"fileName" db:"file_name"`
 	StorageKey   string     `json:"-" db:"storage_key"`
 	MimeType     string     `json:"mimeType" db:"mime_type"`

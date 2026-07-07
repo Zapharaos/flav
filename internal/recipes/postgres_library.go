@@ -3,7 +3,9 @@ package recipes
 import (
 	"database/sql"
 	"errors"
+	"regexp"
 	"strings"
+	"unicode"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/flav-backend/internal/utils"
@@ -11,24 +13,31 @@ import (
 	"github.com/google/uuid"
 )
 
-var libraryFields = []string{
-	"id", "name", "created_by", "image_fetch_status", "image_fetch_attempted_at",
-	"updated_at", "created_at",
+var libraryNameWhitespace = regexp.MustCompile(`\s+`)
+
+// NormalizeLibraryName canonicalizes a shared-library entry name on create/resolve so
+// the catalogue stays tidy and consistent: it trims the ends, collapses any run of
+// internal whitespace to a single space, then applies sentence case (whole name
+// lower-cased with the first letter capitalized) — e.g. "BANANE" → "Banane",
+// "dark  chocolate" → "Dark chocolate". Uniqueness stays case-insensitive (lower(name)).
+func NormalizeLibraryName(name string) string {
+	name = libraryNameWhitespace.ReplaceAllString(strings.TrimSpace(name), " ")
+	if name == "" {
+		return ""
+	}
+	r := []rune(strings.ToLower(name))
+	r[0] = unicode.ToUpper(r[0])
+	return string(r)
 }
 
-// initialImageFetchStatus is the status a newly-created library entry starts in:
-// Pending when a library-creation hook is registered (autofetch is wired, so a
-// worker will process it), Idle otherwise (autofetch disabled — images are managed
-// manually). Deciding it here, atomically in the INSERT, avoids a stuck "pending"
-// row when autofetch is off and keeps the hook itself free of DB writes.
-func initialImageFetchStatus() string {
-	_hookMu.RLock()
-	defer _hookMu.RUnlock()
-	if libraryEntryCreatedFn != nil {
-		return ImageFetchPending
-	}
-	return ImageFetchIdle
-}
+var libraryFields = []string{"id", "name", "created_by", "updated_at", "created_at"}
+
+// Library kinds identify which shared library an entry belongs to (used by the
+// image helpers that operate on either table).
+const (
+	LibraryIngredient = "ingredient"
+	LibraryUtensil    = "utensil"
+)
 
 // --- Ingredients (shared library) --------------------------------------------
 
@@ -52,11 +61,11 @@ func (r *PostgresRepository) GetIngredient(id uuid.UUID) (Ingredient, bool, erro
 }
 
 func (r *PostgresRepository) CreateIngredient(createdBy uuid.UUID, name string) (uuid.UUID, error) {
-	return r.insertLibrary(ingredientTable, LibraryIngredient, createdBy, name)
+	return r.insertLibrary(ingredientTable, createdBy, name)
 }
 
 func (r *PostgresRepository) ResolveIngredient(createdBy uuid.UUID, name string) (uuid.UUID, error) {
-	return r.resolveLibrary(ingredientTable, LibraryIngredient, createdBy, name, ErrIngredientNameRequired)
+	return r.resolveLibrary(ingredientTable, createdBy, name, ErrIngredientNameRequired)
 }
 
 func (r *PostgresRepository) UpdateIngredient(id uuid.UUID, name string) error {
@@ -89,11 +98,11 @@ func (r *PostgresRepository) GetUtensil(id uuid.UUID) (Utensil, bool, error) {
 }
 
 func (r *PostgresRepository) CreateUtensil(createdBy uuid.UUID, name string) (uuid.UUID, error) {
-	return r.insertLibrary(utensilTable, LibraryUtensil, createdBy, name)
+	return r.insertLibrary(utensilTable, createdBy, name)
 }
 
 func (r *PostgresRepository) ResolveUtensil(createdBy uuid.UUID, name string) (uuid.UUID, error) {
-	return r.resolveLibrary(utensilTable, LibraryUtensil, createdBy, name, ErrUtensilNameRequired)
+	return r.resolveLibrary(utensilTable, createdBy, name, ErrUtensilNameRequired)
 }
 
 func (r *PostgresRepository) UpdateUtensil(id uuid.UUID, name string) error {
@@ -120,29 +129,26 @@ func (r *PostgresRepository) listLibrary(table, search string, limit uint64) (*s
 }
 
 // insertLibrary inserts a new shared-library entry, returning its id. A duplicate
-// name surfaces as a unique-violation error (the caller maps it to a 409). Fires
-// the library-entry-created hook on success.
-func (r *PostgresRepository) insertLibrary(table, kind string, createdBy uuid.UUID, name string) (uuid.UUID, error) {
-	name = strings.TrimSpace(name)
+// name surfaces as a unique-violation error (the caller maps it to a 409).
+func (r *PostgresRepository) insertLibrary(table string, createdBy uuid.UUID, name string) (uuid.UUID, error) {
+	name = NormalizeLibraryName(name)
 	id := uuid.New()
 	now := utils.GetNowTZ()
 	_, err := r.conn.Exec(
-		`INSERT INTO `+table+` (id, name, created_by, image_fetch_status, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $5)`,
-		id, name, createdBy, initialImageFetchStatus(), now,
+		`INSERT INTO `+table+` (id, name, created_by, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $4)`,
+		id, name, createdBy, now,
 	)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	fireLibraryEntryCreated(kind, id, name)
 	return id, nil
 }
 
 // resolveLibrary returns the id of the entry named name (case-insensitive),
-// creating it (attributed to createdBy) if it does not exist yet. When it creates a
-// new entry it fires the library-entry-created hook (once, only for the creator).
-func (r *PostgresRepository) resolveLibrary(table, kind string, createdBy uuid.UUID, name string, errRequired error) (uuid.UUID, error) {
-	name = strings.TrimSpace(name)
+// creating it (attributed to createdBy) if it does not exist yet.
+func (r *PostgresRepository) resolveLibrary(table string, createdBy uuid.UUID, name string, errRequired error) (uuid.UUID, error) {
+	name = NormalizeLibraryName(name)
 	if name == "" {
 		return uuid.Nil, errRequired
 	}
@@ -153,14 +159,13 @@ func (r *PostgresRepository) resolveLibrary(table, kind string, createdBy uuid.U
 	newID := uuid.New()
 	var createdID uuid.UUID
 	err := r.conn.QueryRow(
-		`INSERT INTO `+table+` (id, name, created_by, image_fetch_status, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $5)
+		`INSERT INTO `+table+` (id, name, created_by, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $4)
 		 ON CONFLICT (lower(name)) DO NOTHING
 		 RETURNING id`,
-		newID, name, createdBy, initialImageFetchStatus(), now,
+		newID, name, createdBy, now,
 	).Scan(&createdID)
 	if err == nil {
-		fireLibraryEntryCreated(kind, createdID, name)
 		return createdID, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -181,7 +186,7 @@ func (r *PostgresRepository) selectLibraryID(table, name string) (uuid.UUID, err
 func (r *PostgresRepository) updateLibrary(table string, id uuid.UUID, name string, errNotFound error) error {
 	result, err := dbutils.NewStatement(r.conn).
 		Update(table).
-		Set("name", strings.TrimSpace(name)).
+		Set("name", NormalizeLibraryName(name)).
 		Set("updated_at", utils.GetNowTZ()).
 		Where(sq.Eq{"id": id}).
 		Exec()

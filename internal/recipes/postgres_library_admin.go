@@ -68,7 +68,7 @@ func (r *PostgresRepository) listLibraryStats(tbl, usageTbl, usageCol, imageExpr
 	}
 
 	q := fmt.Sprintf(
-		`SELECT e.id, e.name, e.created_by, e.image_fetch_status, e.updated_at, e.created_at,
+		`SELECT e.id, e.name, e.created_by, e.updated_at, e.created_at,
 		        (SELECT COUNT(DISTINCT u.recipe_id) FROM %s u WHERE u.%s = e.id) AS usage_count,
 		        %s AS image_count
 		 FROM %s e %s
@@ -91,7 +91,7 @@ func (r *PostgresRepository) listLibraryStats(tbl, usageTbl, usageCol, imageExpr
 
 func (r *PostgresRepository) getLibraryStat(tbl, usageTbl, usageCol, imageExpr string, id uuid.UUID) (LibraryStat, bool, error) {
 	q := fmt.Sprintf(
-		`SELECT e.id, e.name, e.created_by, e.image_fetch_status, e.updated_at, e.created_at,
+		`SELECT e.id, e.name, e.created_by, e.updated_at, e.created_at,
 		        (SELECT COUNT(DISTINCT u.recipe_id) FROM %s u WHERE u.%s = e.id) AS usage_count,
 		        %s AS image_count
 		 FROM %s e WHERE e.id = $1`,

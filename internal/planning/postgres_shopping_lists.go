@@ -312,6 +312,28 @@ func (r *PostgresRepository) RemoveShoppingListItem(actorID, listID, itemID uuid
 	return nil
 }
 
+// RemoveShoppingListItemsByRecipe removes every item of a list generated from recipeID
+// (edit access required). Returns the number removed (0 when the recipe contributed
+// nothing, which is not an error).
+func (r *PostgresRepository) RemoveShoppingListItemsByRecipe(actorID, listID, recipeID uuid.UUID) (int, error) {
+	if err := r.requireShoppingListEdit(actorID, listID); err != nil {
+		return 0, err
+	}
+	result, err := r.conn.Exec(
+		`DELETE FROM `+shoppingItemTable+`
+		 WHERE shopping_list_id = $1 AND source_recipe_id = $2`,
+		listID, recipeID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return int(affected), nil
+}
+
 // --- Shopping-list sharing (owner side) ---------------------------------------
 
 // ShareShoppingList grants sharedWithID access to a list owned by ownerID.

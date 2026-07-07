@@ -70,12 +70,13 @@ func TestAggregateSameUnit(t *testing.T) {
 	}
 }
 
-// TestAggregateMetricNormalization: 400g + 0.6kg merge into one 1kg group.
+// TestAggregateMetricNormalization: 400g (recipe A) + 0.6kg (recipe B) merge into 1kg.
 func TestAggregateMetricNormalization(t *testing.T) {
 	courgette := uuid.New()
+	rA, rB := uuid.New(), uuid.New()
 	items := []ShoppingListItem{
-		item("Courgette", ptr(400), "g", &courgette, nil, "", false),
-		item("Courgette", ptr(0.6), "kg", &courgette, nil, "", false),
+		item("Courgette", ptr(400), "g", &courgette, &rA, "A", false),
+		item("Courgette", ptr(0.6), "kg", &courgette, &rB, "B", false),
 	}
 	got := AggregateByIngredient(items)
 	if len(got) != 1 {
@@ -86,12 +87,16 @@ func TestAggregateMetricNormalization(t *testing.T) {
 	}
 }
 
-// TestAggregateNonConvertibleUnitsSeparate: same ingredient in g and in "piece" stay apart.
+// TestAggregateNonConvertibleUnitsSeparate: the same ingredient across recipes in g and
+// in "clove" aggregate within each unit but stay two separate lines.
 func TestAggregateNonConvertibleUnitsSeparate(t *testing.T) {
 	garlic := uuid.New()
+	rA, rB := uuid.New(), uuid.New()
 	items := []ShoppingListItem{
-		item("Garlic", ptr(10), "g", &garlic, nil, "", false),
-		item("Garlic", ptr(2), "clove", &garlic, nil, "", false),
+		item("Garlic", ptr(10), "g", &garlic, &rA, "A", false),
+		item("Garlic", ptr(10), "g", &garlic, &rB, "B", false),
+		item("Garlic", ptr(2), "clove", &garlic, &rA, "A", false),
+		item("Garlic", ptr(2), "clove", &garlic, &rB, "B", false),
 	}
 	got := AggregateByIngredient(items)
 	if len(got) != 2 {
@@ -99,13 +104,14 @@ func TestAggregateNonConvertibleUnitsSeparate(t *testing.T) {
 	}
 }
 
-// TestAggregateUnknownQuantity: a nil quantity contribution makes the total unknown but
-// keeps the sources.
+// TestAggregateUnknownQuantity: a nil quantity contribution (across recipes) makes the
+// total unknown but keeps the sources.
 func TestAggregateUnknownQuantity(t *testing.T) {
 	salt := uuid.New()
+	rA, rB := uuid.New(), uuid.New()
 	items := []ShoppingListItem{
-		item("Salt", ptr(5), "g", &salt, nil, "", false),
-		item("Salt", nil, "g", &salt, nil, "", false), // "to taste"
+		item("Salt", ptr(5), "g", &salt, &rA, "A", false),
+		item("Salt", nil, "g", &salt, &rB, "B", false), // "to taste"
 	}
 	got := AggregateByIngredient(items)
 	if len(got) != 1 {
@@ -119,7 +125,8 @@ func TestAggregateUnknownQuantity(t *testing.T) {
 	}
 }
 
-// TestAggregateManualByName: manual items (no ingredient id) merge on their lowercased name.
+// TestAggregateManualByName: manual items (no ingredient id) merge on their lowercased
+// name, like anything else.
 func TestAggregateManualByName(t *testing.T) {
 	items := []ShoppingListItem{
 		item("Tomatoes", ptr(2), "piece", nil, nil, "", false),
@@ -127,10 +134,32 @@ func TestAggregateManualByName(t *testing.T) {
 	}
 	got := AggregateByIngredient(items)
 	if len(got) != 1 {
-		t.Fatalf("expected manual items to merge by name, got %d groups", len(got))
+		t.Fatalf("expected manual items to merge by name, got %d lines", len(got))
 	}
 	if got[0].Quantity == nil || *got[0].Quantity != 5 {
 		t.Errorf("expected 5 pieces, got %v", got[0].Quantity)
+	}
+}
+
+// TestAggregateMergesAnyContext: an ingredient that matches is summed no matter the
+// context — across recipes, twice within one recipe, and a manual add all fold into one
+// line.
+func TestAggregateMergesAnyContext(t *testing.T) {
+	courgette := uuid.New()
+	rA, rB := uuid.New(), uuid.New()
+	items := []ShoppingListItem{
+		item("Courgette", ptr(400), "g", &courgette, &rA, "A", false),
+		item("Courgette", ptr(100), "g", &courgette, &rA, "A", false), // same recipe again
+		item("Courgette", ptr(600), "g", &courgette, &rB, "B", false),
+		item("Courgette", ptr(0.9), "kg", &courgette, nil, "", false), // manual, kg
+	}
+	got := AggregateByIngredient(items)
+	if len(got) != 1 {
+		t.Fatalf("expected everything to merge into 1 line, got %d", len(got))
+	}
+	// 400 + 100 + 600 + 900 = 2000 g = 2 kg.
+	if got[0].Quantity == nil || *got[0].Quantity != 2 || got[0].Unit != "kg" || len(got[0].Sources) != 4 {
+		t.Errorf("merged line = %+v, want 2 kg with 4 sources", got[0])
 	}
 }
 
@@ -157,13 +186,41 @@ func TestAggregateAlphabeticalAndChecked(t *testing.T) {
 	}
 }
 
-// TestGroupByRecipe: items group by source recipe; manual bucket sorts last.
+// TestAggregateManualMergesWithRecipe: a manual entry and a recipe line for the same
+// ingredient name merge into one line even if the manual item has no ingredient id.
+func TestAggregateManualMergesWithRecipe(t *testing.T) {
+	courgette := uuid.New()
+	rA := uuid.New()
+	items := []ShoppingListItem{
+		item("Courgette", ptr(1), "kg", &courgette, &rA, "test", false), // recipe, with id
+		item("Courgette", ptr(2), "g", nil, nil, "", false),             // manual, NO id
+	}
+	got := AggregateByIngredient(items)
+	if len(got) != 1 {
+		t.Fatalf("expected manual + recipe to merge into 1 line, got %d", len(got))
+	}
+	if got[0].Quantity == nil || *got[0].Quantity != 1.002 || got[0].Unit != "kg" || len(got[0].Sources) != 2 {
+		t.Errorf("merged line = %+v, want 1.002 kg with 2 sources", got[0])
+	}
+	if got[0].IngredientID == nil || *got[0].IngredientID != courgette {
+		t.Errorf("expected the known ingredient id to surface, got %v", got[0].IngredientID)
+	}
+}
+
+// TestGroupByRecipe: items group by source recipe (manual bucket last) and are
+// aggregated within each group.
 func TestGroupByRecipe(t *testing.T) {
 	rA, rB := uuid.New(), uuid.New()
+	courgette := uuid.New()
 	items := []ShoppingListItem{
 		item("Onion", ptr(1), "piece", nil, &rB, "Zuppa", false),
 		item("Carrot", ptr(2), "piece", nil, &rA, "Aioli", false),
-		item("Bread", ptr(1), "piece", nil, nil, "", false), // manual
+		// Same recipe, same ingredient twice → must collapse within the group.
+		item("Courgette", ptr(1), "kg", &courgette, &rA, "Aioli", false),
+		item("Courgette", ptr(2), "g", &courgette, &rA, "Aioli", false),
+		// Manual bucket, same ingredient twice → must collapse too.
+		item("Bread", ptr(1), "piece", nil, nil, "", false),
+		item("Bread", ptr(1), "piece", nil, nil, "", false),
 	}
 	got := GroupByRecipe(items)
 	if len(got) != 3 {
@@ -174,5 +231,22 @@ func TestGroupByRecipe(t *testing.T) {
 	}
 	if got[2].RecipeID != nil {
 		t.Errorf("expected manual bucket last, got %v", got[2].RecipeID)
+	}
+	// Aioli aggregates its two courgette lines into 1.002 kg (+ carrot) → 2 ingredients.
+	if len(got[0].Ingredients) != 2 {
+		t.Fatalf("Aioli ingredients = %d, want 2 (carrot + merged courgette)", len(got[0].Ingredients))
+	}
+	var courgetteLine *AggregatedIngredient
+	for i := range got[0].Ingredients {
+		if got[0].Ingredients[i].Name == "Courgette" {
+			courgetteLine = &got[0].Ingredients[i]
+		}
+	}
+	if courgetteLine == nil || courgetteLine.Quantity == nil || *courgetteLine.Quantity != 1.002 {
+		t.Errorf("within-recipe courgette = %+v, want 1.002 kg", courgetteLine)
+	}
+	// Manual bucket: two breads collapse into one line of 2 pieces.
+	if len(got[2].Ingredients) != 1 || got[2].Ingredients[0].Quantity == nil || *got[2].Ingredients[0].Quantity != 2 {
+		t.Errorf("manual bread = %+v, want single line of 2", got[2].Ingredients)
 	}
 }

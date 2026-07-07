@@ -107,6 +107,24 @@ func writeShoppingListGeneration(w http.ResponseWriter, r *http.Request, actorID
 	render.JSON(w, r, shoppingListGenerationResult{AddedCount: added, List: detail})
 }
 
+// shoppingListRemovalResult is returned when a whole recipe is removed from a list: the
+// refreshed list plus how many items were removed.
+type shoppingListRemovalResult struct {
+	RemovedCount int                         `json:"removedCount"`
+	List         planning.ShoppingListDetail `json:"list"`
+}
+
+// writeShoppingListRemoval loads the list the actor can access after a bulk removal and
+// writes it alongside the number of items removed.
+func writeShoppingListRemoval(w http.ResponseWriter, r *http.Request, actorID, listID uuid.UUID, removed int) {
+	detail, found, err := planning.R().GetShoppingList(actorID, listID)
+	if err != nil || !found {
+		render.Error(w, r, nil, "")
+		return
+	}
+	render.JSON(w, r, shoppingListRemovalResult{RemovedCount: removed, List: detail})
+}
+
 // CreateShoppingList godoc
 //
 //	@ID				CreateShoppingList
@@ -407,6 +425,44 @@ func RemoveShoppingListItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeShoppingListDetail(w, r, actorID, listID)
+}
+
+// RemoveShoppingListRecipe godoc
+//
+//	@ID				RemoveShoppingListRecipe
+//	@Summary		Remove a whole recipe's items from a shopping list
+//	@Description	Removes every item of a list that was generated from the given recipe, in one call, on a list you own or can edit. Returns the refreshed list and the number of items removed (0 if the recipe contributed nothing).
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id			path		string	true	"shopping list id"	format(uuid)
+//	@Param			recipeId	path		string	true	"recipe id"			format(uuid)
+//	@Success		200			{object}	shoppingListRemovalResult	"refreshed list + number of items removed"
+//	@Failure		401			{string}	string					"Unauthorized"
+//	@Failure		403			{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
+//	@Failure		404			{string}	string					"Not Found"
+//	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/items/from-recipe/{recipeId} [delete]
+func RemoveShoppingListRecipe(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	recipeID, ok := ParseParamUUID(w, r, "recipeId")
+	if !ok {
+		return
+	}
+	removed, err := planning.R().RemoveShoppingListItemsByRecipe(actorID, listID, recipeID)
+	if err != nil {
+		writeShoppingItemError(w, r, err, "Remove recipe from shopping list")
+		return
+	}
+	writeShoppingListRemoval(w, r, actorID, listID, removed)
 }
 
 // AddShoppingListItemsFromRecipe godoc

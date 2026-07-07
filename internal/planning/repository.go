@@ -67,6 +67,9 @@ type Repository interface {
 	UpdateShoppingListItem(actorID, listID, itemID uuid.UUID, patch ShoppingListItemPatch) error
 	// RemoveShoppingListItem removes an item (edit access required).
 	RemoveShoppingListItem(actorID, listID, itemID uuid.UUID) error
+	// RemoveShoppingListItemsByRecipe removes every item of a list that was generated
+	// from the given recipe (edit access required). Returns the number removed.
+	RemoveShoppingListItemsByRecipe(actorID, listID, recipeID uuid.UUID) (int, error)
 
 	ShareShoppingList(ownerID, listID, sharedWithID uuid.UUID, permission string) (created bool, err error)
 	UnshareShoppingList(ownerID, listID, sharedWithID uuid.UUID) error

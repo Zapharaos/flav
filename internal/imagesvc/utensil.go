@@ -25,6 +25,9 @@ func UploadUtensilImage(userID, utensilID uuid.UUID, fileName, mimeType string, 
 		return recipes.UtensilImage{}, err
 	}
 
+	// Single-image model: an upload replaces any existing image for this utensil.
+	removeExistingUtensilImages(utensilID)
+
 	uid := userID
 	img := recipes.UtensilImage{
 		ID:         imgID,

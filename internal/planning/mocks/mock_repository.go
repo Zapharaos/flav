@@ -294,6 +294,21 @@ func (mr *MockRepositoryMockRecorder) RemoveShoppingListItem(actorID, listID, it
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveShoppingListItem", reflect.TypeOf((*MockRepository)(nil).RemoveShoppingListItem), actorID, listID, itemID)
 }
 
+// RemoveShoppingListItemsByRecipe mocks base method.
+func (m *MockRepository) RemoveShoppingListItemsByRecipe(actorID, listID, recipeID uuid.UUID) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveShoppingListItemsByRecipe", actorID, listID, recipeID)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RemoveShoppingListItemsByRecipe indicates an expected call of RemoveShoppingListItemsByRecipe.
+func (mr *MockRepositoryMockRecorder) RemoveShoppingListItemsByRecipe(actorID, listID, recipeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveShoppingListItemsByRecipe", reflect.TypeOf((*MockRepository)(nil).RemoveShoppingListItemsByRecipe), actorID, listID, recipeID)
+}
+
 // ShareMealPlan mocks base method.
 func (m *MockRepository) ShareMealPlan(ownerID, mealPlanID, sharedWithID uuid.UUID, permission string) (bool, error) {
 	m.ctrl.T.Helper()

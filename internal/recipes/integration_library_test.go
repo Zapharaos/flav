@@ -154,8 +154,7 @@ func firstName(s []LibraryStat) string {
 	return s[0].Name
 }
 
-// TestRepoUtensilImages covers the utensil image table + LibraryHasImage idempotency
-// helper used by autofetch.
+// TestRepoUtensilImages covers the utensil image table + the LibraryHasImage helper.
 func TestRepoUtensilImages(t *testing.T) {
 	repo, uid := newTestRepo(t)
 	utID, err := repo.ResolveUtensil(uid, "Peeler-"+uuid.New().String()[:8])

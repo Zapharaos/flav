@@ -88,37 +88,35 @@ only course and diet are controlled this way.
   join the title at read, because a recipient may not have access to the recipe and
   `ON DELETE SET NULL` erases the id). Manually added items leave these empty. From this,
   `GetShoppingList` derives two server-computed views on `ShoppingListDetail` alongside
-  the flat `Items` (the source of truth): `ByRecipe` (grouped by originating recipe,
-  manual bucket last) and `ByIngredient` (one line per ingredient, quantities summed
-  across recipes with the per-recipe breakdown kept in `Sources`). Aggregation
+  the flat `Items` (the source of truth), both built on the same `AggregateByIngredient`:
+  `ByIngredient` aggregates ALL items; `ByRecipe` partitions items by originating recipe
+  (manual bucket last) and aggregates WITHIN each group. Ingredients are matched by their
+  **normalized name** — library names are unique case-insensitively and recipe lines
+  denormalize that name, so a manually added item (which may carry no `ingredient_id`)
+  merges with a recipe's line for the same ingredient. Whenever names match within the
+  same metric unit family, quantities sum **no matter the context** (across recipes, twice
+  within one recipe, or manual + recipe); every contributing line is kept in `Sources`
+  (which carry the `itemId` to toggle/patch). Aggregation
   (`internal/planning/aggregation.go`) is **pure/DB-free** and normalizes only the metric
   families (mass mg/g/kg → base g, volume ml/cl/dl/l → base ml; e.g. 400 g + 0.6 kg = 1 kg);
   every other unit — and `""` — groups on its exact code. `POST /shopping-lists/from-meal-plan/{mealPlanId}`
-  creates a new list populated from a plan in one call (name defaults to the plan's);
-  the existing `.../items/from-recipe|from-meal-plan` routes append to an existing list.
+  creates a new list populated from a plan in one call (name defaults to the plan's); the
+  existing `.../items/from-recipe|from-meal-plan` routes append to an existing list, and
+  `DELETE .../items/from-recipe/{recipeId}` removes a whole recipe's items at once
+  (`RemoveShoppingListItemsByRecipe`).
 - In-app notifications live in their own `notifications` domain/table (kept separate
   from `auth_events`, which is a security/audit log). Sharing emits one to the
   recipient, best-effort, from the share handlers (never fails the share) — recipe,
   notebook, collection, meal-plan and shopping-list shares all do. The system is
   **in-app only — there is deliberately no email/SMTP code anywhere; do not add any.**
 - Ingredients & utensils are a global shared library; admins supervise/merge them.
-- Image autofetch (Wikimedia) is best-effort and asynchronous; it never runs inside
-  a request transaction (enqueued via the `recipes.SetLibraryEntryCreatedHook` hook).
-  Its outcome is observable: every ingredient/utensil carries an `image_fetch_status`
-  (`idle`/`pending`/`running`/`succeeded`/`no_match`/`failed`/`unavailable` — see the
-  `recipes.ImageFetch*` constants, the source of truth, mirrored by the DB CHECK in
-  `migrations/20260707000000_add_library_image_fetch_status.sql` and the `enums:"…"`
-  tags) plus `image_fetch_attempted_at`. The initial value is decided atomically at
-  insert (`pending` when the hook is wired, else `idle`); the worker and the manual
-  admin refetch (`FetchLibraryImage`) then drive it to a terminal state. The frontend
-  polls it: `pending`/`running` = spinner, everything else = settled.
-- Beyond that current-state summary, every fetch attempt (auto or manual) is also
-  appended to an **append-only trace log**, `library_image_fetch_events`
-  (`recipes.ImageFetchEvent`; migration `20260707130000_add_library_image_fetch_events.sql`),
-  capturing outcome, error text, matched Wikimedia source, duration, trigger
-  (`autofetch`/`admin_refetch`) and the admin who fired a manual refetch. `entry_id` is
-  polymorphic (ingredient OR utensil) so it is deliberately not a FK; `entry_name` is
-  snapshotted. `FetchLibraryImage` writes both the summary status and one log row per
-  call (single deferred exit point). Admins read it via
-  `GET /api/v1/admin/library/image-fetch-events` (filter by kind/entry/status/trigger/date;
-  `entryId` = one entry's history), gated by the `admin.library.images.read` permission.
+  Names are normalized on create/resolve/rename (`recipes.NormalizeLibraryName`: trim,
+  collapse whitespace, sentence case — e.g. "BANANE" → "Banane"); uniqueness stays
+  case-insensitive. Each library entry has **at most one image** (UNIQUE on
+  `ingredient_id`/`utensil_id`, migration `20260707140000_single_library_image.sql`),
+  which is **manual only** — uploaded on the admin create dialog or the detail page.
+  An upload **replaces** any existing image (`imagesvc.removeExisting{Ingredient,Utensil}Images`);
+  the `…/images` list endpoints therefore return 0 or 1 item. There is deliberately
+  **no automatic web image fetch** — a Wikimedia autofetch (with status tracking and a
+  fetch trace log) existed and was removed on 2026-07-07 (migration
+  `20260707150000_remove_image_autofetch.sql`); do not reintroduce it.

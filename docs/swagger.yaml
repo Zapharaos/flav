@@ -316,6 +316,13 @@ definitions:
       list:
         $ref: '#/definitions/planning.ShoppingListDetail'
     type: object
+  handlers.shoppingListRemovalResult:
+    properties:
+      list:
+        $ref: '#/definitions/planning.ShoppingListDetail'
+      removedCount:
+        type: integer
+    type: object
   mcptokens.MCPToken:
     properties:
       createdAt:
@@ -534,9 +541,9 @@ definitions:
     type: object
   planning.RecipeGroup:
     properties:
-      items:
+      ingredients:
         items:
-          $ref: '#/definitions/planning.ShoppingListItem'
+          $ref: '#/definitions/planning.AggregatedIngredient'
         type: array
       recipeId:
         type: string
@@ -775,57 +782,6 @@ definitions:
       updatedAt:
         type: string
     type: object
-  recipes.ImageFetchEvent:
-    properties:
-      createdAt:
-        type: string
-      durationMs:
-        type: integer
-      entryId:
-        type: string
-      entryKind:
-        type: string
-      entryName:
-        type: string
-      error:
-        type: string
-      id:
-        type: string
-      imageId:
-        type: string
-      sourceImageUrl:
-        type: string
-      sourcePageUrl:
-        type: string
-      status:
-        description: Status is the terminal outcome (ImageFetchSucceeded/NoMatch/Failed/Unavailable).
-        enum:
-        - succeeded
-        - no_match
-        - failed
-        - unavailable
-        type: string
-      trigger:
-        enum:
-        - autofetch
-        - admin_refetch
-        type: string
-      triggeredBy:
-        type: string
-    type: object
-  recipes.ImageFetchEventPage:
-    properties:
-      items:
-        items:
-          $ref: '#/definitions/recipes.ImageFetchEvent'
-        type: array
-      page:
-        type: integer
-      pageSize:
-        type: integer
-      total:
-        type: integer
-    type: object
   recipes.Ingredient:
     properties:
       createdAt:
@@ -833,23 +789,6 @@ definitions:
       createdBy:
         type: string
       id:
-        type: string
-      imageFetchAttemptedAt:
-        type: string
-      imageFetchStatus:
-        description: |-
-          ImageFetchStatus reflects the best-effort Wikimedia image autofetch (see the
-          ImageFetch* constants). Lets clients show a spinner while pending/running and a
-          settled state otherwise. ImageFetchAttemptedAt is the last attempt time (nil if
-          none). Both are read-only; only the autofetch machinery writes them.
-        enum:
-        - idle
-        - pending
-        - running
-        - succeeded
-        - no_match
-        - failed
-        - unavailable
         type: string
       name:
         type: string
@@ -868,8 +807,6 @@ definitions:
         type: string
       mimeType:
         type: string
-      position:
-        type: integer
       sizeBytes:
         type: integer
       userId:
@@ -896,20 +833,6 @@ definitions:
         type: string
       imageCount:
         type: integer
-      imageFetchStatus:
-        description: |-
-          ImageFetchStatus surfaces the autofetch outcome so admins can spot entries that
-          found no image or errored and trigger a manual refetch (see the ImageFetch*
-          constants).
-        enum:
-        - idle
-        - pending
-        - running
-        - succeeded
-        - no_match
-        - failed
-        - unavailable
-        type: string
       name:
         type: string
       updatedAt:
@@ -1490,21 +1413,6 @@ definitions:
         type: string
       id:
         type: string
-      imageFetchAttemptedAt:
-        type: string
-      imageFetchStatus:
-        description: |-
-          ImageFetchStatus / ImageFetchAttemptedAt mirror Ingredient: the outcome of the
-          best-effort image autofetch (see the ImageFetch* constants). Read-only.
-        enum:
-        - idle
-        - pending
-        - running
-        - succeeded
-        - no_match
-        - failed
-        - unavailable
-        type: string
       name:
         type: string
       updatedAt:
@@ -1520,8 +1428,6 @@ definitions:
         type: string
       mimeType:
         type: string
-      position:
-        type: integer
       sizeBytes:
         type: integer
       userId:
@@ -1571,11 +1477,6 @@ definitions:
         items:
           type: string
         type: array
-    type: object
-  render.BooleanResponse:
-    properties:
-      value:
-        type: boolean
     type: object
   render.CountResponse:
     properties:
@@ -1900,44 +1801,6 @@ paths:
       summary: Rename a shared ingredient
       tags:
       - Ingredients
-  /api/v1/admin/ingredients/{id}/image/refetch:
-    post:
-      description: 'Looks up an image for the ingredient on the configured web provider
-        (Wikimedia) and attaches it. Returns {value:true} if an image was stored,
-        {value:false} if none was found. (Permission: <b>admin.ingredients.update</b>)'
-      operationId: RefetchIngredientImage
-      parameters:
-      - description: ingredient id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: whether an image was stored
-          schema:
-            $ref: '#/definitions/render.BooleanResponse'
-        "401":
-          description: Permission denied
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error / image search not configured
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Fetch an illustrative image for an ingredient (admin)
-      tags:
-      - Ingredients
-      - Images
   /api/v1/admin/ingredients/{id}/images:
     post:
       consumes:
@@ -2098,73 +1961,6 @@ paths:
       summary: Count shared ingredients (admin)
       tags:
       - Ingredients
-  /api/v1/admin/library/image-fetch-events:
-    get:
-      description: 'Returns a filterable, most-recent-first, paginated log of every
-        Wikimedia image-autofetch attempt (auto and manual) for shared library entries,
-        with the outcome, error text, matched source, timing and trigger. Use entryId
-        to see a single entry''s history. (Permission: <b>admin.library.images.read</b>)'
-      operationId: ListImageFetchEventsAdmin
-      parameters:
-      - description: 'filter by kind: ingredient | utensil'
-        in: query
-        name: entryKind
-        type: string
-      - description: scope to one entry's history
-        format: uuid
-        in: query
-        name: entryId
-        type: string
-      - description: 'comma-separated outcomes: succeeded, no_match, failed, unavailable'
-        in: query
-        name: statuses
-        type: string
-      - description: 'filter by trigger: autofetch | admin_refetch'
-        in: query
-        name: trigger
-        type: string
-      - description: inclusive lower bound (RFC3339 or YYYY-MM-DD)
-        in: query
-        name: from
-        type: string
-      - description: inclusive upper bound (RFC3339 or YYYY-MM-DD)
-        in: query
-        name: to
-        type: string
-      - description: 1-based page number
-        in: query
-        name: page
-        type: integer
-      - description: page size (default 50, max 200)
-        in: query
-        name: pageSize
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: page of fetch events
-          schema:
-            $ref: '#/definitions/recipes.ImageFetchEventPage'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Permission denied
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: List image-autofetch trace events (admin)
-      tags:
-      - Ingredients
-      - Utensils
-      - Images
   /api/v1/admin/security/audit/events:
     get:
       description: 'Returns a paginated, filterable audit trail of authentication
@@ -3513,44 +3309,6 @@ paths:
       summary: Rename a shared utensil
       tags:
       - Utensils
-  /api/v1/admin/utensils/{id}/image/refetch:
-    post:
-      description: 'Looks up an image for the utensil on the configured web provider
-        (Wikimedia) and attaches it. Returns {value:true} if an image was stored,
-        {value:false} if none was found. (Permission: <b>admin.utensils.update</b>)'
-      operationId: RefetchUtensilImage
-      parameters:
-      - description: utensil id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: whether an image was stored
-          schema:
-            $ref: '#/definitions/render.BooleanResponse'
-        "401":
-          description: Permission denied
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error / image search not configured
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Fetch an illustrative image for a utensil (admin)
-      tags:
-      - Utensils
-      - Images
   /api/v1/admin/utensils/{id}/images:
     post:
       consumes:
@@ -4498,6 +4256,58 @@ paths:
       security:
       - Bearer: []
       summary: List an ingredient's images
+      tags:
+      - Ingredients
+      - Images
+    post:
+      consumes:
+      - multipart/form-data
+      description: 'Attaches an image to a shared ingredient. Open to any authenticated
+        user, but only when the ingredient has no image yet — replacing an existing
+        image is admin-only. Multipart form: "file".'
+      operationId: UploadIngredientImageUser
+      parameters:
+      - description: ingredient id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created image
+          schema:
+            $ref: '#/definitions/recipes.IngredientImage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Forbidden (image already exists — admin only)
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "413":
+          description: Payload Too Large
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Attach an image to a shared ingredient (any user)
       tags:
       - Ingredients
       - Images
@@ -7279,6 +7089,52 @@ paths:
       tags:
       - Shopping Lists
   /api/v1/user/shopping-lists/{id}/items/from-recipe/{recipeId}:
+    delete:
+      description: Removes every item of a list that was generated from the given
+        recipe, in one call, on a list you own or can edit. Returns the refreshed
+        list and the number of items removed (0 if the recipe contributed nothing).
+      operationId: RemoveShoppingListRecipe
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: recipe id
+        format: uuid
+        in: path
+        name: recipeId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: refreshed list + number of items removed
+          schema:
+            $ref: '#/definitions/handlers.shoppingListRemovalResult'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Remove a whole recipe's items from a shopping list
+      tags:
+      - Shopping Lists
     post:
       description: Appends the ingredients of a recipe you can access (owned or shared)
         as items to a shopping list you own or can edit. Returns the refreshed list.
@@ -7595,6 +7451,58 @@ paths:
       security:
       - Bearer: []
       summary: List a utensil's images
+      tags:
+      - Utensils
+      - Images
+    post:
+      consumes:
+      - multipart/form-data
+      description: 'Attaches an image to a shared utensil. Open to any authenticated
+        user, but only when the utensil has no image yet — replacing an existing image
+        is admin-only. Multipart form: "file".'
+      operationId: UploadUtensilImageUser
+      parameters:
+      - description: utensil id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: created image
+          schema:
+            $ref: '#/definitions/recipes.UtensilImage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Forbidden (image already exists — admin only)
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "413":
+          description: Payload Too Large
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Attach an image to a shared utensil (any user)
       tags:
       - Utensils
       - Images

@@ -25,7 +25,6 @@ const (
 	dietLinkTable       = "recipe_diet_links"
 	stepTable           = "recipe_steps"
 	imageTable          = "recipe_images"
-	imageFetchEventTbl  = "library_image_fetch_events"
 )
 
 // recipeFields lists every persisted column, in the order used for both SELECT and

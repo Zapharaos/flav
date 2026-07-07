@@ -7,12 +7,12 @@ import (
 )
 
 var ingredientImageFields = []string{
-	"id", "ingredient_id", "user_id", "position", "file_name", "storage_key",
+	"id", "ingredient_id", "user_id", "file_name", "storage_key",
 	"mime_type", "size_bytes", "created_at",
 }
 
 var utensilImageFields = []string{
-	"id", "utensil_id", "user_id", "position", "file_name", "storage_key",
+	"id", "utensil_id", "user_id", "file_name", "storage_key",
 	"mime_type", "size_bytes", "created_at",
 }
 
@@ -100,10 +100,10 @@ func (r *PostgresRepository) DeleteRecipeImage(userID, id uuid.UUID) (RecipeImag
 func (r *PostgresRepository) CreateIngredientImage(img IngredientImage) error {
 	result, err := r.conn.Exec(
 		`INSERT INTO `+ingredientImgTable+`
-		 (id, ingredient_id, user_id, position, file_name, storage_key, mime_type, size_bytes)
-		 SELECT $1, $2, $3, $4, $5, $6, $7, $8
+		 (id, ingredient_id, user_id, file_name, storage_key, mime_type, size_bytes)
+		 SELECT $1, $2, $3, $4, $5, $6, $7
 		 WHERE EXISTS (SELECT 1 FROM `+ingredientTable+` WHERE id = $2)`,
-		img.ID, img.IngredientID, img.UserID, img.Position, img.FileName,
+		img.ID, img.IngredientID, img.UserID, img.FileName,
 		img.StorageKey, img.MimeType, img.SizeBytes,
 	)
 	if err != nil {
@@ -124,7 +124,7 @@ func (r *PostgresRepository) ListIngredientImages(ingredientID uuid.UUID) ([]Ing
 		Select(ingredientImageFields...).
 		From(ingredientImgTable).
 		Where(sq.Eq{"ingredient_id": ingredientID}).
-		OrderBy("position asc", "created_at asc").
+		OrderBy("created_at asc").
 		Query()
 	if err != nil {
 		return nil, err
@@ -170,10 +170,10 @@ func (r *PostgresRepository) DeleteIngredientImage(id uuid.UUID) (IngredientImag
 func (r *PostgresRepository) CreateUtensilImage(img UtensilImage) error {
 	result, err := r.conn.Exec(
 		`INSERT INTO `+utensilImgTable+`
-		 (id, utensil_id, user_id, position, file_name, storage_key, mime_type, size_bytes)
-		 SELECT $1, $2, $3, $4, $5, $6, $7, $8
+		 (id, utensil_id, user_id, file_name, storage_key, mime_type, size_bytes)
+		 SELECT $1, $2, $3, $4, $5, $6, $7
 		 WHERE EXISTS (SELECT 1 FROM `+utensilTable+` WHERE id = $2)`,
-		img.ID, img.UtensilID, img.UserID, img.Position, img.FileName,
+		img.ID, img.UtensilID, img.UserID, img.FileName,
 		img.StorageKey, img.MimeType, img.SizeBytes,
 	)
 	if err != nil {
@@ -194,7 +194,7 @@ func (r *PostgresRepository) ListUtensilImages(utensilID uuid.UUID) ([]UtensilIm
 		Select(utensilImageFields...).
 		From(utensilImgTable).
 		Where(sq.Eq{"utensil_id": utensilID}).
-		OrderBy("position asc", "created_at asc").
+		OrderBy("created_at asc").
 		Query()
 	if err != nil {
 		return nil, err
@@ -233,9 +233,8 @@ func (r *PostgresRepository) DeleteUtensilImage(id uuid.UUID) (UtensilImage, err
 	return img, nil
 }
 
-// LibraryHasImage reports whether a shared library entry already has at least one
-// image. kind is LibraryIngredient or LibraryUtensil. Used to keep image autofetch
-// idempotent.
+// LibraryHasImage reports whether a shared library entry already has an image.
+// kind is LibraryIngredient or LibraryUtensil.
 func (r *PostgresRepository) LibraryHasImage(kind string, id uuid.UUID) (bool, error) {
 	imgTable, col := ingredientImgTable, "ingredient_id"
 	if kind == LibraryUtensil {
@@ -246,20 +245,4 @@ func (r *PostgresRepository) LibraryHasImage(kind string, id uuid.UUID) (bool, e
 		`SELECT EXISTS(SELECT 1 FROM `+imgTable+` WHERE `+col+` = $1)`, id,
 	).Scan(&exists)
 	return exists, err
-}
-
-// SetLibraryImageFetchStatus records the outcome of an image autofetch attempt for a
-// shared library entry (kind is LibraryIngredient or LibraryUtensil) and stamps
-// image_fetch_attempted_at. status is one of the ImageFetch* constants. Best-effort:
-// a missing/deleted row is a silent no-op.
-func (r *PostgresRepository) SetLibraryImageFetchStatus(kind string, id uuid.UUID, status string) error {
-	tbl := ingredientTable
-	if kind == LibraryUtensil {
-		tbl = utensilTable
-	}
-	_, err := r.conn.Exec(
-		`UPDATE `+tbl+` SET image_fetch_status = $1, image_fetch_attempted_at = NOW() WHERE id = $2`,
-		status, id,
-	)
-	return err
 }
