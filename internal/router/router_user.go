@@ -83,7 +83,8 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", handlers.ListRecipes)
 		r.Post("/", handlers.CreateRecipe)
-		// Static route registered before the "/{id}" param route.
+		// Static routes registered before the "/{id}" param route.
+		r.Get("/vocabulary", handlers.GetRecipeVocabulary)
 		r.Get("/stats", handlers.GetRecipeStats)
 		r.Get("/{id}", handlers.GetRecipe)
 		r.Patch("/{id}", handlers.PatchRecipe)

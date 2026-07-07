@@ -859,6 +859,8 @@ definitions:
       recipeId:
         type: string
       unit:
+        description: Unit is a free-form measurement unit; see Units for the suggested
+          code list.
         type: string
     type: object
   recipes.RecipeInput:
@@ -1364,6 +1366,49 @@ definitions:
         type: string
       utensilId:
         type: string
+    type: object
+  recipes.Vocabulary:
+    properties:
+      courses:
+        items:
+          type: string
+        type: array
+      diets:
+        items:
+          type: string
+        type: array
+      difficulties:
+        items:
+          type: string
+        type: array
+      imageRoles:
+        items:
+          type: string
+        type: array
+      priceLevels:
+        items:
+          type: string
+        type: array
+      referenceKinds:
+        items:
+          type: string
+        type: array
+      scores:
+        items:
+          type: string
+        type: array
+      sortFields:
+        items:
+          type: string
+        type: array
+      statuses:
+        items:
+          type: string
+        type: array
+      units:
+        items:
+          type: string
+        type: array
     type: object
   render.BooleanResponse:
     properties:
@@ -5938,6 +5983,30 @@ paths:
       security:
       - Bearer: []
       summary: Aggregated recipe statistics
+      tags:
+      - Recipes
+  /api/v1/user/recipes/vocabulary:
+    get:
+      description: Returns the controlled/suggested value lists a client needs to
+        build recipe pickers and filters (statuses, difficulties, price levels, courses,
+        diets, units, scores, reference kinds, image roles, sort fields). Courses
+        and diets are closed vocabularies; units are locale-independent suggestions
+        (the unit field itself stays free-form).
+      operationId: GetRecipeVocabulary
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: vocabulary
+          schema:
+            $ref: '#/definitions/recipes.Vocabulary'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+      security:
+      - Bearer: []
+      summary: Recipe vocabulary
       tags:
       - Recipes
   /api/v1/user/references/{kind}:

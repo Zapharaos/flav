@@ -142,6 +142,7 @@ type vocabularyOutput struct {
 	PriceLevels    []string `json:"priceLevels"`
 	Courses        []string `json:"courses"`
 	Diets          []string `json:"diets"`
+	Units          []string `json:"units"`
 	Scores         []string `json:"scores"`
 	ReferenceKinds []string `json:"referenceKinds"`
 	ImageRoles     []string `json:"imageRoles"`
@@ -331,17 +332,19 @@ func toolRecipeStats(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLi
 }
 
 func toolRecipeVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) (*mcpsdk.CallToolResult, vocabularyOutput, error) {
+	v := recipes.BuildVocabulary()
 	return nil, vocabularyOutput{
-		Statuses:       []string{recipes.StatusDraft, recipes.StatusPublished, recipes.StatusArchived},
-		Difficulties:   []string{recipes.DifficultyEasy, recipes.DifficultyMedium, recipes.DifficultyHard},
-		PriceLevels:    []string{recipes.PriceLow, recipes.PriceMedium, recipes.PriceHigh},
-		Courses:        recipes.Courses,
-		Diets:          recipes.Diets,
-		Scores:         []string{"A", "B", "C", "D", "E"},
-		ReferenceKinds: []string{recipes.KindCuisine, recipes.KindCategory, recipes.KindTag},
-		ImageRoles:     []string{recipes.ImageCover, recipes.ImageGallery, recipes.ImageStep},
-		SortFields:     []string{"createdAt", "title", "prepTimeMinutes", "cookTimeMinutes", "difficulty", "status", "course"},
-		Notes:          "Times are in minutes; nutritional values are per serving. Ingredients and utensils come from a shared library and are addressed by name (auto-created). Cuisine/category/tag are per-user references, also by name. Course is a single meal-role enum; diets are a fixed controlled vocabulary (diet filters are ANDed).",
+		Statuses:       v.Statuses,
+		Difficulties:   v.Difficulties,
+		PriceLevels:    v.PriceLevels,
+		Courses:        v.Courses,
+		Diets:          v.Diets,
+		Units:          v.Units,
+		Scores:         v.Scores,
+		ReferenceKinds: v.ReferenceKinds,
+		ImageRoles:     v.ImageRoles,
+		SortFields:     v.SortFields,
+		Notes:          "Times are in minutes; nutritional values are per serving. Ingredients and utensils come from a shared library and are addressed by name (auto-created). Cuisine/category/tag are per-user references, also by name. Course is a single meal-role enum; diets are a fixed controlled vocabulary (diet filters are ANDed). Units are locale-independent code suggestions for an ingredient's unit; the field is free-form (any string, including empty, is accepted).",
 	}, nil
 }
 

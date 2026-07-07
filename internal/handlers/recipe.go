@@ -254,6 +254,25 @@ func DeleteRecipe(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// GetRecipeVocabulary godoc
+//
+//	@ID				GetRecipeVocabulary
+//	@Summary		Recipe vocabulary
+//	@Description	Returns the controlled/suggested value lists a client needs to build recipe pickers and filters (statuses, difficulties, price levels, courses, diets, units, scores, reference kinds, image roles, sort fields). Courses and diets are closed vocabularies; units are locale-independent suggestions (the unit field itself stays free-form).
+//	@Tags			Recipes
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	recipes.Vocabulary	"vocabulary"
+//	@Failure		401	{string}	string				"Unauthorized"
+//	@Router			/api/v1/user/recipes/vocabulary [get]
+func GetRecipeVocabulary(w http.ResponseWriter, r *http.Request) {
+	if _, ok := GetUserIDFromContext(r); !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	render.JSON(w, r, recipes.BuildVocabulary())
+}
+
 // GetRecipeStats godoc
 //
 //	@ID				GetRecipeStats

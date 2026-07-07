@@ -119,7 +119,11 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
   vocabulary (unlike free-form tags). Diet list filters are ANDed (a recipe must
   carry every requested diet), whereas category/tag filters match any.
 - Call **`recipe_vocabulary`** to discover valid statuses, difficulties, price
-  levels, courses, diets, scores, reference kinds, image roles and sortable fields.
+  levels, courses, diets, units, scores, reference kinds, image roles and sortable
+  fields.
+- **Units** are locale-independent *suggested* codes for an ingredient's unit; the
+  field is free-form (any string, including empty, is accepted) — the list only
+  drives client unit pickers.
 
 ---
 
@@ -135,12 +139,13 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 | `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course; collections (incl. `diets`) replace the whole set |
 | `recipe_delete` | Soft-delete | `id` |
 | `recipe_stats` | Aggregates over the same filters as list | same filter args as `recipe_list` (pagination/sort ignored) |
-| `recipe_vocabulary` | List valid statuses / difficulties / price levels / courses / diets / scores / kinds / roles / sort fields | — |
+| `recipe_vocabulary` | List valid statuses / difficulties / price levels / courses / diets / units / scores / kinds / roles / sort fields | — |
 
 **Status workflow:** `draft → published → archived`.
 **Difficulty:** `easy`, `medium`, `hard`. **Price level:** `low`, `medium`, `high`.
 **Course:** `aperitif`, `starter`, `main`, `dessert`, `side`, `drink`, `breakfast`, `snack`.
 **Diets:** `vegan`, `vegetarian`, `pescatarian`, `meat`, `fish`, `seafood`, `gluten_free`, `dairy_free`.
+**Units (suggested, free-form):** `mg`, `g`, `kg`, `oz`, `lb`, `ml`, `cl`, `dl`, `l`, `tsp`, `tbsp`, `cup`, `fl_oz`, `pint`, `quart`, `gallon`, `piece`, `dozen`, `pinch`, `dash`, `drop`, `splash`, `drizzle`, `handful`, `knob`, `to_taste`, `slice`, `clove`, `sprig`, `bunch`, `stalk`, `stick`, `leaf`, `head`, `fillet`, `cube`, `wedge`, `zest`, `ball`, `scoop`, `roll`, `sheet`, `strip`, `can`, `jar`, `bottle`, `glass`, `packet`, `sachet`, `bag`, `box`, `carton`.
 
 ### References (per-user taxonomy)
 
