@@ -151,6 +151,13 @@ func ParseParamBool(w http.ResponseWriter, r *http.Request, key string) (bool, b
 	return result, true
 }
 
+// queryArchived reports whether the request asks for archived resources via the
+// optional `archived` query parameter. Absent or unparsable values mean false (active).
+func queryArchived(r *http.Request) bool {
+	v, err := strconv.ParseBool(r.URL.Query().Get("archived"))
+	return err == nil && v
+}
+
 // ParseTimeQueryParam reads a query parameter from the URL and parses it as time.Time (RFC3339)
 func ParseTimeQueryParam(r *http.Request, param string) (time.Time, error) {
 	value := r.URL.Query().Get(param)

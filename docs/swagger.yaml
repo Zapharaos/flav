@@ -447,6 +447,8 @@ definitions:
     type: object
   planning.MealPlan:
     properties:
+      archivedAt:
+        type: string
       createdAt:
         type: string
       description:
@@ -464,6 +466,8 @@ definitions:
     type: object
   planning.MealPlanDetail:
     properties:
+      archivedAt:
+        type: string
       createdAt:
         type: string
       description:
@@ -491,6 +495,8 @@ definitions:
     type: object
   planning.MealPlanEntry:
     properties:
+      cooked:
+        type: boolean
       createdAt:
         type: string
       id:
@@ -505,6 +511,8 @@ definitions:
         type: string
       recipeTitle:
         type: string
+      scheduledAt:
+        type: string
       updatedAt:
         type: string
     type: object
@@ -515,6 +523,15 @@ definitions:
       position:
         type: integer
       recipeId:
+        type: string
+      scheduledAt:
+        type: string
+    type: object
+  planning.MealPlanEntryPatch:
+    properties:
+      cooked:
+        type: boolean
+      scheduledAt:
         type: string
     type: object
   planning.MealPlanInput:
@@ -558,6 +575,8 @@ definitions:
     type: object
   planning.SharedMealPlan:
     properties:
+      archivedAt:
+        type: string
       createdAt:
         type: string
       description:
@@ -581,6 +600,8 @@ definitions:
     type: object
   planning.SharedShoppingList:
     properties:
+      archivedAt:
+        type: string
       createdAt:
         type: string
       description:
@@ -604,6 +625,8 @@ definitions:
     type: object
   planning.ShoppingList:
     properties:
+      archivedAt:
+        type: string
       createdAt:
         type: string
       description:
@@ -621,6 +644,8 @@ definitions:
     type: object
   planning.ShoppingListDetail:
     properties:
+      archivedAt:
+        type: string
       byIngredient:
         items:
           $ref: '#/definitions/planning.AggregatedIngredient'
@@ -4679,8 +4704,14 @@ paths:
   /api/v1/user/meal-plans:
     get:
       description: Lists the authenticated user's meal plans, each with its entry
-        count.
+        count. By default only active plans are returned; pass archived=true to list
+        the archived ones instead.
       operationId: ListMealPlans
+      parameters:
+      - description: list archived plans instead of active ones
+        in: query
+        name: archived
+        type: boolean
       produces:
       - application/json
       responses:
@@ -4854,6 +4885,83 @@ paths:
       summary: Rename / update a meal plan
       tags:
       - Meal Plans
+  /api/v1/user/meal-plans/{id}/archive:
+    delete:
+      description: Restores one of the authenticated user's archived meal plans back
+        to active (owner only); idempotent. Fails with a name conflict if an active
+        plan already uses the same name. Returns the refreshed plan.
+      operationId: UnarchiveMealPlan
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: restored meal plan
+          schema:
+            $ref: '#/definitions/planning.MealPlanDetail'
+        "400":
+          description: Bad Request / meal-plan-name-conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Restore an archived meal plan
+      tags:
+      - Meal Plans
+    put:
+      description: Archives one of the authenticated user's meal plans (owner only).
+        Archived plans drop out of the default listing and out of recipients' shared
+        listings; idempotent. Returns the refreshed plan.
+      operationId: ArchiveMealPlan
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: archived meal plan
+          schema:
+            $ref: '#/definitions/planning.MealPlanDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Archive a meal plan
+      tags:
+      - Meal Plans
   /api/v1/user/meal-plans/{id}/entries:
     post:
       consumes:
@@ -5008,6 +5116,66 @@ paths:
       security:
       - Bearer: []
       summary: Update a meal-plan entry
+      tags:
+      - Meal Plans
+  /api/v1/user/meal-plans/{id}/entries/{entryId}/status:
+    put:
+      consumes:
+      - application/json
+      description: Applies a partial status update to an entry — toggle the cooked
+        checkbox and/or set its scheduled time — on a meal plan you own or can edit.
+        A nil field is left unchanged; scheduledAt cannot be cleared here (use the
+        full entry update). Returns the refreshed plan.
+      operationId: PatchMealPlanEntry
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: entry id
+        format: uuid
+        in: path
+        name: entryId
+        required: true
+        type: string
+      - description: partial status payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/planning.MealPlanEntryPatch'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated meal plan
+          schema:
+            $ref: '#/definitions/planning.MealPlanDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Update a meal-plan entry's status
       tags:
       - Meal Plans
   /api/v1/user/meal-plans/{id}/shares:
@@ -6890,8 +7058,14 @@ paths:
   /api/v1/user/shopping-lists:
     get:
       description: Lists the authenticated user's shopping lists, each with its item
-        count.
+        count. By default only active lists are returned; pass archived=true to list
+        the archived ones instead.
       operationId: ListShoppingLists
+      parameters:
+      - description: list archived lists instead of active ones
+        in: query
+        name: archived
+        type: boolean
       produces:
       - application/json
       responses:
@@ -7063,6 +7237,83 @@ paths:
       security:
       - Bearer: []
       summary: Rename / update a shopping list
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/{id}/archive:
+    delete:
+      description: Restores one of the authenticated user's archived shopping lists
+        back to active (owner only); idempotent. Fails with a name conflict if an
+        active list already uses the same name. Returns the refreshed list.
+      operationId: UnarchiveShoppingList
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: restored shopping list
+          schema:
+            $ref: '#/definitions/planning.ShoppingListDetail'
+        "400":
+          description: Bad Request / shopping-list-name-conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Restore an archived shopping list
+      tags:
+      - Shopping Lists
+    put:
+      description: Archives one of the authenticated user's shopping lists (owner
+        only). Archived lists drop out of the default listing and out of recipients'
+        shared listings; idempotent. Returns the refreshed list.
+      operationId: ArchiveShoppingList
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: archived shopping list
+          schema:
+            $ref: '#/definitions/planning.ShoppingListDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Archive a shopping list
       tags:
       - Shopping Lists
   /api/v1/user/shopping-lists/{id}/items:

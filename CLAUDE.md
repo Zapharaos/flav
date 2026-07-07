@@ -90,6 +90,22 @@ only course and diet are controlled this way.
   items off. One endpoint tree per entity serves both owners and edit-recipients; the
   `/shared/...` routes only *list* what has been shared with you. No MCP tools yet
   (parity with named collections, which are HTTP-only).
+- Both meal plans and shopping lists can be **archived** (`archived_at timestamptz`, NULL
+  = active): owner-only, idempotent, via `PUT`/`DELETE .../{id}/archive`
+  (`SetMealPlanArchived` / `SetShoppingListArchived`). `List{MealPlans,ShoppingLists}` take
+  an `archived bool` (HTTP `?archived=true`) selecting the active or archived set; the
+  per-user unique name index is **partial** (`WHERE archived_at IS NULL`,
+  `20260707170000_add_planning_status_and_archive.sql`) so archiving frees the name, and
+  restoring into an active same-name entity returns the name-conflict error. Archived
+  entities are also hidden from recipients' `/shared/...` listings.
+- A meal-plan **entry** carries a per-entry status: `cooked` (a bool checkbox, shared and
+  toggled like a shopping item's `checked`, so an edit-recipient can tick it off) and
+  `scheduled_at` (when it is planned). `scheduled_at` is set/cleared authoritatively via
+  the full `UpdateMealPlanEntry` (nil clears it), while `PatchMealPlanEntry`
+  (`PUT .../entries/{entryId}/status`, `MealPlanEntryPatch{Cooked,ScheduledAt}`, nil =
+  unchanged) is the lightweight toggle path and — like `ShoppingListItemPatch` — cannot
+  clear `scheduled_at` back to NULL. `cooked` is *not* part of `MealPlanEntryInput`, so
+  structural edits preserve it.
 - Shopping-list items generated from a recipe/meal plan carry their **source**:
   `ingredient_id` (the global library id — the aggregation key), `source_recipe_id` and
   a `source_recipe_title` **snapshot** (kept on the row, unlike `meal_plan_entries` which

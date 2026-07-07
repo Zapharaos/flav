@@ -3,6 +3,7 @@ package planning
 import (
 	"database/sql"
 	"errors"
+	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/flav-backend/internal/utils"
@@ -12,7 +13,7 @@ import (
 
 // shoppingListSelect is the SELECT list for a list row plus its item count. Prefix
 // "sl" for the shopping_lists table.
-const shoppingListSelect = `sl.id, sl.user_id, sl.name, sl.description, sl.updated_at, sl.created_at,
+const shoppingListSelect = `sl.id, sl.user_id, sl.name, sl.description, sl.archived_at, sl.updated_at, sl.created_at,
 	(SELECT count(*) FROM ` + shoppingItemTable + ` it WHERE it.shopping_list_id = sl.id) AS item_count`
 
 // --- Owner-side shopping-list management --------------------------------------
@@ -35,14 +36,16 @@ func (r *PostgresRepository) CreateShoppingList(userID uuid.UUID, input Shopping
 	return id, nil
 }
 
-// ListShoppingLists lists the user's own shopping lists with their item counts.
-func (r *PostgresRepository) ListShoppingLists(userID uuid.UUID) ([]ShoppingList, error) {
+// ListShoppingLists lists the user's own active or archived shopping lists with their
+// item counts.
+func (r *PostgresRepository) ListShoppingLists(userID uuid.UUID, archived bool) ([]ShoppingList, error) {
 	rows, err := r.conn.Query(
 		`SELECT `+shoppingListSelect+`
 		 FROM `+shoppingListTable+` sl
 		 WHERE sl.user_id = $1
+		   AND (sl.archived_at IS NOT NULL) = $2
 		 ORDER BY lower(sl.name)`,
-		userID,
+		userID, archived,
 	)
 	if err != nil {
 		return nil, err
@@ -82,6 +85,39 @@ func (r *PostgresRepository) DeleteShoppingList(ownerID, id uuid.UUID) error {
 		id, ownerID,
 	)
 	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrShoppingListNotFound
+	}
+	return nil
+}
+
+// SetShoppingListArchived archives or restores a list (owner only). Idempotent:
+// re-archiving keeps the original archived_at. Restoring can hit the partial unique
+// name index (active lists only) → ErrShoppingListNameConflict.
+func (r *PostgresRepository) SetShoppingListArchived(ownerID, id uuid.UUID, archived bool) error {
+	now := utils.GetNowTZ()
+	var archivedAt *time.Time
+	if archived {
+		archivedAt = &now
+	}
+	result, err := r.conn.Exec(
+		`UPDATE `+shoppingListTable+`
+		 SET archived_at = CASE WHEN $1::timestamptz IS NULL THEN NULL
+		                        ELSE COALESCE(archived_at, $1) END,
+		     updated_at = $2
+		 WHERE id = $3 AND user_id = $4`,
+		archivedAt, now, id, ownerID,
+	)
+	if err != nil {
+		if utils.UniqueViolation(err) != nil {
+			return ErrShoppingListNameConflict
+		}
 		return err
 	}
 	affected, err := result.RowsAffected()
@@ -400,7 +436,7 @@ func (r *PostgresRepository) ListSharedShoppingLists(viewerID uuid.UUID) ([]Shar
 		 FROM `+shoppingShareTable+` s
 		 JOIN `+shoppingListTable+` sl ON sl.id = s.shopping_list_id
 		 JOIN `+usersTable+` ou ON ou.id = sl.user_id
-		 WHERE s.shared_with_id = $1
+		 WHERE s.shared_with_id = $1 AND sl.archived_at IS NULL
 		 ORDER BY lower(sl.name)`,
 		viewerID,
 	)

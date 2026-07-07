@@ -3,6 +3,7 @@ package planning
 import (
 	"os"
 	"testing"
+	"time"
 
 	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/Zapharaos/flav-backend/migrations"
@@ -122,6 +123,93 @@ func TestRepoMealPlanCRUDAndEntries(t *testing.T) {
 	}
 }
 
+// TestRepoMealPlanArchiveAndEntryStatus covers archiving/restoring a plan (with the
+// active/archived listing split and the freed name), plus the per-entry cooked
+// checkbox and scheduled_at status.
+func TestRepoMealPlanArchiveAndEntryStatus(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+
+	id, err := repo.CreateMealPlan(owner, MealPlanInput{Name: "Archivable " + uuid.NewString()})
+	if err != nil {
+		t.Fatalf("CreateMealPlan: %v", err)
+	}
+
+	// Entry created with a schedule; cooked defaults false.
+	when := time.Now().Add(24 * time.Hour)
+	entryID, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{Label: "Dinner", ScheduledAt: &when})
+	if err != nil {
+		t.Fatalf("AddMealPlanEntry: %v", err)
+	}
+	d, _, _ := repo.GetMealPlan(owner, id)
+	if len(d.Entries) != 1 || d.Entries[0].Cooked || d.Entries[0].ScheduledAt == nil {
+		t.Fatalf("entry after create = %+v", d.Entries)
+	}
+
+	// Patch: tick cooked; scheduled_at stays (nil field = unchanged).
+	if err := repo.PatchMealPlanEntry(owner, id, entryID, MealPlanEntryPatch{Cooked: bp(true)}); err != nil {
+		t.Fatalf("PatchMealPlanEntry: %v", err)
+	}
+	d, _, _ = repo.GetMealPlan(owner, id)
+	if !d.Entries[0].Cooked || d.Entries[0].ScheduledAt == nil {
+		t.Errorf("entry after cooked patch = %+v", d.Entries[0])
+	}
+
+	// A structural update preserves cooked and can clear the schedule (nil = clear).
+	if err := repo.UpdateMealPlanEntry(owner, id, entryID, MealPlanEntryInput{Label: "Dinner", ScheduledAt: nil}); err != nil {
+		t.Fatalf("UpdateMealPlanEntry: %v", err)
+	}
+	d, _, _ = repo.GetMealPlan(owner, id)
+	if !d.Entries[0].Cooked || d.Entries[0].ScheduledAt != nil {
+		t.Errorf("entry after structural update = %+v (want cooked kept, schedule cleared)", d.Entries[0])
+	}
+
+	// Archive: drops out of the active listing, appears in the archived one.
+	if err := repo.SetMealPlanArchived(owner, id, true); err != nil {
+		t.Fatalf("SetMealPlanArchived: %v", err)
+	}
+	if active, _ := repo.ListMealPlans(owner, false); containsPlan(active, id) {
+		t.Error("archived plan still in active listing")
+	}
+	if arch, _ := repo.ListMealPlans(owner, true); !containsPlan(arch, id) {
+		t.Error("archived plan missing from archived listing")
+	}
+	d, found, _ := repo.GetMealPlan(owner, id)
+	if !found || d.ArchivedAt == nil {
+		t.Errorf("archived plan detail: found=%v archivedAt=%v", found, d.ArchivedAt)
+	}
+
+	// The name is freed while archived: an active plan can reuse it.
+	reuse, err := repo.CreateMealPlan(owner, MealPlanInput{Name: d.Name})
+	if err != nil {
+		t.Fatalf("reuse archived name: %v", err)
+	}
+	// Restoring the archived plan now collides with that active same-name plan.
+	if err := repo.SetMealPlanArchived(owner, id, false); err != ErrMealPlanNameConflict {
+		t.Errorf("restore into name clash = %v, want ErrMealPlanNameConflict", err)
+	}
+	// Free the name, then restore succeeds.
+	if err := repo.DeleteMealPlan(owner, reuse); err != nil {
+		t.Fatalf("DeleteMealPlan reuse: %v", err)
+	}
+	if err := repo.SetMealPlanArchived(owner, id, false); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if d, _, _ := repo.GetMealPlan(owner, id); d.ArchivedAt != nil {
+		t.Errorf("restored plan still archived: %v", d.ArchivedAt)
+	}
+
+	_ = db
+}
+
+func containsPlan(plans []MealPlan, id uuid.UUID) bool {
+	for _, p := range plans {
+		if p.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 func TestRepoMealPlanSharing(t *testing.T) {
 	repo, db, owner := newTestRepo(t)
 	viewer := insertUser(t, db)
@@ -233,6 +321,55 @@ func TestRepoShoppingListCRUDAndItems(t *testing.T) {
 	if err := repo.DeleteShoppingList(owner, id); err != nil {
 		t.Fatalf("DeleteShoppingList: %v", err)
 	}
+}
+
+// TestRepoShoppingListArchive covers archiving/restoring a list, the active/archived
+// listing split and the freed unique name.
+func TestRepoShoppingListArchive(t *testing.T) {
+	repo, _, owner := newTestRepo(t)
+
+	id, err := repo.CreateShoppingList(owner, ShoppingListInput{Name: "Archivable " + uuid.NewString()})
+	if err != nil {
+		t.Fatalf("CreateShoppingList: %v", err)
+	}
+	name := func() string { d, _, _ := repo.GetShoppingList(owner, id); return d.Name }()
+
+	if err := repo.SetShoppingListArchived(owner, id, true); err != nil {
+		t.Fatalf("SetShoppingListArchived: %v", err)
+	}
+	if active, _ := repo.ListShoppingLists(owner, false); containsList(active, id) {
+		t.Error("archived list still in active listing")
+	}
+	if arch, _ := repo.ListShoppingLists(owner, true); !containsList(arch, id) {
+		t.Error("archived list missing from archived listing")
+	}
+
+	// Name freed while archived → reusable.
+	reuse, err := repo.CreateShoppingList(owner, ShoppingListInput{Name: name})
+	if err != nil {
+		t.Fatalf("reuse archived name: %v", err)
+	}
+	if err := repo.SetShoppingListArchived(owner, id, false); err != ErrShoppingListNameConflict {
+		t.Errorf("restore into name clash = %v, want ErrShoppingListNameConflict", err)
+	}
+	if err := repo.DeleteShoppingList(owner, reuse); err != nil {
+		t.Fatalf("DeleteShoppingList reuse: %v", err)
+	}
+	if err := repo.SetShoppingListArchived(owner, id, false); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if d, _, _ := repo.GetShoppingList(owner, id); d.ArchivedAt != nil {
+		t.Errorf("restored list still archived: %v", d.ArchivedAt)
+	}
+}
+
+func containsList(lists []ShoppingList, id uuid.UUID) bool {
+	for _, l := range lists {
+		if l.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 func TestRepoShoppingListSharing(t *testing.T) {

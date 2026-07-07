@@ -93,10 +93,11 @@ func CreateMealPlan(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				ListMealPlans
 //	@Summary		List your meal plans
-//	@Description	Lists the authenticated user's meal plans, each with its entry count.
+//	@Description	Lists the authenticated user's meal plans, each with its entry count. By default only active plans are returned; pass archived=true to list the archived ones instead.
 //	@Tags			Meal Plans
 //	@Produce		json
 //	@Security		Bearer
+//	@Param			archived	query		bool	false	"list archived plans instead of active ones"
 //	@Success		200	{array}		planning.MealPlan		"meal plans"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -107,7 +108,7 @@ func ListMealPlans(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	list, err := planning.R().ListMealPlans(userID)
+	list, err := planning.R().ListMealPlans(userID, queryArchived(r))
 	if err != nil {
 		render.Error(w, r, err, "List meal plans")
 		return
@@ -239,6 +240,73 @@ func DeleteMealPlan(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// setMealPlanArchived is the shared body of the archive/unarchive handlers.
+func setMealPlanArchived(w http.ResponseWriter, r *http.Request, archived bool, ctx string) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := planning.R().SetMealPlanArchived(userID, id, archived); err != nil {
+		switch {
+		case errors.Is(err, planning.ErrMealPlanNotFound):
+			w.WriteHeader(http.StatusNotFound)
+		case errors.Is(err, planning.ErrMealPlanNameConflict):
+			render.BadRequest(w, r, err)
+		default:
+			render.Error(w, r, err, ctx)
+		}
+		return
+	}
+	detail, found, err := planning.R().GetMealPlan(userID, id)
+	if err != nil || !found {
+		render.Error(w, r, nil, "")
+		return
+	}
+	render.JSON(w, r, detail)
+}
+
+// ArchiveMealPlan godoc
+//
+//	@ID				ArchiveMealPlan
+//	@Summary		Archive a meal plan
+//	@Description	Archives one of the authenticated user's meal plans (owner only). Archived plans drop out of the default listing and out of recipients' shared listings; idempotent. Returns the refreshed plan.
+//	@Tags			Meal Plans
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"meal plan id"	format(uuid)
+//	@Success		200	{object}	planning.MealPlanDetail	"archived meal plan"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/meal-plans/{id}/archive [put]
+func ArchiveMealPlan(w http.ResponseWriter, r *http.Request) {
+	setMealPlanArchived(w, r, true, "Archive meal plan")
+}
+
+// UnarchiveMealPlan godoc
+//
+//	@ID				UnarchiveMealPlan
+//	@Summary		Restore an archived meal plan
+//	@Description	Restores one of the authenticated user's archived meal plans back to active (owner only); idempotent. Fails with a name conflict if an active plan already uses the same name. Returns the refreshed plan.
+//	@Tags			Meal Plans
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"meal plan id"	format(uuid)
+//	@Success		200	{object}	planning.MealPlanDetail	"restored meal plan"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request / meal-plan-name-conflict"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/meal-plans/{id}/archive [delete]
+func UnarchiveMealPlan(w http.ResponseWriter, r *http.Request) {
+	setMealPlanArchived(w, r, false, "Unarchive meal plan")
+}
+
 // AddMealPlanEntry godoc
 //
 //	@ID				AddMealPlanEntry
@@ -324,6 +392,58 @@ func UpdateMealPlanEntry(w http.ResponseWriter, r *http.Request) {
 
 	if err := planning.R().UpdateMealPlanEntry(actorID, mealPlanID, entryID, input); err != nil {
 		writeMealPlanEntryError(w, r, err, "Update meal plan entry")
+		return
+	}
+	detail, found, err := planning.R().GetMealPlan(actorID, mealPlanID)
+	if err != nil || !found {
+		render.Error(w, r, nil, "")
+		return
+	}
+	render.JSON(w, r, detail)
+}
+
+// PatchMealPlanEntry godoc
+//
+//	@ID				PatchMealPlanEntry
+//	@Summary		Update a meal-plan entry's status
+//	@Description	Applies a partial status update to an entry — toggle the cooked checkbox and/or set its scheduled time — on a meal plan you own or can edit. A nil field is left unchanged; scheduledAt cannot be cleared here (use the full entry update). Returns the refreshed plan.
+//	@Tags			Meal Plans
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string						true	"meal plan id"	format(uuid)
+//	@Param			entryId	path		string						true	"entry id"		format(uuid)
+//	@Param			request	body		planning.MealPlanEntryPatch	true	"partial status payload"
+//	@Success		200		{object}	planning.MealPlanDetail		"updated meal plan"
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401		{string}	string					"Unauthorized"
+//	@Failure		403		{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
+//	@Failure		404		{string}	string					"Not Found"
+//	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/meal-plans/{id}/entries/{entryId}/status [put]
+func PatchMealPlanEntry(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	mealPlanID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	entryID, ok := ParseParamUUID(w, r, "entryId")
+	if !ok {
+		return
+	}
+	var patch planning.MealPlanEntryPatch
+	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+		zap.L().Warn("MealPlanEntryPatch json decode", zap.Error(err))
+		render.BadRequest(w, r, nil)
+		return
+	}
+
+	if err := planning.R().PatchMealPlanEntry(actorID, mealPlanID, entryID, patch); err != nil {
+		writeMealPlanEntryError(w, r, err, "Patch meal plan entry")
 		return
 	}
 	detail, found, err := planning.R().GetMealPlan(actorID, mealPlanID)

@@ -3,6 +3,7 @@ package planning
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
@@ -24,12 +25,15 @@ var (
 )
 
 // MealPlan is a user-owned, named, ordered list of entries. EntryCount is derived at
-// read time and never persisted.
+// read time and never persisted. ArchivedAt is nil for an active plan and carries the
+// archival time otherwise (archiving is owner-only; archived plans are hidden from the
+// default owner/shared listings).
 type MealPlan struct {
-	ID          uuid.UUID `json:"id" db:"id"`
-	UserID      uuid.UUID `json:"userId" db:"user_id"`
-	Name        string    `json:"name" db:"name"`
-	Description string    `json:"description" db:"description"`
+	ID          uuid.UUID  `json:"id" db:"id"`
+	UserID      uuid.UUID  `json:"userId" db:"user_id"`
+	Name        string     `json:"name" db:"name"`
+	Description string     `json:"description" db:"description"`
+	ArchivedAt  *time.Time `json:"archivedAt,omitempty" db:"archived_at"`
 	dbutils.ModelTimes
 
 	EntryCount int `json:"entryCount" db:"entry_count"`
@@ -37,13 +41,17 @@ type MealPlan struct {
 
 // MealPlanEntry is one ordered line of a meal plan: either a reference to one of the
 // owner's recipes (RecipeID set) or free text (Label). RecipeTitle is denormalized
-// from the linked recipe at read time.
+// from the linked recipe at read time. Cooked is a shared checkbox (toggled like a
+// shopping-list item's Checked, so an edit-recipient can tick it off) and ScheduledAt,
+// when set, is when the entry is planned to be eaten.
 type MealPlanEntry struct {
-	ID         uuid.UUID  `json:"id" db:"id"`
-	MealPlanID uuid.UUID  `json:"mealPlanId" db:"meal_plan_id"`
-	RecipeID   *uuid.UUID `json:"recipeId,omitempty" db:"recipe_id"`
-	Position   int        `json:"position" db:"position"`
-	Label      string     `json:"label" db:"label"`
+	ID          uuid.UUID  `json:"id" db:"id"`
+	MealPlanID  uuid.UUID  `json:"mealPlanId" db:"meal_plan_id"`
+	RecipeID    *uuid.UUID `json:"recipeId,omitempty" db:"recipe_id"`
+	Position    int        `json:"position" db:"position"`
+	Label       string     `json:"label" db:"label"`
+	Cooked      bool       `json:"cooked" db:"cooked"`
+	ScheduledAt *time.Time `json:"scheduledAt,omitempty" db:"scheduled_at"`
 	dbutils.ModelTimes
 
 	RecipeTitle string `json:"recipeTitle,omitempty" db:"recipe_title"`
@@ -71,11 +79,14 @@ func (in MealPlanInput) IsValid() (bool, error) {
 
 // MealPlanEntryInput is the create/update payload for a single entry. RecipeID, when
 // set, must reference one of the plan owner's recipes; otherwise Label carries the
-// free text.
+// free text. ScheduledAt sets/clears the planned time authoritatively (a full update
+// with a nil ScheduledAt clears it); Cooked is not part of this payload — it is a
+// status toggled via MealPlanEntryPatch and preserved across structural edits.
 type MealPlanEntryInput struct {
-	RecipeID *uuid.UUID `json:"recipeId"`
-	Position int        `json:"position"`
-	Label    string     `json:"label"`
+	RecipeID    *uuid.UUID `json:"recipeId"`
+	Position    int        `json:"position"`
+	Label       string     `json:"label"`
+	ScheduledAt *time.Time `json:"scheduledAt"`
 }
 
 // Normalize trims the label.
@@ -89,6 +100,16 @@ func (in MealPlanEntryInput) IsValid() (bool, error) {
 		return false, ErrMealPlanEntryEmpty
 	}
 	return true, nil
+}
+
+// MealPlanEntryPatch is a partial status update for an entry: a nil field is left
+// unchanged. It is the lightweight path that lets an owner or edit-recipient tick the
+// Cooked checkbox or nudge ScheduledAt without re-sending the whole entry. Note:
+// ScheduledAt cannot be cleared back to NULL through a patch (nil means "unchanged");
+// use a full UpdateMealPlanEntry with a nil ScheduledAt to clear it.
+type MealPlanEntryPatch struct {
+	Cooked      *bool      `json:"cooked"`
+	ScheduledAt *time.Time `json:"scheduledAt"`
 }
 
 // MealPlanShare grants a user read/edit access to a meal plan. In owner-facing

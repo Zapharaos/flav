@@ -3,6 +3,7 @@ package planning
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
@@ -24,12 +25,15 @@ var (
 )
 
 // ShoppingList is a user-owned, named list of free-form items. ItemCount is derived
-// at read time and never persisted.
+// at read time and never persisted. ArchivedAt is nil for an active list and carries
+// the archival time otherwise (archiving is owner-only; archived lists are hidden from
+// the default owner/shared listings).
 type ShoppingList struct {
-	ID          uuid.UUID `json:"id" db:"id"`
-	UserID      uuid.UUID `json:"userId" db:"user_id"`
-	Name        string    `json:"name" db:"name"`
-	Description string    `json:"description" db:"description"`
+	ID          uuid.UUID  `json:"id" db:"id"`
+	UserID      uuid.UUID  `json:"userId" db:"user_id"`
+	Name        string     `json:"name" db:"name"`
+	Description string     `json:"description" db:"description"`
+	ArchivedAt  *time.Time `json:"archivedAt,omitempty" db:"archived_at"`
 	dbutils.ModelTimes
 
 	ItemCount int `json:"itemCount" db:"item_count"`

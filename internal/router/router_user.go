@@ -161,9 +161,14 @@ func (router *Router) buildMealPlans() func(r chi.Router) {
 		r.Put("/{id}", handlers.UpdateMealPlan)
 		r.Delete("/{id}", handlers.DeleteMealPlan)
 
+		// Archive / restore (owner only).
+		r.Put("/{id}/archive", handlers.ArchiveMealPlan)
+		r.Delete("/{id}/archive", handlers.UnarchiveMealPlan)
+
 		// Ordered entries (owner or edit-recipient).
 		r.Post("/{id}/entries", handlers.AddMealPlanEntry)
 		r.Put("/{id}/entries/{entryId}", handlers.UpdateMealPlanEntry)
+		r.Put("/{id}/entries/{entryId}/status", handlers.PatchMealPlanEntry)
 		r.Delete("/{id}/entries/{entryId}", handlers.RemoveMealPlanEntry)
 
 		// Manage who a meal plan is shared with (owner only).
@@ -185,6 +190,10 @@ func (router *Router) buildShoppingLists() func(r chi.Router) {
 		r.Get("/{id}", handlers.GetShoppingList)
 		r.Put("/{id}", handlers.UpdateShoppingList)
 		r.Delete("/{id}", handlers.DeleteShoppingList)
+
+		// Archive / restore (owner only).
+		r.Put("/{id}/archive", handlers.ArchiveShoppingList)
+		r.Delete("/{id}/archive", handlers.UnarchiveShoppingList)
 
 		// Items (owner or edit-recipient). Static generation routes are registered
 		// before the "/{itemId}" param routes.

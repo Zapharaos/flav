@@ -3,7 +3,9 @@ package planning
 import (
 	"database/sql"
 	"errors"
+	"time"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/flav-backend/internal/utils"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
@@ -11,7 +13,7 @@ import (
 
 // mealPlanSelect is the SELECT list for a meal-plan row plus its entry count. Prefix
 // "mp" for the meal_plans table.
-const mealPlanSelect = `mp.id, mp.user_id, mp.name, mp.description, mp.updated_at, mp.created_at,
+const mealPlanSelect = `mp.id, mp.user_id, mp.name, mp.description, mp.archived_at, mp.updated_at, mp.created_at,
 	(SELECT count(*) FROM ` + mealPlanEntryTable + ` e WHERE e.meal_plan_id = mp.id) AS entry_count`
 
 // --- Owner-side meal-plan management ------------------------------------------
@@ -34,14 +36,16 @@ func (r *PostgresRepository) CreateMealPlan(userID uuid.UUID, input MealPlanInpu
 	return id, nil
 }
 
-// ListMealPlans lists the user's own meal plans with their entry counts.
-func (r *PostgresRepository) ListMealPlans(userID uuid.UUID) ([]MealPlan, error) {
+// ListMealPlans lists the user's own active or archived meal plans with their entry
+// counts.
+func (r *PostgresRepository) ListMealPlans(userID uuid.UUID, archived bool) ([]MealPlan, error) {
 	rows, err := r.conn.Query(
 		`SELECT `+mealPlanSelect+`
 		 FROM `+mealPlanTable+` mp
 		 WHERE mp.user_id = $1
+		   AND (mp.archived_at IS NOT NULL) = $2
 		 ORDER BY lower(mp.name)`,
-		userID,
+		userID, archived,
 	)
 	if err != nil {
 		return nil, err
@@ -81,6 +85,39 @@ func (r *PostgresRepository) DeleteMealPlan(ownerID, id uuid.UUID) error {
 		id, ownerID,
 	)
 	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrMealPlanNotFound
+	}
+	return nil
+}
+
+// SetMealPlanArchived archives or restores a meal plan (owner only). Idempotent:
+// re-archiving keeps the original archived_at. Restoring can hit the partial unique
+// name index (active plans only) → ErrMealPlanNameConflict.
+func (r *PostgresRepository) SetMealPlanArchived(ownerID, id uuid.UUID, archived bool) error {
+	now := utils.GetNowTZ()
+	var archivedAt *time.Time
+	if archived {
+		archivedAt = &now
+	}
+	result, err := r.conn.Exec(
+		`UPDATE `+mealPlanTable+`
+		 SET archived_at = CASE WHEN $1::timestamptz IS NULL THEN NULL
+		                        ELSE COALESCE(archived_at, $1) END,
+		     updated_at = $2
+		 WHERE id = $3 AND user_id = $4`,
+		archivedAt, now, id, ownerID,
+	)
+	if err != nil {
+		if utils.UniqueViolation(err) != nil {
+			return ErrMealPlanNameConflict
+		}
 		return err
 	}
 	affected, err := result.RowsAffected()
@@ -170,7 +207,7 @@ func (r *PostgresRepository) GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail,
 func (r *PostgresRepository) listMealPlanEntries(mealPlanID uuid.UUID) ([]MealPlanEntry, error) {
 	rows, err := r.conn.Query(
 		`SELECT e.id, e.meal_plan_id, e.recipe_id, e.position, e.label,
-		        e.updated_at, e.created_at,
+		        e.cooked, e.scheduled_at, e.updated_at, e.created_at,
 		        COALESCE(rc.title, '') AS recipe_title
 		 FROM `+mealPlanEntryTable+` e
 		 LEFT JOIN `+recipeTable+` rc ON rc.id = e.recipe_id AND rc.deleted_at IS NULL
@@ -214,9 +251,9 @@ func (r *PostgresRepository) AddMealPlanEntry(actorID, mealPlanID uuid.UUID, inp
 	now := utils.GetNowTZ()
 	_, err = r.conn.Exec(
 		`INSERT INTO `+mealPlanEntryTable+`
-		 (id, meal_plan_id, recipe_id, position, label, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $6)`,
-		id, mealPlanID, input.RecipeID, input.Position, input.Label, now,
+		 (id, meal_plan_id, recipe_id, position, label, scheduled_at, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
+		id, mealPlanID, input.RecipeID, input.Position, input.Label, input.ScheduledAt, now,
 	)
 	if err != nil {
 		return uuid.Nil, err
@@ -237,10 +274,41 @@ func (r *PostgresRepository) UpdateMealPlanEntry(actorID, mealPlanID, entryID uu
 	}
 	result, err := r.conn.Exec(
 		`UPDATE `+mealPlanEntryTable+`
-		 SET recipe_id = $1, position = $2, label = $3, updated_at = $4
-		 WHERE id = $5 AND meal_plan_id = $6`,
-		input.RecipeID, input.Position, input.Label, utils.GetNowTZ(), entryID, mealPlanID,
+		 SET recipe_id = $1, position = $2, label = $3, scheduled_at = $4, updated_at = $5
+		 WHERE id = $6 AND meal_plan_id = $7`,
+		input.RecipeID, input.Position, input.Label, input.ScheduledAt, utils.GetNowTZ(), entryID, mealPlanID,
 	)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrMealPlanEntryNotFound
+	}
+	return nil
+}
+
+// PatchMealPlanEntry applies a partial status update to an entry (edit access
+// required): Cooked and/or ScheduledAt. A nil field is left unchanged.
+func (r *PostgresRepository) PatchMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID, patch MealPlanEntryPatch) error {
+	if _, err := r.requireMealPlanEdit(actorID, mealPlanID); err != nil {
+		return err
+	}
+	stmt := dbutils.NewStatement(r.conn).
+		Update(mealPlanEntryTable).
+		Where(sq.Eq{"id": entryID, "meal_plan_id": mealPlanID})
+	if patch.Cooked != nil {
+		stmt = stmt.Set("cooked", *patch.Cooked)
+	}
+	if patch.ScheduledAt != nil {
+		stmt = stmt.Set("scheduled_at", *patch.ScheduledAt)
+	}
+	stmt = stmt.Set("updated_at", utils.GetNowTZ())
+
+	result, err := stmt.Exec()
 	if err != nil {
 		return err
 	}
@@ -345,7 +413,7 @@ func (r *PostgresRepository) ListSharedMealPlans(viewerID uuid.UUID) ([]SharedMe
 		 FROM `+mealPlanShareTable+` s
 		 JOIN `+mealPlanTable+` mp ON mp.id = s.meal_plan_id
 		 JOIN `+usersTable+` ou ON ou.id = mp.user_id
-		 WHERE s.shared_with_id = $1
+		 WHERE s.shared_with_id = $1 AND mp.archived_at IS NULL
 		 ORDER BY lower(mp.name)`,
 		viewerID,
 	)

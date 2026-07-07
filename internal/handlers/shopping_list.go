@@ -167,10 +167,11 @@ func CreateShoppingList(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				ListShoppingLists
 //	@Summary		List your shopping lists
-//	@Description	Lists the authenticated user's shopping lists, each with its item count.
+//	@Description	Lists the authenticated user's shopping lists, each with its item count. By default only active lists are returned; pass archived=true to list the archived ones instead.
 //	@Tags			Shopping Lists
 //	@Produce		json
 //	@Security		Bearer
+//	@Param			archived	query		bool	false	"list archived lists instead of active ones"
 //	@Success		200	{array}		planning.ShoppingList	"shopping lists"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -181,7 +182,7 @@ func ListShoppingLists(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	list, err := planning.R().ListShoppingLists(userID)
+	list, err := planning.R().ListShoppingLists(userID, queryArchived(r))
 	if err != nil {
 		render.Error(w, r, err, "List shopping lists")
 		return
@@ -303,6 +304,68 @@ func DeleteShoppingList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// setShoppingListArchived is the shared body of the archive/unarchive handlers.
+func setShoppingListArchived(w http.ResponseWriter, r *http.Request, archived bool, ctx string) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := planning.R().SetShoppingListArchived(userID, id, archived); err != nil {
+		switch {
+		case errors.Is(err, planning.ErrShoppingListNotFound):
+			w.WriteHeader(http.StatusNotFound)
+		case errors.Is(err, planning.ErrShoppingListNameConflict):
+			render.BadRequest(w, r, err)
+		default:
+			render.Error(w, r, err, ctx)
+		}
+		return
+	}
+	writeShoppingListDetail(w, r, userID, id)
+}
+
+// ArchiveShoppingList godoc
+//
+//	@ID				ArchiveShoppingList
+//	@Summary		Archive a shopping list
+//	@Description	Archives one of the authenticated user's shopping lists (owner only). Archived lists drop out of the default listing and out of recipients' shared listings; idempotent. Returns the refreshed list.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"shopping list id"	format(uuid)
+//	@Success		200	{object}	planning.ShoppingListDetail	"archived shopping list"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/archive [put]
+func ArchiveShoppingList(w http.ResponseWriter, r *http.Request) {
+	setShoppingListArchived(w, r, true, "Archive shopping list")
+}
+
+// UnarchiveShoppingList godoc
+//
+//	@ID				UnarchiveShoppingList
+//	@Summary		Restore an archived shopping list
+//	@Description	Restores one of the authenticated user's archived shopping lists back to active (owner only); idempotent. Fails with a name conflict if an active list already uses the same name. Returns the refreshed list.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"shopping list id"	format(uuid)
+//	@Success		200	{object}	planning.ShoppingListDetail	"restored shopping list"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request / shopping-list-name-conflict"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/archive [delete]
+func UnarchiveShoppingList(w http.ResponseWriter, r *http.Request) {
+	setShoppingListArchived(w, r, false, "Unarchive shopping list")
 }
 
 // AddShoppingListItem godoc

@@ -18,8 +18,10 @@ type Repository interface {
 	// CreateMealPlan creates a named meal plan for userID. Returns
 	// ErrMealPlanNameConflict on a duplicate (case-insensitive) name.
 	CreateMealPlan(userID uuid.UUID, input MealPlanInput) (uuid.UUID, error)
-	// ListMealPlans lists the user's own meal plans (with entry counts), ordered by name.
-	ListMealPlans(userID uuid.UUID) ([]MealPlan, error)
+	// ListMealPlans lists the user's own meal plans (with entry counts), ordered by
+	// name. archived selects which set is returned: false = active plans, true =
+	// archived plans.
+	ListMealPlans(userID uuid.UUID, archived bool) ([]MealPlan, error)
 	// ListSharedMealPlans lists the meal plans shared with viewerID.
 	ListSharedMealPlans(viewerID uuid.UUID) ([]SharedMealPlan, error)
 	// GetMealPlan returns a meal plan accessible to actorID (owner or shared) with its
@@ -31,12 +33,20 @@ type Repository interface {
 	UpdateMealPlan(ownerID, id uuid.UUID, input MealPlanInput) error
 	// DeleteMealPlan deletes a meal plan (owner only); entries and shares cascade.
 	DeleteMealPlan(ownerID, id uuid.UUID) error
+	// SetMealPlanArchived archives (archived=true) or restores (archived=false) a meal
+	// plan (owner only). Idempotent. Returns ErrMealPlanNotFound when absent/not owned,
+	// and ErrMealPlanNameConflict when restoring collides with an active same-name plan.
+	SetMealPlanArchived(ownerID, id uuid.UUID, archived bool) error
 	// AddMealPlanEntry appends/creates an entry (edit access required). A non-nil
 	// RecipeID must reference one of the plan owner's recipes (else ErrMealPlanNotFound
 	// wrapped as recipe-not-found via ErrMealPlanEntryNotFound is not used; see impl).
 	AddMealPlanEntry(actorID, mealPlanID uuid.UUID, input MealPlanEntryInput) (uuid.UUID, error)
-	// UpdateMealPlanEntry updates an entry (edit access required).
+	// UpdateMealPlanEntry updates an entry's structure and schedule (edit access
+	// required); the Cooked status is preserved.
 	UpdateMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID, input MealPlanEntryInput) error
+	// PatchMealPlanEntry applies a partial status update to an entry (edit access
+	// required), e.g. toggling Cooked. A nil patch field is left unchanged.
+	PatchMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID, patch MealPlanEntryPatch) error
 	// RemoveMealPlanEntry removes an entry (edit access required).
 	RemoveMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID) error
 
@@ -51,11 +61,18 @@ type Repository interface {
 	// --- Shopping lists ---
 
 	CreateShoppingList(userID uuid.UUID, input ShoppingListInput) (uuid.UUID, error)
-	ListShoppingLists(userID uuid.UUID) ([]ShoppingList, error)
+	// ListShoppingLists lists the user's own lists (with item counts), ordered by name.
+	// archived selects which set is returned: false = active, true = archived.
+	ListShoppingLists(userID uuid.UUID, archived bool) ([]ShoppingList, error)
 	ListSharedShoppingLists(viewerID uuid.UUID) ([]SharedShoppingList, error)
 	GetShoppingList(actorID, id uuid.UUID) (ShoppingListDetail, bool, error)
 	UpdateShoppingList(ownerID, id uuid.UUID, input ShoppingListInput) error
 	DeleteShoppingList(ownerID, id uuid.UUID) error
+	// SetShoppingListArchived archives (archived=true) or restores (archived=false) a
+	// list (owner only). Idempotent. Returns ErrShoppingListNotFound when absent/not
+	// owned, and ErrShoppingListNameConflict when restoring collides with an active
+	// same-name list.
+	SetShoppingListArchived(ownerID, id uuid.UUID, archived bool) error
 
 	// AddShoppingListItem appends one item (edit access required).
 	AddShoppingListItem(actorID, listID uuid.UUID, input ShoppingListItemInput) (uuid.UUID, error)

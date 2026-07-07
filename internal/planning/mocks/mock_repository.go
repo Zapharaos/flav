@@ -192,18 +192,18 @@ func (mr *MockRepositoryMockRecorder) ListMealPlanShares(ownerID, mealPlanID any
 }
 
 // ListMealPlans mocks base method.
-func (m *MockRepository) ListMealPlans(userID uuid.UUID) ([]planning.MealPlan, error) {
+func (m *MockRepository) ListMealPlans(userID uuid.UUID, archived bool) ([]planning.MealPlan, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListMealPlans", userID)
+	ret := m.ctrl.Call(m, "ListMealPlans", userID, archived)
 	ret0, _ := ret[0].([]planning.MealPlan)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListMealPlans indicates an expected call of ListMealPlans.
-func (mr *MockRepositoryMockRecorder) ListMealPlans(userID any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) ListMealPlans(userID, archived any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListMealPlans", reflect.TypeOf((*MockRepository)(nil).ListMealPlans), userID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListMealPlans", reflect.TypeOf((*MockRepository)(nil).ListMealPlans), userID, archived)
 }
 
 // ListSharedMealPlans mocks base method.
@@ -252,18 +252,32 @@ func (mr *MockRepositoryMockRecorder) ListShoppingListShares(ownerID, listID any
 }
 
 // ListShoppingLists mocks base method.
-func (m *MockRepository) ListShoppingLists(userID uuid.UUID) ([]planning.ShoppingList, error) {
+func (m *MockRepository) ListShoppingLists(userID uuid.UUID, archived bool) ([]planning.ShoppingList, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListShoppingLists", userID)
+	ret := m.ctrl.Call(m, "ListShoppingLists", userID, archived)
 	ret0, _ := ret[0].([]planning.ShoppingList)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListShoppingLists indicates an expected call of ListShoppingLists.
-func (mr *MockRepositoryMockRecorder) ListShoppingLists(userID any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) ListShoppingLists(userID, archived any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListShoppingLists", reflect.TypeOf((*MockRepository)(nil).ListShoppingLists), userID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListShoppingLists", reflect.TypeOf((*MockRepository)(nil).ListShoppingLists), userID, archived)
+}
+
+// PatchMealPlanEntry mocks base method.
+func (m *MockRepository) PatchMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID, patch planning.MealPlanEntryPatch) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PatchMealPlanEntry", actorID, mealPlanID, entryID, patch)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PatchMealPlanEntry indicates an expected call of PatchMealPlanEntry.
+func (mr *MockRepositoryMockRecorder) PatchMealPlanEntry(actorID, mealPlanID, entryID, patch any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchMealPlanEntry", reflect.TypeOf((*MockRepository)(nil).PatchMealPlanEntry), actorID, mealPlanID, entryID, patch)
 }
 
 // RemoveMealPlanEntry mocks base method.
@@ -307,6 +321,34 @@ func (m *MockRepository) RemoveShoppingListItemsByRecipe(actorID, listID, recipe
 func (mr *MockRepositoryMockRecorder) RemoveShoppingListItemsByRecipe(actorID, listID, recipeID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveShoppingListItemsByRecipe", reflect.TypeOf((*MockRepository)(nil).RemoveShoppingListItemsByRecipe), actorID, listID, recipeID)
+}
+
+// SetMealPlanArchived mocks base method.
+func (m *MockRepository) SetMealPlanArchived(ownerID, id uuid.UUID, archived bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetMealPlanArchived", ownerID, id, archived)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetMealPlanArchived indicates an expected call of SetMealPlanArchived.
+func (mr *MockRepositoryMockRecorder) SetMealPlanArchived(ownerID, id, archived any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetMealPlanArchived", reflect.TypeOf((*MockRepository)(nil).SetMealPlanArchived), ownerID, id, archived)
+}
+
+// SetShoppingListArchived mocks base method.
+func (m *MockRepository) SetShoppingListArchived(ownerID, id uuid.UUID, archived bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetShoppingListArchived", ownerID, id, archived)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetShoppingListArchived indicates an expected call of SetShoppingListArchived.
+func (mr *MockRepositoryMockRecorder) SetShoppingListArchived(ownerID, id, archived any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetShoppingListArchived", reflect.TypeOf((*MockRepository)(nil).SetShoppingListArchived), ownerID, id, archived)
 }
 
 // ShareMealPlan mocks base method.
