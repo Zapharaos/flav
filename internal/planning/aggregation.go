@@ -14,6 +14,18 @@ import (
 //     WITHIN each partition (and within the manual bucket).
 // Both are attached to ShoppingListDetail at read time.
 
+// ScaleFactor returns the multiplier to apply to a recipe's ingredient quantities when
+// generating shopping-list items for a target number of persons. target is the desired
+// servings (nil = use the recipe's own servings, factor 1); recipeServings is the recipe's
+// own servings. A non-positive recipeServings (or a nil/non-positive target) yields 1, so
+// quantities are copied unchanged rather than divided by zero.
+func ScaleFactor(target *int, recipeServings int) float64 {
+	if target == nil || *target <= 0 || recipeServings <= 0 {
+		return 1
+	}
+	return float64(*target) / float64(recipeServings)
+}
+
 // AggregatedSource is one recipe's (or manual item's) contribution to an aggregated
 // ingredient line: the underlying item, its original quantity/unit and checked state.
 type AggregatedSource struct {

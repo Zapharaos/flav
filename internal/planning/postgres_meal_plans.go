@@ -6,6 +6,7 @@ import (
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/Zapharaos/flav-backend/internal/utils"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
@@ -14,7 +15,16 @@ import (
 // mealPlanSelect is the SELECT list for a meal-plan row plus its entry count. Prefix
 // "mp" for the meal_plans table.
 const mealPlanSelect = `mp.id, mp.user_id, mp.name, mp.description, mp.archived_at, mp.updated_at, mp.created_at,
-	(SELECT count(*) FROM ` + mealPlanEntryTable + ` e WHERE e.meal_plan_id = mp.id) AS entry_count`
+	agg.entry_count, agg.first_scheduled_at, agg.last_scheduled_at`
+
+// mealPlanEntryAggJoin is a LATERAL join computing the per-plan derived fields
+// (entry count and the min/max scheduled_at across entries) referenced by mealPlanSelect.
+const mealPlanEntryAggJoin = ` LEFT JOIN LATERAL (
+	SELECT count(*) AS entry_count,
+	       min(e.scheduled_at) AS first_scheduled_at,
+	       max(e.scheduled_at) AS last_scheduled_at
+	FROM ` + mealPlanEntryTable + ` e WHERE e.meal_plan_id = mp.id
+) agg ON true`
 
 // --- Owner-side meal-plan management ------------------------------------------
 
@@ -41,7 +51,7 @@ func (r *PostgresRepository) CreateMealPlan(userID uuid.UUID, input MealPlanInpu
 func (r *PostgresRepository) ListMealPlans(userID uuid.UUID, archived bool) ([]MealPlan, error) {
 	rows, err := r.conn.Query(
 		`SELECT `+mealPlanSelect+`
-		 FROM `+mealPlanTable+` mp
+		 FROM `+mealPlanTable+` mp`+mealPlanEntryAggJoin+`
 		 WHERE mp.user_id = $1
 		   AND (mp.archived_at IS NOT NULL) = $2
 		 ORDER BY lower(mp.name)`,
@@ -179,7 +189,7 @@ func (r *PostgresRepository) GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail,
 		`SELECT `+mealPlanSelect+`,
 		        ou.email AS owner_email,
 		        (ou.first_name || ' ' || ou.last_name) AS owner_name
-		 FROM `+mealPlanTable+` mp
+		 FROM `+mealPlanTable+` mp`+mealPlanEntryAggJoin+`
 		 JOIN `+usersTable+` ou ON ou.id = mp.user_id
 		 WHERE mp.id = $1`,
 		id,
@@ -202,12 +212,13 @@ func (r *PostgresRepository) GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail,
 	return detail, true, nil
 }
 
-// listMealPlanEntries returns the ordered entries of a plan, resolving the recipe
-// title (only from the owner's own recipes) for entries that reference a recipe.
+// listMealPlanEntries returns the ordered entries of a plan, resolving the recipe title
+// for entries that reference a recipe. The join is unscoped by owner, so titles resolve
+// for shared recipes too (any live recipe row).
 func (r *PostgresRepository) listMealPlanEntries(mealPlanID uuid.UUID) ([]MealPlanEntry, error) {
 	rows, err := r.conn.Query(
 		`SELECT e.id, e.meal_plan_id, e.recipe_id, e.label,
-		        e.cooked, e.scheduled_at, e.updated_at, e.created_at,
+		        e.cooked, e.scheduled_at, e.servings, e.updated_at, e.created_at,
 		        COALESCE(rc.title, '') AS recipe_title
 		 FROM `+mealPlanEntryTable+` e
 		 LEFT JOIN `+recipeTable+` rc ON rc.id = e.recipe_id AND rc.deleted_at IS NULL
@@ -222,18 +233,21 @@ func (r *PostgresRepository) listMealPlanEntries(mealPlanID uuid.UUID) ([]MealPl
 	return dbutils.ScanAllStruct[MealPlanEntry](rows)
 }
 
-// assertRecipeOwned returns ErrMealPlanEntryNotFound unless recipeID is a live recipe
-// owned by ownerID. Keeps recipe entries confined to the plan owner's notebook.
-func (r *PostgresRepository) assertRecipeOwned(ownerID, recipeID uuid.UUID) error {
-	var one int
-	err := r.conn.QueryRow(
-		`SELECT 1 FROM `+recipeTable+` WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-		recipeID, ownerID,
-	).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
+// assertRecipeAccessible returns ErrMealPlanEntryNotFound unless recipeID is a live
+// recipe the plan owner can access — their own or one shared with them (single-recipe,
+// notebook or collection grant). It delegates to the recipes package's public API so the
+// planning domain stays decoupled from the recipe/share schema. Resolving against the
+// plan owner (not the acting editor) keeps the plan self-consistent for shopping-list
+// generation, which loads entry recipes with the owner's access.
+func (r *PostgresRepository) assertRecipeAccessible(ownerID, recipeID uuid.UUID) error {
+	_, _, found, err := recipes.R().GetSharedRecipe(ownerID, recipeID)
+	if err != nil {
+		return err
+	}
+	if !found {
 		return ErrMealPlanEntryNotFound
 	}
-	return err
+	return nil
 }
 
 // AddMealPlanEntry appends an entry to a plan (edit access required).
@@ -243,7 +257,7 @@ func (r *PostgresRepository) AddMealPlanEntry(actorID, mealPlanID uuid.UUID, inp
 		return uuid.Nil, err
 	}
 	if input.RecipeID != nil {
-		if err := r.assertRecipeOwned(ownerID, *input.RecipeID); err != nil {
+		if err := r.assertRecipeAccessible(ownerID, *input.RecipeID); err != nil {
 			return uuid.Nil, err
 		}
 	}
@@ -251,9 +265,9 @@ func (r *PostgresRepository) AddMealPlanEntry(actorID, mealPlanID uuid.UUID, inp
 	now := utils.GetNowTZ()
 	_, err = r.conn.Exec(
 		`INSERT INTO `+mealPlanEntryTable+`
-		 (id, meal_plan_id, recipe_id, label, scheduled_at, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $6)`,
-		id, mealPlanID, input.RecipeID, input.Label, input.ScheduledAt, now,
+		 (id, meal_plan_id, recipe_id, label, scheduled_at, servings, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
+		id, mealPlanID, input.RecipeID, input.Label, input.ScheduledAt, input.Servings, now,
 	)
 	if err != nil {
 		return uuid.Nil, err
@@ -268,15 +282,15 @@ func (r *PostgresRepository) UpdateMealPlanEntry(actorID, mealPlanID, entryID uu
 		return err
 	}
 	if input.RecipeID != nil {
-		if err := r.assertRecipeOwned(ownerID, *input.RecipeID); err != nil {
+		if err := r.assertRecipeAccessible(ownerID, *input.RecipeID); err != nil {
 			return err
 		}
 	}
 	result, err := r.conn.Exec(
 		`UPDATE `+mealPlanEntryTable+`
-		 SET recipe_id = $1, label = $2, scheduled_at = $3, updated_at = $4
-		 WHERE id = $5 AND meal_plan_id = $6`,
-		input.RecipeID, input.Label, input.ScheduledAt, utils.GetNowTZ(), entryID, mealPlanID,
+		 SET recipe_id = $1, label = $2, scheduled_at = $3, servings = $4, updated_at = $5
+		 WHERE id = $6 AND meal_plan_id = $7`,
+		input.RecipeID, input.Label, input.ScheduledAt, input.Servings, utils.GetNowTZ(), entryID, mealPlanID,
 	)
 	if err != nil {
 		return err
@@ -411,7 +425,7 @@ func (r *PostgresRepository) ListSharedMealPlans(viewerID uuid.UUID) ([]SharedMe
 		        (ou.first_name || ' ' || ou.last_name) AS owner_name,
 		        s.permission AS permission
 		 FROM `+mealPlanShareTable+` s
-		 JOIN `+mealPlanTable+` mp ON mp.id = s.meal_plan_id
+		 JOIN `+mealPlanTable+` mp ON mp.id = s.meal_plan_id`+mealPlanEntryAggJoin+`
 		 JOIN `+usersTable+` ou ON ou.id = mp.user_id
 		 WHERE s.shared_with_id = $1 AND mp.archived_at IS NULL
 		 ORDER BY lower(mp.name)`,

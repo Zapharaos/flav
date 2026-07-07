@@ -30,7 +30,20 @@ func newTestRepo(t *testing.T) (*PostgresRepository, *sqlx.DB, uuid.UUID) {
 	if err := migrations.Migrate(db.DB); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
+	// The planning repo resolves recipe-entry access through recipes.R(); wire the global
+	// singleton to a repository backed by the same DB so assertRecipeAccessible works.
+	recipes.ReplaceGlobals(recipes.NewPostgresRepository(db))
 	return &PostgresRepository{conn: db}, db, insertUser(t, db)
+}
+
+// shareRecipe grants sharedWith read access to a single recipe owned by owner, so the
+// planning tests can reference a shared recipe from a meal-plan entry.
+func shareRecipe(t *testing.T, db *sqlx.DB, owner, recipeID, sharedWith uuid.UUID) {
+	t.Helper()
+	rr := recipes.NewPostgresRepository(db)
+	if _, err := rr.ShareRecipe(owner, recipeID, sharedWith, recipes.SharePermRead, false); err != nil {
+		t.Fatalf("share recipe: %v", err)
+	}
 }
 
 func insertUser(t *testing.T, db *sqlx.DB) uuid.UUID {
@@ -91,7 +104,8 @@ func TestRepoMealPlanCRUDAndEntries(t *testing.T) {
 		t.Errorf("free-text entry = %+v", detail.Entries[1])
 	}
 
-	// A recipe entry must reference the owner's own recipe.
+	// A recipe entry must reference a recipe accessible to the plan owner: a foreign,
+	// unshared recipe is rejected.
 	stranger := insertUser(t, db)
 	strangerRecipe := insertRecipe(t, db, stranger, "Not yours")
 	if _, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{RecipeID: &strangerRecipe}); err != ErrMealPlanEntryNotFound {
@@ -121,6 +135,58 @@ func TestRepoMealPlanCRUDAndEntries(t *testing.T) {
 	}
 	if err := repo.DeleteMealPlan(owner, id); err != ErrMealPlanNotFound {
 		t.Errorf("delete missing = %v, want ErrMealPlanNotFound", err)
+	}
+}
+
+// TestRepoMealPlanEntrySharedRecipeAndServings verifies a plan entry can reference a
+// recipe shared with the owner (not just their own), that a nonexistent recipe is
+// rejected, and that the per-entry servings override round-trips and clears on update.
+func TestRepoMealPlanEntrySharedRecipeAndServings(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+
+	planID, err := repo.CreateMealPlan(owner, MealPlanInput{Name: "Shared week"})
+	if err != nil {
+		t.Fatalf("CreateMealPlan: %v", err)
+	}
+
+	// A recipe owned by someone else but shared with the owner is accepted, with a
+	// servings override.
+	other := insertUser(t, db)
+	sharedRecipe := insertRecipe(t, db, other, "Shared curry")
+	shareRecipe(t, db, other, sharedRecipe, owner)
+
+	if _, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{RecipeID: &sharedRecipe, Servings: intPtr(6)}); err != nil {
+		t.Fatalf("AddMealPlanEntry shared recipe: %v", err)
+	}
+
+	detail, found, err := repo.GetMealPlan(owner, planID)
+	if err != nil || !found {
+		t.Fatalf("GetMealPlan: found=%v err=%v", found, err)
+	}
+	if len(detail.Entries) != 1 {
+		t.Fatalf("entries = %+v", detail.Entries)
+	}
+	e := detail.Entries[0]
+	if e.RecipeTitle != "Shared curry" {
+		t.Errorf("shared recipe title not resolved: %q", e.RecipeTitle)
+	}
+	if e.Servings == nil || *e.Servings != 6 {
+		t.Errorf("servings override = %v, want 6", e.Servings)
+	}
+
+	// A nonexistent recipe id is rejected.
+	missing := uuid.New()
+	if _, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{RecipeID: &missing}); err != ErrMealPlanEntryNotFound {
+		t.Errorf("missing recipe entry = %v, want ErrMealPlanEntryNotFound", err)
+	}
+
+	// A full update with a nil Servings clears the override.
+	if err := repo.UpdateMealPlanEntry(owner, planID, e.ID, MealPlanEntryInput{RecipeID: &sharedRecipe}); err != nil {
+		t.Fatalf("UpdateMealPlanEntry clear servings: %v", err)
+	}
+	d2, _, _ := repo.GetMealPlan(owner, planID)
+	if d2.Entries[0].Servings != nil {
+		t.Errorf("servings after clear = %v, want nil", d2.Entries[0].Servings)
 	}
 }
 

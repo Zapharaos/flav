@@ -135,6 +135,11 @@ type Repository interface {
 	// shared with the viewer (recipe-, notebook- or collection-level), annotated with
 	// the owner and effective permission, plus the total match count.
 	ListSharedWithMe(viewerID uuid.UUID, filter ListFilter) ([]SharedRecipe, int64, error)
+	// ListAccessibleRecipes returns a filtered, sorted, paginated page of every recipe
+	// the viewer can access (owned + shared), deduplicated, plus the total match count.
+	// excludeIDs drops recipes already used; a SortRandom sort shuffles the rows (used by
+	// the randomizer). Non-owned rows have their private note blanked.
+	ListAccessibleRecipes(viewerID uuid.UUID, filter ListFilter, excludeIDs []uuid.UUID) ([]RecipeWithRelations, int64, error)
 	// PatchShared applies a partial update on behalf of an editor holding an 'edit'
 	// grant (or the owner). Returns ErrShareForbidden for a read-only recipient and
 	// ErrNotFound when there is no accessible recipe.

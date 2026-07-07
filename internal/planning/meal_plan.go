@@ -22,12 +22,17 @@ var (
 	ErrMealPlanEntryEmpty = errors.New("meal-plan-entry-empty")
 	// ErrMealPlanEntryNotFound is returned when an entry does not exist in the plan.
 	ErrMealPlanEntryNotFound = errors.New("meal-plan-entry-not-found")
+	// ErrMealPlanEntryServingsInvalid is returned when an entry's servings override is
+	// set but not strictly positive.
+	ErrMealPlanEntryServingsInvalid = errors.New("meal-plan-entry-servings-invalid")
 )
 
 // MealPlan is a user-owned, named, ordered list of entries. EntryCount is derived at
-// read time and never persisted. ArchivedAt is nil for an active plan and carries the
-// archival time otherwise (archiving is owner-only; archived plans are hidden from the
-// default owner/shared listings).
+// read time and never persisted. FirstScheduledAt / LastScheduledAt are the min/max
+// scheduled_at across the plan's entries (nil when no entry is scheduled), also derived
+// at read time. ArchivedAt is nil for an active plan and carries the archival time
+// otherwise (archiving is owner-only; archived plans are hidden from the default
+// owner/shared listings).
 type MealPlan struct {
 	ID          uuid.UUID  `json:"id" db:"id"`
 	UserID      uuid.UUID  `json:"userId" db:"user_id"`
@@ -36,15 +41,20 @@ type MealPlan struct {
 	ArchivedAt  *time.Time `json:"archivedAt,omitempty" db:"archived_at"`
 	dbutils.ModelTimes
 
-	EntryCount int `json:"entryCount" db:"entry_count"`
+	EntryCount       int        `json:"entryCount" db:"entry_count"`
+	FirstScheduledAt *time.Time `json:"firstScheduledAt,omitempty" db:"first_scheduled_at"`
+	LastScheduledAt  *time.Time `json:"lastScheduledAt,omitempty" db:"last_scheduled_at"`
 }
 
-// MealPlanEntry is one line of a meal plan: either a reference to one of the owner's
-// recipes (RecipeID set) or free text (Label). RecipeTitle is denormalized from the
-// linked recipe at read time. Cooked is a shared checkbox (toggled like a shopping-list
-// item's Checked, so an edit-recipient can tick it off) and ScheduledAt, when set, is
-// when the entry is planned to be eaten. Entries have no manual position: they are
-// ordered by ScheduledAt (dated first, chronologically; undated last, by CreatedAt).
+// MealPlanEntry is one line of a meal plan: either a reference to a recipe accessible to
+// the plan owner (RecipeID set, owned or shared) or free text (Label). RecipeTitle is
+// denormalized from the linked recipe at read time. Cooked is a shared checkbox (toggled
+// like a shopping-list item's Checked, so an edit-recipient can tick it off) and
+// ScheduledAt, when set, is when the entry is planned to be eaten. Entries have no manual
+// position: they are ordered by ScheduledAt (dated first, chronologically; undated last,
+// by CreatedAt). Servings, when set, is the number of persons this entry is planned for,
+// distinct from the recipe's own servings; nil means "use the recipe's servings" and it
+// scales the ingredient quantities when a shopping list is generated from the plan.
 type MealPlanEntry struct {
 	ID          uuid.UUID  `json:"id" db:"id"`
 	MealPlanID  uuid.UUID  `json:"mealPlanId" db:"meal_plan_id"`
@@ -52,6 +62,7 @@ type MealPlanEntry struct {
 	Label       string     `json:"label" db:"label"`
 	Cooked      bool       `json:"cooked" db:"cooked"`
 	ScheduledAt *time.Time `json:"scheduledAt,omitempty" db:"scheduled_at"`
+	Servings    *int       `json:"servings,omitempty" db:"servings"`
 	dbutils.ModelTimes
 
 	RecipeTitle string `json:"recipeTitle,omitempty" db:"recipe_title"`
@@ -78,15 +89,18 @@ func (in MealPlanInput) IsValid() (bool, error) {
 }
 
 // MealPlanEntryInput is the create/update payload for a single entry. RecipeID, when
-// set, must reference one of the plan owner's recipes; otherwise Label carries the
-// free text. ScheduledAt is optional and sets/clears the planned time authoritatively
-// (a full update with a nil ScheduledAt clears it); it also drives ordering. Cooked is
-// not part of this payload — it is a status toggled via MealPlanEntryPatch and
-// preserved across structural edits. There is no manual position field.
+// set, must reference a recipe accessible to the plan owner (owned or shared); otherwise
+// Label carries the free text. ScheduledAt is optional and sets/clears the planned time
+// authoritatively (a full update with a nil ScheduledAt clears it); it also drives
+// ordering. Servings is the optional number of persons for this entry (nil = the recipe's
+// own servings); a full update with a nil Servings clears the override. Cooked is not part
+// of this payload — it is a status toggled via MealPlanEntryPatch and preserved across
+// structural edits. There is no manual position field.
 type MealPlanEntryInput struct {
 	RecipeID    *uuid.UUID `json:"recipeId"`
 	Label       string     `json:"label"`
 	ScheduledAt *time.Time `json:"scheduledAt"`
+	Servings    *int       `json:"servings"`
 }
 
 // Normalize trims the label.
@@ -95,10 +109,13 @@ func (in *MealPlanEntryInput) Normalize() {
 }
 
 // IsValid requires an entry to carry either a recipe or a non-empty label. ScheduledAt
-// stays optional.
+// stays optional; Servings, when set, must be strictly positive.
 func (in MealPlanEntryInput) IsValid() (bool, error) {
 	if in.RecipeID == nil && in.Label == "" {
 		return false, ErrMealPlanEntryEmpty
+	}
+	if in.Servings != nil && *in.Servings <= 0 {
+		return false, ErrMealPlanEntryServingsInvalid
 	}
 	return true, nil
 }

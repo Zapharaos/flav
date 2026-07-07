@@ -48,15 +48,23 @@ func decodeShoppingItemInput(w http.ResponseWriter, r *http.Request) (planning.S
 // recipeToItems flattens a recipe's ingredient lines into shopping-list item inputs,
 // carrying each line's source (the global ingredient id and the recipe id + title
 // snapshot) so the read side can group by recipe and aggregate by ingredient. Positions
-// are assigned by AddShoppingListItems (appended after the list's existing items).
-func recipeToItems(rec recipes.RecipeWithRelations) []planning.ShoppingListItemInput {
+// are assigned by AddShoppingListItems (appended after the list's existing items). Each
+// known quantity is multiplied by scale (1 = unchanged) so the list can be generated for
+// a different number of persons than the recipe's own servings; a nil quantity ("to
+// taste") stays nil.
+func recipeToItems(rec recipes.RecipeWithRelations, scale float64) []planning.ShoppingListItemInput {
 	recipeID := rec.ID
 	items := make([]planning.ShoppingListItemInput, 0, len(rec.Ingredients))
 	for _, ing := range rec.Ingredients {
 		ingredientID := ing.IngredientID
+		quantity := ing.Quantity
+		if quantity != nil && scale != 1 {
+			scaled := *quantity * scale
+			quantity = &scaled
+		}
 		items = append(items, planning.ShoppingListItemInput{
 			Name:              ing.Name,
-			Quantity:          ing.Quantity,
+			Quantity:          quantity,
 			Unit:              ing.Unit,
 			IngredientID:      &ingredientID,
 			SourceRecipeID:    &recipeID,
@@ -532,13 +540,15 @@ func RemoveShoppingListRecipe(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				AddShoppingListItemsFromRecipe
 //	@Summary		Add a recipe's ingredients to a shopping list
-//	@Description	Appends the ingredients of a recipe you can access (owned or shared) as items to a shopping list you own or can edit. Returns the refreshed list.
+//	@Description	Appends the ingredients of a recipe you can access (owned or shared) as items to a shopping list you own or can edit. Pass servings to scale the quantities for a different number of persons than the recipe's own servings. Returns the refreshed list.
 //	@Tags			Shopping Lists
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			id			path		string	true	"shopping list id"	format(uuid)
 //	@Param			recipeId	path		string	true	"recipe id"			format(uuid)
+//	@Param			servings	query		integer	false	"number of persons to scale quantities to (defaults to the recipe's own servings)"
 //	@Success		200			{object}	shoppingListGenerationResult	"refreshed list + number of items added"
+//	@Failure		400			{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401			{string}	string					"Unauthorized"
 //	@Failure		403			{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
 //	@Failure		404			{string}	string					"Not Found"
@@ -558,6 +568,11 @@ func AddShoppingListItemsFromRecipe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	servings, err := parseOptInt(r.URL.Query().Get("servings"))
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
 
 	rec, _, found, err := recipes.R().GetSharedRecipe(actorID, recipeID)
 	if err != nil {
@@ -569,7 +584,7 @@ func AddShoppingListItemsFromRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := recipeToItems(rec)
+	items := recipeToItems(rec, planning.ScaleFactor(servings, rec.Servings))
 	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
 	if err != nil {
 		writeShoppingItemError(w, r, err, "Add recipe ingredients to shopping list")
@@ -631,9 +646,11 @@ func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
 	writeShoppingListGeneration(w, r, actorID, listID, added)
 }
 
-// mealPlanItems resolves every recipe entry of a meal plan (with the plan owner's
-// access, since entries reference the owner's recipes) into enriched shopping-list item
-// inputs. Free-text entries and recipes the owner can no longer access are skipped.
+// mealPlanItems resolves every recipe entry of a meal plan (with the plan owner's access,
+// which covers the owner's own and shared recipes referenced by the plan) into enriched
+// shopping-list item inputs. Each recipe's quantities are scaled to the entry's servings
+// override when set (otherwise the recipe's own servings). Free-text entries and recipes
+// the owner can no longer access are skipped.
 func mealPlanItems(w http.ResponseWriter, r *http.Request, plan planning.MealPlanDetail) ([]planning.ShoppingListItemInput, bool) {
 	var items []planning.ShoppingListItemInput
 	for _, e := range plan.Entries {
@@ -648,7 +665,7 @@ func mealPlanItems(w http.ResponseWriter, r *http.Request, plan planning.MealPla
 		if !ok {
 			continue
 		}
-		items = append(items, recipeToItems(rec)...)
+		items = append(items, recipeToItems(rec, planning.ScaleFactor(e.Servings, rec.Servings))...)
 	}
 	return items, true
 }

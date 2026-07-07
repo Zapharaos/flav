@@ -455,7 +455,11 @@ definitions:
         type: string
       entryCount:
         type: integer
+      firstScheduledAt:
+        type: string
       id:
+        type: string
+      lastScheduledAt:
         type: string
       name:
         type: string
@@ -478,7 +482,11 @@ definitions:
         type: array
       entryCount:
         type: integer
+      firstScheduledAt:
+        type: string
       id:
+        type: string
+      lastScheduledAt:
         type: string
       name:
         type: string
@@ -511,6 +519,8 @@ definitions:
         type: string
       scheduledAt:
         type: string
+      servings:
+        type: integer
       updatedAt:
         type: string
     type: object
@@ -522,6 +532,8 @@ definitions:
         type: string
       scheduledAt:
         type: string
+      servings:
+        type: integer
     type: object
   planning.MealPlanEntryPatch:
     properties:
@@ -579,7 +591,11 @@ definitions:
         type: string
       entryCount:
         type: integer
+      firstScheduledAt:
+        type: string
       id:
+        type: string
+      lastScheduledAt:
         type: string
       name:
         type: string
@@ -6195,6 +6211,119 @@ paths:
       summary: Revoke a recipe share
       tags:
       - Recipe Sharing
+  /api/v1/user/recipes/accessible:
+    get:
+      description: Lists every recipe the authenticated user can access — the ones
+        they own and the ones shared with them (single-recipe, notebook or collection
+        grant) — with the same filtering, sorting and pagination as the recipes list.
+        Powers the suggestion feed for meal plans and shopping lists. Pass exclude
+        to drop recipes already used, and sortBy=random to shuffle. Others' private
+        notes are never exposed.
+      operationId: ListAccessibleRecipes
+      parameters:
+      - description: comma-separated statuses (draft, published, archived)
+        in: query
+        name: status
+        type: string
+      - description: comma-separated difficulties (easy, medium, hard)
+        in: query
+        name: difficulty
+        type: string
+      - description: comma-separated price levels (low, medium, high)
+        in: query
+        name: priceLevel
+        type: string
+      - description: comma-separated courses (aperitif, starter, main, dessert, side,
+          drink, breakfast, snack)
+        in: query
+        name: course
+        type: string
+      - description: comma-separated diets; a recipe must match ALL (vegan, vegetarian,
+          pescatarian, meat, fish, seafood, gluten_free, dairy_free)
+        in: query
+        name: diet
+        type: string
+      - description: comma-separated nutri-scores (A-E)
+        in: query
+        name: nutriScore
+        type: string
+      - description: comma-separated green-scores (A-E)
+        in: query
+        name: greenScore
+        type: string
+      - description: comma-separated category reference ids
+        in: query
+        name: categoryIds
+        type: string
+      - description: comma-separated tag reference ids
+        in: query
+        name: tagIds
+        type: string
+      - description: comma-separated utensil ids
+        in: query
+        name: utensilIds
+        type: string
+      - description: cuisine reference id
+        in: query
+        name: cuisineId
+        type: string
+      - description: maximum prep time in minutes
+        in: query
+        name: maxPrepTime
+        type: integer
+      - description: maximum total time (prep+cook+rest) in minutes
+        in: query
+        name: maxTotalTime
+        type: integer
+      - description: free-text search (title, description)
+        in: query
+        name: q
+        type: string
+      - description: comma-separated recipe ids to exclude (e.g. already added)
+        in: query
+        name: exclude
+        type: string
+      - description: 'sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes,
+          difficulty, status, course, random'
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc
+        in: query
+        name: sortDir
+        type: string
+      - description: page size (default 25, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of accessible recipes
+          schema:
+            $ref: '#/definitions/recipes.ListResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List all accessible recipes (owned + shared)
+      tags:
+      - Recipes
   /api/v1/user/recipes/favorites:
     get:
       description: Lists the authenticated user's favorited recipes, with all their
@@ -6296,6 +6425,104 @@ paths:
       security:
       - Bearer: []
       summary: List your favorite recipes
+      tags:
+      - Recipes
+  /api/v1/user/recipes/random:
+    get:
+      description: Returns one recipe drawn at random among all recipes the authenticated
+        user can access (owned + shared). Honors the same filters as the accessible
+        list plus exclude, so the randomizer can respect the current course/diet/time
+        constraints and skip recipes already added. Returns 404 when no accessible
+        recipe matches.
+      operationId: RandomRecipe
+      parameters:
+      - description: comma-separated statuses (draft, published, archived)
+        in: query
+        name: status
+        type: string
+      - description: comma-separated difficulties (easy, medium, hard)
+        in: query
+        name: difficulty
+        type: string
+      - description: comma-separated price levels (low, medium, high)
+        in: query
+        name: priceLevel
+        type: string
+      - description: comma-separated courses (aperitif, starter, main, dessert, side,
+          drink, breakfast, snack)
+        in: query
+        name: course
+        type: string
+      - description: comma-separated diets; a recipe must match ALL
+        in: query
+        name: diet
+        type: string
+      - description: comma-separated nutri-scores (A-E)
+        in: query
+        name: nutriScore
+        type: string
+      - description: comma-separated green-scores (A-E)
+        in: query
+        name: greenScore
+        type: string
+      - description: comma-separated category reference ids
+        in: query
+        name: categoryIds
+        type: string
+      - description: comma-separated tag reference ids
+        in: query
+        name: tagIds
+        type: string
+      - description: comma-separated utensil ids
+        in: query
+        name: utensilIds
+        type: string
+      - description: cuisine reference id
+        in: query
+        name: cuisineId
+        type: string
+      - description: maximum prep time in minutes
+        in: query
+        name: maxPrepTime
+        type: integer
+      - description: maximum total time (prep+cook+rest) in minutes
+        in: query
+        name: maxTotalTime
+        type: integer
+      - description: free-text search (title, description)
+        in: query
+        name: q
+        type: string
+      - description: comma-separated recipe ids to exclude (e.g. already added)
+        in: query
+        name: exclude
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: a random accessible recipe
+          schema:
+            $ref: '#/definitions/recipes.RecipeWithRelations'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found / no accessible recipe
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Draw a random accessible recipe
       tags:
       - Recipes
   /api/v1/user/recipes/stats:
@@ -7583,7 +7810,9 @@ paths:
       - Shopping Lists
     post:
       description: Appends the ingredients of a recipe you can access (owned or shared)
-        as items to a shopping list you own or can edit. Returns the refreshed list.
+        as items to a shopping list you own or can edit. Pass servings to scale the
+        quantities for a different number of persons than the recipe's own servings.
+        Returns the refreshed list.
       operationId: AddShoppingListItemsFromRecipe
       parameters:
       - description: shopping list id
@@ -7598,6 +7827,11 @@ paths:
         name: recipeId
         required: true
         type: string
+      - description: number of persons to scale quantities to (defaults to the recipe's
+          own servings)
+        in: query
+        name: servings
+        type: integer
       produces:
       - application/json
       responses:
@@ -7605,6 +7839,10 @@ paths:
           description: refreshed list + number of items added
           schema:
             $ref: '#/definitions/handlers.shoppingListGenerationResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "401":
           description: Unauthorized
           schema:

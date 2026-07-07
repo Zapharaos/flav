@@ -45,6 +45,15 @@ func TestMealPlanEntryInputValidation(t *testing.T) {
 	if ok, _ := rec.IsValid(); !ok {
 		t.Fatal("recipe entry rejected")
 	}
+	// A positive servings override is valid; a non-positive one is rejected.
+	good := MealPlanEntryInput{RecipeID: &rid, Servings: intPtr(4)}
+	if ok, err := good.IsValid(); !ok || err != nil {
+		t.Fatalf("positive servings rejected: ok=%v err=%v", ok, err)
+	}
+	bad := MealPlanEntryInput{RecipeID: &rid, Servings: intPtr(0)}
+	if ok, err := bad.IsValid(); ok || err != ErrMealPlanEntryServingsInvalid {
+		t.Fatalf("zero servings: ok=%v err=%v", ok, err)
+	}
 }
 
 func TestShoppingListInputValidation(t *testing.T) {

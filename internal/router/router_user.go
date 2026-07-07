@@ -88,6 +88,10 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 		r.Get("/vocabulary", handlers.GetRecipeVocabulary)
 		r.Get("/stats", handlers.GetRecipeStats)
 		r.Get("/favorites", handlers.ListFavoriteRecipes)
+		// Discovery over all accessible recipes (owned + shared): suggestion feed and
+		// the randomizer used by meal plans and shopping lists.
+		r.Get("/accessible", handlers.ListAccessibleRecipes)
+		r.Get("/random", handlers.RandomRecipe)
 		r.Get("/{id}", handlers.GetRecipe)
 		r.Patch("/{id}", handlers.PatchRecipe)
 		r.Delete("/{id}", handlers.DeleteRecipe)

@@ -219,6 +219,39 @@ func sharedScope(viewerID uuid.UUID) sq.Sqlizer {
 	}
 }
 
+// ListAccessibleRecipes returns a filtered, sorted, paginated page of every recipe the
+// viewer can access — the ones they own AND the ones shared with them (single-recipe,
+// whole-notebook or named-collection grant) — deduplicated (a recipe is a single row
+// in `recipes`, so the owner/shared conditions never double it). excludeIDs drops
+// recipes already used (e.g. entries already in the current plan/list). The viewer's
+// private note is kept on owned rows and blanked on every non-owned row (the discovery
+// feed does not expose others' private notes). Sort by SortRandom to draw at random.
+func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter ListFilter, excludeIDs []uuid.UUID) ([]RecipeWithRelations, int64, error) {
+	filter.Normalize()
+	where := sq.And{
+		sq.Eq{"deleted_at": nil},
+		sq.Or{
+			sq.Eq{"user_id": viewerID},
+			sharedScope(viewerID),
+		},
+	}
+	if len(excludeIDs) > 0 {
+		where = append(where, sq.Expr("id <> ALL(?)", pq.Array(excludeIDs)))
+	}
+	where = append(where, filter.predicates()...)
+
+	recs, total, err := r.pageRecipesWhere(where, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range recs {
+		if recs[i].UserID != viewerID {
+			recs[i].Note = "" // do not expose another owner's private note in the feed
+		}
+	}
+	return recs, total, nil
+}
+
 // ListSharedWithMe returns a filtered, sorted, paginated page of the recipes shared
 // with viewerID — through a single-recipe, whole-notebook or named-collection grant
 // — each annotated with the owner and the viewer's effective permission, plus the

@@ -85,6 +85,75 @@ func TestRepoRecipeShareFlow(t *testing.T) {
 	}
 }
 
+// TestRepoListAccessibleRecipes verifies the discovery listing returns the viewer's own
+// recipes plus the ones shared with them (deduplicated), honors excludeIDs and filters,
+// supports the random sort, and blanks other owners' private notes.
+func TestRepoListAccessibleRecipes(t *testing.T) {
+	repo, viewer := newTestRepo(t)
+	owner := insertUser(t, repo.conn)
+
+	// The viewer's own recipe.
+	own, err := repo.Create(viewer, sampleInput())
+	if err != nil {
+		t.Fatalf("Create own: %v", err)
+	}
+
+	// A recipe owned by someone else, carrying a private note, shared with the viewer.
+	in := sampleInput()
+	in.Title = "Shared tart"
+	in.Note = "secret"
+	shared, err := repo.Create(owner, in)
+	if err != nil {
+		t.Fatalf("Create shared: %v", err)
+	}
+	if _, err := repo.ShareRecipe(owner, shared, viewer, SharePermRead, false); err != nil {
+		t.Fatalf("ShareRecipe: %v", err)
+	}
+
+	// A recipe owned by someone else and NOT shared → not accessible.
+	if _, err := repo.Create(owner, sampleInput()); err != nil {
+		t.Fatalf("Create unshared: %v", err)
+	}
+
+	items, total, err := repo.ListAccessibleRecipes(viewer, ListFilter{}, nil)
+	if err != nil {
+		t.Fatalf("ListAccessibleRecipes: %v", err)
+	}
+	if total != 2 || len(items) != 2 {
+		t.Fatalf("accessible total=%d len=%d, want 2 (own + shared)", total, len(items))
+	}
+	got := map[uuid.UUID]RecipeWithRelations{}
+	for _, it := range items {
+		got[it.ID] = it
+	}
+	if _, ok := got[own]; !ok {
+		t.Error("own recipe missing from accessible list")
+	}
+	if s, ok := got[shared]; !ok {
+		t.Error("shared recipe missing from accessible list")
+	} else if s.Note != "" {
+		t.Errorf("shared recipe note not blanked: %q", s.Note)
+	}
+
+	// excludeIDs drops the shared recipe.
+	items, total, err = repo.ListAccessibleRecipes(viewer, ListFilter{}, []uuid.UUID{shared})
+	if err != nil {
+		t.Fatalf("ListAccessibleRecipes exclude: %v", err)
+	}
+	if total != 1 || len(items) != 1 || items[0].ID != own {
+		t.Fatalf("with exclude: total=%d items=%+v", total, items)
+	}
+
+	// The random sort still returns the accessible set (order unspecified).
+	items, _, err = repo.ListAccessibleRecipes(viewer, ListFilter{SortBy: SortRandom}, nil)
+	if err != nil {
+		t.Fatalf("ListAccessibleRecipes random: %v", err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("random sort len=%d, want 2", len(items))
+	}
+}
+
 // TestRepoShareNotePrivacy verifies the private note is hidden from recipients (and
 // from their copies) unless the grant explicitly opts in via include_note, while the
 // owner always keeps it.

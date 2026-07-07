@@ -77,9 +77,12 @@ only course and diet are controlled this way.
   viewer's matching grants; the owner always sees their own note.
 - Meal plans & shopping lists live in the `planning` domain (`internal/planning`),
   separate from `recipes` (which it depends on read-only). A **meal plan** is a named
-  list of entries, each either one of the owner's recipes or free text
-  (`meal_plan_entries`); entries have **no manual position** — they are ordered by
-  `scheduled_at` (dated first, chronologically; undated last, by `created_at`). A
+  list of entries, each either a recipe **accessible to the plan owner** (their own OR
+  one shared with them — owner-scoped resolution via `recipes.R().GetSharedRecipe` in
+  `assertRecipeAccessible`, so `planning` uses the recipes public API, never the share
+  schema) or free text (`meal_plan_entries`); entries have **no manual position** — they
+  are ordered by `scheduled_at` (dated first, chronologically; undated last, by
+  `created_at`). A
   **shopping list** is a named list of free-form items
   (`shopping_list_items`; name/quantity/unit/checked) that can also be generated from a
   recipe or a whole meal plan (orchestrated in the handler layer via
@@ -109,7 +112,10 @@ only course and diet are controlled this way.
   clear `scheduled_at` back to NULL. `scheduled_at` stays **optional** and also drives
   entry ordering (there is no `position`; dropped in
   `20260707190000_drop_meal_plan_entry_position.sql`). `cooked` is *not* part of `MealPlanEntryInput`, so
-  structural edits preserve it.
+  structural edits preserve it. An entry also carries an optional `servings` (number of
+  persons, `20260707200000_add_meal_plan_entry_servings.sql`, NULL = use the recipe's own
+  servings) — part of `MealPlanEntryInput` (a full update with nil clears it), it scales
+  the recipe's ingredient quantities when a shopping list is generated from the plan.
 - Shopping-list items generated from a recipe/meal plan carry their **source**:
   `ingredient_id` (the global library id — the aggregation key), `source_recipe_id` and
   a `source_recipe_title` **snapshot** (kept on the row, unlike `meal_plan_entries` which
@@ -131,7 +137,20 @@ only course and diet are controlled this way.
   creates a new list populated from a plan in one call (name defaults to the plan's); the
   existing `.../items/from-recipe|from-meal-plan` routes append to an existing list, and
   `DELETE .../items/from-recipe/{recipeId}` removes a whole recipe's items at once
-  (`RemoveShoppingListItemsByRecipe`).
+  (`RemoveShoppingListItemsByRecipe`). Ingredient quantities are **scaled for a target
+  number of persons** at generation (`recipeToItems(rec, scale)` × `planning.ScaleFactor`):
+  `from-recipe` takes an optional `?servings=`, and `from-meal-plan`/`from-meal-plan/{id}`
+  scale each entry by its own `servings` override; the scaled quantity is what the item
+  snapshot stores, so aggregation is unchanged. `ScaleFactor` guards div-by-zero (recipe
+  servings 0 → factor 1).
+- Recipe **discovery** for the planning UIs (randomizer + suggestion feed) lives in the
+  `recipes` domain: `recipes.R().ListAccessibleRecipes(viewer, filter, excludeIDs)` unions
+  the viewer's own AND shared recipes (dedup, reusing `sharedScope` + `pageRecipesWhere`),
+  blanks other owners' notes, honors the usual filters + an `exclude` list, and accepts a
+  `recipes.SortRandom` sort (`ORDER BY random()`). Exposed as `GET /recipes/accessible`
+  (paginated feed) and `GET /recipes/random` (one random accessible recipe, `sortBy=random`
+  + `limit=1`, 404 when the filtered set is empty). Adding a drawn/suggested recipe reuses
+  the existing add endpoints (meal-plan entry, `from-recipe`).
 - In-app notifications live in their own `notifications` domain/table (kept separate
   from `auth_events`, which is a security/audit log). Sharing emits one to the
   recipient, best-effort, from the share handlers (never fails the share) — recipe,

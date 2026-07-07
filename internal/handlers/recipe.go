@@ -161,6 +161,134 @@ func ListRecipes(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ListAccessibleRecipes godoc
+//
+//	@ID				ListAccessibleRecipes
+//	@Summary		List all accessible recipes (owned + shared)
+//	@Description	Lists every recipe the authenticated user can access — the ones they own and the ones shared with them (single-recipe, notebook or collection grant) — with the same filtering, sorting and pagination as the recipes list. Powers the suggestion feed for meal plans and shopping lists. Pass exclude to drop recipes already used, and sortBy=random to shuffle. Others' private notes are never exposed.
+//	@Tags			Recipes
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			status			query		string	false	"comma-separated statuses (draft, published, archived)"
+//	@Param			difficulty		query		string	false	"comma-separated difficulties (easy, medium, hard)"
+//	@Param			priceLevel		query		string	false	"comma-separated price levels (low, medium, high)"
+//	@Param			course			query		string	false	"comma-separated courses (aperitif, starter, main, dessert, side, drink, breakfast, snack)"
+//	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL (vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free)"
+//	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
+//	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
+//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
+//	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
+//	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
+//	@Param			cuisineId		query		string	false	"cuisine reference id"
+//	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
+//	@Param			maxTotalTime	query		integer	false	"maximum total time (prep+cook+rest) in minutes"
+//	@Param			q				query		string	false	"free-text search (title, description)"
+//	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (e.g. already added)"
+//	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course, random"
+//	@Param			sortDir			query		string	false	"asc or desc"
+//	@Param			limit			query		integer	false	"page size (default 25, max 200)"
+//	@Param			offset			query		integer	false	"page offset"
+//	@Success		200	{object}	recipes.ListResult		"page of accessible recipes"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/recipes/accessible [get]
+func ListAccessibleRecipes(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	filter, err := parseRecipeFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	exclude, err := parseUUIDCSV(r.URL.Query().Get("exclude"))
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+
+	items, total, err := recipes.R().ListAccessibleRecipes(userID, filter, exclude)
+	if err != nil {
+		render.Error(w, r, err, "List accessible recipes")
+		return
+	}
+
+	filter.Normalize()
+	render.JSON(w, r, recipes.ListResult{
+		Items:  items,
+		Total:  total,
+		Limit:  filter.Limit,
+		Offset: filter.Offset,
+	})
+}
+
+// RandomRecipe godoc
+//
+//	@ID				RandomRecipe
+//	@Summary		Draw a random accessible recipe
+//	@Description	Returns one recipe drawn at random among all recipes the authenticated user can access (owned + shared). Honors the same filters as the accessible list plus exclude, so the randomizer can respect the current course/diet/time constraints and skip recipes already added. Returns 404 when no accessible recipe matches.
+//	@Tags			Recipes
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			status			query		string	false	"comma-separated statuses (draft, published, archived)"
+//	@Param			difficulty		query		string	false	"comma-separated difficulties (easy, medium, hard)"
+//	@Param			priceLevel		query		string	false	"comma-separated price levels (low, medium, high)"
+//	@Param			course			query		string	false	"comma-separated courses (aperitif, starter, main, dessert, side, drink, breakfast, snack)"
+//	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL"
+//	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
+//	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
+//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
+//	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
+//	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
+//	@Param			cuisineId		query		string	false	"cuisine reference id"
+//	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
+//	@Param			maxTotalTime	query		integer	false	"maximum total time (prep+cook+rest) in minutes"
+//	@Param			q				query		string	false	"free-text search (title, description)"
+//	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (e.g. already added)"
+//	@Success		200	{object}	recipes.RecipeWithRelations	"a random accessible recipe"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found / no accessible recipe"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/recipes/random [get]
+func RandomRecipe(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	filter, err := parseRecipeFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	exclude, err := parseUUIDCSV(r.URL.Query().Get("exclude"))
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	// Draw a single row at random over the accessible scope.
+	filter.SortBy = recipes.SortRandom
+	filter.Limit = 1
+	filter.Offset = 0
+
+	items, _, err := recipes.R().ListAccessibleRecipes(userID, filter, exclude)
+	if err != nil {
+		render.Error(w, r, err, "Draw random recipe")
+		return
+	}
+	if len(items) == 0 {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	render.JSON(w, r, items[0])
+}
+
 // PatchRecipe godoc
 //
 //	@ID				PatchRecipe

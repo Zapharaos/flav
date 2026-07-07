@@ -13,6 +13,10 @@ const (
 	MaxLimit     = 200
 )
 
+// SortRandom is a special sort value (not a column) that shuffles the result rows.
+// It is used by the randomizer to draw an arbitrary accessible recipe.
+const SortRandom = "random"
+
 // sortableColumns whitelists the columns a client may sort by, guarding against
 // SQL injection through the sort parameter.
 var sortableColumns = map[string]string{
@@ -57,7 +61,7 @@ func (f *ListFilter) Normalize() {
 	if f.Limit > MaxLimit {
 		f.Limit = MaxLimit
 	}
-	if _, ok := sortableColumns[f.SortBy]; !ok {
+	if _, ok := sortableColumns[f.SortBy]; !ok && f.SortBy != SortRandom {
 		f.SortBy = "createdAt"
 	}
 	if strings.ToLower(f.SortDir) != "asc" {
@@ -65,8 +69,12 @@ func (f *ListFilter) Normalize() {
 	}
 }
 
-// orderBy returns the safe "column dir" ORDER BY clause.
+// orderBy returns the safe "column dir" ORDER BY clause. The SortRandom sentinel
+// shuffles the rows (used by the randomizer) instead of ordering on a column.
 func (f ListFilter) orderBy() string {
+	if f.SortBy == SortRandom {
+		return "random()"
+	}
 	col := sortableColumns[f.SortBy]
 	if col == "" {
 		col = "created_at"
