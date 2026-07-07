@@ -191,6 +191,20 @@ type Repository interface {
 	// filtered, sorted, paginated page of its recipes, the total match count and the
 	// viewer's effective permission. found is false without access.
 	GetSharedCollection(viewerID, collectionID uuid.UUID, filter ListFilter) (SharedCollection, []RecipeWithRelations, int64, bool, error)
+
+	// --- Favorites — user-scoped ---
+	//
+	// A favorite is a personal marker on one of the user's own recipes. Reads of the
+	// user's own recipes (Get/List) carry the IsFavorite flag; there is no sharing.
+
+	// AddFavorite marks one of the user's own recipes as a favorite (idempotent).
+	// Returns ErrNotFound if the recipe is missing, deleted or not owned.
+	AddFavorite(userID, recipeID uuid.UUID) error
+	// RemoveFavorite unmarks a recipe as a favorite (no-op if absent).
+	RemoveFavorite(userID, recipeID uuid.UUID) error
+	// ListFavoriteRecipes returns a filtered, sorted, paginated page of the recipes
+	// the user has favorited, plus the total match count.
+	ListFavoriteRecipes(userID uuid.UUID, filter ListFilter) ([]RecipeWithRelations, int64, error)
 }
 
 var (

@@ -175,6 +175,10 @@ type RecipeWithRelations struct {
 	Tags        []Reference        `json:"tags"`
 	Diets       []string           `json:"diets"`
 	Images      []RecipeImage      `json:"images"`
+	// IsFavorite reports whether the requesting user has favorited this recipe. It is
+	// populated only on the owner's own reads (Get/List/favorites); other read paths
+	// (shared, collection) leave it false.
+	IsFavorite bool `json:"isFavorite"`
 }
 
 // RecipeInput is the create payload. Cuisine/categories/tags/utensils/ingredients

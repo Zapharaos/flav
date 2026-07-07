@@ -62,6 +62,14 @@ only course and diet are controlled this way.
   of recipes (many-to-many via `recipe_collection_items`); sharing a collection
   grants access to every recipe currently in it. NB: "notebook" = the whole book;
   "collection" = a named folder (these were disambiguated on 2026-07-05).
+- Favorites (`recipe_favorites`, a flat `user_id`/`recipe_id` membership table) are a
+  personal per-user marker on the user's **own** recipes — no naming, no sharing (owner-
+  scoped, like collections but simpler). Toggle with `PUT`/`DELETE
+  /recipes/{id}/favorite` (idempotent add / no-op remove); list with `GET
+  /recipes/favorites` (same filters/sort/pagination as `GET /recipes`). The owner's own
+  reads (`Get`/`List`/favorites) carry an `isFavorite` flag on `RecipeWithRelations`,
+  populated by `markFavorites`; other read paths (shared, collection) leave it false.
+  HTTP-only, no MCP tools (parity with collections).
 - A recipe's `note` field is private by default: every share/notebook/collection
   grant carries an `include_note` flag (default false) and the note is blanked in all
   recipient-facing reads (`GetSharedRecipe`, `ListSharedWithMe`, `GetSharedCollection`)

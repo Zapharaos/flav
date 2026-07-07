@@ -149,6 +149,9 @@ func (r *PostgresRepository) Get(userID, id uuid.UUID) (RecipeWithRelations, boo
 	if err != nil {
 		return RecipeWithRelations{}, false, err
 	}
+	if err := r.markFavorites(userID, wrapped); err != nil {
+		return RecipeWithRelations{}, false, err
+	}
 	return wrapped[0], true, nil
 }
 
@@ -156,7 +159,14 @@ func (r *PostgresRepository) Get(userID, id uuid.UUID) (RecipeWithRelations, boo
 // total number of matches (ignoring pagination).
 func (r *PostgresRepository) List(userID uuid.UUID, filter ListFilter) ([]RecipeWithRelations, int64, error) {
 	filter.Normalize()
-	return r.pageRecipesWhere(filter.conditions(userID), filter)
+	list, total, err := r.pageRecipesWhere(filter.conditions(userID), filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	if err := r.markFavorites(userID, list); err != nil {
+		return nil, 0, err
+	}
+	return list, total, nil
 }
 
 // pageRecipesWhere runs the shared "filtered + sorted + paginated page of recipes,

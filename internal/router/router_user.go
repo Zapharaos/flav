@@ -87,9 +87,14 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 		// Static routes registered before the "/{id}" param route.
 		r.Get("/vocabulary", handlers.GetRecipeVocabulary)
 		r.Get("/stats", handlers.GetRecipeStats)
+		r.Get("/favorites", handlers.ListFavoriteRecipes)
 		r.Get("/{id}", handlers.GetRecipe)
 		r.Patch("/{id}", handlers.PatchRecipe)
 		r.Delete("/{id}", handlers.DeleteRecipe)
+
+		// Personal favorite marker on one of the user's own recipes.
+		r.Put("/{id}/favorite", handlers.AddFavorite)
+		r.Delete("/{id}/favorite", handlers.RemoveFavorite)
 
 		// Print-ready PDF export of a single recipe.
 		r.Get("/{id}/export/pdf", handlers.ExportRecipePDF)

@@ -261,6 +261,12 @@ definitions:
         items:
           $ref: '#/definitions/recipes.RecipeIngredient'
         type: array
+      isFavorite:
+        description: |-
+          IsFavorite reports whether the requesting user has favorited this recipe. It is
+          populated only on the owner's own reads (Get/List/favorites); other read paths
+          (shared, collection) leave it false.
+        type: boolean
       note:
         type: string
       nutriScore:
@@ -1190,6 +1196,12 @@ definitions:
         items:
           $ref: '#/definitions/recipes.RecipeIngredient'
         type: array
+      isFavorite:
+        description: |-
+          IsFavorite reports whether the requesting user has favorited this recipe. It is
+          populated only on the owner's own reads (Get/List/favorites); other read paths
+          (shared, collection) leave it false.
+        type: boolean
       note:
         type: string
       nutriScore:
@@ -1329,6 +1341,12 @@ definitions:
         items:
           $ref: '#/definitions/recipes.RecipeIngredient'
         type: array
+      isFavorite:
+        description: |-
+          IsFavorite reports whether the requesting user has favorited this recipe. It is
+          populated only on the owner's own reads (Get/List/favorites); other read paths
+          (shared, collection) leave it false.
+        type: boolean
       note:
         type: string
       nutriScore:
@@ -5644,6 +5662,64 @@ paths:
       summary: Export a recipe as PDF
       tags:
       - Recipes
+  /api/v1/user/recipes/{id}/favorite:
+    delete:
+      description: Removes one of the authenticated user's recipes from their favorites.
+        No-op if it was not favorited.
+      operationId: RemoveFavorite
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Unfavorite a recipe
+      tags:
+      - Recipes
+    put:
+      description: Marks one of the authenticated user's recipes as a favorite (idempotent).
+      operationId: AddFavorite
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found / recipe-not-found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Favorite a recipe
+      tags:
+      - Recipes
   /api/v1/user/recipes/{id}/images:
     get:
       description: Lists the images of one of the authenticated user's recipes.
@@ -5935,6 +6011,109 @@ paths:
       summary: Revoke a recipe share
       tags:
       - Recipe Sharing
+  /api/v1/user/recipes/favorites:
+    get:
+      description: Lists the authenticated user's favorited recipes, with all their
+        relations. Supports the same filters, sorting and pagination as GET /recipes.
+      operationId: ListFavoriteRecipes
+      parameters:
+      - description: comma-separated statuses (draft, published, archived)
+        in: query
+        name: status
+        type: string
+      - description: comma-separated difficulties (easy, medium, hard)
+        in: query
+        name: difficulty
+        type: string
+      - description: comma-separated price levels (low, medium, high)
+        in: query
+        name: priceLevel
+        type: string
+      - description: comma-separated courses
+        in: query
+        name: course
+        type: string
+      - description: comma-separated diets; a recipe must match ALL
+        in: query
+        name: diet
+        type: string
+      - description: comma-separated nutri-scores (A-E)
+        in: query
+        name: nutriScore
+        type: string
+      - description: comma-separated green-scores (A-E)
+        in: query
+        name: greenScore
+        type: string
+      - description: comma-separated category reference ids
+        in: query
+        name: categoryIds
+        type: string
+      - description: comma-separated tag reference ids
+        in: query
+        name: tagIds
+        type: string
+      - description: comma-separated utensil ids
+        in: query
+        name: utensilIds
+        type: string
+      - description: cuisine reference id
+        in: query
+        name: cuisineId
+        type: string
+      - description: maximum prep time in minutes
+        in: query
+        name: maxPrepTime
+        type: integer
+      - description: maximum total time in minutes
+        in: query
+        name: maxTotalTime
+        type: integer
+      - description: free-text search (title, description, note)
+        in: query
+        name: q
+        type: string
+      - description: 'sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes,
+          difficulty, status, course'
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc
+        in: query
+        name: sortDir
+        type: string
+      - description: page size (default 25, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of recipes
+          schema:
+            $ref: '#/definitions/recipes.ListResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List your favorite recipes
+      tags:
+      - Recipes
   /api/v1/user/recipes/stats:
     get:
       description: Returns simple aggregates (count, average prep/cook/total time,
