@@ -66,12 +66,13 @@ func TestRepoMealPlanCRUDAndEntries(t *testing.T) {
 		t.Errorf("duplicate name = %v, want ErrMealPlanNameConflict", err)
 	}
 
-	// A recipe entry (resolves title) + a free-text entry.
+	// A recipe entry (resolves title) + a free-text entry. Both undated → they keep
+	// insertion order (by created_at).
 	rid := insertRecipe(t, db, owner, "Ratatouille")
-	if _, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{RecipeID: &rid, Position: 0}); err != nil {
+	if _, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{RecipeID: &rid}); err != nil {
 		t.Fatalf("AddMealPlanEntry recipe: %v", err)
 	}
-	freeID, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{Label: "Leftovers", Position: 1})
+	freeID, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{Label: "Leftovers"})
 	if err != nil {
 		t.Fatalf("AddMealPlanEntry free-text: %v", err)
 	}
@@ -98,7 +99,7 @@ func TestRepoMealPlanCRUDAndEntries(t *testing.T) {
 	}
 
 	// Update + remove entries.
-	if err := repo.UpdateMealPlanEntry(owner, id, freeID, MealPlanEntryInput{Label: "Salad", Position: 5}); err != nil {
+	if err := repo.UpdateMealPlanEntry(owner, id, freeID, MealPlanEntryInput{Label: "Salad"}); err != nil {
 		t.Fatalf("UpdateMealPlanEntry: %v", err)
 	}
 	if err := repo.RemoveMealPlanEntry(owner, id, freeID); err != nil {
@@ -120,6 +121,40 @@ func TestRepoMealPlanCRUDAndEntries(t *testing.T) {
 	}
 	if err := repo.DeleteMealPlan(owner, id); err != ErrMealPlanNotFound {
 		t.Errorf("delete missing = %v, want ErrMealPlanNotFound", err)
+	}
+}
+
+// TestRepoMealPlanEntryOrdering verifies entries order by scheduled_at (dated first,
+// chronologically), with undated entries last (by created_at) — no manual position.
+func TestRepoMealPlanEntryOrdering(t *testing.T) {
+	repo, _, owner := newTestRepo(t)
+
+	id, err := repo.CreateMealPlan(owner, MealPlanInput{Name: "Ordering " + uuid.NewString()})
+	if err != nil {
+		t.Fatalf("CreateMealPlan: %v", err)
+	}
+
+	later := time.Now().Add(48 * time.Hour)
+	sooner := time.Now().Add(24 * time.Hour)
+
+	// Insert out of chronological order, plus one undated entry first.
+	if _, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{Label: "undated"}); err != nil {
+		t.Fatalf("add undated: %v", err)
+	}
+	if _, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{Label: "later", ScheduledAt: &later}); err != nil {
+		t.Fatalf("add later: %v", err)
+	}
+	if _, err := repo.AddMealPlanEntry(owner, id, MealPlanEntryInput{Label: "sooner", ScheduledAt: &sooner}); err != nil {
+		t.Fatalf("add sooner: %v", err)
+	}
+
+	d, _, _ := repo.GetMealPlan(owner, id)
+	got := []string{d.Entries[0].Label, d.Entries[1].Label, d.Entries[2].Label}
+	want := []string{"sooner", "later", "undated"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("entry order = %v, want %v", got, want)
+		}
 	}
 }
 

@@ -505,8 +505,6 @@ definitions:
         type: string
       mealPlanId:
         type: string
-      position:
-        type: integer
       recipeId:
         type: string
       recipeTitle:
@@ -520,8 +518,6 @@ definitions:
     properties:
       label:
         type: string
-      position:
-        type: integer
       recipeId:
         type: string
       scheduledAt:

@@ -206,13 +206,13 @@ func (r *PostgresRepository) GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail,
 // title (only from the owner's own recipes) for entries that reference a recipe.
 func (r *PostgresRepository) listMealPlanEntries(mealPlanID uuid.UUID) ([]MealPlanEntry, error) {
 	rows, err := r.conn.Query(
-		`SELECT e.id, e.meal_plan_id, e.recipe_id, e.position, e.label,
+		`SELECT e.id, e.meal_plan_id, e.recipe_id, e.label,
 		        e.cooked, e.scheduled_at, e.updated_at, e.created_at,
 		        COALESCE(rc.title, '') AS recipe_title
 		 FROM `+mealPlanEntryTable+` e
 		 LEFT JOIN `+recipeTable+` rc ON rc.id = e.recipe_id AND rc.deleted_at IS NULL
 		 WHERE e.meal_plan_id = $1
-		 ORDER BY e.position, e.created_at`,
+		 ORDER BY e.scheduled_at ASC NULLS LAST, e.created_at`,
 		mealPlanID,
 	)
 	if err != nil {
@@ -251,9 +251,9 @@ func (r *PostgresRepository) AddMealPlanEntry(actorID, mealPlanID uuid.UUID, inp
 	now := utils.GetNowTZ()
 	_, err = r.conn.Exec(
 		`INSERT INTO `+mealPlanEntryTable+`
-		 (id, meal_plan_id, recipe_id, position, label, scheduled_at, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
-		id, mealPlanID, input.RecipeID, input.Position, input.Label, input.ScheduledAt, now,
+		 (id, meal_plan_id, recipe_id, label, scheduled_at, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+		id, mealPlanID, input.RecipeID, input.Label, input.ScheduledAt, now,
 	)
 	if err != nil {
 		return uuid.Nil, err
@@ -274,9 +274,9 @@ func (r *PostgresRepository) UpdateMealPlanEntry(actorID, mealPlanID, entryID uu
 	}
 	result, err := r.conn.Exec(
 		`UPDATE `+mealPlanEntryTable+`
-		 SET recipe_id = $1, position = $2, label = $3, scheduled_at = $4, updated_at = $5
-		 WHERE id = $6 AND meal_plan_id = $7`,
-		input.RecipeID, input.Position, input.Label, input.ScheduledAt, utils.GetNowTZ(), entryID, mealPlanID,
+		 SET recipe_id = $1, label = $2, scheduled_at = $3, updated_at = $4
+		 WHERE id = $5 AND meal_plan_id = $6`,
+		input.RecipeID, input.Label, input.ScheduledAt, utils.GetNowTZ(), entryID, mealPlanID,
 	)
 	if err != nil {
 		return err

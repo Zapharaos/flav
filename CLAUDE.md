@@ -76,9 +76,11 @@ only course and diet are controlled this way.
   and in `CopyRecipe` unless a grant opted in. Note visibility is the OR of the
   viewer's matching grants; the owner always sees their own note.
 - Meal plans & shopping lists live in the `planning` domain (`internal/planning`),
-  separate from `recipes` (which it depends on read-only). A **meal plan** is a named,
-  ordered list of entries, each either one of the owner's recipes or free text
-  (`meal_plan_entries`). A **shopping list** is a named list of free-form items
+  separate from `recipes` (which it depends on read-only). A **meal plan** is a named
+  list of entries, each either one of the owner's recipes or free text
+  (`meal_plan_entries`); entries have **no manual position** — they are ordered by
+  `scheduled_at` (dated first, chronologically; undated last, by `created_at`). A
+  **shopping list** is a named list of free-form items
   (`shopping_list_items`; name/quantity/unit/checked) that can also be generated from a
   recipe or a whole meal plan (orchestrated in the handler layer via
   `recipes.R().GetSharedRecipe`, never coupling `planning` to the recipe schema). Both
@@ -104,7 +106,9 @@ only course and diet are controlled this way.
   the full `UpdateMealPlanEntry` (nil clears it), while `PatchMealPlanEntry`
   (`PUT .../entries/{entryId}/status`, `MealPlanEntryPatch{Cooked,ScheduledAt}`, nil =
   unchanged) is the lightweight toggle path and — like `ShoppingListItemPatch` — cannot
-  clear `scheduled_at` back to NULL. `cooked` is *not* part of `MealPlanEntryInput`, so
+  clear `scheduled_at` back to NULL. `scheduled_at` stays **optional** and also drives
+  entry ordering (there is no `position`; dropped in
+  `20260707190000_drop_meal_plan_entry_position.sql`). `cooked` is *not* part of `MealPlanEntryInput`, so
   structural edits preserve it.
 - Shopping-list items generated from a recipe/meal plan carry their **source**:
   `ingredient_id` (the global library id — the aggregation key), `source_recipe_id` and
