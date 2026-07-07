@@ -36,7 +36,7 @@
             <h2 class="text-base font-semibold m-0">{{ 'recipes.field.ingredients' | translate }}</h2>
             <ul class="flex flex-col gap-1.5 text-sm">
               @for (ing of r.ingredients ?? []; track ing.id) {
-                <li class="flex gap-2"><span class="text-surface-400">·</span><span>@if (ing.quantity) { <strong>{{ ing.quantity }}</strong> } {{ ing.unit }} {{ ing.name }}</span></li>
+                <li class="flex gap-2"><span class="text-surface-400">·</span><span>@if (ing.quantity) { <strong>{{ ing.quantity }}</strong> } {{ vocab.unitLabel(ing.unit) }} {{ ing.name }}</span></li>
               } @empty { <li class="text-surface-500">{{ 'recipes.emptyIngredients' | translate }}</li> }
             </ul>
           </section>

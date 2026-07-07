@@ -31,7 +31,12 @@
           <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-wrap items-end gap-2">
             <div class="flex flex-col gap-1.5 flex-1 min-w-[10rem]">
               <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.itemName' | translate }}</label>
-              <input pInputText [(ngModel)]="newName" class="w-full" (keydown.enter)="addItem()" />
+              <app-combobox
+                [(value)]="newName"
+                [options]="ingredientNames()"
+                imageKind="ingredient"
+                [idResolver]="ingredientIdResolver"
+                [placeholder]="'shoppingLists.itemName' | translate" />
             </div>
             <div class="flex flex-col gap-1.5">
               <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.qty' | translate }}</label>
@@ -50,6 +55,9 @@
           @for (it of items(); track it.id) {
             <li class="flex items-center gap-3 p-3">
               <p-checkbox [ngModel]="it.checked" [binary]="true" [disabled]="!editable()" (onChange)="toggle(it)" />
+              @if (ingredientIdByName(it.name); as ingId) {
+                <app-library-thumb kind="ingredient" [id]="ingId" size="2.5rem" />
+              }
               <span class="flex-1 text-sm" [class.line-through]="it.checked" [class.text-surface-400]="it.checked">
                 @if (it.quantity) { <strong>{{ it.quantity }}</strong> } {{ it.unit }} {{ it.name }}
               </span>
@@ -68,6 +76,9 @@
         <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 max-h-96 overflow-auto">
           @for (r of myRecipes(); track r.id) {
             <li class="flex items-center gap-3 py-2">
+              <span class="w-9 h-9 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0">
+                <app-recipe-cover [recipe]="r" [alt]="r.title ?? ''" iconClass="text-xs" />
+              </span>
               <span class="flex-1 text-sm truncate">{{ r.title }}</span>
               <p-button size="small" [text]="true" icon="pi pi-plus" (onClick)="generateFromRecipe(r)" />
             </li>

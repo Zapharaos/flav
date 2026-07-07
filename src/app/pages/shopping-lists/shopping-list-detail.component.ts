@@ -11,6 +11,7 @@ import { Checkbox } from 'primeng/checkbox';
 import { ProgressSpinner } from 'primeng/progressspinner';
 
 import {
+  IngredientsService,
   MealPlansService,
   PlanningMealPlan,
   PlanningShoppingListDetail,
@@ -22,6 +23,8 @@ import {
 import { ApiError } from '@core/auth';
 import { RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
+import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
 import {
   ShareEntry,
@@ -29,6 +32,7 @@ import {
   ShareRequest,
 } from '@shared/components/share-panel/share-panel.component';
 import { canEdit, isOwner } from '@shared/utils/permission';
+import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 
 @Component({
   selector: 'app-shopping-list-detail',
@@ -44,6 +48,9 @@ import { canEdit, isOwner } from '@shared/utils/permission';
     ProgressSpinner,
     OwnerBadgeComponent,
     SharePanelComponent,
+    ComboboxComponent,
+    LibraryThumbComponent,
+    RecipeCoverComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shopping-list-detail.component.html',
@@ -51,6 +58,7 @@ import { canEdit, isOwner } from '@shared/utils/permission';
 export class ShoppingListDetailComponent implements OnInit {
   private readonly api = inject(ShoppingListsService);
   private readonly mealPlansApi = inject(MealPlansService);
+  private readonly ingredientsApi = inject(IngredientsService);
   private readonly facade = inject(RecipeFacade);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -72,6 +80,15 @@ export class ShoppingListDetailComponent implements OnInit {
   protected newQty: number | null = null;
   protected newUnit = '';
 
+  /** Shared-library ingredient names for the add combobox suggestions. */
+  protected readonly ingredientNames = signal<string[]>([]);
+  /** lower(name) → library id, to show a catalog thumbnail for known ingredients. */
+  private readonly ingredientIdMap = signal<Map<string, string>>(new Map());
+
+  /** Bound to the combobox thumbnail resolver input (stable reference). */
+  protected readonly ingredientIdResolver = (name: string): string | undefined =>
+    this.ingredientIdByName(name);
+
   protected readonly owner = computed(() => isOwner(this.list()?.permission));
   protected readonly editable = computed(() => canEdit(this.list()?.permission));
   protected readonly items = computed(() =>
@@ -88,6 +105,20 @@ export class ShoppingListDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.ingredientsApi.listIngredients(undefined, 200).subscribe((list) => {
+      this.ingredientNames.set(list.map((i) => i.name ?? '').filter(Boolean));
+      const map = new Map<string, string>();
+      for (const entry of list) {
+        if (entry.id && entry.name) {
+          map.set(entry.name.trim().toLowerCase(), entry.id);
+        }
+      }
+      this.ingredientIdMap.set(map);
+    });
+  }
+
+  protected ingredientIdByName(name: string | null | undefined): string | undefined {
+    return name ? this.ingredientIdMap().get(name.trim().toLowerCase()) : undefined;
   }
 
   protected toggle(it: PlanningShoppingListItem): void {

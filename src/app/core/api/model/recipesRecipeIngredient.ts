@@ -17,6 +17,9 @@ export interface RecipesRecipeIngredient {
     position?: number;
     quantity?: number;
     recipeId?: string;
+    /**
+     * Unit is a free-form measurement unit; see Units for the suggested code list.
+     */
     unit?: string;
 }
 

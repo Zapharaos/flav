@@ -32,7 +32,8 @@ import { apiErrorMessage } from '@core/i18n/error-message';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { InfoHintComponent } from '@shared/components/info-hint/info-hint.component';
-import { VocabService } from '@shared/vocab/vocab.service';
+import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
+import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
 
 @Component({
   selector: 'app-recipe-form',
@@ -50,6 +51,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
     ComboboxComponent,
     InfoHintComponent,
     AuthImageComponent,
+    LibraryThumbComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-form.component.html',
@@ -80,12 +82,19 @@ export class RecipeFormComponent implements OnInit {
   protected readonly ingredientNames = signal<string[]>([]);
   protected readonly utensilNames = signal<string[]>([]);
 
-  /** Common measurement units suggested in ingredient rows (free text still allowed). */
-  protected readonly unitOptions: string[] = [
-    'g', 'kg', 'mg', 'l', 'ml', 'cl', 'dl',
-    'c. à café', 'c. à soupe', 'pincée', 'tasse',
-    'unité', 'tranche', 'gousse', 'sachet', 'botte',
-  ];
+  /**
+   * Unit select options for one ingredient row. The unit field is free-form, so
+   * a stored value outside the canonical list (import, legacy or custom data) is
+   * appended as its own option — shown with its raw code — so it stays visible
+   * and selected instead of silently clearing.
+   */
+  protected unitOptionsFor(current: string | null | undefined): VocabOption[] {
+    const options = this.vocab.unitOptions();
+    if (current && !options.some((o) => o.value === current)) {
+      return [...options, { label: this.vocab.unitLabel(current), value: current }];
+    }
+    return options;
+  }
 
   /** lower(name) → library id, to show a thumbnail for known ingredients/utensils. */
   private readonly ingredientIdMap = signal<Map<string, string>>(new Map());

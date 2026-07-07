@@ -13,6 +13,7 @@ import { HandlersSharedRecipeResponse, RecipeSharingService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { canEdit } from '@shared/utils/permission';
+import { VocabService } from '@shared/vocab/vocab.service';
 
 @Component({
   selector: 'app-shared-recipe-detail',
@@ -34,6 +35,7 @@ export class SharedRecipeDetailComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
+  protected readonly vocab = inject(VocabService);
 
   readonly id = input.required<string>();
 

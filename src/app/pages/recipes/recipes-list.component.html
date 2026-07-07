@@ -38,8 +38,8 @@
       }
 
       <!-- Filters -->
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="relative flex-1 min-w-[12rem]">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <span class="relative w-full sm:w-72">
           <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
           <input
             pInputText
@@ -48,51 +48,64 @@
             [placeholder]="'recipes.searchPlaceholder' | translate"
             class="w-full !pl-9" />
         </span>
-        <p-multiselect
-          size="small"
-          [options]="vocab.statusOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [(ngModel)]="statusFilter"
-          (ngModelChange)="applyFilters()"
-          [placeholder]="'vocab.field.status' | translate"
-          styleClass="w-40" />
-        <p-multiselect
-          size="small"
-          [options]="vocab.courseOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [(ngModel)]="courseFilter"
-          (ngModelChange)="applyFilters()"
-          [placeholder]="'vocab.field.course' | translate"
-          styleClass="w-40" />
-        <p-multiselect
-          size="small"
-          [options]="vocab.difficultyOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [(ngModel)]="difficultyFilter"
-          (ngModelChange)="applyFilters()"
-          [placeholder]="'vocab.field.difficulty' | translate"
-          styleClass="w-40" />
-        <p-multiselect
-          size="small"
-          [options]="vocab.dietOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [(ngModel)]="dietFilter"
-          (ngModelChange)="applyFilters()"
-          [placeholder]="'vocab.field.diet' | translate"
-          styleClass="w-40" />
-        <p-select
-          size="small"
-          [options]="sortOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [(ngModel)]="sort"
-          (ngModelChange)="applyFilters()"
-          styleClass="w-44" />
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.filters.sort' | translate }}</label>
+            <p-select
+              size="small"
+              [options]="sortOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [(ngModel)]="sort"
+              (ngModelChange)="applyFilters()"
+              styleClass="w-44" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.density.label' | translate }}</label>
+            <app-recipe-density-toggle />
+          </div>
+          <p-button
+            [outlined]="true"
+            severity="secondary"
+            size="small"
+            icon="pi pi-filter"
+            [label]="'recipes.filters.title' | translate"
+            [badge]="activeFilterCount() > 0 ? (activeFilterCount() + '') : undefined"
+            (onClick)="showFilters.set(true)" />
+        </div>
       </div>
+
+      <!-- Filters drawer -->
+      <p-drawer
+        [visible]="showFilters()"
+        (visibleChange)="showFilters.set($event)"
+        position="right"
+        [header]="'recipes.filters.title' | translate"
+        styleClass="!w-[22rem] !max-w-full">
+        <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.status' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" [options]="vocab.statusOptions()" optionLabel="label" optionValue="value" [(ngModel)]="statusFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.status' | translate" styleClass="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.course' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" [options]="vocab.courseOptions()" optionLabel="label" optionValue="value" [(ngModel)]="courseFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.course' | translate" styleClass="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.difficulty' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" [options]="vocab.difficultyOptions()" optionLabel="label" optionValue="value" [(ngModel)]="difficultyFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.difficulty' | translate" styleClass="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.diet' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" [options]="vocab.dietOptions()" optionLabel="label" optionValue="value" [(ngModel)]="dietFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.diet' | translate" styleClass="w-full" />
+          </div>
+
+          <div class="flex items-center justify-between gap-2 border-t border-surface-200 dark:border-surface-800 pt-4 mt-2">
+            <p-button [text]="true" severity="secondary" size="small" icon="pi pi-times" [label]="'recipes.filters.clear' | translate" (onClick)="clearFilters()" />
+            <p-button size="small" icon="pi pi-check" [label]="'common.close' | translate" (onClick)="showFilters.set(false)" />
+          </div>
+        </div>
+      </p-drawer>
 
       <!-- Results -->
       @if (loading()) {
@@ -104,7 +117,7 @@
           {{ 'recipes.empty' | translate }}
         </div>
       } @else {
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div [class]="density.gridClass()">
           @for (r of recipes(); track r.id) {
             <app-recipe-card [recipe]="r" (open)="open(r)" />
           }

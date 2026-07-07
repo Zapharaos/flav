@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { ButtonModule } from 'primeng/button';
+import { Drawer } from 'primeng/drawer';
 import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
@@ -11,9 +12,10 @@ import { Paginator, PaginatorState } from 'primeng/paginator';
 import { ProgressSpinner } from 'primeng/progressspinner';
 
 import { RecipesRecipeWithRelations, RecipesStats } from '@core/api';
-import { RecipeFacade, RecipeQuery } from '@core/recipes';
+import { RecipeDensityService, RecipeFacade, RecipeQuery } from '@core/recipes';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { RecipeCardComponent } from './recipe-card.component';
+import { RecipeDensityToggleComponent } from './recipe-density-toggle.component';
 import { NotebookShareButtonComponent } from './notebook-share-button.component';
 
 const PAGE_SIZE = 24;
@@ -31,7 +33,9 @@ const PAGE_SIZE = 24;
     Select,
     Paginator,
     ProgressSpinner,
+    Drawer,
     RecipeCardComponent,
+    RecipeDensityToggleComponent,
     NotebookShareButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +45,7 @@ export class RecipesListComponent implements OnInit {
   private readonly facade = inject(RecipeFacade);
   private readonly router = inject(Router);
   protected readonly vocab = inject(VocabService);
+  protected readonly density = inject(RecipeDensityService);
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly recipes = signal<RecipesRecipeWithRelations[]>([]);
@@ -48,6 +53,7 @@ export class RecipesListComponent implements OnInit {
   protected readonly total = signal(0);
   protected readonly offset = signal(0);
   protected readonly loading = signal(false);
+  protected readonly showFilters = signal(false);
 
   protected readonly search = new FormControl('', { nonNullable: true });
   protected statusFilter: string[] = [];
@@ -81,6 +87,24 @@ export class RecipesListComponent implements OnInit {
   protected applyFilters(): void {
     this.offset.set(0);
     this.load();
+  }
+
+  /** Number of active filters, shown as a badge on the Filters button. */
+  protected activeFilterCount(): number {
+    return (
+      this.statusFilter.length +
+      this.courseFilter.length +
+      this.difficultyFilter.length +
+      this.dietFilter.length
+    );
+  }
+
+  protected clearFilters(): void {
+    this.statusFilter = [];
+    this.courseFilter = [];
+    this.difficultyFilter = [];
+    this.dietFilter = [];
+    this.applyFilters();
   }
 
   protected onPage(e: PaginatorState): void {

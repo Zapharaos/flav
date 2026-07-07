@@ -60,12 +60,17 @@
                       <i class="pi pi-ellipsis-v !text-[11px]"></i>
                       <i class="pi pi-ellipsis-v !text-[11px] -ml-[5px]"></i>
                     </span>
-                    <div class="col-span-2 sm:col-span-1 min-w-0">
+                    <div class="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2">
+                      <span class="w-8 shrink-0 flex justify-center">
+                        <app-library-thumb kind="ingredient" [id]="ingredientIdByName($any(ing).controls.name.value)" size="2rem" />
+                      </span>
                       <app-combobox
+                        class="flex-1 min-w-0"
                         [options]="ingredientNames()"
                         [value]="$any(ing).controls.name.value"
                         (valueChange)="$any(ing).controls.name.setValue($event)"
                         imageKind="ingredient"
+                        [showValueThumb]="false"
                         [idResolver]="ingredientIdResolver"
                         [placeholder]="'recipes.field.ingredientName' | translate" />
                     </div>
@@ -73,10 +78,17 @@
                       <p-inputnumber formControlName="quantity" [placeholder]="'recipes.field.qty' | translate" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
                     </div>
                     <div class="min-w-0">
-                      <app-combobox
-                        [options]="unitOptions"
-                        [value]="$any(ing).controls.unit.value"
-                        (valueChange)="$any(ing).controls.unit.setValue($event)"
+                      <p-select
+                        size="small"
+                        formControlName="unit"
+                        [options]="unitOptionsFor($any(ing).controls.unit.value)"
+                        optionLabel="label"
+                        optionValue="value"
+                        [filter]="true"
+                        filterBy="label,value"
+                        [autoOptionFocus]="false"
+                        appendTo="body"
+                        styleClass="w-full"
                         [placeholder]="'recipes.field.unit' | translate" />
                     </div>
                     <div class="col-span-2 sm:col-span-1 min-w-0">

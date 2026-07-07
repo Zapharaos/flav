@@ -27,6 +27,23 @@ export const DIETS = [
   'dairy_free',
 ] as const;
 export const SCORES = ['A', 'B', 'C', 'D', 'E'] as const;
+
+/**
+ * Canonical, locale-neutral measurement unit codes for recipe ingredient lines,
+ * mirrored from the backend `recipes.Units` slice (single source of truth). The
+ * codes are stored/emitted as-is; labels are translated under `vocab.unit.*`.
+ * The `unit` field stays free-form on the API — this list only feeds the picker,
+ * so out-of-list values (including an empty unit) are tolerated everywhere.
+ */
+export const UNITS = [
+  'mg', 'g', 'kg', 'oz', 'lb',
+  'ml', 'cl', 'dl', 'l', 'tsp', 'tbsp', 'cup', 'fl_oz', 'pint', 'quart', 'gallon',
+  'piece', 'dozen',
+  'pinch', 'dash', 'drop', 'splash', 'drizzle', 'handful', 'knob', 'to_taste',
+  'slice', 'clove', 'sprig', 'bunch', 'stalk', 'stick', 'leaf', 'head', 'fillet',
+  'cube', 'wedge', 'zest', 'ball', 'scoop', 'roll', 'sheet', 'strip',
+  'can', 'jar', 'bottle', 'glass', 'packet', 'sachet', 'bag', 'box', 'carton',
+] as const;
 export const REFERENCE_KINDS = ['cuisine', 'category', 'tag'] as const;
 export const IMAGE_ROLES = ['cover', 'gallery', 'step'] as const;
 export const PERMISSIONS = ['read', 'edit'] as const;

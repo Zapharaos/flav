@@ -7,7 +7,7 @@
           @for (v of values(); track v; let i = $index) {
             <span class="inline-flex items-center gap-1 pl-1 pr-1.5 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800">
               @if (imageKind()) {
-                <app-library-thumb [kind]="imageKind()!" [id]="resolveId(v)" size="1.1rem" />
+                <app-library-thumb [kind]="imageKind()!" [id]="resolveId(v)" size="1.5rem" />
               }
               {{ v }}
               <button type="button" class="text-surface-400 hover:text-red-500" (mousedown)="$event.preventDefault()" (click)="removeAt(i)">
@@ -15,8 +15,8 @@
               </button>
             </span>
           }
-        } @else if (imageKind() && value()) {
-          <app-library-thumb [kind]="imageKind()!" [id]="resolveId(value())" size="1.3rem" />
+        } @else if (imageKind() && showValueThumb() && value()) {
+          <app-library-thumb [kind]="imageKind()!" [id]="resolveId(value())" size="1.75rem" />
         }
         <input
           #input
@@ -50,7 +50,7 @@
               (mousedown)="$event.preventDefault()"
               (click)="select(opt)">
               @if (imageKind()) {
-                <app-library-thumb [kind]="imageKind()!" [id]="resolveId(opt)" size="1.3rem" />
+                <app-library-thumb [kind]="imageKind()!" [id]="resolveId(opt)" size="1.75rem" />
               }
               <span class="truncate">{{ opt }}</span>
             </button>

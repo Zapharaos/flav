@@ -21,7 +21,10 @@
         } @else if (recipes().length === 0) {
           <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ 'collections.emptyRecipes' | translate }}</div>
         } @else {
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="flex justify-end">
+            <app-recipe-density-toggle />
+          </div>
+          <div [class]="density.gridClass()">
             @for (r of recipes(); track r.id) {
               <div class="flex flex-col gap-2">
                 <app-recipe-card [recipe]="r" (open)="openRecipe(r)" />

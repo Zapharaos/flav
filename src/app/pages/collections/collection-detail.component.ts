@@ -16,7 +16,7 @@ import {
   RecipesRecipeWithRelations,
 } from '@core/api';
 import { ApiError } from '@core/auth';
-import { RecipeFacade } from '@core/recipes';
+import { RecipeDensityService, RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import {
   ShareEntry,
@@ -24,6 +24,7 @@ import {
   ShareRequest,
 } from '@shared/components/share-panel/share-panel.component';
 import { RecipeCardComponent } from '../recipes/recipe-card.component';
+import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.component';
 
 @Component({
   selector: 'app-collection-detail',
@@ -37,6 +38,7 @@ import { RecipeCardComponent } from '../recipes/recipe-card.component';
     ProgressSpinner,
     SharePanelComponent,
     RecipeCardComponent,
+    RecipeDensityToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './collection-detail.component.html',
@@ -48,6 +50,7 @@ export class CollectionDetailComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
+  protected readonly density = inject(RecipeDensityService);
 
   readonly id = input.required<string>();
 

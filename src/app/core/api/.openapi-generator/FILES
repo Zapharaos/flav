@@ -89,6 +89,7 @@ model/recipesStats.ts
 model/recipesStepInput.ts
 model/recipesUtensil.ts
 model/recipesUtensilImage.ts
+model/recipesVocabulary.ts
 model/renderBooleanResponse.ts
 model/renderCountResponse.ts
 model/renderErrorResponse.ts

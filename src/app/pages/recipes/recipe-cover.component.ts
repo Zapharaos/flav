@@ -1,0 +1,55 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { RecipesRecipeImage, RecipesService } from '@core/api';
+import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
+
+/** Minimal recipe shape needed to resolve a cover image. */
+export interface RecipeCoverData {
+  id?: string;
+  images?: RecipesRecipeImage[];
+}
+
+/**
+ * Renders a recipe's cover image (or a fallback icon) inside whatever sized,
+ * clipped container the caller provides. Centralizes the cover-resolution logic
+ * shared by the recipe grid card and the various recipe pickers/lists.
+ */
+@Component({
+  selector: 'app-recipe-cover',
+  imports: [AuthImageComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (loader(); as l) {
+      <app-auth-image [load]="l" [alt]="alt()" [imgClass]="imgClass()" />
+    } @else {
+      <div
+        class="w-full h-full flex items-center justify-center text-surface-300 dark:text-surface-600">
+        <i class="pi pi-image" [class]="iconClass()"></i>
+      </div>
+    }
+  `,
+})
+export class RecipeCoverComponent {
+  private readonly recipesApi = inject(RecipesService);
+
+  readonly recipe = input<RecipeCoverData | null>(null);
+  readonly alt = input('');
+  readonly imgClass = input('w-full h-full object-cover');
+  readonly iconClass = input('text-base');
+
+  protected readonly loader = computed<(() => Observable<Blob>) | null>(() => {
+    const r = this.recipe();
+    const images = r?.images ?? [];
+    if (!r?.id || images.length === 0) {
+      return null;
+    }
+    const cover: RecipesRecipeImage = images.find((i) => i.role === 'cover') ?? images[0];
+    if (!cover.id) {
+      return null;
+    }
+    const recipeId = r.id;
+    const imageId = cover.id;
+    return () => this.recipesApi.downloadRecipeImage(recipeId, imageId);
+  });
+}

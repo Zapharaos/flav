@@ -4,18 +4,27 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ProgressSpinner } from 'primeng/progressspinner';
 
 import { HandlersSharedCollectionResponse } from '@core/api';
-import { RecipeFacade } from '@core/recipes';
+import { RecipeDensityService, RecipeFacade } from '@core/recipes';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
 import { RecipeCardComponent } from '../recipes/recipe-card.component';
+import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.component';
 
 @Component({
   selector: 'app-shared-collection-detail',
-  imports: [RouterLink, TranslatePipe, ProgressSpinner, OwnerBadgeComponent, RecipeCardComponent],
+  imports: [
+    RouterLink,
+    TranslatePipe,
+    ProgressSpinner,
+    OwnerBadgeComponent,
+    RecipeCardComponent,
+    RecipeDensityToggleComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shared-collection-detail.component.html',
 })
 export class SharedCollectionDetailComponent implements OnInit {
   private readonly facade = inject(RecipeFacade);
+  protected readonly density = inject(RecipeDensityService);
 
   readonly id = input.required<string>();
 

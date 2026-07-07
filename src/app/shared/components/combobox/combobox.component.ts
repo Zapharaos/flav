@@ -37,6 +37,9 @@ export class ComboboxComponent {
   readonly placeholder = input('');
   readonly imageKind = input<ComboboxImageKind>(null);
   readonly idResolver = input<((name: string) => string | undefined) | null>(null);
+  /** Show the selected value's thumbnail inside the field (single mode). Turn
+   *  off to render the thumbnail outside the control instead. */
+  readonly showValueThumb = input(true);
 
   /** Single-mode value (free text). */
   readonly value = model<string>('');

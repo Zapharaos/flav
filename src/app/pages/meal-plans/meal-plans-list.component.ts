@@ -12,6 +12,7 @@ import { ProgressSpinner } from 'primeng/progressspinner';
 import { MealPlansService, PlanningMealPlan } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { LanguageService } from '@core/i18n/language.service';
 
 @Component({
   selector: 'app-meal-plans-list',
@@ -24,6 +25,7 @@ export class MealPlansListComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
+  private readonly language = inject(LanguageService);
 
   protected readonly plans = signal<PlanningMealPlan[]>([]);
   protected readonly loading = signal(false);
@@ -40,8 +42,18 @@ export class MealPlansListComponent implements OnInit {
   }
 
   protected openCreate(): void {
-    this.form.reset({ name: '', description: '' });
+    this.form.reset({ name: this.defaultName(), description: '' });
     this.dialogOpen.set(true);
+  }
+
+  /** Locale-aware default like "Plan de repas du 7 juillet 2026". */
+  private defaultName(): string {
+    const date = new Date().toLocaleDateString(this.language.current(), {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    return this.translate.instant('mealPlans.defaultName', { date });
   }
 
   protected open(p: PlanningMealPlan): void {

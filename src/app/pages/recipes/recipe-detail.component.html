@@ -75,11 +75,11 @@
             <h2 class="text-base font-semibold m-0">{{ 'recipes.field.ingredients' | translate }}</h2>
             <ul class="flex flex-col gap-1.5 text-sm">
               @for (ing of r.ingredients ?? []; track ing.id) {
-                <li class="flex items-center gap-2">
-                  <app-library-thumb kind="ingredient" [id]="ing.ingredientId" size="1.4rem" />
+                <li class="flex items-center gap-2.5">
+                  <app-library-thumb kind="ingredient" [id]="ing.ingredientId" size="2.5rem" />
                   <span>
                     @if (ing.quantity) { <strong>{{ ing.quantity }}</strong> }
-                    {{ ing.unit }} {{ ing.name }}
+                    {{ vocab.unitLabel(ing.unit) }} {{ ing.name }}
                     @if (ing.note) { <span class="text-surface-400">({{ ing.note }})</span> }
                   </span>
                 </li>
@@ -115,7 +115,7 @@
             <div class="flex flex-wrap gap-2">
               @for (u of r.utensils ?? []; track u.id) {
                 <span class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-surface-100 dark:bg-surface-800 text-sm">
-                  <app-library-thumb kind="utensil" [id]="u.id" size="1.4rem" />
+                  <app-library-thumb kind="utensil" [id]="u.id" size="2rem" />
                   {{ u.name }}
                 </span>
               }

@@ -12,6 +12,7 @@ import { ProgressSpinner } from 'primeng/progressspinner';
 import { PlanningShoppingList, ShoppingListsService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { LanguageService } from '@core/i18n/language.service';
 
 @Component({
   selector: 'app-shopping-lists-list',
@@ -24,6 +25,7 @@ export class ShoppingListsListComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
+  private readonly language = inject(LanguageService);
 
   protected readonly lists = signal<PlanningShoppingList[]>([]);
   protected readonly loading = signal(false);
@@ -40,8 +42,18 @@ export class ShoppingListsListComponent implements OnInit {
   }
 
   protected openCreate(): void {
-    this.form.reset({ name: '', description: '' });
+    this.form.reset({ name: this.defaultName(), description: '' });
     this.dialogOpen.set(true);
+  }
+
+  /** Locale-aware default like "Liste de courses du 7 juillet 2026". */
+  private defaultName(): string {
+    const date = new Date().toLocaleDateString(this.language.current(), {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    return this.translate.instant('shoppingLists.defaultName', { date });
   }
 
   protected open(l: PlanningShoppingList): void {

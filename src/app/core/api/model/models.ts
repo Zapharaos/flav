@@ -60,6 +60,7 @@ export * from './recipesStats';
 export * from './recipesStepInput';
 export * from './recipesUtensil';
 export * from './recipesUtensilImage';
+export * from './recipesVocabulary';
 export * from './renderBooleanResponse';
 export * from './renderCountResponse';
 export * from './renderErrorResponse';
