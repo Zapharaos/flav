@@ -192,6 +192,28 @@ html.dark body {
   transition: background-color 0.15s ease;
 }
 
+/* ── Data-table density (app-wide, single source of truth) ──────────────────
+   Keep EVERY table (admin users/roles/permissions, library, image fetches, …)
+   harmonious without per-table overrides:
+   - column headers are small UPPERCASE labels that clearly stand out from rows;
+   - data rows are noticeably smaller than the default;
+   - tags inside tables are compact.
+   Do NOT re-add per-cell font-size classes in table templates — tune it here. */
+.p-datatable-thead > tr > th {
+  font-size: 0.75rem !important;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.p-datatable-tbody > tr > td {
+  font-size: 0.8125rem !important;
+}
+.p-datatable .p-tag {
+  font-size: 0.68rem !important;
+  padding: 0.1rem 0.4rem !important;
+  font-weight: 600;
+}
+
 /* Slightly smaller checkbox to match the denser scale. */
 .p-checkbox {
   width: 1.15rem !important;

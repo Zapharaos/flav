@@ -8,9 +8,13 @@
  * Do not edit the class manually.
  */
 import { PlanningShoppingListItem } from './planningShoppingListItem';
+import { PlanningAggregatedIngredient } from './planningAggregatedIngredient';
+import { PlanningRecipeGroup } from './planningRecipeGroup';
 
 
 export interface PlanningShoppingListDetail { 
+    byIngredient?: Array<PlanningAggregatedIngredient>;
+    byRecipe?: Array<PlanningRecipeGroup>;
     createdAt?: string;
     description?: string;
     id?: string;

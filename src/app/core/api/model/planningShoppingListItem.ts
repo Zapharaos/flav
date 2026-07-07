@@ -13,10 +13,13 @@ export interface PlanningShoppingListItem {
     checked?: boolean;
     createdAt?: string;
     id?: string;
+    ingredientId?: string;
     name?: string;
     position?: number;
     quantity?: number;
     shoppingListId?: string;
+    sourceRecipeId?: string;
+    sourceRecipeTitle?: string;
     unit?: string;
     updatedAt?: string;
 }

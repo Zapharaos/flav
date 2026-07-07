@@ -14,7 +14,6 @@ export interface RecipesUtensilImage {
     fileName?: string;
     id?: string;
     mimeType?: string;
-    position?: number;
     sizeBytes?: number;
     userId?: string;
     utensilId?: string;

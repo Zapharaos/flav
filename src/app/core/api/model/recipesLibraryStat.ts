@@ -14,8 +14,25 @@ export interface RecipesLibraryStat {
     createdBy?: string;
     id?: string;
     imageCount?: number;
+    /**
+     * ImageFetchStatus surfaces the autofetch outcome so admins can spot entries that found no image or errored and trigger a manual refetch (see the ImageFetch* constants).
+     */
+    imageFetchStatus?: RecipesLibraryStat.ImageFetchStatusEnum;
     name?: string;
     updatedAt?: string;
     usageCount?: number;
 }
+export namespace RecipesLibraryStat {
+    export const ImageFetchStatusEnum = {
+        Idle: 'idle',
+        Pending: 'pending',
+        Running: 'running',
+        Succeeded: 'succeeded',
+        NoMatch: 'no_match',
+        Failed: 'failed',
+        Unavailable: 'unavailable'
+    } as const;
+    export type ImageFetchStatusEnum = typeof ImageFetchStatusEnum[keyof typeof ImageFetchStatusEnum];
+}
+
 

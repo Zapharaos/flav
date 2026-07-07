@@ -17,6 +17,7 @@ import {
   PlanningMealPlanEntryInput,
   PlanningMealPlanShare,
   RecipesRecipeWithRelations,
+  ShoppingListsService,
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { RecipeFacade } from '@core/recipes';
@@ -50,6 +51,7 @@ import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 })
 export class MealPlanDetailComponent implements OnInit {
   private readonly api = inject(MealPlansService);
+  private readonly shoppingListsApi = inject(ShoppingListsService);
   private readonly facade = inject(RecipeFacade);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -64,8 +66,11 @@ export class MealPlanDetailComponent implements OnInit {
   protected readonly shareOpen = signal(false);
   protected readonly sharing = signal(false);
   protected readonly shares = signal<PlanningMealPlanShare[]>([]);
+  protected readonly createListOpen = signal(false);
+  protected readonly creatingList = signal(false);
   protected selectedRecipeId: string | null = null;
   protected freeText = '';
+  protected newListName = '';
 
   protected readonly owner = computed(() => isOwner(this.plan()?.permission));
   protected readonly editable = computed(() => canEdit(this.plan()?.permission));
@@ -249,6 +254,46 @@ export class MealPlanDetailComponent implements OnInit {
           error: (err: ApiError) => this.error(err),
         }),
     });
+  }
+
+  /** Open the "create shopping list" dialog, pre-filling the name with the plan's. */
+  protected openCreateList(): void {
+    this.newListName = this.plan()?.name ?? '';
+    this.createListOpen.set(true);
+  }
+
+  /** Create a shopping list from this meal plan in a single call, then navigate to it. */
+  protected createShoppingList(): void {
+    const planId = this.id();
+    if (!planId || this.creatingList()) {
+      return;
+    }
+    const name = this.newListName.trim();
+    this.creatingList.set(true);
+    this.shoppingListsApi
+      .createShoppingListFromMealPlan(planId, name ? { name } : undefined)
+      .subscribe({
+        next: (result) => {
+          this.creatingList.set(false);
+          this.createListOpen.set(false);
+          this.messages.add({
+            severity: 'success',
+            summary: this.translate.instant('toast.success'),
+            detail: this.translate.instant('shoppingLists.addedCount', {
+              count: result.addedCount ?? 0,
+            }),
+          });
+          if (result.list?.id) {
+            void this.router.navigate(['/app/shopping-lists', result.list.id]);
+          }
+        },
+        error: (err: ApiError) => {
+          // Name conflicts (400 shopping-list-name-conflict) keep the dialog open
+          // so the user can pick another name; apiErrorMessage localizes the code.
+          this.creatingList.set(false);
+          this.error(err);
+        },
+      });
   }
 
   private mutate(obs: Observable<PlanningMealPlanDetail>): void {

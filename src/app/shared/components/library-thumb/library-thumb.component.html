@@ -1,8 +1,8 @@
-    @if (loader(); as l) {
-      <span
-        class="inline-flex shrink-0 overflow-hidden rounded-full border border-surface-200 dark:border-surface-700"
-        [style.width]="size()"
-        [style.height]="size()">
-        <app-auth-image [load]="l" imgClass="w-full h-full object-cover" />
-      </span>
-    }
+@if (loader(); as l) {
+  <span
+    class="inline-flex shrink-0 overflow-hidden rounded-full border border-surface-200 dark:border-surface-700"
+    [style.width]="size()"
+    [style.height]="size()">
+    <app-auth-image [load]="l" imgClass="w-full h-full object-cover" />
+  </span>
+}

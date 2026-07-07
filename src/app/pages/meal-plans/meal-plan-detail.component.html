@@ -14,12 +14,15 @@
               <app-owner-badge [ownerEmail]="p.ownerEmail" [ownerName]="p.ownerName" [permission]="p.permission" />
             }
           </div>
-          @if (owner()) {
-            <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2">
+            @if (editable()) {
+              <p-button size="small" severity="secondary" icon="pi pi-shopping-cart" [label]="'mealPlans.createShoppingList' | translate" (onClick)="openCreateList()" />
+            }
+            @if (owner()) {
               <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
               <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="confirmDelete()" />
-            </div>
-          }
+            }
+          </div>
         </header>
 
         <!-- Add entry -->
@@ -102,5 +105,20 @@
 
       <p-dialog [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
         <app-share-panel [shares]="shareEntries()" [saving]="sharing()" (add)="doShare($event)" (remove)="doUnshare($event)" />
+      </p-dialog>
+
+      <!-- Create shopping list from this plan -->
+      <p-dialog [visible]="createListOpen()" (visibleChange)="createListOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.createShoppingList' | translate">
+        <div class="flex flex-col gap-4">
+          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'mealPlans.createListHint' | translate }}</p>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.name' | translate }}</label>
+            <input pInputText [(ngModel)]="newListName" class="w-full" [placeholder]="'shoppingLists.name' | translate" (keydown.enter)="createShoppingList()" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="createListOpen.set(false)" />
+            <p-button size="small" icon="pi pi-shopping-cart" [label]="'mealPlans.createShoppingList' | translate" [loading]="creatingList()" (onClick)="createShoppingList()" />
+          </div>
+        </div>
       </p-dialog>
     }

@@ -22,21 +22,28 @@
         @if (loading()) {
           <div class="flex justify-center py-12"><p-progressspinner strokeWidth="4" [style]="{ width: '2.25rem', height: '2.25rem' }" /></div>
         } @else {
-          <p-table [value]="items()" [rowHover]="true" [tableStyle]="{ 'min-width': '40rem' }">
+          <p-table [value]="items()" [rowHover]="true" [tableStyle]="{ 'min-width': '36rem' }">
             <ng-template pTemplate="header">
               <tr>
+                <th class="w-14"></th>
                 <th>{{ 'admin.library.name' | translate }}</th>
                 <th class="text-right">{{ 'admin.library.usage' | translate }}</th>
-                <th class="text-right">{{ 'admin.library.images' | translate }}</th>
                 <th>{{ 'admin.library.updatedAt' | translate }}</th>
               </tr>
             </ng-template>
             <ng-template pTemplate="body" let-row>
-              <tr class="cursor-pointer" (click)="open(row)">
-                <td class="font-medium">{{ row.name }}</td>
-                <td class="text-right">{{ row.usageCount ?? 0 }}</td>
-                <td class="text-right text-surface-500">{{ row.imageCount ?? 0 }}</td>
-                <td class="text-surface-500">{{ row.updatedAt | date: 'mediumDate' }}</td>
+              <tr class="cursor-pointer text-sm" (click)="open(row)">
+                <td class="relative">
+                  <!-- Larger thumbnail without inflating the row: an absolute overlay
+                       spans the FULL cell height (inset-0) and flex-centers the thumb,
+                       so it can overflow without pushing the row height up. -->
+                  <div class="absolute inset-0 flex items-center justify-center">
+                    <app-library-thumb [kind]="thumbKind()" [id]="row.id" size="2.5rem" />
+                  </div>
+                </td>
+                <td class="font-medium !align-middle">{{ row.name }}</td>
+                <td class="text-right !align-middle">{{ row.usageCount ?? 0 }}</td>
+                <td class="text-surface-500 !align-middle">{{ row.updatedAt | date: 'mediumDate' }}</td>
               </tr>
             </ng-template>
             <ng-template pTemplate="emptymessage">
@@ -53,6 +60,16 @@
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.library.name' | translate }}</label>
           <input pInputText [(ngModel)]="newName" class="w-full" (keydown.enter)="submitCreate()" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.library.imageOptional' | translate }}</label>
+          <input #createFileInput type="file" accept="image/*" class="hidden" (change)="onImageSelected($event)" />
+          <div class="flex items-center gap-2">
+            <p-button type="button" size="small" severity="secondary" [text]="true" icon="pi pi-upload" [label]="'admin.library.chooseImage' | translate" (onClick)="createFileInput.click()" />
+            @if (newImageName(); as n) {
+              <span class="text-sm text-surface-600 dark:text-surface-300 truncate">{{ n }}</span>
+            }
+          </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="createOpen.set(false)" />

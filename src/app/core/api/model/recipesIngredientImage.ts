@@ -15,7 +15,6 @@ export interface RecipesIngredientImage {
     id?: string;
     ingredientId?: string;
     mimeType?: string;
-    position?: number;
     sizeBytes?: number;
     userId?: string;
 }

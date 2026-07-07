@@ -1,13 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { IngredientsService, UtensilsService } from '@core/api';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 
 /**
- * Small round thumbnail for a shared-library ingredient or utensil. Looks up the
- * entry's images and renders the first one when available; renders nothing
- * otherwise (so it never leaves an empty placeholder for entries without an image).
+ * Small round thumbnail for a shared-library ingredient or utensil. Renders the
+ * entry's image when one exists (images are manual — uploaded on create or from the
+ * admin detail page), otherwise nothing.
  */
 @Component({
   selector: 'app-library-thumb',
@@ -38,8 +46,8 @@ export class LibraryThumbComponent {
   });
 
   constructor() {
-    // Re-resolve the first image whenever the target entry changes (the picker
-    // reuses one thumb across different matched ingredients as you type).
+    // Re-resolve the image whenever the target entry changes (the picker reuses one
+    // thumb across different matched ingredients as you type).
     effect((onCleanup) => {
       const entryId = this.id();
       this.imageId.set(null);

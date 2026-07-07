@@ -46,11 +46,14 @@ export class LibraryAdminService {
       : this.utensils.listUtensilsAdmin(q.q, q.unusedOnly, q.sortBy, q.sortDir, q.limit, q.offset);
   }
 
-  create(kind: LibraryKind, name: string): Observable<unknown> {
+  /** Creates the entry and returns it (with its new id, so callers can e.g. attach an image). */
+  create(kind: LibraryKind, name: string): Observable<{ id?: string }> {
     const body: HandlersNameInput = { name };
-    return kind === 'ingredients'
-      ? this.ingredients.createIngredient(body)
-      : this.utensils.createUtensil(body);
+    return (
+      kind === 'ingredients'
+        ? this.ingredients.createIngredient(body)
+        : this.utensils.createUtensil(body)
+    ) as Observable<{ id?: string }>;
   }
 
   count(kind: LibraryKind): Observable<number> {
@@ -79,12 +82,6 @@ export class LibraryAdminService {
     return kind === 'ingredients'
       ? this.ingredients.mergeIngredient(id, body)
       : this.utensils.mergeUtensil(id, body);
-  }
-
-  refetchImage(kind: LibraryKind, id: string): Observable<unknown> {
-    return kind === 'ingredients'
-      ? this.ingredients.refetchIngredientImage(id)
-      : this.utensils.refetchUtensilImage(id);
   }
 
   listImages(kind: LibraryKind, id: string): Observable<LibraryImage[]> {

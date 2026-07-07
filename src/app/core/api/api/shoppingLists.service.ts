@@ -21,6 +21,8 @@ import { HandlersShareRequest } from '../model/handlersShareRequest';
 // @ts-ignore
 import { HandlersShoppingListGenerationResult } from '../model/handlersShoppingListGenerationResult';
 // @ts-ignore
+import { HandlersShoppingListRemovalResult } from '../model/handlersShoppingListRemovalResult';
+// @ts-ignore
 import { PlanningSharedShoppingList } from '../model/planningSharedShoppingList';
 // @ts-ignore
 import { PlanningShoppingList } from '../model/planningShoppingList';
@@ -312,6 +314,77 @@ export class ShoppingListsService extends BaseService {
         let localVarPath = `/api/v1/user/shopping-lists`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<PlanningShoppingListDetail>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: request,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Create a shopping list from a meal plan
+     * Creates a new shopping list and populates it with the ingredients of every recipe entry in a meal plan you can access, in one call. Free-text entries are ignored. The optional body sets the name/description; when the name is empty it defaults to the meal plan\&#39;s name. Returns the created list and the number of items added.
+     * @endpoint post /api/v1/user/shopping-lists/from-meal-plan/{mealPlanId}
+     * @param mealPlanId meal plan id
+     * @param request optional name/description
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public createShoppingListFromMealPlan(mealPlanId: string, request?: PlanningShoppingListInput, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersShoppingListGenerationResult>;
+    public createShoppingListFromMealPlan(mealPlanId: string, request?: PlanningShoppingListInput, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersShoppingListGenerationResult>>;
+    public createShoppingListFromMealPlan(mealPlanId: string, request?: PlanningShoppingListInput, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersShoppingListGenerationResult>>;
+    public createShoppingListFromMealPlan(mealPlanId: string, request?: PlanningShoppingListInput, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (mealPlanId === null || mealPlanId === undefined) {
+            throw new Error('Required parameter mealPlanId was null or undefined when calling createShoppingListFromMealPlan.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/shopping-lists/from-meal-plan/${this.configuration.encodeParam({name: "mealPlanId", value: mealPlanId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<HandlersShoppingListGenerationResult>('post', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 body: request,
@@ -669,6 +742,70 @@ export class ShoppingListsService extends BaseService {
         let localVarPath = `/api/v1/user/shopping-lists/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/items/${this.configuration.encodeParam({name: "itemId", value: itemId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<PlanningShoppingListDetail>('delete', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Remove a whole recipe\&#39;s items from a shopping list
+     * Removes every item of a list that was generated from the given recipe, in one call, on a list you own or can edit. Returns the refreshed list and the number of items removed (0 if the recipe contributed nothing).
+     * @endpoint delete /api/v1/user/shopping-lists/{id}/items/from-recipe/{recipeId}
+     * @param id shopping list id
+     * @param recipeId recipe id
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public removeShoppingListRecipe(id: string, recipeId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersShoppingListRemovalResult>;
+    public removeShoppingListRecipe(id: string, recipeId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersShoppingListRemovalResult>>;
+    public removeShoppingListRecipe(id: string, recipeId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersShoppingListRemovalResult>>;
+    public removeShoppingListRecipe(id: string, recipeId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling removeShoppingListRecipe.');
+        }
+        if (recipeId === null || recipeId === undefined) {
+            throw new Error('Required parameter recipeId was null or undefined when calling removeShoppingListRecipe.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/shopping-lists/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/items/from-recipe/${this.configuration.encodeParam({name: "recipeId", value: recipeId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<HandlersShoppingListRemovalResult>('delete', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,

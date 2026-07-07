@@ -19,9 +19,12 @@ export interface RecipeCoverData {
   selector: 'app-recipe-cover',
   imports: [AuthImageComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Fill the caller's sized/clipped container so the fallback icon and the image
+  // occupy the exact same box (the host is inline by default and would collapse).
+  host: { class: 'block w-full h-full' },
   template: `
     @if (loader(); as l) {
-      <app-auth-image [load]="l" [alt]="alt()" [imgClass]="imgClass()" />
+      <app-auth-image class="block w-full h-full" [load]="l" [alt]="alt()" [imgClass]="imgClass()" />
     } @else {
       <div
         class="w-full h-full flex items-center justify-center text-surface-300 dark:text-surface-600">

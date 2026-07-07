@@ -6,6 +6,7 @@ import { MessageService } from 'primeng/api';
 import { InputText } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { Select } from 'primeng/select';
+import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 
 import { PermissionsPermission, RolesRole, UsersUser } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
@@ -13,7 +14,7 @@ import { ApiError, AuthService } from '@core/auth';
 
 @Component({
   selector: 'app-admin-role-detail',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, TranslatePipe, InputText, ButtonModule, Select],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, TranslatePipe, InputText, ButtonModule, Select, PaginatorModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './role-detail.component.html',
 })
@@ -37,6 +38,46 @@ export class RoleDetailComponent implements OnInit {
   protected readonly members = signal<UsersUser[]>([]);
   private readonly allUsers = signal<UsersUser[]>([]);
   protected selectedUserId: string | null = null;
+
+  /** Client-side filter over the (fully loaded) permission list. */
+  protected readonly permSearch = signal('');
+  protected readonly filteredPermissions = computed(() => {
+    const q = this.permSearch().trim().toLowerCase();
+    const all = this.allPermissions();
+    if (!q) {
+      return all;
+    }
+    return all.filter(
+      (p) =>
+        (p.value ?? '').toLowerCase().includes(q) ||
+        (p.description ?? '').toLowerCase().includes(q),
+    );
+  });
+
+  /** Client-side search + pagination for the members list. */
+  protected readonly memberSearch = signal('');
+  protected readonly memberRows = 10;
+  protected readonly memberFirst = signal(0);
+  protected readonly filteredMembers = computed(() => {
+    const q = this.memberSearch().trim().toLowerCase();
+    const all = this.members();
+    if (!q) {
+      return all;
+    }
+    return all.filter(
+      (m) =>
+        `${m.firstName ?? ''} ${m.lastName ?? ''}`.toLowerCase().includes(q) ||
+        (m.email ?? '').toLowerCase().includes(q),
+    );
+  });
+  protected readonly pagedMembers = computed(() =>
+    this.filteredMembers().slice(this.memberFirst(), this.memberFirst() + this.memberRows),
+  );
+
+  protected onMemberSearch(q: string): void {
+    this.memberSearch.set(q);
+    this.memberFirst.set(0);
+  }
 
   protected readonly savingInfo = signal(false);
   protected readonly savingPerms = signal(false);
@@ -107,6 +148,10 @@ export class RoleDetailComponent implements OnInit {
     });
   }
 
+  protected onMemberPage(e: PaginatorState): void {
+    this.memberFirst.set(e.first ?? 0);
+  }
+
   protected removeMember(member: UsersUser): void {
     if (!member.id) return;
     this.removingId.set(member.id);
@@ -122,7 +167,13 @@ export class RoleDetailComponent implements OnInit {
   }
 
   private loadMembers(): void {
-    this.api.getRoleUsers(this.id()).subscribe((users) => this.members.set(users));
+    this.api.getRoleUsers(this.id()).subscribe((users) => {
+      this.members.set(users);
+      // Keep the current page valid after add/remove shrinks the list.
+      if (this.memberFirst() >= users.length) {
+        this.memberFirst.set(0);
+      }
+    });
   }
 
   private toast(key: string): void {

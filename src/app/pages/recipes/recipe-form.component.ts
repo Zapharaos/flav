@@ -19,15 +19,14 @@ import { Select } from 'primeng/select';
 import { MultiSelect } from 'primeng/multiselect';
 
 import {
-  IngredientsService,
   ReferencesService,
   RecipesRecipeImage,
   RecipesRecipeInput,
   RecipesRecipeWithRelations,
   RecipesService,
-  UtensilsService,
 } from '@core/api';
 import { ApiError } from '@core/auth';
+import { LibraryImageService, LibraryLookupService } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
@@ -55,12 +54,13 @@ import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-form.component.html',
+  providers: [LibraryLookupService],
 })
 export class RecipeFormComponent implements OnInit {
   private readonly recipesApi = inject(RecipesService);
   private readonly referencesApi = inject(ReferencesService);
-  private readonly ingredientsApi = inject(IngredientsService);
-  private readonly utensilsApi = inject(UtensilsService);
+  private readonly libraryLookup = inject(LibraryLookupService);
+  private readonly libraryImages = inject(LibraryImageService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -96,15 +96,13 @@ export class RecipeFormComponent implements OnInit {
     return options;
   }
 
-  /** lower(name) → library id, to show a thumbnail for known ingredients/utensils. */
-  private readonly ingredientIdMap = signal<Map<string, string>>(new Map());
-  private readonly utensilIdMap = signal<Map<string, string>>(new Map());
-
-  /** Bound to the combobox thumbnail resolver inputs (stable references). */
-  protected readonly ingredientIdResolver = (name: string): string | undefined =>
-    this.ingredientIdByName(name);
-  protected readonly utensilIdResolver = (name: string): string | undefined =>
-    this.utensilIdByName(name);
+  /**
+   * name → library id, to show a thumbnail for known ingredients/utensils. Backed by
+   * the shared {@link LibraryLookupService}. Bound to the combobox resolver inputs as
+   * stable references.
+   */
+  protected readonly ingredientIdResolver = this.libraryLookup.idResolver('ingredient');
+  protected readonly utensilIdResolver = this.libraryLookup.idResolver('utensil');
 
   /** Recipe images: existing ones in edit mode; staged (uploaded after save) in create mode. */
   protected readonly formImages = signal<RecipesRecipeImage[]>([]);
@@ -500,31 +498,46 @@ export class RecipeFormComponent implements OnInit {
     this.referencesApi.listReferences('tag').subscribe((refs) =>
       this.tagNames.set(refs.map((r) => r.name ?? '').filter(Boolean)),
     );
-    this.ingredientsApi.listIngredients(undefined, 200).subscribe((list) => {
+    this.libraryLookup.refresh('ingredient').subscribe((list) => {
       this.ingredientNames.set(list.map((i) => i.name ?? '').filter(Boolean));
-      this.ingredientIdMap.set(this.buildIdMap(list));
     });
-    this.utensilsApi.listUtensils(undefined, 200).subscribe((list) => {
+    this.libraryLookup.refresh('utensil').subscribe((list) => {
       this.utensilNames.set(list.map((u) => u.name ?? '').filter(Boolean));
-      this.utensilIdMap.set(this.buildIdMap(list));
     });
-  }
-
-  private buildIdMap(list: Array<{ id?: string; name?: string }>): Map<string, string> {
-    const map = new Map<string, string>();
-    for (const entry of list) {
-      if (entry.id && entry.name) {
-        map.set(entry.name.trim().toLowerCase(), entry.id);
-      }
-    }
-    return map;
   }
 
   protected ingredientIdByName(name: string | null | undefined): string | undefined {
-    return name ? this.ingredientIdMap().get(name.trim().toLowerCase()) : undefined;
+    return this.libraryLookup.idByName('ingredient', name);
   }
   protected utensilIdByName(name: string | null | undefined): string | undefined {
-    return name ? this.utensilIdMap().get(name.trim().toLowerCase()) : undefined;
+    return this.libraryLookup.idByName('utensil', name);
+  }
+
+  /**
+   * Attach an image to the shared library entry named in an ingredient/utensil row.
+   * Resolves (or creates) the entry, then uploads. Any user may add a first image;
+   * replacing an existing one is admin-only and returns 403 (surfaced as a toast).
+   */
+  protected attachLibraryImage(
+    kind: 'ingredient' | 'utensil',
+    name: string | null | undefined,
+    event: Event,
+    input: HTMLInputElement,
+  ): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    input.value = '';
+    const trimmed = (name ?? '').trim();
+    if (!file || !trimmed) {
+      return;
+    }
+    const knownId = this.libraryLookup.idByName(kind, trimmed);
+    this.libraryImages.addImageByName(kind, trimmed, file, knownId).subscribe({
+      next: () => {
+        this.toast('recipes.form.imageAttached');
+        this.libraryLookup.refresh(kind).subscribe();
+      },
+      error: (err: ApiError) => this.error(err),
+    });
   }
 
   private toast(key: string): void {

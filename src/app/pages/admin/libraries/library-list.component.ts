@@ -19,6 +19,7 @@ import { LibraryAdminService, LibraryKind } from '@core/admin';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { TranslateService } from '@ngx-translate/core';
+import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 
 const PAGE_SIZE = 25;
 
@@ -37,6 +38,7 @@ const PAGE_SIZE = 25;
     TableModule,
     Paginator,
     ProgressSpinner,
+    LibraryThumbComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './library-list.component.html',
@@ -63,13 +65,19 @@ export class LibraryListComponent {
   protected readonly createOpen = signal(false);
   protected readonly saving = signal(false);
   protected newName = '';
+  /** Optional image to attach to the entry being created. */
+  protected newImageFile: File | null = null;
+  protected readonly newImageName = signal<string | null>(null);
 
-  protected readonly sortOptions = computed(() =>
-    [
-      { value: 'name:asc', label: 'A → Z' },
-      { value: 'usage:desc', label: '★ Usage' },
-      { value: 'created:desc', label: '🕑 Recent' },
-    ],
+  protected readonly sortOptions = computed(() => [
+    { value: 'name:asc', label: this.translate.instant('admin.library.sort.nameAsc') },
+    { value: 'usage:desc', label: this.translate.instant('admin.library.sort.usageDesc') },
+    { value: 'created:desc', label: this.translate.instant('admin.library.sort.recent') },
+  ]);
+
+  /** Singular kind expected by the library thumbnail component. */
+  protected readonly thumbKind = computed<'ingredient' | 'utensil'>(() =>
+    this.kind() === 'utensils' ? 'utensil' : 'ingredient',
   );
 
   constructor() {
@@ -97,7 +105,15 @@ export class LibraryListComponent {
 
   protected openCreate(): void {
     this.newName = '';
+    this.newImageFile = null;
+    this.newImageName.set(null);
     this.createOpen.set(true);
+  }
+
+  protected onImageSelected(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    this.newImageFile = file;
+    this.newImageName.set(file?.name ?? null);
   }
 
   protected submitCreate(): void {
@@ -107,16 +123,18 @@ export class LibraryListComponent {
     }
     this.saving.set(true);
     this.api.create(this.kind(), name).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.createOpen.set(false);
-        this.messages.add({
-          severity: 'success',
-          summary: this.translate.instant('toast.success'),
-          detail: this.translate.instant('admin.library.created'),
-        });
-        this.reload();
-        this.api.count(this.kind()).subscribe((c) => this.count.set(c));
+      next: (created) => {
+        const id = created?.id;
+        const file = this.newImageFile;
+        if (file && id) {
+          // Attach the chosen image, then finish (best-effort — the entry exists either way).
+          this.api.uploadImage(this.kind(), id, file).subscribe({
+            next: () => this.finishCreate(),
+            error: () => this.finishCreate(),
+          });
+        } else {
+          this.finishCreate();
+        }
       },
       error: (err: ApiError) => {
         this.saving.set(false);
@@ -127,6 +145,18 @@ export class LibraryListComponent {
         });
       },
     });
+  }
+
+  private finishCreate(): void {
+    this.saving.set(false);
+    this.createOpen.set(false);
+    this.messages.add({
+      severity: 'success',
+      summary: this.translate.instant('toast.success'),
+      detail: this.translate.instant('admin.library.created'),
+    });
+    this.reload();
+    this.api.count(this.kind()).subscribe((c) => this.count.set(c));
   }
 
   protected open(row: RecipesLibraryStat): void {

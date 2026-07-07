@@ -14,6 +14,19 @@
     "noResults": "No results",
     "close": "Close"
   },
+  "imageFetch": {
+    "searching": "Searching for an image…",
+    "failed": "Image fetch failed",
+    "status": {
+      "idle": "No fetch",
+      "pending": "Queued",
+      "running": "Fetching…",
+      "succeeded": "Image found",
+      "no_match": "No image",
+      "failed": "Failed",
+      "unavailable": "Unavailable"
+    }
+  },
   "nav": {
     "profile": "Profile",
     "admin": "Administration",
@@ -67,7 +80,8 @@
     "meal-plan-entry-empty": "An entry needs either a recipe or a label.",
     "shopping-list-item-name-required": "An item name is required.",
     "library-merge-self": "You cannot merge an entry into itself.",
-    "library-merge-target-not-found": "The target entry was not found."
+    "library-merge-target-not-found": "The target entry was not found.",
+    "library-image-admin-only": "This entry already has an image — only an admin can replace it."
   },
   "auth": {
     "login": {
@@ -197,7 +211,8 @@
       "users": "Users",
       "security": "Security",
       "ingredients": "Ingredients",
-      "utensils": "Utensils"
+      "utensils": "Utensils",
+      "imageFetchEvents": "Image fetches"
     },
     "common": {
       "create": "Create",
@@ -275,9 +290,11 @@
       "info": "Information",
       "permissions": "Permissions",
       "permissionsDesc": "Permissions granted by this role.",
+      "permissionsSearch": "Search a permission…",
       "permissionsSaved": "Permissions updated.",
       "members": "Users",
       "membersDesc": "Users who have this role.",
+      "membersSearch": "Search a user…",
       "addMember": "Add user",
       "removeMember": "Remove",
       "memberAdded": "User added to role.",
@@ -309,10 +326,27 @@
       "count": "{{ count }} total",
       "unusedOnly": "Unused only",
       "searchPlaceholder": "Search by name…",
+      "sort": {
+        "nameAsc": "Name (A–Z)",
+        "usageDesc": "Most used",
+        "recent": "Most recent"
+      },
       "name": "Name",
       "usage": "Usage",
       "images": "Images",
+      "imageFetch": "Image",
       "updatedAt": "Updated",
+      "lastFetch": "Last retrieval",
+      "type": "Type",
+      "status": "Status",
+      "imageTitle": "Image",
+      "imageOptional": "Image (optional)",
+      "chooseImage": "Choose an image",
+      "kind": {
+        "ingredient": "Ingredient",
+        "utensil": "Utensil"
+      },
+      "createdAt": "Created",
       "empty": "Nothing here.",
       "ingredients": {
         "title": "Ingredients"
@@ -321,8 +355,11 @@
         "title": "Utensils"
       },
       "imagesTitle": "Images",
+      "fetchHistoryTitle": "Image fetch history",
+      "fetchHistoryEmpty": "No fetch attempt yet.",
       "refetch": "Auto-fetch",
       "upload": "Upload",
+      "replaceImage": "Replace",
       "imagesEmpty": "No images.",
       "actions": "Actions",
       "merge": "Merge into…",
@@ -338,6 +375,41 @@
       "deleteConfirmHeader": "Delete entry",
       "create": "New",
       "created": "Created."
+    },
+    "imageFetchEvents": {
+      "title": "Image fetch journal",
+      "subtitle": "Every Wikimedia image-fetch attempt (automatic and manual) for shared library entries, with outcome, error and source.",
+      "scopedTo": "History for \"{{ name }}\"",
+      "clearScope": "Show all",
+      "empty": "No fetch events.",
+      "viewSource": "Source page",
+      "error": "Error",
+      "sourceImage": "Source image",
+      "col": {
+        "date": "Date",
+        "entry": "Entry",
+        "type": "Type",
+        "status": "Status",
+        "trigger": "Trigger",
+        "duration": "Duration",
+        "source": "Source"
+      },
+      "filter": {
+        "kind": "Type",
+        "status": "Status",
+        "trigger": "Trigger",
+        "from": "From",
+        "to": "To",
+        "all": "All"
+      },
+      "kind": {
+        "ingredient": "Ingredient",
+        "utensil": "Utensil"
+      },
+      "trigger": {
+        "autofetch": "Auto-fetch",
+        "admin_refetch": "Manual refetch"
+      }
     }
   },
   "vocab": {
@@ -527,6 +599,8 @@
       "addStep": "Add step",
       "dragStep": "Drag to reorder",
       "dragIngredient": "Drag to reorder",
+      "attachImage": "Add an image",
+      "imageAttached": "Image added",
       "sectionIdentity": "Identity",
       "sectionDetails": "Details",
       "sectionTimes": "Times",
@@ -643,7 +717,9 @@
     "addTextBtn": "Add text",
     "recipe": "Recipe",
     "dragEntry": "Drag to reorder",
-    "emptyEntries": "No entries yet."
+    "emptyEntries": "No entries yet.",
+    "createShoppingList": "Create shopping list",
+    "createListHint": "A shopping list will be created from this plan's recipes. Free-text entries are ignored."
   },
   "shoppingLists": {
     "title": "Shopping lists",
@@ -665,6 +741,17 @@
     "fromRecipe": "From a recipe",
     "fromMealPlan": "From a meal plan",
     "generated": "Items generated.",
+    "addedCount": "{{count}} item(s) added.",
+    "viewByRecipe": "By recipe",
+    "viewByIngredient": "By ingredient",
+    "manuallyAdded": "Manually added",
+    "quantityUnknown": "Quantity not specified",
+    "forThisRecipe": "for this recipe",
+    "forThisList": "for this list",
+    "removeRecipe": "Remove this recipe",
+    "removeRecipeConfirm": "Remove all items from “{{recipe}}”?",
+    "removeRecipeConfirmHeader": "Remove recipe",
+    "removedCount": "{{count}} item(s) removed.",
     "shareHint": "Give “Edit” so the other person can check items off and add their own."
   },
   "shared": {

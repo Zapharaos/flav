@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { forkJoin } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
@@ -9,20 +11,23 @@ import { InputText } from 'primeng/inputtext';
 import { InputNumber } from 'primeng/inputnumber';
 import { Checkbox } from 'primeng/checkbox';
 import { ProgressSpinner } from 'primeng/progressspinner';
+import { SelectButton } from 'primeng/selectbutton';
 
 import {
-  IngredientsService,
   MealPlansService,
+  PlanningAggregatedIngredient,
+  PlanningAggregatedSource,
   PlanningMealPlan,
+  PlanningRecipeGroup,
   PlanningShoppingListDetail,
-  PlanningShoppingListItem,
   PlanningShoppingListShare,
   RecipesRecipeWithRelations,
   ShoppingListsService,
 } from '@core/api';
 import { ApiError } from '@core/auth';
-import { RecipeFacade } from '@core/recipes';
+import { LibraryLookupService, RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { VocabService } from '@shared/vocab/vocab.service';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
@@ -46,6 +51,8 @@ import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
     InputNumber,
     Checkbox,
     ProgressSpinner,
+    SelectButton,
+    NgTemplateOutlet,
     OwnerBadgeComponent,
     SharePanelComponent,
     ComboboxComponent,
@@ -54,18 +61,29 @@ import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shopping-list-detail.component.html',
+  providers: [LibraryLookupService],
 })
 export class ShoppingListDetailComponent implements OnInit {
   private readonly api = inject(ShoppingListsService);
   private readonly mealPlansApi = inject(MealPlansService);
-  private readonly ingredientsApi = inject(IngredientsService);
+  private readonly libraryLookup = inject(LibraryLookupService);
   private readonly facade = inject(RecipeFacade);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
+  protected readonly vocab = inject(VocabService);
 
   readonly id = input.required<string>();
+
+  /** Current grouping of the checklist: flat by-recipe or aggregated by-ingredient. */
+  protected readonly viewMode = signal<'recipe' | 'ingredient'>('recipe');
+  protected readonly viewOptions = computed(() => [
+    { label: this.translate.instant('shoppingLists.viewByRecipe'), value: 'recipe' },
+    { label: this.translate.instant('shoppingLists.viewByIngredient'), value: 'ingredient' },
+  ]);
+  /** Aggregated ingredient rows whose per-recipe source breakdown is expanded. */
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
 
   protected readonly list = signal<PlanningShoppingListDetail | null>(null);
   protected readonly loading = signal(false);
@@ -82,18 +100,45 @@ export class ShoppingListDetailComponent implements OnInit {
 
   /** Shared-library ingredient names for the add combobox suggestions. */
   protected readonly ingredientNames = signal<string[]>([]);
-  /** lower(name) → library id, to show a catalog thumbnail for known ingredients. */
-  private readonly ingredientIdMap = signal<Map<string, string>>(new Map());
 
-  /** Bound to the combobox thumbnail resolver input (stable reference). */
-  protected readonly ingredientIdResolver = (name: string): string | undefined =>
-    this.ingredientIdByName(name);
+  /** Bound to the combobox resolver inputs (stable references, backed by the facade). */
+  protected readonly ingredientIdResolver = this.libraryLookup.idResolver('ingredient');
 
   protected readonly owner = computed(() => isOwner(this.list()?.permission));
   protected readonly editable = computed(() => canEdit(this.list()?.permission));
   protected readonly items = computed(() =>
     [...(this.list()?.items ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
   );
+  /** Backend-computed "by recipe" view; the manual bucket (no recipeId) sorts last. */
+  protected readonly byRecipe = computed<PlanningRecipeGroup[]>(() => this.list()?.byRecipe ?? []);
+  /** Backend-computed "by ingredient" view, already sorted alphabetically. */
+  protected readonly byIngredient = computed<PlanningAggregatedIngredient[]>(
+    () => this.list()?.byIngredient ?? [],
+  );
+
+  /**
+   * Maps every underlying itemId to its GLOBAL aggregated line (from byIngredient).
+   * Lets the by-recipe view resolve, for a per-recipe ingredient, the cross-recipe
+   * total / checked state / full source breakdown — matched by shared itemId so it
+   * stays correct even when metric normalization changes the display unit.
+   */
+  private readonly globalByItemId = computed(() => {
+    const map = new Map<string, PlanningAggregatedIngredient>();
+    for (const ing of this.byIngredient()) {
+      for (const s of ing.sources ?? []) {
+        if (s.itemId) {
+          map.set(s.itemId, ing);
+        }
+      }
+    }
+    return map;
+  });
+
+  /** Resolve the global aggregated line for a per-recipe ingredient (via its items). */
+  protected globalFor(groupIng: PlanningAggregatedIngredient): PlanningAggregatedIngredient {
+    const firstId = (groupIng.sources ?? []).find((s) => s.itemId)?.itemId;
+    return (firstId && this.globalByItemId().get(firstId)) || groupIng;
+  }
   protected readonly shareEntries = computed<ShareEntry[]>(() =>
     this.shares().map((s) => ({
       userId: s.sharedWithId ?? '',
@@ -105,40 +150,132 @@ export class ShoppingListDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.ingredientsApi.listIngredients(undefined, 200).subscribe((list) => {
+    this.libraryLookup.refresh('ingredient').subscribe((list) => {
       this.ingredientNames.set(list.map((i) => i.name ?? '').filter(Boolean));
-      const map = new Map<string, string>();
-      for (const entry of list) {
-        if (entry.id && entry.name) {
-          map.set(entry.name.trim().toLowerCase(), entry.id);
-        }
-      }
-      this.ingredientIdMap.set(map);
     });
   }
 
   protected ingredientIdByName(name: string | null | undefined): string | undefined {
-    return name ? this.ingredientIdMap().get(name.trim().toLowerCase()) : undefined;
+    return this.libraryLookup.idByName('ingredient', name);
   }
 
-  protected toggle(it: PlanningShoppingListItem): void {
-    if (!it.id || !this.editable()) {
+  /** Stable key for an aggregated row (ingredientId falls back to name + unit). */
+  protected aggKey(ing: PlanningAggregatedIngredient): string {
+    return ing.ingredientId ?? `${ing.name ?? ''}|${ing.unit ?? ''}`;
+  }
+
+  /**
+   * Expansion key: the same ingredient can appear once per recipe group in the
+   * by-recipe view, so we namespace by a scope (recipe id / "all") to keep each
+   * row's disclosure independent.
+   */
+  protected rowKey(ing: PlanningAggregatedIngredient, scope: string): string {
+    return `${scope}|${this.aggKey(ing)}`;
+  }
+
+  protected isExpanded(key: string): boolean {
+    return this.expanded().has(key);
+  }
+
+  protected toggleExpand(key: string): void {
+    const next = new Set(this.expanded());
+    next.has(key) ? next.delete(key) : next.add(key);
+    this.expanded.set(next);
+  }
+
+  /**
+   * Check/uncheck an aggregated ingredient. There is no persisted entity for the
+   * group, so we patch every underlying source item in parallel, then refetch the
+   * detail to pick up the backend-recalculated views.
+   */
+  protected toggleAggregated(ing: PlanningAggregatedIngredient): void {
+    if (!this.editable()) {
       return;
     }
-    // Optimistic flip, reconciled with the server's refreshed detail.
-    const detail = this.list();
-    if (detail) {
-      this.list.set({
-        ...detail,
-        items: (detail.items ?? []).map((x) => (x.id === it.id ? { ...x, checked: !x.checked } : x)),
-      });
+    const itemIds = (ing.sources ?? []).map((s) => s.itemId).filter((id): id is string => !!id);
+    if (!itemIds.length) {
+      return;
     }
-    this.api.updateShoppingListItem(this.id(), it.id, { checked: !it.checked }).subscribe({
-      next: (d) => this.list.set(d),
+    const checked = !ing.checked;
+    forkJoin(
+      itemIds.map((itemId) => this.api.updateShoppingListItem(this.id(), itemId, { checked })),
+    ).subscribe({
+      next: () => this.refresh(),
       error: (err: ApiError) => {
         this.error(err);
-        this.load();
+        this.refresh();
       },
+    });
+  }
+
+  /**
+   * Delete a whole aggregated line: there is no persisted group entity, so we
+   * delete every underlying source item in parallel, then refetch the views.
+   */
+  protected removeAggregated(ing: PlanningAggregatedIngredient): void {
+    if (!this.editable()) {
+      return;
+    }
+    const itemIds = (ing.sources ?? []).map((s) => s.itemId).filter((id): id is string => !!id);
+    if (!itemIds.length) {
+      return;
+    }
+    forkJoin(itemIds.map((itemId) => this.api.removeShoppingListItem(this.id(), itemId))).subscribe({
+      next: () => this.refresh(),
+      error: (err: ApiError) => {
+        this.error(err);
+        this.refresh();
+      },
+    });
+  }
+
+  /** Delete a single contribution (one source) of an aggregated line. */
+  protected removeSource(source: PlanningAggregatedSource): void {
+    if (!source.itemId || !this.editable()) {
+      return;
+    }
+    this.api.removeShoppingListItem(this.id(), source.itemId).subscribe({
+      next: () => this.refresh(),
+      error: (err: ApiError) => this.error(err),
+    });
+  }
+
+  /** Silent refetch of the detail (no full-page spinner) to sync the recalculated views. */
+  private refresh(): void {
+    this.api.getShoppingList(this.id()).subscribe({ next: (l) => this.list.set(l) });
+  }
+
+  /** Remove every item sourced from a recipe in one call (only for real recipe groups). */
+  protected removeRecipe(group: PlanningRecipeGroup): void {
+    const recipeId = group.recipeId;
+    if (!recipeId || !this.editable()) {
+      return;
+    }
+    this.confirmation.confirm({
+      header: this.translate.instant('shoppingLists.removeRecipeConfirmHeader'),
+      message: this.translate.instant('shoppingLists.removeRecipeConfirm', {
+        recipe: group.recipeTitle || this.translate.instant('mealPlans.recipe'),
+      }),
+      icon: 'pi pi-exclamation-triangle',
+      acceptButtonStyleClass: 'p-button-danger',
+      acceptLabel: this.translate.instant('shoppingLists.removeRecipe'),
+      rejectLabel: this.translate.instant('common.cancel'),
+      accept: () =>
+        this.api.removeShoppingListRecipe(this.id(), recipeId).subscribe({
+          next: (result) => {
+            if (result.list) {
+              this.list.set(result.list);
+            }
+            this.messages.add({
+              severity: 'success',
+              summary: this.translate.instant('toast.success'),
+              detail: this.translate.instant('shoppingLists.removedCount', {
+                count: result.removedCount ?? 0,
+              }),
+            });
+          },
+          error: (err: ApiError) => this.error(err),
+        }),
     });
   }
 
@@ -163,16 +300,6 @@ export class ShoppingListDetailComponent implements OnInit {
         },
         error: (err: ApiError) => this.error(err),
       });
-  }
-
-  protected removeItem(it: PlanningShoppingListItem): void {
-    if (!it.id) {
-      return;
-    }
-    this.api.removeShoppingListItem(this.id(), it.id).subscribe({
-      next: (d) => this.list.set(d),
-      error: (err: ApiError) => this.error(err),
-    });
   }
 
   protected openRecipePicker(): void {

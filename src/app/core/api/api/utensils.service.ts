@@ -21,6 +21,8 @@ import { HandlersMergeInput } from '../model/handlersMergeInput';
 // @ts-ignore
 import { HandlersNameInput } from '../model/handlersNameInput';
 // @ts-ignore
+import { RecipesImageFetchEventPage } from '../model/recipesImageFetchEventPage';
+// @ts-ignore
 import { RecipesLibraryStat } from '../model/recipesLibraryStat';
 // @ts-ignore
 import { RecipesLibraryStatList } from '../model/recipesLibraryStatList';
@@ -404,6 +406,145 @@ export class UtensilsService extends BaseService {
         return this.httpClient.request<RenderCountResponse>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * List image-autofetch trace events (admin)
+     * Returns a filterable, most-recent-first, paginated log of every Wikimedia image-autofetch attempt (auto and manual) for shared library entries, with the outcome, error text, matched source, timing and trigger. Use entryId to see a single entry\&#39;s history. (Permission: &lt;b&gt;admin.library.images.read&lt;/b&gt;)
+     * @endpoint get /api/v1/admin/library/image-fetch-events
+     * @param entryKind filter by kind: ingredient | utensil
+     * @param entryId scope to one entry\&#39;s history
+     * @param statuses comma-separated outcomes: succeeded, no_match, failed, unavailable
+     * @param trigger filter by trigger: autofetch | admin_refetch
+     * @param from inclusive lower bound (RFC3339 or YYYY-MM-DD)
+     * @param to inclusive upper bound (RFC3339 or YYYY-MM-DD)
+     * @param page 1-based page number
+     * @param pageSize page size (default 50, max 200)
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public listImageFetchEventsAdmin(entryKind?: string, entryId?: string, statuses?: string, trigger?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesImageFetchEventPage>;
+    public listImageFetchEventsAdmin(entryKind?: string, entryId?: string, statuses?: string, trigger?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesImageFetchEventPage>>;
+    public listImageFetchEventsAdmin(entryKind?: string, entryId?: string, statuses?: string, trigger?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesImageFetchEventPage>>;
+    public listImageFetchEventsAdmin(entryKind?: string, entryId?: string, statuses?: string, trigger?: string, from?: string, to?: string, page?: number, pageSize?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'entryKind',
+            <any>entryKind,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'entryId',
+            <any>entryId,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'statuses',
+            <any>statuses,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'trigger',
+            <any>trigger,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'from',
+            <any>from,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'to',
+            <any>to,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'page',
+            <any>page,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'pageSize',
+            <any>pageSize,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/admin/library/image-fetch-events`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<RecipesImageFetchEventPage>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

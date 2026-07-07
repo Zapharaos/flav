@@ -14,6 +14,19 @@
     "noResults": "Aucun résultat",
     "close": "Fermer"
   },
+  "imageFetch": {
+    "searching": "Recherche d’image en cours…",
+    "failed": "Échec de la récupération d’image",
+    "status": {
+      "idle": "Aucune recherche",
+      "pending": "En file d’attente",
+      "running": "Recherche…",
+      "succeeded": "Image trouvée",
+      "no_match": "Aucune image",
+      "failed": "Échec",
+      "unavailable": "Indisponible"
+    }
+  },
   "nav": {
     "profile": "Profil",
     "admin": "Administration",
@@ -67,7 +80,8 @@
     "meal-plan-entry-empty": "Une entrée doit contenir soit une recette, soit un libellé.",
     "shopping-list-item-name-required": "Le nom de l'article est requis.",
     "library-merge-self": "Impossible de fusionner une entrée avec elle-même.",
-    "library-merge-target-not-found": "L'entrée cible est introuvable."
+    "library-merge-target-not-found": "L'entrée cible est introuvable.",
+    "library-image-admin-only": "Cette entrée a déjà une image — seul un admin peut la remplacer."
   },
   "auth": {
     "login": {
@@ -197,7 +211,8 @@
       "users": "Utilisateurs",
       "security": "Sécurité",
       "ingredients": "Ingrédients",
-      "utensils": "Ustensiles"
+      "utensils": "Ustensiles",
+      "imageFetchEvents": "Récupérations d'images"
     },
     "common": {
       "create": "Créer",
@@ -275,9 +290,11 @@
       "info": "Informations",
       "permissions": "Permissions",
       "permissionsDesc": "Permissions accordées par ce rôle.",
+      "permissionsSearch": "Rechercher une permission…",
       "permissionsSaved": "Permissions mises à jour.",
       "members": "Utilisateurs",
       "membersDesc": "Utilisateurs possédant ce rôle.",
+      "membersSearch": "Rechercher un utilisateur…",
       "addMember": "Ajouter un utilisateur",
       "removeMember": "Retirer",
       "memberAdded": "Utilisateur ajouté au rôle.",
@@ -309,10 +326,27 @@
       "count": "{{ count }} au total",
       "unusedOnly": "Orphelins seulement",
       "searchPlaceholder": "Rechercher par nom…",
+      "sort": {
+        "nameAsc": "Nom (A–Z)",
+        "usageDesc": "Plus utilisés",
+        "recent": "Plus récents"
+      },
       "name": "Nom",
       "usage": "Usage",
       "images": "Images",
+      "imageFetch": "Image",
       "updatedAt": "Modifié",
+      "lastFetch": "Dernière récupération",
+      "type": "Type",
+      "status": "Statut",
+      "imageTitle": "Image",
+      "imageOptional": "Image (facultatif)",
+      "chooseImage": "Choisir une image",
+      "kind": {
+        "ingredient": "Ingrédient",
+        "utensil": "Ustensile"
+      },
+      "createdAt": "Créé le",
       "empty": "Rien ici.",
       "ingredients": {
         "title": "Ingrédients"
@@ -321,8 +355,11 @@
         "title": "Ustensiles"
       },
       "imagesTitle": "Images",
+      "fetchHistoryTitle": "Historique des récupérations d'images",
+      "fetchHistoryEmpty": "Aucune tentative de récupération pour le moment.",
       "refetch": "Récupérer auto",
       "upload": "Téléverser",
+      "replaceImage": "Remplacer",
       "imagesEmpty": "Aucune image.",
       "actions": "Actions",
       "merge": "Fusionner dans…",
@@ -338,6 +375,41 @@
       "deleteConfirmHeader": "Supprimer l'entrée",
       "create": "Nouveau",
       "created": "Créé."
+    },
+    "imageFetchEvents": {
+      "title": "Journal des récupérations d'images",
+      "subtitle": "Chaque tentative de récupération d'image Wikimedia (automatique et manuelle) pour les entrées de la librairie partagée, avec résultat, erreur et source.",
+      "scopedTo": "Historique de « {{ name }} »",
+      "clearScope": "Tout afficher",
+      "empty": "Aucun événement.",
+      "viewSource": "Page source",
+      "error": "Erreur",
+      "sourceImage": "Image source",
+      "col": {
+        "date": "Date",
+        "entry": "Entrée",
+        "type": "Type",
+        "status": "Statut",
+        "trigger": "Déclencheur",
+        "duration": "Durée",
+        "source": "Source"
+      },
+      "filter": {
+        "kind": "Type",
+        "status": "Statut",
+        "trigger": "Déclencheur",
+        "from": "Du",
+        "to": "Au",
+        "all": "Tous"
+      },
+      "kind": {
+        "ingredient": "Ingrédient",
+        "utensil": "Ustensile"
+      },
+      "trigger": {
+        "autofetch": "Auto",
+        "admin_refetch": "Manuel"
+      }
     }
   },
   "vocab": {
@@ -527,6 +599,8 @@
       "addStep": "Ajouter une étape",
       "dragStep": "Glisser pour réordonner",
       "dragIngredient": "Glisser pour réordonner",
+      "attachImage": "Ajouter une image",
+      "imageAttached": "Image ajoutée",
       "sectionIdentity": "Identité",
       "sectionDetails": "Détails",
       "sectionTimes": "Temps",
@@ -643,7 +717,9 @@
     "addTextBtn": "Ajouter le texte",
     "recipe": "Recette",
     "dragEntry": "Glisser pour réordonner",
-    "emptyEntries": "Aucune entrée."
+    "emptyEntries": "Aucune entrée.",
+    "createShoppingList": "Créer une liste de courses",
+    "createListHint": "Une liste de courses sera créée à partir des recettes de ce plan. Les entrées en texte libre sont ignorées."
   },
   "shoppingLists": {
     "title": "Listes de courses",
@@ -665,6 +741,17 @@
     "fromRecipe": "Depuis une recette",
     "fromMealPlan": "Depuis un plan",
     "generated": "Articles générés.",
+    "addedCount": "{{count}} article(s) ajouté(s).",
+    "viewByRecipe": "Par recette",
+    "viewByIngredient": "Par ingrédient",
+    "manuallyAdded": "Ajoutés manuellement",
+    "quantityUnknown": "Quantité non précisée",
+    "forThisRecipe": "pour cette recette",
+    "forThisList": "pour cette liste",
+    "removeRecipe": "Retirer cette recette",
+    "removeRecipeConfirm": "Retirer tous les articles issus de « {{recipe}} » ?",
+    "removeRecipeConfirmHeader": "Retirer la recette",
+    "removedCount": "{{count}} article(s) retiré(s).",
     "shareHint": "Donnez « Édition » pour laisser l'autre personne cocher et ajouter des articles."
   },
   "shared": {

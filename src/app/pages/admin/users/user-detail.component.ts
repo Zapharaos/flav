@@ -7,7 +7,6 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { InputText } from 'primeng/inputtext';
 import { Password } from 'primeng/password';
 import { ButtonModule } from 'primeng/button';
-import { TableModule } from 'primeng/table';
 
 import { RolesRole, UsersUser, UsersUserSession } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
@@ -17,7 +16,7 @@ import { parseUserAgent } from '@shared/utils/user-agent';
 
 @Component({
   selector: 'app-admin-user-detail',
-  imports: [DatePipe, RouterLink, ReactiveFormsModule, TranslatePipe, InputText, Password, ButtonModule, TableModule],
+  imports: [DatePipe, RouterLink, ReactiveFormsModule, TranslatePipe, InputText, Password, ButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-detail.component.html',
 })

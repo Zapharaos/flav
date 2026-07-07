@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -9,6 +10,8 @@ import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { ProgressSpinner } from 'primeng/progressspinner';
+import { Tag } from 'primeng/tag';
+import { TooltipModule } from 'primeng/tooltip';
 
 import { RecipesLibraryStat } from '@core/api';
 import { LibraryAdminService, LibraryImage, LibraryKind } from '@core/admin';
@@ -19,6 +22,7 @@ import { AuthImageComponent } from '@shared/components/auth-image/auth-image.com
 @Component({
   selector: 'app-admin-library-detail',
   imports: [
+    DatePipe,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
@@ -27,6 +31,8 @@ import { AuthImageComponent } from '@shared/components/auth-image/auth-image.com
     Dialog,
     InputText,
     ProgressSpinner,
+    Tag,
+    TooltipModule,
     AuthImageComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,7 +51,6 @@ export class LibraryDetailComponent implements OnInit {
   protected readonly entry = signal<RecipesLibraryStat | null>(null);
   protected readonly images = signal<LibraryImage[]>([]);
   protected readonly saving = signal(false);
-  protected readonly refetching = signal(false);
   protected readonly mergeOpen = signal(false);
   protected readonly mergeResults = signal<RecipesLibraryStat[]>([]);
 
@@ -59,6 +64,13 @@ export class LibraryDetailComponent implements OnInit {
       .pipe(debounceTime(300), distinctUntilChanged())
       .subscribe(() => this.searchMerge());
   }
+
+  /** Singular kind label key for the header badge. */
+  protected readonly kindKey = computed(() =>
+    this.kind() === 'ingredients' ? 'admin.library.kind.ingredient' : 'admin.library.kind.utensil',
+  );
+  /** Single image per entry (the backend enforces 0 or 1). */
+  protected readonly image = computed<LibraryImage | null>(() => this.images()[0] ?? null);
 
   protected imgLoader(img: LibraryImage): (() => Observable<Blob>) | null {
     if (!img.id) {
@@ -82,21 +94,6 @@ export class LibraryDetailComponent implements OnInit {
       },
       error: (err: ApiError) => {
         this.saving.set(false);
-        this.error(err);
-      },
-    });
-  }
-
-  protected refetch(): void {
-    this.refetching.set(true);
-    this.api.refetchImage(this.kind(), this.id()).subscribe({
-      next: () => {
-        this.refetching.set(false);
-        this.toast('admin.library.refetched');
-        this.loadImages();
-      },
-      error: (err: ApiError) => {
-        this.refetching.set(false);
         this.error(err);
       },
     });
