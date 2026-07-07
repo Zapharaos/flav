@@ -421,6 +421,8 @@
     "deleted": "Recipe deleted.",
     "deleteConfirm": "Delete this recipe?",
     "deleteConfirmHeader": "Delete recipe",
+    "export": "Export PDF",
+    "exported": "Recipe exported.",
     "emptyIngredients": "No ingredients.",
     "emptySteps": "No steps.",
     "stats": {

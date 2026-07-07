@@ -57,6 +57,7 @@ export class RecipeDetailComponent implements OnInit {
 
   protected readonly recipe = signal<RecipesRecipeWithRelations | null>(null);
   protected readonly loading = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly shareOpen = signal(false);
   protected readonly sharing = signal(false);
   protected readonly shares = signal<RecipesRecipeShare[]>([]);
@@ -161,6 +162,45 @@ export class RecipeDetailComponent implements OnInit {
       next: () => this.load(),
       error: (err: ApiError) => this.error(err),
     });
+  }
+
+  protected exportPdf(): void {
+    const r = this.recipe();
+    if (!r?.id || this.exporting()) {
+      return;
+    }
+    this.exporting.set(true);
+    this.recipesApi.exportRecipePDF(r.id).subscribe({
+      next: (blob) => {
+        this.exporting.set(false);
+        this.downloadBlob(blob, `${this.slugify(r.title) || 'recipe'}.pdf`);
+        this.toast('recipes.exported');
+      },
+      error: (err: ApiError) => {
+        this.exporting.set(false);
+        this.error(err);
+      },
+    });
+  }
+
+  private downloadBlob(blob: Blob, fileName: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  private slugify(value: string | undefined): string {
+    return (value ?? '')
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
   }
 
   protected confirmDelete(): void {

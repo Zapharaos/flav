@@ -16,6 +16,7 @@
             }
           </div>
           <div class="flex items-center gap-2">
+            <p-button size="small" severity="secondary" icon="pi pi-file-pdf" [label]="'recipes.export' | translate" [loading]="exporting()" (onClick)="exportPdf()" />
             <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
             <p-button size="small" severity="secondary" icon="pi pi-pencil" [label]="'common.edit' | translate" [routerLink]="['/app/recipes', r.id, 'edit']" />
             <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="confirmDelete()" />
