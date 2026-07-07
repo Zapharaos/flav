@@ -8,7 +8,7 @@ import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 
 import {
   MealPlansService,
@@ -41,7 +41,7 @@ import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
     Dialog,
     InputText,
     Select,
-    ProgressSpinner,
+    Skeleton,
     OwnerBadgeComponent,
     SharePanelComponent,
     RecipeCoverComponent,

@@ -7,7 +7,6 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { Select } from 'primeng/select';
-import { ProgressSpinner } from 'primeng/progressspinner';
 
 import {
   RecipesRecipeImage,
@@ -26,6 +25,7 @@ import {
   ShareRequest,
 } from '@shared/components/share-panel/share-panel.component';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { RecipeDetailSkeletonComponent } from './recipe-detail-skeleton.component';
 
 @Component({
   selector: 'app-recipe-detail',
@@ -36,7 +36,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
     ButtonModule,
     Dialog,
     Select,
-    ProgressSpinner,
+    RecipeDetailSkeletonComponent,
     AuthImageComponent,
     LibraryThumbComponent,
     SharePanelComponent,

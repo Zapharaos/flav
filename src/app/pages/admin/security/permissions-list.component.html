@@ -7,6 +7,18 @@
       </div>
 
       <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+        @if (loading()) {
+          <div class="divide-y divide-surface-200 dark:divide-surface-800">
+            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+              <div class="flex items-center gap-4 px-4 py-3">
+                <p-skeleton width="10rem" height="0.8rem" />
+                <p-skeleton width="5rem" height="0.8rem" />
+                <p-skeleton width="14rem" height="0.8rem" />
+                <p-skeleton width="4rem" height="1.5rem" borderRadius="6px" class="ml-auto" />
+              </div>
+            }
+          </div>
+        } @else {
         <p-table [value]="permissions()" [tableStyle]="{ 'min-width': '40rem' }">
           <ng-template pTemplate="header">
             <tr>
@@ -35,6 +47,7 @@
             <tr><td colspan="4" class="text-center text-surface-500 py-8">{{ 'admin.permissions.empty' | translate }}</td></tr>
           </ng-template>
         </p-table>
+        }
       </div>
     </div>
 

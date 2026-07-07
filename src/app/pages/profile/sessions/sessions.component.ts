@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 
 import { UsersUserSession } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
@@ -25,7 +25,7 @@ interface SessionView {
 
 @Component({
   selector: 'app-profile-sessions',
-  imports: [DatePipe, TranslatePipe, ButtonModule, ProgressSpinner, WorldMapComponent],
+  imports: [DatePipe, TranslatePipe, ButtonModule, Skeleton, WorldMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sessions.component.html',
 })

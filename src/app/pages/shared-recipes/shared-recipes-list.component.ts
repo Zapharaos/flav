@@ -5,12 +5,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { InputText } from 'primeng/inputtext';
 import { Paginator, PaginatorState } from 'primeng/paginator';
-import { ProgressSpinner } from 'primeng/progressspinner';
 
 import { RecipesSharedRecipe } from '@core/api';
 import { RecipeDensityService, RecipeFacade } from '@core/recipes';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
 import { RecipeCardComponent } from '../recipes/recipe-card.component';
+import { RecipeCardSkeletonComponent } from '../recipes/recipe-card-skeleton.component';
 import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.component';
 
 const PAGE_SIZE = 24;
@@ -22,8 +22,8 @@ const PAGE_SIZE = 24;
     TranslatePipe,
     InputText,
     Paginator,
-    ProgressSpinner,
     RecipeCardComponent,
+    RecipeCardSkeletonComponent,
     RecipeDensityToggleComponent,
     OwnerBadgeComponent,
   ],

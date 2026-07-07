@@ -6,7 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { Paginator, PaginatorState } from 'primeng/paginator';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 
 import { NotificationsNotification, NotificationsService } from '@core/api';
 import { notificationLink, notificationResource } from './notification-target';
@@ -15,7 +15,7 @@ const PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [DatePipe, FormsModule, TranslatePipe, ButtonModule, Paginator, ToggleSwitch, ProgressSpinner],
+  imports: [DatePipe, FormsModule, TranslatePipe, ButtonModule, Paginator, ToggleSwitch, Skeleton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notifications-page.component.html',
 })

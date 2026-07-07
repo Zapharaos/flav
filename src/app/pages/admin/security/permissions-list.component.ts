@@ -6,6 +6,7 @@ import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
+import { Skeleton } from 'primeng/skeleton';
 
 import { PermissionsPermission } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
@@ -21,6 +22,7 @@ import { SecurityTabsComponent } from './security-tabs.component';
     ButtonModule,
     Dialog,
     InputText,
+    Skeleton,
     SecurityTabsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +40,7 @@ export class PermissionsListComponent implements OnInit {
   protected readonly canDelete = this.auth.hasPermission(PERM.permissions.delete);
 
   protected readonly permissions = signal<PermissionsPermission[]>([]);
+  protected readonly loading = signal(true);
   protected readonly dialogOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
   protected readonly saving = signal(false);
@@ -99,7 +102,14 @@ export class PermissionsListComponent implements OnInit {
   }
 
   private load(): void {
-    this.api.listPermissions().subscribe((perms) => this.permissions.set(perms));
+    this.loading.set(true);
+    this.api.listPermissions().subscribe({
+      next: (perms) => {
+        this.permissions.set(perms);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
+    });
   }
 
   private toast(key: string): void {

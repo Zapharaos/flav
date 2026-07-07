@@ -1,14 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { ProgressSpinner } from 'primeng/progressspinner';
-
 import { MealPlansService, PlanningSharedMealPlan } from '@core/api';
+import { CardSkeletonComponent } from '@shared/components/card-skeleton/card-skeleton.component';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
 
 @Component({
   selector: 'app-shared-meal-plans-list',
-  imports: [RouterLink, TranslatePipe, ProgressSpinner, OwnerBadgeComponent],
+  imports: [RouterLink, TranslatePipe, CardSkeletonComponent, OwnerBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shared-meal-plans-list.component.html',
 })

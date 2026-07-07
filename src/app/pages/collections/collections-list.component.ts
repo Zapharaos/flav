@@ -7,11 +7,11 @@ import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
-import { ProgressSpinner } from 'primeng/progressspinner';
 
 import { RecipeCollectionsService, RecipesCollection } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { CardSkeletonComponent } from '@shared/components/card-skeleton/card-skeleton.component';
 
 @Component({
   selector: 'app-collections-list',
@@ -23,7 +23,7 @@ import { apiErrorMessage } from '@core/i18n/error-message';
     Dialog,
     InputText,
     Textarea,
-    ProgressSpinner,
+    CardSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './collections-list.component.html',

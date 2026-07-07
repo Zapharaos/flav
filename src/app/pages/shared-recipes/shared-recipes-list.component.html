@@ -13,7 +13,11 @@
       </div>
 
       @if (loading()) {
-        <div class="flex justify-center py-16"><p-progressspinner strokeWidth="4" [style]="{ width: '2.5rem', height: '2.5rem' }" /></div>
+        <div [class]="density.gridClass()">
+          @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+            <app-recipe-card-skeleton />
+          }
+        </div>
       } @else if (recipes().length === 0) {
         <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ 'shared.recipes.empty' | translate }}</div>
       } @else {

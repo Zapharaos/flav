@@ -11,10 +11,11 @@ import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { PermissionsPermission, RolesRole, UsersUser } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
+import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 
 @Component({
   selector: 'app-admin-role-detail',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, TranslatePipe, InputText, ButtonModule, Select, PaginatorModule],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, TranslatePipe, InputText, ButtonModule, Select, PaginatorModule, FormDetailSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './role-detail.component.html',
 })
@@ -33,6 +34,7 @@ export class RoleDetailComponent implements OnInit {
   protected readonly canUsersAdd = this.auth.hasPermission(PERM.roles.usersUpdate);
   protected readonly canUsersRemove = this.auth.hasPermission(PERM.roles.usersDelete);
 
+  protected readonly loading = signal(true);
   protected readonly allPermissions = signal<PermissionsPermission[]>([]);
   protected readonly selectedPermIds = signal<Set<string>>(new Set());
   protected readonly members = signal<UsersUser[]>([]);
@@ -99,7 +101,13 @@ export class RoleDetailComponent implements OnInit {
 
   ngOnInit(): void {
     const id = this.id();
-    this.api.getRole(id).subscribe((role) => this.patchInfo(role));
+    this.api.getRole(id).subscribe({
+      next: (role) => {
+        this.patchInfo(role);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
+    });
     if (this.canPermsList) {
       this.api.listPermissions().subscribe((perms) => this.allPermissions.set(perms));
       this.api.getRolePermissions(id).subscribe((perms) =>

@@ -7,16 +7,16 @@ import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
-import { ProgressSpinner } from 'primeng/progressspinner';
 
 import { MealPlansService, PlanningMealPlan } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
+import { CardSkeletonComponent } from '@shared/components/card-skeleton/card-skeleton.component';
 
 @Component({
   selector: 'app-meal-plans-list',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ButtonModule, Dialog, InputText, Textarea, ProgressSpinner],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ButtonModule, Dialog, InputText, Textarea, CardSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './meal-plans-list.component.html',
 })

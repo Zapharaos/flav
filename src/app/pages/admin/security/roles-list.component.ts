@@ -7,6 +7,7 @@ import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
+import { Skeleton } from 'primeng/skeleton';
 
 import { RolesRole } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
@@ -22,6 +23,7 @@ import { SecurityTabsComponent } from './security-tabs.component';
     ButtonModule,
     Dialog,
     InputText,
+    Skeleton,
     SecurityTabsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +42,7 @@ export class RolesListComponent implements OnInit {
   protected readonly canDelete = this.auth.hasPermission(PERM.roles.delete);
 
   protected readonly roles = signal<RolesRole[]>([]);
+  protected readonly loading = signal(true);
   protected readonly dialogOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
   protected readonly saving = signal(false);
@@ -104,7 +107,14 @@ export class RolesListComponent implements OnInit {
   }
 
   private load(): void {
-    this.api.listRoles().subscribe((roles) => this.roles.set(roles));
+    this.loading.set(true);
+    this.api.listRoles().subscribe({
+      next: (roles) => {
+        this.roles.set(roles);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
+    });
   }
 
   private toast(key: string): void {

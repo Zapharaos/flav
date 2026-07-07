@@ -32,6 +32,8 @@ export class LibraryThumbComponent {
   readonly size = input('1.5rem');
 
   private readonly imageId = signal<string | null>(null);
+  /** True while the entry's image list is in flight, so we can show a placeholder. */
+  protected readonly resolving = signal(false);
 
   protected readonly loader = computed<(() => Observable<Blob>) | null>(() => {
     const entryId = this.id();
@@ -52,8 +54,10 @@ export class LibraryThumbComponent {
       const entryId = this.id();
       this.imageId.set(null);
       if (!entryId) {
+        this.resolving.set(false);
         return;
       }
+      this.resolving.set(true);
       const images$: Observable<Array<{ id?: string }>> =
         this.kind() === 'ingredient'
           ? this.ingredients.listIngredientImages(entryId)
@@ -64,8 +68,9 @@ export class LibraryThumbComponent {
           if (first) {
             this.imageId.set(first);
           }
+          this.resolving.set(false);
         },
-        error: () => {},
+        error: () => this.resolving.set(false),
       });
       onCleanup(() => sub.unsubscribe());
     });

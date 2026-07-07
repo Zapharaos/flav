@@ -9,12 +9,13 @@ import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
 import { Paginator, PaginatorState } from 'primeng/paginator';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 
 import { RecipesRecipeWithRelations, RecipesStats } from '@core/api';
 import { RecipeDensityService, RecipeFacade, RecipeQuery } from '@core/recipes';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { RecipeCardComponent } from './recipe-card.component';
+import { RecipeCardSkeletonComponent } from './recipe-card-skeleton.component';
 import { RecipeDensityToggleComponent } from './recipe-density-toggle.component';
 import { NotebookShareButtonComponent } from './notebook-share-button.component';
 
@@ -32,9 +33,10 @@ const PAGE_SIZE = 24;
     MultiSelect,
     Select,
     Paginator,
-    ProgressSpinner,
+    Skeleton,
     Drawer,
     RecipeCardComponent,
+    RecipeCardSkeletonComponent,
     RecipeDensityToggleComponent,
     NotebookShareButtonComponent,
   ],

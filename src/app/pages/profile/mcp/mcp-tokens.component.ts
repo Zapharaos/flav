@@ -7,7 +7,7 @@ import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 
 import { HandlersCreateMCPTokenRequest, McptokensMCPToken, MCPService } from '@core/api';
 import { ApiError } from '@core/auth';
@@ -34,7 +34,7 @@ interface TokenView {
     Dialog,
     InputText,
     InputNumber,
-    ProgressSpinner,
+    Skeleton,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mcp-tokens.component.html',

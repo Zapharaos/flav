@@ -12,7 +12,7 @@ import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { TableModule } from 'primeng/table';
 import { Paginator, PaginatorState } from 'primeng/paginator';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 
 import { RecipesLibraryStat } from '@core/api';
 import { LibraryAdminService, LibraryKind } from '@core/admin';
@@ -37,7 +37,7 @@ const PAGE_SIZE = 25;
     ToggleSwitch,
     TableModule,
     Paginator,
-    ProgressSpinner,
+    Skeleton,
     LibraryThumbComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

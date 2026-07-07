@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import {
   FormArray,
   FormControl,
@@ -32,6 +32,7 @@ import { AuthImageComponent } from '@shared/components/auth-image/auth-image.com
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { InfoHintComponent } from '@shared/components/info-hint/info-hint.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
+import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
 
 @Component({
@@ -51,6 +52,7 @@ import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
     InfoHintComponent,
     AuthImageComponent,
     LibraryThumbComponent,
+    FormDetailSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-form.component.html',
@@ -64,12 +66,15 @@ export class RecipeFormComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly vocab = inject(VocabService);
 
   /** Present in edit mode (`/app/recipes/:id/edit`), absent when creating. */
   readonly id = input<string>();
 
   protected readonly saving = signal(false);
+  /** Edit mode fetches the recipe first; true until it arrives (always false when creating). */
+  protected readonly loading = signal(false);
   protected diets: string[] = [];
   protected readonly cuisineValue = signal('');
   protected readonly categories = signal<string[]>([]);
@@ -107,6 +112,15 @@ export class RecipeFormComponent implements OnInit {
   /** Recipe images: existing ones in edit mode; staged (uploaded after save) in create mode. */
   protected readonly formImages = signal<RecipesRecipeImage[]>([]);
   protected readonly stagedFiles = signal<{ file: File; url: string; role: string }[]>([]);
+  /**
+   * Images picked for ingredients that are NOT yet in the shared library, keyed by
+   * their row's FormGroup. Kept local (freely replaceable, discarded if the row is
+   * removed) and only uploaded after the recipe — and thus the library entries — are
+   * saved. Mirrors the {@link stagedFiles} pattern used for recipe images.
+   */
+  private readonly stagedIngredientImages = signal<Map<FormGroup, { file: File; url: string }>>(
+    new Map(),
+  );
   protected uploadRole = 'gallery';
   protected readonly imageRoleOptions = computed(() =>
     (['cover', 'gallery'] as const).map((value) => ({
@@ -143,10 +157,22 @@ export class RecipeFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      for (const img of this.stagedIngredientImages().values()) {
+        URL.revokeObjectURL(img.url);
+      }
+    });
     this.loadSuggestions();
     const id = this.id();
     if (id) {
-      this.recipesApi.getRecipe(id).subscribe((r) => this.patchFrom(r));
+      this.loading.set(true);
+      this.recipesApi.getRecipe(id).subscribe({
+        next: (r) => {
+          this.patchFrom(r);
+          this.loading.set(false);
+        },
+        error: () => this.loading.set(false),
+      });
     } else {
       this.addIngredient();
       this.addStep();
@@ -164,7 +190,41 @@ export class RecipeFormComponent implements OnInit {
     );
   }
   protected removeIngredient(i: number): void {
+    this.clearStagedIngredientImage(this.ingredients.at(i));
     this.ingredients.removeAt(i);
+  }
+
+  /** Staged (not-yet-uploaded) image for a new ingredient row, if any. */
+  protected stagedIngredientImage(ing: FormGroup): { url: string } | undefined {
+    return this.stagedIngredientImages().get(ing);
+  }
+
+  /** Pick/replace the local image staged for a new ingredient row (no upload yet). */
+  protected stageIngredientImage(ing: FormGroup, event: Event, input: HTMLInputElement): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    input.value = '';
+    if (!file || !file.type.startsWith('image/')) {
+      return;
+    }
+    const next = new Map(this.stagedIngredientImages());
+    const prev = next.get(ing);
+    if (prev) {
+      URL.revokeObjectURL(prev.url);
+    }
+    next.set(ing, { file, url: URL.createObjectURL(file) });
+    this.stagedIngredientImages.set(next);
+  }
+
+  private clearStagedIngredientImage(ing: FormGroup): void {
+    const map = this.stagedIngredientImages();
+    const prev = map.get(ing);
+    if (!prev) {
+      return;
+    }
+    URL.revokeObjectURL(prev.url);
+    const next = new Map(map);
+    next.delete(ing);
+    this.stagedIngredientImages.set(next);
   }
 
   // ── Ingredient drag-and-drop reordering (native HTML5 DnD) ────────────────
@@ -370,18 +430,28 @@ export class RecipeFormComponent implements OnInit {
     const req = id ? this.recipesApi.patchRecipe(id, payload) : this.recipesApi.createRecipe(payload);
     req.subscribe({
       next: (r) => {
-        const staged = id ? [] : this.stagedFiles();
+        const recipeId = r.id;
         const finish = (): void => {
           this.saving.set(false);
           this.toast(id ? 'recipes.updated' : 'recipes.created');
           void this.router.navigate(['/app/recipes', r.id]);
         };
-        // On create, upload any staged images to the freshly created recipe first.
-        if (staged.length && r.id) {
-          const recipeId = r.id;
-          forkJoin(
-            staged.map((s) => this.recipesApi.uploadRecipeImage(recipeId, s.file, s.role)),
-          ).subscribe({ next: finish, error: finish });
+        // Post-save uploads: staged recipe images (create only) and staged library
+        // images for newly-named ingredients (both modes) — the entries now exist.
+        const uploads: Observable<unknown>[] = [];
+        if (!id && recipeId) {
+          for (const s of this.stagedFiles()) {
+            uploads.push(this.recipesApi.uploadRecipeImage(recipeId, s.file, s.role));
+          }
+        }
+        for (const [group, img] of this.stagedIngredientImages()) {
+          const name = (group.get('name')?.value as string)?.trim();
+          if (name) {
+            uploads.push(this.libraryImages.addImageByName('ingredient', name, img.file));
+          }
+        }
+        if (uploads.length) {
+          forkJoin(uploads).subscribe({ next: finish, error: finish });
         } else {
           finish();
         }
@@ -511,33 +581,6 @@ export class RecipeFormComponent implements OnInit {
   }
   protected utensilIdByName(name: string | null | undefined): string | undefined {
     return this.libraryLookup.idByName('utensil', name);
-  }
-
-  /**
-   * Attach an image to the shared library entry named in an ingredient/utensil row.
-   * Resolves (or creates) the entry, then uploads. Any user may add a first image;
-   * replacing an existing one is admin-only and returns 403 (surfaced as a toast).
-   */
-  protected attachLibraryImage(
-    kind: 'ingredient' | 'utensil',
-    name: string | null | undefined,
-    event: Event,
-    input: HTMLInputElement,
-  ): void {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    input.value = '';
-    const trimmed = (name ?? '').trim();
-    if (!file || !trimmed) {
-      return;
-    }
-    const knownId = this.libraryLookup.idByName(kind, trimmed);
-    this.libraryImages.addImageByName(kind, trimmed, file, knownId).subscribe({
-      next: () => {
-        this.toast('recipes.form.imageAttached');
-        this.libraryLookup.refresh(kind).subscribe();
-      },
-      error: (err: ApiError) => this.error(err),
-    });
   }
 
   private toast(key: string): void {

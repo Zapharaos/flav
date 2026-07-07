@@ -13,10 +13,11 @@ import { AdminApiService, PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
 import { countryName, flagUrl } from '@shared/utils/country';
 import { parseUserAgent } from '@shared/utils/user-agent';
+import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 
 @Component({
   selector: 'app-admin-user-detail',
-  imports: [DatePipe, RouterLink, ReactiveFormsModule, TranslatePipe, InputText, Password, ButtonModule],
+  imports: [DatePipe, RouterLink, ReactiveFormsModule, TranslatePipe, InputText, Password, ButtonModule, FormDetailSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-detail.component.html',
 })
@@ -36,6 +37,7 @@ export class UserDetailComponent implements OnInit {
   protected readonly canRolesList = this.auth.hasPermission(PERM.users.rolesList);
   protected readonly canRolesUpdate = this.auth.hasPermission(PERM.users.rolesUpdate);
 
+  protected readonly loading = signal(true);
   protected readonly allRoles = signal<RolesRole[]>([]);
   protected readonly selectedRoleIds = signal<Set<string>>(new Set());
   protected readonly sessions = signal<UsersUserSession[]>([]);
@@ -61,7 +63,13 @@ export class UserDetailComponent implements OnInit {
 
   ngOnInit(): void {
     const id = this.id();
-    this.api.getUser(id).subscribe((user) => this.patchInfo(user));
+    this.api.getUser(id).subscribe({
+      next: (user) => {
+        this.patchInfo(user);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
+    });
     this.loadSessions();
     if (this.canRolesList) {
       this.api.listRoles().subscribe((roles) => this.allRoles.set(roles));

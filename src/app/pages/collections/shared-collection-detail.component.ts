@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, input, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { ProgressSpinner } from 'primeng/progressspinner';
-
+import { Skeleton } from 'primeng/skeleton';
 import { HandlersSharedCollectionResponse } from '@core/api';
 import { RecipeDensityService, RecipeFacade } from '@core/recipes';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
 import { RecipeCardComponent } from '../recipes/recipe-card.component';
+import { RecipeCardSkeletonComponent } from '../recipes/recipe-card-skeleton.component';
 import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.component';
 
 @Component({
@@ -14,9 +14,10 @@ import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.c
   imports: [
     RouterLink,
     TranslatePipe,
-    ProgressSpinner,
+    Skeleton,
     OwnerBadgeComponent,
     RecipeCardComponent,
+    RecipeCardSkeletonComponent,
     RecipeDensityToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

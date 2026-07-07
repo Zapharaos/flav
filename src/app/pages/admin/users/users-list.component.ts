@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { TableModule } from 'primeng/table';
 import { InputText } from 'primeng/inputtext';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 
 import { UsersUser } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
@@ -16,7 +16,7 @@ import { isLocked, lockedUntil } from '@shared/utils/user-lock';
 
 @Component({
   selector: 'app-admin-users-list',
-  imports: [DatePipe, ReactiveFormsModule, TranslatePipe, TableModule, InputText, ProgressSpinner],
+  imports: [DatePipe, ReactiveFormsModule, TranslatePipe, TableModule, InputText, Skeleton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-list.component.html',
 })

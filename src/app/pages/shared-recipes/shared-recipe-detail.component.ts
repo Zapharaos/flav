@@ -7,13 +7,13 @@ import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
-import { ProgressSpinner } from 'primeng/progressspinner';
 
 import { HandlersSharedRecipeResponse, RecipeSharingService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { canEdit } from '@shared/utils/permission';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { RecipeDetailSkeletonComponent } from '../recipes/recipe-detail-skeleton.component';
 
 @Component({
   selector: 'app-shared-recipe-detail',
@@ -25,7 +25,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
     Dialog,
     InputText,
     Textarea,
-    ProgressSpinner,
+    RecipeDetailSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shared-recipe-detail.component.html',

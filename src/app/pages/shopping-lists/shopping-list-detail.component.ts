@@ -10,7 +10,7 @@ import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { InputNumber } from 'primeng/inputnumber';
 import { Checkbox } from 'primeng/checkbox';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 import { SelectButton } from 'primeng/selectbutton';
 
 import {
@@ -50,7 +50,7 @@ import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
     InputText,
     InputNumber,
     Checkbox,
-    ProgressSpinner,
+    Skeleton,
     SelectButton,
     NgTemplateOutlet,
     OwnerBadgeComponent,

@@ -8,7 +8,11 @@
       </header>
 
       @if (loading()) {
-        <div class="flex justify-center py-16"><p-progressspinner strokeWidth="4" [style]="{ width: '2.5rem', height: '2.5rem' }" /></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+            <app-card-skeleton />
+          }
+        </div>
       } @else if (plans().length === 0) {
         <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ 'shared.mealPlans.empty' | translate }}</div>
       } @else {

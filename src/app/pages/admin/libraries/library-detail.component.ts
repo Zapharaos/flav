@@ -9,7 +9,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 
@@ -30,7 +30,7 @@ import { AuthImageComponent } from '@shared/components/auth-image/auth-image.com
     ButtonModule,
     Dialog,
     InputText,
-    ProgressSpinner,
+    Skeleton,
     Tag,
     TooltipModule,
     AuthImageComponent,

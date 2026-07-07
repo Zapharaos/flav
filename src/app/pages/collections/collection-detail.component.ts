@@ -7,7 +7,6 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
-import { ProgressSpinner } from 'primeng/progressspinner';
 
 import {
   RecipeCollectionsService,
@@ -24,6 +23,7 @@ import {
   ShareRequest,
 } from '@shared/components/share-panel/share-panel.component';
 import { RecipeCardComponent } from '../recipes/recipe-card.component';
+import { RecipeCardSkeletonComponent } from '../recipes/recipe-card-skeleton.component';
 import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.component';
 
 @Component({
@@ -35,9 +35,9 @@ import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.c
     ButtonModule,
     Dialog,
     InputText,
-    ProgressSpinner,
     SharePanelComponent,
     RecipeCardComponent,
+    RecipeCardSkeletonComponent,
     RecipeDensityToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
