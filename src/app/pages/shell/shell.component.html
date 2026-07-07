@@ -10,6 +10,20 @@
           </span>
         </div>
 
+        <div class="px-2 md:px-3 pt-2">
+          <button
+            type="button"
+            (click)="palette.open()"
+            [title]="'cmd.open' | translate"
+            class="w-full flex items-center gap-2 h-9 px-3 rounded-lg border border-surface-200 dark:border-surface-800 text-sm text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
+            <i class="pi pi-search text-xs w-5 text-center md:w-auto"></i>
+            <span class="hidden md:inline">{{ 'cmd.open' | translate }}</span>
+            <kbd class="hidden md:inline ml-auto text-[10px] px-1.5 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-surface-400">
+              Ctrl K
+            </kbd>
+          </button>
+        </div>
+
         <nav class="flex-1 px-2 md:px-3 py-4 flex flex-col gap-1 overflow-y-auto">
           @for (group of mainGroups; track group.labelKey) {
             <div class="px-3 pt-4 pb-1 first:pt-0">
@@ -31,6 +45,7 @@
         </nav>
 
         <nav class="px-2 md:px-3 py-2 flex flex-col gap-1">
+          <app-notification-nav />
           @for (item of bottomNav(); track item.path) {
             <a
               [routerLink]="item.path"
@@ -62,30 +77,6 @@
       </aside>
 
       <main class="flex-1 min-w-0">
-        <div class="h-16 flex items-center gap-2 px-5 sm:px-10 border-b border-surface-200 dark:border-surface-800">
-          <button
-            type="button"
-            (click)="palette.open()"
-            [title]="'cmd.open' | translate"
-            class="flex items-center gap-2 h-9 px-3 w-full max-w-sm rounded-lg border border-surface-200 dark:border-surface-800 text-sm text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
-            <i class="pi pi-search text-xs"></i>
-            <span>{{ 'cmd.open' | translate }}</span>
-            <kbd class="hidden sm:inline ml-auto text-[10px] px-1.5 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-surface-400">
-              Ctrl K
-            </kbd>
-          </button>
-
-          <div class="ml-auto flex items-center gap-1">
-            <button
-              type="button"
-              (click)="toggleTheme()"
-              [title]="'shell.toggleTheme' | translate"
-              class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
-              <i class="pi" [class.pi-moon]="!theme.isDark()" [class.pi-sun]="theme.isDark()"></i>
-            </button>
-            <app-notification-bell />
-          </div>
-        </div>
         <div class="w-full max-w-6xl mx-auto px-5 sm:px-10 py-10">
           <router-outlet />
         </div>
