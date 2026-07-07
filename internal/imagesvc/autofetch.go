@@ -45,17 +45,48 @@ const downloadUserAgent = "flav-backend/1.0 (+https://github.com/Zapharaos/flav-
 // SSRF/size/type guards and records the metadata. It returns stored=false (with a
 // nil error) when the provider has no match. Callers that want idempotency must
 // check LibraryHasImage first (the async worker does).
-func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err error) {
+//
+// trigger (recipes.ImageFetchTrigger*) and triggeredBy (the admin id for a manual
+// refetch, nil for the worker) are recorded on the trace-log event. Every call both
+// updates the entry's current image_fetch_status summary AND appends one row to the
+// image-autofetch log (status, error, matched source, timing) — that is what powers
+// the admin observability screen.
+func FetchLibraryImage(kind string, id uuid.UUID, name, trigger string, triggeredBy *uuid.UUID) (stored bool, err error) {
+	start := time.Now()
+	ev := recipes.ImageFetchEvent{
+		ID:          uuid.New(),
+		EntryKind:   kind,
+		EntryID:     &id,
+		EntryName:   name,
+		Trigger:     trigger,
+		TriggeredBy: triggeredBy,
+	}
+	status := recipes.ImageFetchFailed
+	// A single exit point records the outcome once: it stamps the entry's summary
+	// status and appends the trace-log event, capturing whatever err/status/source the
+	// body set. Keeps the many early returns below free of bookkeeping.
+	defer func() {
+		ev.Status = status
+		ev.DurationMs = time.Since(start).Milliseconds()
+		if err != nil {
+			ev.Error = err.Error()
+		}
+		setFetchStatus(kind, id, status)
+		recordFetchEvent(ev)
+	}()
+
 	if storage.R() == nil {
-		setFetchStatus(kind, id, recipes.ImageFetchUnavailable)
+		status = recipes.ImageFetchUnavailable
 		return false, ErrStorageUnavailable
 	}
 	provider := imagesearch.R()
 	if provider == nil {
-		setFetchStatus(kind, id, recipes.ImageFetchUnavailable)
+		status = recipes.ImageFetchUnavailable
 		return false, ErrImageSearchUnavailable
 	}
 
+	// Surface the in-flight state immediately so a poller sees the spinner while we
+	// hit the network (the deferred exit overwrites it with the terminal status).
 	setFetchStatus(kind, id, recipes.ImageFetchRunning)
 
 	ctx, cancel := context.WithTimeout(context.Background(), autofetchTimeout())
@@ -68,18 +99,20 @@ func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err
 
 	res, found, err := provider.Search(ctx, name, category)
 	if err != nil {
-		setFetchStatus(kind, id, recipes.ImageFetchFailed)
+		status = recipes.ImageFetchFailed
 		return false, err
 	}
 	if !found {
-		setFetchStatus(kind, id, recipes.ImageFetchNoMatch)
+		status = recipes.ImageFetchNoMatch
 		zap.L().Debug("autofetch: no image match", zap.String("name", name))
 		return false, nil
 	}
+	ev.SourcePageURL = res.PageURL
+	ev.SourceImageURL = res.ImageURL
 
 	data, contentType, err := fetchImageBytes(ctx, res.ImageURL, autofetchMaxBytes())
 	if err != nil {
-		setFetchStatus(kind, id, recipes.ImageFetchFailed)
+		status = recipes.ImageFetchFailed
 		return false, err
 	}
 
@@ -88,7 +121,7 @@ func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err
 	key := kind + "s/" + id.String() + "/" + imgID.String() + ext
 	size, err := storage.R().Save(key, bytes.NewReader(data))
 	if err != nil {
-		setFetchStatus(kind, id, recipes.ImageFetchFailed)
+		status = recipes.ImageFetchFailed
 		return false, err
 	}
 
@@ -98,9 +131,9 @@ func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err
 			ID: imgID, UtensilID: id, FileName: fileName,
 			StorageKey: key, MimeType: contentType, SizeBytes: size,
 		}
-		if err := recipes.R().CreateUtensilImage(meta); err != nil {
+		if err = recipes.R().CreateUtensilImage(meta); err != nil {
 			cleanupBlob(key)
-			setFetchStatus(kind, id, recipes.ImageFetchFailed)
+			status = recipes.ImageFetchFailed
 			return false, err
 		}
 	} else {
@@ -108,21 +141,21 @@ func FetchLibraryImage(kind string, id uuid.UUID, name string) (stored bool, err
 			ID: imgID, IngredientID: id, FileName: fileName,
 			StorageKey: key, MimeType: contentType, SizeBytes: size,
 		}
-		if err := recipes.R().CreateIngredientImage(meta); err != nil {
+		if err = recipes.R().CreateIngredientImage(meta); err != nil {
 			cleanupBlob(key)
-			setFetchStatus(kind, id, recipes.ImageFetchFailed)
+			status = recipes.ImageFetchFailed
 			return false, err
 		}
 	}
-	setFetchStatus(kind, id, recipes.ImageFetchSucceeded)
+	ev.ImageID = &imgID
+	status = recipes.ImageFetchSucceeded
 	zap.L().Info("autofetch: stored image",
 		zap.String("kind", kind), zap.String("name", name), zap.String("source", res.PageURL))
 	return true, nil
 }
 
-// setFetchStatus best-effort records the autofetch status of a library entry. Used
-// by both the async worker and the synchronous admin refetch so the frontend can
-// observe progress. A failure to persist the status never fails the fetch itself.
+// setFetchStatus best-effort records the current autofetch status of a library entry
+// (the summary field the frontend polls). A failure to persist never fails the fetch.
 func setFetchStatus(kind string, id uuid.UUID, status string) {
 	if recipes.R() == nil {
 		return
@@ -130,6 +163,18 @@ func setFetchStatus(kind string, id uuid.UUID, status string) {
 	if err := recipes.R().SetLibraryImageFetchStatus(kind, id, status); err != nil {
 		zap.L().Warn("autofetch: set status failed",
 			zap.String("kind", kind), zap.String("status", status), zap.Error(err))
+	}
+}
+
+// recordFetchEvent best-effort appends one attempt to the image-autofetch trace log.
+// A failure to record never fails the fetch (the log is observability, not truth).
+func recordFetchEvent(ev recipes.ImageFetchEvent) {
+	if recipes.R() == nil {
+		return
+	}
+	if err := recipes.R().RecordImageFetchEvent(ev); err != nil {
+		zap.L().Warn("autofetch: record event failed",
+			zap.String("kind", ev.EntryKind), zap.String("name", ev.EntryName), zap.Error(err))
 	}
 }
 
@@ -288,7 +333,7 @@ func autofetchWorker() {
 			setFetchStatus(job.kind, job.id, recipes.ImageFetchSucceeded)
 			continue
 		}
-		if _, err := FetchLibraryImage(job.kind, job.id, job.name); err != nil {
+		if _, err := FetchLibraryImage(job.kind, job.id, job.name, recipes.ImageFetchTriggerAuto, nil); err != nil {
 			zap.L().Warn("autofetch: fetch failed",
 				zap.String("kind", job.kind), zap.String("name", job.name), zap.Error(err))
 		}
@@ -313,6 +358,18 @@ func EnqueueAutofetch(kind string, id uuid.UUID, name string) {
 		// up. Settle it to "failed" (retryable) off the creating goroutine so the hook
 		// stays non-blocking and the frontend does not spin forever.
 		zap.L().Warn("autofetch: queue full, dropping job", zap.String("name", name))
-		go setFetchStatus(kind, id, recipes.ImageFetchFailed)
+		entryID := id
+		go func() {
+			setFetchStatus(kind, entryID, recipes.ImageFetchFailed)
+			recordFetchEvent(recipes.ImageFetchEvent{
+				ID:        uuid.New(),
+				EntryKind: kind,
+				EntryID:   &entryID,
+				EntryName: name,
+				Status:    recipes.ImageFetchFailed,
+				Error:     "autofetch queue full: job dropped",
+				Trigger:   recipes.ImageFetchTriggerAuto,
+			})
+		}()
 	}
 }

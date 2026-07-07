@@ -112,3 +112,13 @@ only course and diet are controlled this way.
   insert (`pending` when the hook is wired, else `idle`); the worker and the manual
   admin refetch (`FetchLibraryImage`) then drive it to a terminal state. The frontend
   polls it: `pending`/`running` = spinner, everything else = settled.
+- Beyond that current-state summary, every fetch attempt (auto or manual) is also
+  appended to an **append-only trace log**, `library_image_fetch_events`
+  (`recipes.ImageFetchEvent`; migration `20260707130000_add_library_image_fetch_events.sql`),
+  capturing outcome, error text, matched Wikimedia source, duration, trigger
+  (`autofetch`/`admin_refetch`) and the admin who fired a manual refetch. `entry_id` is
+  polymorphic (ingredient OR utensil) so it is deliberately not a FK; `entry_name` is
+  snapshotted. `FetchLibraryImage` writes both the summary status and one log row per
+  call (single deferred exit point). Admins read it via
+  `GET /api/v1/admin/library/image-fetch-events` (filter by kind/entry/status/trigger/date;
+  `entryId` = one entry's history), gated by the `admin.library.images.read` permission.

@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -131,12 +132,82 @@ func refetchLibraryImage(w http.ResponseWriter, r *http.Request, permission, kin
 		return
 	}
 
-	stored, err := imagesvc.FetchLibraryImage(kind, id, name)
+	var adminID *uuid.UUID
+	if uid, ok := GetUserIDFromContext(r); ok {
+		adminID = &uid
+	}
+	stored, err := imagesvc.FetchLibraryImage(kind, id, name, recipes.ImageFetchTriggerAdmin, adminID)
 	if err != nil {
 		render.Error(w, r, err, "Refetch image")
 		return
 	}
 	render.JSON(w, r, render.BooleanResponse{Value: stored})
+}
+
+// parseImageFetchEventFilter builds a recipes.ImageFetchEventFilter from the query.
+func parseImageFetchEventFilter(r *http.Request) (recipes.ImageFetchEventFilter, error) {
+	q := r.URL.Query()
+	f := recipes.ImageFetchEventFilter{
+		EntryKind: q.Get("entryKind"),
+		Trigger:   q.Get("trigger"),
+		Statuses:  splitCSV(q.Get("statuses")),
+	}
+	if v := q.Get("entryId"); v != "" {
+		id, err := uuid.Parse(v)
+		if err != nil {
+			return f, fmt.Errorf("invalid entryId")
+		}
+		f.EntryID = &id
+	}
+	from, err := parseAuditTime(q.Get("from"))
+	if err != nil {
+		return f, err
+	}
+	to, err := parseAuditTime(q.Get("to"))
+	if err != nil {
+		return f, err
+	}
+	f.From, f.To = from, to
+	f.Page, f.PageSize = parsePageParams(r)
+	return f, nil
+}
+
+// ListImageFetchEventsAdmin godoc
+//
+//	@ID				ListImageFetchEventsAdmin
+//	@Summary		List image-autofetch trace events (admin)
+//	@Description	Returns a filterable, most-recent-first, paginated log of every Wikimedia image-autofetch attempt (auto and manual) for shared library entries, with the outcome, error text, matched source, timing and trigger. Use entryId to see a single entry's history. (Permission: <b>admin.library.images.read</b>)
+//	@Tags			Ingredients, Utensils, Images
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			entryKind	query		string	false	"filter by kind: ingredient | utensil"
+//	@Param			entryId		query		string	false	"scope to one entry's history"	format(uuid)
+//	@Param			statuses	query		string	false	"comma-separated outcomes: succeeded, no_match, failed, unavailable"
+//	@Param			trigger		query		string	false	"filter by trigger: autofetch | admin_refetch"
+//	@Param			from		query		string	false	"inclusive lower bound (RFC3339 or YYYY-MM-DD)"
+//	@Param			to			query		string	false	"inclusive upper bound (RFC3339 or YYYY-MM-DD)"
+//	@Param			page		query		integer	false	"1-based page number"
+//	@Param			pageSize	query		integer	false	"page size (default 50, max 200)"
+//	@Success		200	{object}	recipes.ImageFetchEventPage	"page of fetch events"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Permission denied"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/admin/library/image-fetch-events [get]
+func ListImageFetchEventsAdmin(w http.ResponseWriter, r *http.Request) {
+	if !CheckPermission(w, r, "admin.library.images.read") {
+		return
+	}
+	f, err := parseImageFetchEventFilter(r)
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	page, err := recipes.R().ListImageFetchEvents(f)
+	if err != nil {
+		render.Error(w, r, err, "List image fetch events")
+		return
+	}
+	render.JSON(w, r, page)
 }
 
 // --- Ingredients (admin supervision) -----------------------------------------

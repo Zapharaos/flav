@@ -28,6 +28,11 @@ func (router *Router) buildAdmin() func(r chi.Router) {
 			r.Post("/{id}/images", handlers.UploadIngredientImage)
 			r.Delete("/{id}/images/{imageId}", handlers.DeleteIngredientImage)
 		})
+		// Shared-library observability: the Wikimedia image-autofetch trace log
+		// (status/errors/history across ingredients & utensils).
+		r.Route("/library", func(r chi.Router) {
+			r.Get("/image-fetch-events", handlers.ListImageFetchEventsAdmin)
+		})
 		r.Route("/utensils", func(r chi.Router) {
 			r.Get("/", handlers.ListUtensilsAdmin)
 			r.Get("/count", handlers.GetUtensilsCount)

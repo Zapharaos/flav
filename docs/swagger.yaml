@@ -775,6 +775,57 @@ definitions:
       updatedAt:
         type: string
     type: object
+  recipes.ImageFetchEvent:
+    properties:
+      createdAt:
+        type: string
+      durationMs:
+        type: integer
+      entryId:
+        type: string
+      entryKind:
+        type: string
+      entryName:
+        type: string
+      error:
+        type: string
+      id:
+        type: string
+      imageId:
+        type: string
+      sourceImageUrl:
+        type: string
+      sourcePageUrl:
+        type: string
+      status:
+        description: Status is the terminal outcome (ImageFetchSucceeded/NoMatch/Failed/Unavailable).
+        enum:
+        - succeeded
+        - no_match
+        - failed
+        - unavailable
+        type: string
+      trigger:
+        enum:
+        - autofetch
+        - admin_refetch
+        type: string
+      triggeredBy:
+        type: string
+    type: object
+  recipes.ImageFetchEventPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/recipes.ImageFetchEvent'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
   recipes.Ingredient:
     properties:
       createdAt:
@@ -2047,6 +2098,73 @@ paths:
       summary: Count shared ingredients (admin)
       tags:
       - Ingredients
+  /api/v1/admin/library/image-fetch-events:
+    get:
+      description: 'Returns a filterable, most-recent-first, paginated log of every
+        Wikimedia image-autofetch attempt (auto and manual) for shared library entries,
+        with the outcome, error text, matched source, timing and trigger. Use entryId
+        to see a single entry''s history. (Permission: <b>admin.library.images.read</b>)'
+      operationId: ListImageFetchEventsAdmin
+      parameters:
+      - description: 'filter by kind: ingredient | utensil'
+        in: query
+        name: entryKind
+        type: string
+      - description: scope to one entry's history
+        format: uuid
+        in: query
+        name: entryId
+        type: string
+      - description: 'comma-separated outcomes: succeeded, no_match, failed, unavailable'
+        in: query
+        name: statuses
+        type: string
+      - description: 'filter by trigger: autofetch | admin_refetch'
+        in: query
+        name: trigger
+        type: string
+      - description: inclusive lower bound (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: inclusive upper bound (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - description: 1-based page number
+        in: query
+        name: page
+        type: integer
+      - description: page size (default 50, max 200)
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: page of fetch events
+          schema:
+            $ref: '#/definitions/recipes.ImageFetchEventPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List image-autofetch trace events (admin)
+      tags:
+      - Ingredients
+      - Utensils
+      - Images
   /api/v1/admin/security/audit/events:
     get:
       description: 'Returns a paginated, filterable audit trail of authentication

@@ -66,6 +66,12 @@ type Repository interface {
 	// attempt time. Best-effort: a missing row is a no-op.
 	SetLibraryImageFetchStatus(kind string, id uuid.UUID, status string) error
 
+	// RecordImageFetchEvent appends one attempt to the image-autofetch trace log.
+	RecordImageFetchEvent(ev ImageFetchEvent) error
+	// ListImageFetchEvents returns a filtered, most-recent-first, paginated page of
+	// the image-autofetch log (admin observability).
+	ListImageFetchEvents(f ImageFetchEventFilter) (ImageFetchEventPage, error)
+
 	// --- Shared utensil library (app-level) ---
 
 	ListUtensils(search string, limit uint64) ([]Utensil, error)
