@@ -23,6 +23,8 @@ import { HandlersShoppingListGenerationResult } from '../model/handlersShoppingL
 // @ts-ignore
 import { HandlersShoppingListRemovalResult } from '../model/handlersShoppingListRemovalResult';
 // @ts-ignore
+import { HandlersShoppingListReplaceResult } from '../model/handlersShoppingListReplaceResult';
+// @ts-ignore
 import { PlanningSharedShoppingList } from '../model/planningSharedShoppingList';
 // @ts-ignore
 import { PlanningShoppingList } from '../model/planningShoppingList';
@@ -894,6 +896,83 @@ export class ShoppingListsService extends BaseService {
         return this.httpClient.request<HandlersShoppingListRemovalResult>('delete', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Re-generate a recipe\&#39;s items at a new serving count
+     * Replaces every item a recipe contributed to a shopping list with a freshly-scaled set for the given number of persons (remove + re-add in one call), on a list you own or can edit. This is how the number of persons is changed for a recipe already in the list: an in-place re-scale is deliberately not offered, because it cannot reconcile items already checked off. The checked state of THIS recipe\&#39;s items is reset (you are redefining what to buy); other recipes are untouched. Omit servings to reset to the recipe\&#39;s own servings. Returns the refreshed list with the removed and added counts.
+     * @endpoint put /api/v1/user/shopping-lists/{id}/items/from-recipe/{recipeId}
+     * @param id shopping list id
+     * @param recipeId recipe id
+     * @param servings number of persons to scale quantities to (defaults to the recipe\&#39;s own servings)
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public replaceShoppingListItemsFromRecipe(id: string, recipeId: string, servings?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersShoppingListReplaceResult>;
+    public replaceShoppingListItemsFromRecipe(id: string, recipeId: string, servings?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersShoppingListReplaceResult>>;
+    public replaceShoppingListItemsFromRecipe(id: string, recipeId: string, servings?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersShoppingListReplaceResult>>;
+    public replaceShoppingListItemsFromRecipe(id: string, recipeId: string, servings?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling replaceShoppingListItemsFromRecipe.');
+        }
+        if (recipeId === null || recipeId === undefined) {
+            throw new Error('Required parameter recipeId was null or undefined when calling replaceShoppingListItemsFromRecipe.');
+        }
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'servings',
+            <any>servings,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/shopping-lists/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/items/from-recipe/${this.configuration.encodeParam({name: "recipeId", value: recipeId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<HandlersShoppingListReplaceResult>('put', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

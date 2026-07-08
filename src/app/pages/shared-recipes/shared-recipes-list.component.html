@@ -9,7 +9,6 @@
           <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
           <input pInputText pSize="small" [formControl]="search" [placeholder]="'recipes.searchPlaceholder' | translate" class="w-full !pl-9" />
         </span>
-        <app-recipe-density-toggle />
       </div>
 
       @if (loading()) {

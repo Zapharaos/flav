@@ -16,6 +16,8 @@ export interface PlanningAggregatedIngredient {
     name?: string;
     quantity?: number;
     quantityKnown?: boolean;
+    remainingKnown?: boolean;
+    remainingQuantity?: number;
     sources?: Array<PlanningAggregatedSource>;
     unit?: string;
 }

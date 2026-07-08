@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+﻿import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -193,8 +193,8 @@ export class LibraryDetailComponent implements OnInit {
     this.confirmation.confirm({
       header: this.translate.instant('admin.library.deleteConfirmHeader'),
       message: this.translate.instant('admin.library.deleteConfirm'),
-      icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('common.delete'),
       rejectLabel: this.translate.instant('common.cancel'),
       accept: () =>

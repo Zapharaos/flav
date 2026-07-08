@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+﻿import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -111,8 +111,8 @@ export class ProfileMcpTokensComponent implements OnInit {
     this.confirmation.confirm({
       header: this.translate.instant('mcp.revokeConfirmHeader'),
       message: this.translate.instant('mcp.revokeConfirm', { name: token.name }),
-      icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('mcp.revoke'),
       rejectLabel: this.translate.instant('common.cancel'),
       accept: () => this.revoke(token.id),

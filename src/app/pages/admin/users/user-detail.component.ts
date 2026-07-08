@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+﻿import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -140,7 +140,7 @@ export class UserDetailComponent implements OnInit {
     this.confirmation.confirm({
       header: this.translate.instant('admin.users.revokeAll'),
       message: this.translate.instant('admin.users.revokeAllConfirm'),
-      icon: 'pi pi-exclamation-triangle',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('admin.users.revokeAll'),
       rejectLabel: this.translate.instant('admin.common.cancel'),
       accept: () => {
@@ -157,8 +157,8 @@ export class UserDetailComponent implements OnInit {
     this.confirmation.confirm({
       header: this.translate.instant('admin.users.deleteConfirmHeader'),
       message: this.translate.instant('admin.users.deleteConfirm'),
-      icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('admin.common.delete'),
       rejectLabel: this.translate.instant('admin.common.cancel'),
       accept: () => {

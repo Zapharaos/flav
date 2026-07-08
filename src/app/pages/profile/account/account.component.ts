@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+﻿import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -137,8 +137,8 @@ export class AccountComponent {
     this.confirmation.confirm({
       header: this.translate.instant('profile.deleteConfirmHeader'),
       message: this.translate.instant('profile.deleteConfirm'),
-      icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('common.delete'),
       rejectLabel: this.translate.instant('common.cancel'),
       accept: () => this.deleteAccount(),

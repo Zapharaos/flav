@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -24,7 +24,6 @@ import {
 } from '@shared/components/share-panel/share-panel.component';
 import { RecipeCardComponent } from '../recipes/recipe-card.component';
 import { RecipeCardSkeletonComponent } from '../recipes/recipe-card-skeleton.component';
-import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.component';
 
 @Component({
   selector: 'app-collection-detail',
@@ -38,7 +37,6 @@ import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.c
     SharePanelComponent,
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
-    RecipeDensityToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './collection-detail.component.html',
@@ -154,8 +152,8 @@ export class CollectionDetailComponent implements OnInit {
     this.confirmation.confirm({
       header: this.translate.instant('collections.deleteConfirmHeader'),
       message: this.translate.instant('collections.deleteConfirm'),
-      icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('common.delete'),
       rejectLabel: this.translate.instant('common.cancel'),
       accept: () => this.doDelete(),

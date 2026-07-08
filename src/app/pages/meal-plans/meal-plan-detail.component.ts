@@ -1,5 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
@@ -10,6 +9,7 @@ import { Checkbox } from 'primeng/checkbox';
 import { DatePicker } from 'primeng/datepicker';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
+import { InputNumber } from 'primeng/inputnumber';
 import { Skeleton } from 'primeng/skeleton';
 
 import {
@@ -23,6 +23,7 @@ import {
 import { ApiError } from '@core/auth';
 import { RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { LanguageService } from '@core/i18n/language.service';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
 import {
   ShareEntry,
@@ -37,7 +38,6 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
   selector: 'app-meal-plan-detail',
   imports: [
     FormsModule,
-    DatePipe,
     RouterLink,
     TranslatePipe,
     ButtonModule,
@@ -45,6 +45,7 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
     DatePicker,
     Dialog,
     InputText,
+    InputNumber,
     Skeleton,
     OwnerBadgeComponent,
     SharePanelComponent,
@@ -62,6 +63,7 @@ export class MealPlanDetailComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
+  private readonly language = inject(LanguageService);
 
   readonly id = input.required<string>();
 
@@ -75,6 +77,12 @@ export class MealPlanDetailComponent implements OnInit {
   protected readonly creatingList = signal(false);
   protected readonly pickerOpen = signal(false);
   protected newListName = '';
+
+  /** Entry currently open in the edit dialog. */
+  protected readonly editEntry = signal<PlanningMealPlanEntry | null>(null);
+  /** Editable copies of the entry fields while the dialog is open. */
+  protected editServings: number | null = null;
+  protected editDate: Date | null = null;
 
   protected readonly owner = computed(() => isOwner(this.plan()?.permission));
   protected readonly editable = computed(() => canEdit(this.plan()?.permission));
@@ -145,31 +153,52 @@ export class MealPlanDetailComponent implements OnInit {
     this.mutate(this.api.addMealPlanEntry(this.id(), { label: text }));
   }
 
+  /** The underlying recipe's own servings (shown as placeholder / fallback chip). */
+  protected recipeServings(e: PlanningMealPlanEntry): number | undefined {
+    return this.recipeFor(e.recipeId)?.servings;
+  }
+
+  /** Open the edit dialog for an entry, seeding the temp fields from its current values. */
+  protected openEdit(e: PlanningMealPlanEntry): void {
+    this.editEntry.set(e);
+    this.editServings = e.servings ?? null;
+    this.editDate = e.scheduledAt ? new Date(e.scheduledAt) : null;
+  }
+
+  /** Save the edited servings + date via a full PUT, then close the dialog. */
+  protected saveEdit(): void {
+    const e = this.editEntry();
+    if (!e?.id) {
+      return;
+    }
+    const servings = this.editServings && this.editServings > 0 ? this.editServings : null;
+    this.mutate(
+      this.api.updateMealPlanEntry(this.id(), e.id, {
+        recipeId: e.recipeId,
+        label: e.label,
+        scheduledAt: this.editDate ? this.editDate.toISOString() : undefined,
+        servings: servings as number | undefined,
+      }),
+    );
+    this.editEntry.set(null);
+  }
+
   protected removeEntry(e: PlanningMealPlanEntry): void {
     if (e.id) {
       this.mutate(this.api.removeMealPlanEntry(this.id(), e.id));
     }
   }
 
-  /**
-   * Memoized entryId → Date map. The datepicker binds `[ngModel]="scheduledDate(e)"`;
-   * returning a fresh `Date` on every change-detection pass would make NgModel see a
-   * new reference each cycle and re-enter writeValue endlessly (freeze). The map is
-   * rebuilt only when the plan changes, so references stay stable between cycles.
-   */
-  private readonly entryDates = computed(() => {
-    const map = new Map<string, Date>();
-    for (const e of this.plan()?.entries ?? []) {
-      if (e.id && e.scheduledAt) {
-        map.set(e.id, new Date(e.scheduledAt));
-      }
-    }
-    return map;
-  });
-
-  /** Stable Date for the picker (null when unset). */
-  protected scheduledDate(e: PlanningMealPlanEntry): Date | null {
-    return e.id ? this.entryDates().get(e.id) ?? null : null;
+  /** Locale-aware date+time for the entry chip. */
+  protected formatDateTime(iso?: string): string {
+    return iso
+      ? new Date(iso).toLocaleString(this.language.current(), {
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '';
   }
 
   /**
@@ -181,33 +210,6 @@ export class MealPlanDetailComponent implements OnInit {
       return;
     }
     this.mutate(this.api.patchMealPlanEntry(this.id(), e.id, { cooked }));
-  }
-
-  /**
-   * Set/clear an entry's scheduled time. Setting uses the lightweight status
-   * patch; clearing needs the full PUT because the patch treats null/absent as
-   * "unchanged" and cannot un-schedule.
-   */
-  protected onScheduleChange(e: PlanningMealPlanEntry, date: Date | null): void {
-    if (!e.id || !this.editable()) {
-      return;
-    }
-    if (date) {
-      this.mutate(
-        this.api.patchMealPlanEntry(this.id(), e.id, { scheduledAt: date.toISOString() }),
-      );
-    } else {
-      // The status patch can't null a schedule (null = unchanged); the full PUT is
-      // authoritative, so omitting scheduledAt clears it. Keep the other fields
-      // (servings) so the authoritative PUT doesn't wipe them.
-      this.mutate(
-        this.api.updateMealPlanEntry(this.id(), e.id, {
-          recipeId: e.recipeId,
-          label: e.label,
-          servings: e.servings,
-        }),
-      );
-    }
   }
 
   protected openShare(): void {
@@ -258,8 +260,8 @@ export class MealPlanDetailComponent implements OnInit {
     this.confirmation.confirm({
       header: this.translate.instant('mealPlans.deleteConfirmHeader'),
       message: this.translate.instant('mealPlans.deleteConfirm'),
-      icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('common.delete'),
       rejectLabel: this.translate.instant('common.cancel'),
       accept: () =>

@@ -16,7 +16,7 @@
             </span>
           }
         } @else if (imageKind() && showValueThumb() && value()) {
-          <app-library-thumb [kind]="imageKind()!" [id]="resolveId(value())" size="1.75rem" />
+          <app-library-thumb class="shrink-0" [kind]="imageKind()!" [id]="resolveId(value())" size="1.5rem" />
         }
         <input
           #input

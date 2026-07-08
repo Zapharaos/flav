@@ -40,8 +40,20 @@ export class RecipeCoverComponent {
   readonly alt = input('');
   readonly imgClass = input('w-full h-full object-cover');
   readonly iconClass = input('text-base');
+  /**
+   * Alternative to `recipe`: pass a known recipeId + imageId directly (e.g. when
+   * only snapshot ids are available, without a full RecipeCoverData object).
+   */
+  readonly recipeId = input<string | undefined>(undefined);
+  readonly imageId = input<string | undefined>(undefined);
 
   protected readonly loader = computed<(() => Observable<Blob>) | null>(() => {
+    // Prefer explicit recipeId/imageId when provided.
+    const directRecipeId = this.recipeId();
+    const directImageId = this.imageId();
+    if (directRecipeId && directImageId) {
+      return () => this.recipesApi.downloadRecipeImage(directRecipeId, directImageId);
+    }
     const r = this.recipe();
     const images = r?.images ?? [];
     if (!r?.id || images.length === 0) {

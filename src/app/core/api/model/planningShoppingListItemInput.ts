@@ -15,6 +15,8 @@ export interface PlanningShoppingListItemInput {
     position?: number;
     quantity?: number;
     sourceRecipeId?: string;
+    sourceRecipeImageId?: string;
+    sourceRecipeServings?: number;
     sourceRecipeTitle?: string;
     unit?: string;
 }

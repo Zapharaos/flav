@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+﻿import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -93,8 +93,8 @@ export class RolesListComponent implements OnInit {
     this.confirmation.confirm({
       header: this.translate.instant('admin.roles.deleteConfirmHeader'),
       message: this.translate.instant('admin.roles.deleteConfirm'),
-      icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('admin.common.delete'),
       rejectLabel: this.translate.instant('admin.common.cancel'),
       accept: () => {

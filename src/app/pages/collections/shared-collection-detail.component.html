@@ -25,9 +25,6 @@
         @if ((c.recipes ?? []).length === 0) {
           <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ 'collections.emptyRecipes' | translate }}</div>
         } @else {
-          <div class="flex justify-end">
-            <app-recipe-density-toggle />
-          </div>
           <div [class]="density.gridClass()">
             @for (r of c.recipes ?? []; track r.id) {
               <app-recipe-card [recipe]="r" />

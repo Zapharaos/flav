@@ -7,11 +7,20 @@ import {
   RecipeCollectionsService,
   RecipesListResult,
   RecipeSharingService,
+  RecipesRecipeWithRelations,
   RecipesService,
   RecipesStats,
+  RecipesSuggestedRecipe,
 } from '@core/api';
 
-import { listArgs, RecipeQuery, statsArgs } from './recipe-query';
+import {
+  accessibleArgs,
+  listArgs,
+  randomArgs,
+  RecipeQuery,
+  statsArgs,
+  suggestArgs,
+} from './recipe-query';
 
 /**
  * Thin facade converting the object-form {@link RecipeQuery} into the positional
@@ -26,6 +35,31 @@ export class RecipeFacade {
 
   list(q: RecipeQuery): Observable<RecipesListResult> {
     return this.recipes.listRecipes(...listArgs(q));
+  }
+
+  /**
+   * Recipes the user can access (owned + shared with them), for suggestions and
+   * randomizing. Same filters/sort/pagination as {@link list}, plus `exclude`.
+   */
+  accessible(q: RecipeQuery): Observable<RecipesListResult> {
+    return this.recipes.listAccessibleRecipes(...accessibleArgs(q));
+  }
+
+  /**
+   * Draw a single random accessible recipe honoring the active filters + `exclude`.
+   * The generated client surfaces the server's 404 (empty set) as an error.
+   */
+  random(q: RecipeQuery): Observable<RecipesRecipeWithRelations> {
+    return this.recipes.randomRecipe(...randomArgs(q));
+  }
+
+  /**
+   * Scored suggestion feed for a plan/list context (server-ranked, lightly
+   * randomized). Pass `exclude` growing with already-shown ids to page via
+   * "see more" while keeping batches varied.
+   */
+  suggestions(q: RecipeQuery): Observable<RecipesSuggestedRecipe[]> {
+    return this.recipes.suggestRecipes(...suggestArgs(q));
   }
 
   /** Owned recipes flagged as favorite — same filters/sort/pagination as {@link list}. */

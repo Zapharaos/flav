@@ -11,7 +11,6 @@ import { RecipeDensityService, RecipeFacade } from '@core/recipes';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
 import { RecipeCardComponent } from '../recipes/recipe-card.component';
 import { RecipeCardSkeletonComponent } from '../recipes/recipe-card-skeleton.component';
-import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.component';
 
 const PAGE_SIZE = 24;
 
@@ -24,7 +23,6 @@ const PAGE_SIZE = 24;
     Paginator,
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
-    RecipeDensityToggleComponent,
     OwnerBadgeComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

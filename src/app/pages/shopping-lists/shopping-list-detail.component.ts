@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -10,6 +10,7 @@ import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { InputNumber } from 'primeng/inputnumber';
 import { Checkbox } from 'primeng/checkbox';
+import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { SelectButton } from 'primeng/selectbutton';
 
@@ -24,9 +25,11 @@ import {
   RecipesRecipeWithRelations,
   ShoppingListsService,
 } from '@core/api';
+
 import { ApiError } from '@core/auth';
 import { LibraryLookupService } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { LanguageService } from '@core/i18n/language.service';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
@@ -37,6 +40,7 @@ import {
   ShareRequest,
 } from '@shared/components/share-panel/share-panel.component';
 import { canEdit, isOwner } from '@shared/utils/permission';
+import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.component';
 
 @Component({
@@ -51,13 +55,14 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
     InputNumber,
     Checkbox,
     Skeleton,
+    Select,
     SelectButton,
     NgTemplateOutlet,
-    DatePipe,
     OwnerBadgeComponent,
     SharePanelComponent,
     ComboboxComponent,
     LibraryThumbComponent,
+    RecipeCoverComponent,
     RecipePickerDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,6 +73,7 @@ export class ShoppingListDetailComponent implements OnInit {
   private readonly api = inject(ShoppingListsService);
   private readonly mealPlansApi = inject(MealPlansService);
   private readonly libraryLookup = inject(LibraryLookupService);
+  private readonly language = inject(LanguageService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -89,6 +95,10 @@ export class ShoppingListDetailComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly myMealPlans = signal<PlanningMealPlan[]>([]);
   protected readonly recipePickerOpen = signal(false);
+  /** Recipe group whose servings are being edited (opens the servings dialog). */
+  protected readonly servingsGroup = signal<PlanningRecipeGroup | null>(null);
+  protected servingsValue: number | null = null;
+  protected readonly savingServings = signal(false);
   protected readonly mealPlanPickerOpen = signal(false);
   /** Meal-plan picker: search text + active/archived filter (active by default). */
   protected readonly mealPlanSearch = signal('');
@@ -271,8 +281,8 @@ export class ShoppingListDetailComponent implements OnInit {
       message: this.translate.instant('shoppingLists.removeRecipeConfirm', {
         recipe: group.recipeTitle || this.translate.instant('mealPlans.recipe'),
       }),
-      icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('shoppingLists.removeRecipe'),
       rejectLabel: this.translate.instant('common.cancel'),
       accept: () =>
@@ -317,20 +327,67 @@ export class ShoppingListDetailComponent implements OnInit {
       });
   }
 
+  /**
+   * Append a recipe's ingredients to the list, scaled to the recipe's own servings.
+   * The picker adds in one click; servings tuning is a separate, explicit action.
+   */
   protected generateFromRecipe(r: RecipesRecipeWithRelations): void {
-    if (!r.id) {
+    const recipeId = r.id;
+    if (!recipeId) {
       return;
     }
-    this.api.addShoppingListItemsFromRecipe(this.id(), r.id).subscribe({
+    this.api.addShoppingListItemsFromRecipe(this.id(), recipeId).subscribe({
       next: (d) => {
         if (d.list) {
           this.list.set(d.list);
         }
-        this.recipePickerOpen.set(false);
+        // The picker closes itself on a grid pick; leaving it open lets the
+        // randomizer "add & redraw" loop keep going.
         this.toast('shoppingLists.generated');
       },
       error: (err: ApiError) => this.error(err),
     });
+  }
+
+  /** Open the servings dialog for a recipe group, seeded with its current servings. */
+  protected openServingsEdit(group: PlanningRecipeGroup): void {
+    this.servingsValue = group.servings ?? null;
+    this.servingsGroup.set(group);
+  }
+
+  /**
+   * Re-scale a recipe already in the list to N persons. This is a full replace
+   * (remove + re-add) that resets the checked state of that recipe's items — the
+   * dialog warns the user beforehand. An empty value reverts to the recipe's own
+   * servings.
+   */
+  protected applyServings(): void {
+    const group = this.servingsGroup();
+    const recipeId = group?.recipeId;
+    if (!recipeId) {
+      return;
+    }
+    const servings = this.servingsValue && this.servingsValue > 0 ? this.servingsValue : undefined;
+    this.savingServings.set(true);
+    this.api.replaceShoppingListItemsFromRecipe(this.id(), recipeId, servings).subscribe({
+      next: (res) => {
+        if (res.list) {
+          this.list.set(res.list);
+        }
+        this.savingServings.set(false);
+        this.servingsGroup.set(null);
+        this.toast('shoppingLists.servingsUpdated');
+      },
+      error: (err: ApiError) => {
+        this.savingServings.set(false);
+        this.error(err);
+      },
+    });
+  }
+
+  /** Open the recipe picker to browse accessible-recipe suggestions. */
+  protected openRecipeSuggestions(): void {
+    this.recipePickerOpen.set(true);
   }
 
   protected openMealPlanPicker(): void {
@@ -355,6 +412,17 @@ export class ShoppingListDetailComponent implements OnInit {
   protected onMealPlanTabChange(archived: boolean): void {
     this.mealPlanArchived.set(archived);
     this.loadMealPlans();
+  }
+
+  /** Locale-aware short date (the app doesn't register locale data for the date pipe). */
+  protected formatDay(iso?: string): string {
+    return iso
+      ? new Date(iso).toLocaleDateString(this.language.current(), {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })
+      : '';
   }
 
   protected generateFromMealPlan(p: PlanningMealPlan): void {
@@ -423,8 +491,8 @@ export class ShoppingListDetailComponent implements OnInit {
     this.confirmation.confirm({
       header: this.translate.instant('shoppingLists.deleteConfirmHeader'),
       message: this.translate.instant('shoppingLists.deleteConfirm'),
-      icon: 'pi pi-exclamation-triangle',
       acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
       acceptLabel: this.translate.instant('common.delete'),
       rejectLabel: this.translate.instant('common.cancel'),
       accept: () =>

@@ -13,6 +13,8 @@ import { PlanningAggregatedIngredient } from './planningAggregatedIngredient';
 export interface PlanningRecipeGroup { 
     ingredients?: Array<PlanningAggregatedIngredient>;
     recipeId?: string;
+    recipeImageId?: string;
     recipeTitle?: string;
+    servings?: number;
 }
 

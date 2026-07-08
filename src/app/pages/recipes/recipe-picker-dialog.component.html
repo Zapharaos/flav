@@ -8,55 +8,163 @@
   [header]="header() || ('recipes.picker.title' | translate)"
   styleClass="recipe-picker-dialog">
   <div class="flex flex-col gap-4">
-    <!-- Search + filters -->
+    <!-- Toolbar: search + sort + filters/random/free-text actions -->
     <div class="flex flex-col gap-3">
-      <span class="relative w-full">
-        <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
-        <input pInputText pSize="small" [formControl]="search" [placeholder]="'recipes.searchPlaceholder' | translate" class="w-full !pl-9" />
-      </span>
-      <div class="flex flex-wrap items-end gap-2">
-        <app-recipe-density-toggle />
-        <p-select size="small" [options]="sortOptions()" optionLabel="label" optionValue="value" [(ngModel)]="sort" (ngModelChange)="applyFilters()" appendTo="body" styleClass="w-40" />
-        <p-multiselect size="small" appendTo="body" [options]="vocab.statusOptions()" optionLabel="label" optionValue="value" [(ngModel)]="statusFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.status' | translate" styleClass="w-40" [maxSelectedLabels]="1" />
-        <p-multiselect size="small" appendTo="body" [options]="vocab.courseOptions()" optionLabel="label" optionValue="value" [(ngModel)]="courseFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.course' | translate" styleClass="w-40" [maxSelectedLabels]="1" />
-        <p-multiselect size="small" appendTo="body" [options]="vocab.difficultyOptions()" optionLabel="label" optionValue="value" [(ngModel)]="difficultyFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.difficulty' | translate" styleClass="w-40" [maxSelectedLabels]="1" />
-        <p-multiselect size="small" appendTo="body" [options]="vocab.dietOptions()" optionLabel="label" optionValue="value" [(ngModel)]="dietFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.diet' | translate" styleClass="w-40" [maxSelectedLabels]="1" />
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="relative flex-1 min-w-[12rem]">
+          <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+          <input pInputText pSize="small" [formControl]="search" [placeholder]="'recipes.searchPlaceholder' | translate" class="w-full !pl-9" />
+        </span>
+        <p-select
+          size="small"
+          [options]="sortOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="sort()"
+          (ngModelChange)="onSort($event)"
+          appendTo="body"
+          styleClass="w-44" />
+        <p-button
+          size="small"
+          severity="secondary"
+          [outlined]="!filtersOpen()"
+          [text]="filtersOpen()"
+          icon="pi pi-sliders-h"
+          [label]="activeFilterCount() ? ('recipes.picker.filtersCount' | translate: { count: activeFilterCount() }) : ('recipes.picker.filters' | translate)"
+          [attr.aria-expanded]="filtersOpen()"
+          (onClick)="filtersOpen.set(!filtersOpen())" />
+        @if (usingSuggestions()) {
+          <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-refresh" [loading]="suggestLoading()" [label]="'recipes.picker.refresh' | translate" (onClick)="refreshSuggestions()" />
+        }
+        @if (enableRandom()) {
+          <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-sync" [loading]="drawing()" [label]="'recipes.picker.random' | translate" (onClick)="draw()" />
+        }
+        @if (allowFreeText()) {
+          <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="'recipes.picker.freeText' | translate" (onClick)="openFreeText()" />
+        }
       </div>
-    </div>
 
-    <!-- Results -->
-    <div class="min-h-[18rem]">
-      @if (loading()) {
-        <div [class]="density.gridClass()">
-          @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
-            <app-recipe-card-skeleton />
-          }
+      <!-- Inline free-text entry (plans only) -->
+      @if (freeTextOpen()) {
+        <div class="flex flex-wrap items-center gap-2 rounded-lg border border-surface-200 dark:border-surface-800 p-3">
+          <input pInputText pSize="small" [(ngModel)]="freeText" (keyup.enter)="addFreeText()" [placeholder]="'recipes.picker.freeTextPlaceholder' | translate" class="flex-1 min-w-[12rem]" />
+          <p-button size="small" icon="pi pi-plus" [label]="'common.add' | translate" [disabled]="!freeText.trim()" (onClick)="addFreeText()" />
+          <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="freeTextOpen.set(false)" />
         </div>
-      } @else if (recipes().length === 0) {
-        <div class="flex flex-col items-center justify-center gap-3 py-16 text-center text-surface-500">
-          <p class="m-0">{{ 'recipes.empty' | translate }}</p>
-          @if (canAddFreeText()) {
-            <p-button size="small" icon="pi pi-plus" [label]="'mealPlans.addFreeTextNamed' | translate: { name: search.value.trim() }" (onClick)="addFreeText()" />
-          }
-        </div>
-      } @else {
-        <div [class]="density.gridClass()">
-          @for (r of recipes(); track r.id) {
-            <div class="relative">
-              <app-recipe-card [recipe]="r" (open)="pick(r)" />
-              @if (addedSet().has(r.id ?? '')) {
-                <span class="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-500 text-white shadow">
-                  <i class="pi pi-check text-[9px]"></i>{{ 'recipes.picker.added' | translate }}
-                </span>
-              }
+      }
+
+      <!-- Collapsible filters panel -->
+      @if (filtersOpen()) {
+        <div class="flex flex-col gap-3 rounded-lg border border-surface-200 dark:border-surface-800 p-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <p-multiselect size="small" appendTo="body" [options]="vocab.statusOptions()" optionLabel="label" optionValue="value" [(ngModel)]="statusFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.status' | translate" styleClass="w-full" [maxSelectedLabels]="1" />
+            <p-multiselect size="small" appendTo="body" [options]="vocab.courseOptions()" optionLabel="label" optionValue="value" [(ngModel)]="courseFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.course' | translate" styleClass="w-full" [maxSelectedLabels]="1" />
+            <p-multiselect size="small" appendTo="body" [options]="vocab.difficultyOptions()" optionLabel="label" optionValue="value" [(ngModel)]="difficultyFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.difficulty' | translate" styleClass="w-full" [maxSelectedLabels]="1" />
+            <p-multiselect size="small" appendTo="body" [options]="vocab.dietOptions()" optionLabel="label" optionValue="value" [(ngModel)]="dietFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.diet' | translate" styleClass="w-full" [maxSelectedLabels]="1" />
+          </div>
+          @if (activeFilterCount()) {
+            <div class="flex items-center justify-end">
+              <p-button size="small" severity="secondary" [text]="true" icon="pi pi-filter-slash" [label]="'recipes.picker.clearFilters' | translate" (onClick)="clearFilters()" />
             </div>
           }
         </div>
       }
     </div>
 
-    @if (total() > pageSize) {
-      <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
+    <!-- Results -->
+    @if (randomView()) {
+      <!-- Random draw: a single centered card, no list underneath -->
+      <div class="min-h-[18rem] flex flex-col items-center justify-center gap-4 py-4">
+        @if (drawEmpty()) {
+          <div class="flex flex-col items-center gap-3 text-center text-surface-500">
+            <i class="pi pi-info-circle text-2xl"></i>
+            <p class="m-0">{{ 'recipes.picker.drawEmpty' | translate }}</p>
+          </div>
+          <p-button size="small" severity="secondary" [text]="true" icon="pi pi-arrow-left" [label]="'recipes.picker.backToList' | translate" (onClick)="clearDrawn()" />
+        } @else if (drawn(); as r) {
+          <p class="m-0 text-[11px] uppercase tracking-wide text-primary-600 dark:text-primary-400">{{ 'recipes.picker.drawnLabel' | translate }}</p>
+          <div class="w-full max-w-[16rem]">
+            <app-recipe-card [recipe]="r" (open)="pickDrawn()" />
+          </div>
+          <div class="flex items-center gap-2">
+            <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-refresh" [loading]="drawing()" [label]="'recipes.picker.redraw' | translate" (onClick)="draw()" />
+            <p-button size="small" icon="pi pi-plus" [label]="'common.add' | translate" (onClick)="pickDrawn()" />
+          </div>
+          <p-button size="small" severity="secondary" [text]="true" icon="pi pi-arrow-left" [label]="'recipes.picker.backToList' | translate" (onClick)="clearDrawn()" />
+        } @else {
+          <div class="w-full max-w-[16rem]">
+            <app-recipe-card-skeleton />
+          </div>
+        }
+      </div>
+    } @else if (usingSuggestions()) {
+      <div class="min-h-[18rem]">
+        @if (suggestLoading() && suggestions().length === 0) {
+          <div [class]="density.gridClass()">
+            @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+              <app-recipe-card-skeleton />
+            }
+          </div>
+        } @else if (suggestions().length === 0) {
+          <div class="flex flex-col items-center justify-center gap-3 py-16 text-center text-surface-500">
+            <i class="pi pi-sparkles text-2xl"></i>
+            <p class="m-0">{{ 'recipes.picker.noSuggestions' | translate }}</p>
+          </div>
+        } @else {
+          <div [class]="density.gridClass()">
+            @for (s of suggestions(); track s.id) {
+              <div class="relative">
+                <app-recipe-card [recipe]="s" (open)="pick(s)" />
+                @if (reasonLabel(s); as reason) {
+                  <span class="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-900/80 text-white shadow backdrop-blur-sm">
+                    <i class="pi pi-clock text-[9px]"></i>{{ reason }}
+                  </span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      @if (suggestions().length > 0 && !suggestExhausted()) {
+        <div class="flex justify-center">
+          <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-chevron-down" [loading]="suggestLoading()" [label]="'recipes.picker.seeMore' | translate" (onClick)="loadSuggestions(true)" />
+        </div>
+      }
+    } @else {
+      <div class="min-h-[18rem]">
+        @if (loading()) {
+          <div [class]="density.gridClass()">
+            @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+              <app-recipe-card-skeleton />
+            }
+          </div>
+        } @else if (recipes().length === 0) {
+          <div class="flex flex-col items-center justify-center gap-3 py-16 text-center text-surface-500">
+            <p class="m-0">{{ 'recipes.empty' | translate }}</p>
+            @if (canAddFreeText()) {
+              <p-button size="small" icon="pi pi-pencil" [label]="'mealPlans.addFreeTextNamed' | translate: { name: search.value.trim() }" (onClick)="openFreeText()" />
+            }
+          </div>
+        } @else {
+          <div [class]="density.gridClass()">
+            @for (r of recipes(); track r.id) {
+              <div class="relative">
+                <app-recipe-card [recipe]="r" (open)="pick(r)" />
+                @if (addedSet().has(r.id ?? '')) {
+                  <span class="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-500 text-white shadow">
+                    <i class="pi pi-check text-[9px]"></i>{{ 'recipes.picker.added' | translate }}
+                  </span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      @if (total() > pageSize) {
+        <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
+      }
     }
   </div>
 </p-dialog>

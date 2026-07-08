@@ -7,7 +7,6 @@ import { RecipeDensityService, RecipeFacade } from '@core/recipes';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
 import { RecipeCardComponent } from '../recipes/recipe-card.component';
 import { RecipeCardSkeletonComponent } from '../recipes/recipe-card-skeleton.component';
-import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.component';
 
 @Component({
   selector: 'app-shared-collection-detail',
@@ -18,7 +17,6 @@ import { RecipeDensityToggleComponent } from '../recipes/recipe-density-toggle.c
     OwnerBadgeComponent,
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
-    RecipeDensityToggleComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shared-collection-detail.component.html',

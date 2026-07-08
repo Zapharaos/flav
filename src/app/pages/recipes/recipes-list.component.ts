@@ -17,7 +17,6 @@ import { RecipeDensityService, RecipeFacade, RecipeQuery } from '@core/recipes';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { RecipeCardComponent } from './recipe-card.component';
 import { RecipeCardSkeletonComponent } from './recipe-card-skeleton.component';
-import { RecipeDensityToggleComponent } from './recipe-density-toggle.component';
 import { NotebookShareButtonComponent } from './notebook-share-button.component';
 
 const PAGE_SIZE = 24;
@@ -38,7 +37,6 @@ const PAGE_SIZE = 24;
     Drawer,
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
-    RecipeDensityToggleComponent,
     NotebookShareButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

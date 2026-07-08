@@ -17,6 +17,12 @@ export interface RecipeQuery {
   maxPrepTime?: number;
   maxTotalTime?: number;
   q?: string;
+  /** Recipe ids to leave out of the result (already added to the plan/list). */
+  exclude?: string[];
+  /** Suggestion context: recipes of this plan are excluded and diversified against. */
+  mealPlanId?: string;
+  /** Suggestion context: recipes of this list are excluded and diversified against. */
+  shoppingListId?: string;
   sortBy?: string;
   sortDir?: string;
   limit?: number;
@@ -53,4 +59,26 @@ export function listArgs(q: RecipeQuery) {
 /** Argument tuple for the stats endpoint (filters only). */
 export function statsArgs(q: RecipeQuery) {
   return filterArgs(q);
+}
+
+/**
+ * Argument tuple for `listAccessibleRecipes` (owned + shared): the shared filters,
+ * then the CSV `exclude`, then sort + pagination. `sortBy` accepts the special
+ * value "random" server-side.
+ */
+export function accessibleArgs(q: RecipeQuery) {
+  return [...filterArgs(q), csv(q.exclude), q.sortBy, q.sortDir, q.limit, q.offset] as const;
+}
+
+/** Argument tuple for `randomRecipe`: the shared filters plus the CSV `exclude`. */
+export function randomArgs(q: RecipeQuery) {
+  return [...filterArgs(q), csv(q.exclude)] as const;
+}
+
+/**
+ * Argument tuple for `suggestRecipes` (scored ranking): the shared filters, then
+ * CSV `exclude`, the plan/list context ids, and the batch `limit`.
+ */
+export function suggestArgs(q: RecipeQuery) {
+  return [...filterArgs(q), csv(q.exclude), q.mealPlanId, q.shoppingListId, q.limit] as const;
 }

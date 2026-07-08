@@ -23,7 +23,7 @@
                 <i class="pi pi-calendar text-primary-500"></i>
                 <h3 class="text-sm font-semibold m-0">{{ p.name }}</h3>
               </div>
-              <span class="text-xs text-surface-400">{{ 'mealPlans.entryCount' | translate: { count: p.entryCount ?? 0 } }}</span>
+              <span class="text-xs text-surface-400">{{ 'mealPlans.recipeCount' | translate: { count: p.entryCount ?? 0 } }}</span>
               <app-owner-badge [ownerEmail]="p.ownerEmail" [ownerName]="p.ownerName" [permission]="p.permission" />
             </button>
           }

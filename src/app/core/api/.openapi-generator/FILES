@@ -46,6 +46,7 @@ model/handlersSharedRecipeListResponse.ts
 model/handlersSharedRecipeResponse.ts
 model/handlersShoppingListGenerationResult.ts
 model/handlersShoppingListRemovalResult.ts
+model/handlersShoppingListReplaceResult.ts
 model/mcptokensMCPToken.ts
 model/models.ts
 model/notificationsListResult.ts
@@ -93,6 +94,7 @@ model/recipesSharedCollection.ts
 model/recipesSharedRecipe.ts
 model/recipesStats.ts
 model/recipesStepInput.ts
+model/recipesSuggestedRecipe.ts
 model/recipesUtensil.ts
 model/recipesUtensilImage.ts
 model/recipesUtensilInput.ts
