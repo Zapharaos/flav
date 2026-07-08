@@ -22,7 +22,8 @@
     "language": "Language",
     "or": "or",
     "noResults": "No results",
-    "close": "Close"
+    "close": "Close",
+    "optional": "optional"
   },
   "imageFetch": {
     "searching": "Searching for an image…",
@@ -644,6 +645,31 @@
     "exported": "Recipe exported.",
     "favorite": "Add to favorites",
     "unfavorite": "Remove from favorites",
+    "cook": "Cook",
+    "cookMode": "Cook mode",
+    "gallery": "Gallery",
+    "addToPlan": "Add to a meal plan",
+    "addToList": "Add to a shopping list",
+    "addedToPlan": "Recipe added to the meal plan.",
+    "addedToList": "Ingredients added to the shopping list.",
+    "addDialog": {
+      "plan": "Meal plan",
+      "list": "Shopping list",
+      "select": "Choose…",
+      "empty": "No items available.",
+      "date": "Date"
+    },
+    "nutrition": {
+      "title": "Nutrition",
+      "calories": "Calories",
+      "protein": "Protein",
+      "carbs": "Carbs",
+      "sugar": "Sugars",
+      "fat": "Fat",
+      "saturatedFat": "Saturated fat",
+      "fiber": "Fiber",
+      "salt": "Salt"
+    },
     "favorites": {
       "title": "My favorites",
       "subtitle": "Your starred recipes, all in one place.",

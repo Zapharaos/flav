@@ -22,7 +22,8 @@
     "language": "Langue",
     "or": "ou",
     "noResults": "Aucun résultat",
-    "close": "Fermer"
+    "close": "Fermer",
+    "optional": "optionnel"
   },
   "imageFetch": {
     "searching": "Recherche d’image en cours…",
@@ -644,6 +645,31 @@
     "exported": "Recette exportée.",
     "favorite": "Ajouter aux favoris",
     "unfavorite": "Retirer des favoris",
+    "cook": "Cuisiner",
+    "cookMode": "Mode cuisine",
+    "gallery": "Galerie",
+    "addToPlan": "Ajouter à un plan de repas",
+    "addToList": "Ajouter à une liste de courses",
+    "addedToPlan": "Recette ajoutée au plan de repas.",
+    "addedToList": "Ingrédients ajoutés à la liste de courses.",
+    "addDialog": {
+      "plan": "Plan de repas",
+      "list": "Liste de courses",
+      "select": "Choisir…",
+      "empty": "Aucun élément disponible.",
+      "date": "Date"
+    },
+    "nutrition": {
+      "title": "Nutrition",
+      "calories": "Calories",
+      "protein": "Protéines",
+      "carbs": "Glucides",
+      "sugar": "Sucres",
+      "fat": "Lipides",
+      "saturatedFat": "Ac. gras saturés",
+      "fiber": "Fibres",
+      "salt": "Sel"
+    },
     "favorites": {
       "title": "Mes favoris",
       "subtitle": "Vos recettes favorites, réunies au même endroit.",

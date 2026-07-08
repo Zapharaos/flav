@@ -6,61 +6,195 @@
           <i class="pi pi-arrow-left text-xs"></i>{{ 'recipes.title' | translate }}
         </a>
 
-        <header class="flex flex-wrap items-start justify-between gap-3">
-          <div class="flex flex-col gap-1">
-            <h1 class="text-2xl font-semibold tracking-tight m-0">{{ r.title }}</h1>
-            @if (r.description) {
-              <p class="text-surface-500 dark:text-surface-400 m-0">{{ r.description }}</p>
-            }
+        <!-- hero -->
+        <header class="flex flex-col md:flex-row gap-6">
+          <div class="w-full md:w-64 lg:w-80 shrink-0 aspect-[4/3] md:aspect-square rounded-xl overflow-hidden border border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-900">
+            <app-recipe-cover [recipe]="r" [alt]="r.title ?? ''" iconClass="text-4xl" />
+          </div>
+
+          <div class="flex flex-col gap-3 min-w-0 flex-1">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="flex flex-col gap-1 min-w-0">
+                <h1 class="text-2xl font-semibold tracking-tight m-0">{{ r.title }}</h1>
+                @if (r.description) {
+                  <p class="text-surface-500 dark:text-surface-400 m-0">{{ r.description }}</p>
+                }
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <p-button size="small" [severity]="r.isFavorite ? 'warn' : 'secondary'" [text]="r.isFavorite" [icon]="r.isFavorite ? 'pi pi-star-fill' : 'pi pi-star'" [label]="(r.isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate" (onClick)="toggleFavorite()" />
+                <p-button size="small" icon="pi pi-play" [label]="'recipes.cook' | translate" (onClick)="openCookMode()" />
+                <app-card-menu [items]="menuItems()" />
+              </div>
+            </div>
+
             @if (r.userId) {
-              <div class="flex items-center gap-2 mt-1" [title]="'recipes.author' | translate">
+              <div class="flex items-center gap-2" [title]="'recipes.author' | translate">
                 <app-user-avatar [userId]="r.userId" sizeClass="w-6 h-6 text-[10px]" />
                 <span class="text-xs text-surface-500 dark:text-surface-400">{{ 'recipes.author' | translate }}</span>
               </div>
             }
-          </div>
-          <div class="flex items-center gap-2">
-            <p-button size="small" [severity]="r.isFavorite ? 'warn' : 'secondary'" [text]="r.isFavorite" [icon]="r.isFavorite ? 'pi pi-star-fill' : 'pi pi-star'" [label]="(r.isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate" (onClick)="toggleFavorite()" />
-            <p-button size="small" severity="secondary" icon="pi pi-file-pdf" [label]="'recipes.export' | translate" [loading]="exporting()" (onClick)="exportPdf()" />
-            <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
-            <p-button size="small" severity="secondary" icon="pi pi-pencil" [label]="'common.edit' | translate" [routerLink]="['/app/recipes', r.id, 'edit']" />
-            <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="confirmDelete()" />
+
+            <!-- key facts -->
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-surface-600 dark:text-surface-300">
+              @if (r.totalTimeMinutes) {
+                <span class="inline-flex items-center gap-1.5" [title]="'recipes.field.prepTime' | translate">
+                  <i class="pi pi-clock text-primary-500 text-xs"></i>{{ r.totalTimeMinutes }} {{ 'recipes.field.min' | translate }}
+                </span>
+              }
+              @if (r.servings) {
+                <span class="inline-flex items-center gap-1.5" [title]="'recipes.field.servings' | translate">
+                  <i class="pi pi-users text-primary-500 text-xs"></i>{{ r.servings }} {{ 'recipes.field.servings' | translate }}
+                </span>
+              }
+              @if (r.difficulty) {
+                <span class="inline-flex items-center gap-1.5">
+                  <i class="pi pi-chart-bar text-primary-500 text-xs"></i>{{ 'vocab.difficulty.' + r.difficulty | translate }}
+                </span>
+              }
+              @if (r.priceLevel) {
+                <span class="inline-flex items-center gap-1.5">
+                  <i class="pi pi-wallet text-primary-500 text-xs"></i>{{ 'vocab.priceLevel.' + r.priceLevel | translate }}
+                </span>
+              }
+            </div>
+
+            <!-- classification chips -->
+            <div class="flex flex-wrap gap-2 text-xs">
+              @if (r.course) {
+                <span class="px-2.5 py-1 rounded-full bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400">{{ 'vocab.course.' + r.course | translate }}</span>
+              }
+              @if (r.cuisine?.name) {
+                <span class="px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-800">{{ r.cuisine!.name }}</span>
+              }
+              @for (d of r.diets ?? []; track d) {
+                <span class="px-2.5 py-1 rounded-full bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400">{{ 'vocab.diet.' + d | translate }}</span>
+              }
+              @for (c of r.categories ?? []; track c.id) {
+                <span class="px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-800">{{ c.name }}</span>
+              }
+              @for (tag of r.tags ?? []; track tag.id) {
+                <span class="px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-500">#{{ tag.name }}</span>
+              }
+            </div>
+
+            @if (r.sourceLink) {
+              <a [href]="r.sourceLink" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-sm text-primary-500 hover:underline w-fit">
+                <i class="pi pi-external-link text-xs"></i>{{ 'recipes.field.sourceLink' | translate }}
+              </a>
+            }
           </div>
         </header>
 
-        <!-- meta -->
-        <div class="flex flex-wrap gap-2 text-xs">
-          @if (r.course) {
-            <span class="px-2.5 py-1 rounded-full bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400">{{ 'vocab.course.' + r.course | translate }}</span>
-          }
-          @if (r.difficulty) {
-            <span class="px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-800">{{ 'vocab.difficulty.' + r.difficulty | translate }}</span>
-          }
-          @if (r.priceLevel) {
-            <span class="px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-800">{{ 'vocab.priceLevel.' + r.priceLevel | translate }}</span>
-          }
-          @for (d of r.diets ?? []; track d) {
-            <span class="px-2.5 py-1 rounded-full bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400">{{ 'vocab.diet.' + d | translate }}</span>
-          }
-          @if (r.totalTimeMinutes) {
-            <span class="px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-800"><i class="pi pi-clock text-[10px]"></i> {{ r.totalTimeMinutes }}'</span>
-          }
+        <!-- nutrition (discreet, collapsible) -->
+        @if (hasNutrition()) {
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+            <button type="button" (click)="nutritionOpen.set(!nutritionOpen())" class="w-full flex items-center justify-between gap-3 px-5 py-3 text-left hover:bg-surface-50 dark:hover:bg-surface-900 transition-colors">
+              <span class="flex items-center gap-3">
+                <span class="text-sm font-semibold">{{ 'recipes.nutrition.title' | translate }}</span>
+                @if (r.nutriScore) {
+                  <span class="inline-flex items-center gap-1 text-xs">
+                    <span class="text-surface-400">{{ 'recipes.field.nutriScore' | translate }}</span>
+                    <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-primary-500 text-white font-semibold uppercase">{{ r.nutriScore }}</span>
+                  </span>
+                }
+                @if (r.greenScore) {
+                  <span class="inline-flex items-center gap-1 text-xs">
+                    <span class="text-surface-400">{{ 'recipes.field.greenScore' | translate }}</span>
+                    <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-green-500 text-white font-semibold uppercase">{{ r.greenScore }}</span>
+                  </span>
+                }
+              </span>
+              <i class="pi text-xs text-surface-400" [class]="nutritionOpen() ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+            </button>
+            @if (nutritionOpen() && nutrients().length) {
+              <div class="px-5 pb-4 pt-1 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                @for (n of nutrients(); track n.key) {
+                  <div class="flex flex-col gap-0.5 rounded-lg bg-surface-50 dark:bg-surface-900 px-3 py-2">
+                    <span class="text-[11px] uppercase tracking-wide text-surface-400">{{ n.labelKey | translate }}</span>
+                    <span class="text-sm font-semibold">{{ n.value }} <span class="text-xs font-normal text-surface-400">{{ n.unit }}</span></span>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <!-- ingredients (sticky) + steps -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4 lg:sticky lg:top-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-semibold m-0">{{ 'recipes.field.ingredients' | translate }}</h2>
+              @if (canScale()) {
+                <div class="inline-flex items-center gap-1 rounded-full border border-surface-200 dark:border-surface-700 px-1">
+                  <button type="button" (click)="decServings()" class="inline-flex items-center justify-center w-6 h-6 rounded-full text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-40" [disabled]="selectedServings() <= 1" [attr.aria-label]="'common.remove' | translate">
+                    <i class="pi pi-minus text-[10px]"></i>
+                  </button>
+                  <span class="min-w-[2.5rem] text-center text-sm tabular-nums">{{ selectedServings() }} <i class="pi pi-users text-[10px] text-surface-400"></i></span>
+                  <button type="button" (click)="incServings()" class="inline-flex items-center justify-center w-6 h-6 rounded-full text-surface-500 hover:bg-surface-100 dark:hover:bg-surface-800" [attr.aria-label]="'common.add' | translate">
+                    <i class="pi pi-plus text-[10px]"></i>
+                  </button>
+                </div>
+              }
+            </div>
+            <ul class="flex flex-col gap-1.5 text-sm">
+              @for (ing of scaledIngredients(); track ing.id) {
+                <li class="flex items-center gap-2.5">
+                  <app-library-thumb kind="ingredient" [id]="ing.ingredientId" size="2.5rem" />
+                  <span>
+                    @if (ing.displayQuantity) { <strong>{{ ing.displayQuantity }}</strong> }
+                    {{ vocab.unitLabel(ing.unit) }} {{ ing.name }}
+                    @if (ing.note) { <span class="text-surface-400">({{ ing.note }})</span> }
+                  </span>
+                </li>
+              } @empty {
+                <li class="text-surface-500">{{ 'recipes.emptyIngredients' | translate }}</li>
+              }
+            </ul>
+
+            @if ((r.utensils ?? []).length) {
+              <div class="flex flex-col gap-2 pt-1 border-t border-surface-100 dark:border-surface-800">
+                <h3 class="text-sm font-semibold m-0 mt-2">{{ 'recipes.field.utensils' | translate }}</h3>
+                <div class="flex flex-wrap gap-2">
+                  @for (u of orderedUtensils(); track u.utensilId ?? u.name) {
+                    <span class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-surface-100 dark:bg-surface-800 text-sm">
+                      <app-library-thumb kind="utensil" [id]="u.utensilId" size="2rem" />
+                      {{ u.name }}
+                      @if (u.note) { <span class="text-surface-400">— {{ u.note }}</span> }
+                    </span>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-4 lg:col-span-2">
+            <h2 class="text-base font-semibold m-0">{{ 'recipes.field.steps' | translate }}</h2>
+            <ol class="flex flex-col gap-5">
+              @for (st of orderedSteps(); track st.id) {
+                <li class="flex gap-3.5">
+                  <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-primary-500 text-white text-sm font-semibold shrink-0">{{ $index + 1 }}</span>
+                  <div class="flex flex-col gap-1 pt-0.5">
+                    @if (st.title) { <span class="text-sm font-medium">{{ st.title }}</span> }
+                    <span class="text-[0.95rem] leading-relaxed text-surface-600 dark:text-surface-300">{{ st.instruction }}</span>
+                    @if (st.durationMinutes) { <span class="text-xs text-surface-400"><i class="pi pi-clock text-[10px]"></i> {{ st.durationMinutes }} {{ 'recipes.field.min' | translate }}</span> }
+                  </div>
+                </li>
+              } @empty {
+                <li class="text-surface-500 text-sm">{{ 'recipes.emptySteps' | translate }}</li>
+              }
+            </ol>
+          </section>
         </div>
 
-        <!-- images & videos (read-only; managed from the edit form) -->
+        <!-- gallery: extra images & videos (read-only; managed from the edit form) -->
         @if (mediaImages().length || mediaVideos().length) {
           <section class="flex flex-col gap-3">
-            <h2 class="text-base font-semibold m-0">{{ 'recipes.images.title' | translate }}</h2>
+            <h2 class="text-base font-semibold m-0">{{ 'recipes.gallery' | translate }}</h2>
             @if (mediaImages().length) {
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 @for (img of mediaImages(); track img.id) {
                   <div class="relative aspect-square rounded-lg overflow-hidden border border-surface-200 dark:border-surface-800">
                     <app-auth-image [load]="imgLoader(r.id!, img)" [alt]="img.fileName ?? ''" />
-                    @if (img.role === 'cover') {
-                      <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] bg-primary-500 text-white flex items-center gap-1">
-                        <i class="pi pi-star-fill text-[8px]"></i>{{ 'recipes.images.role.cover' | translate }}
-                      </span>
-                    }
                   </div>
                 }
               </div>
@@ -74,61 +208,6 @@
                 }
               </div>
             }
-          </section>
-        }
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- ingredients -->
-          <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
-            <h2 class="text-base font-semibold m-0">{{ 'recipes.field.ingredients' | translate }}</h2>
-            <ul class="flex flex-col gap-1.5 text-sm">
-              @for (ing of r.ingredients ?? []; track ing.id) {
-                <li class="flex items-center gap-2.5">
-                  <app-library-thumb kind="ingredient" [id]="ing.ingredientId" size="2.5rem" />
-                  <span>
-                    @if (ing.quantity) { <strong>{{ ing.quantity }}</strong> }
-                    {{ vocab.unitLabel(ing.unit) }} {{ ing.name }}
-                    @if (ing.note) { <span class="text-surface-400">({{ ing.note }})</span> }
-                  </span>
-                </li>
-              } @empty {
-                <li class="text-surface-500">{{ 'recipes.emptyIngredients' | translate }}</li>
-              }
-            </ul>
-          </section>
-
-          <!-- steps -->
-          <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3 lg:col-span-2">
-            <h2 class="text-base font-semibold m-0">{{ 'recipes.field.steps' | translate }}</h2>
-            <ol class="flex flex-col gap-3">
-              @for (st of orderedSteps(); track st.id) {
-                <li class="flex gap-3">
-                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary-500 text-white text-xs shrink-0">{{ $index + 1 }}</span>
-                  <div class="flex flex-col gap-0.5">
-                    @if (st.title) { <span class="text-sm font-medium">{{ st.title }}</span> }
-                    <span class="text-sm text-surface-600 dark:text-surface-300">{{ st.instruction }}</span>
-                    @if (st.durationMinutes) { <span class="text-xs text-surface-400">{{ st.durationMinutes }}'</span> }
-                  </div>
-                </li>
-              } @empty {
-                <li class="text-surface-500 text-sm">{{ 'recipes.emptySteps' | translate }}</li>
-              }
-            </ol>
-          </section>
-        </div>
-
-        @if ((r.utensils ?? []).length) {
-          <section class="rounded-xl border border-surface-200 dark:border-surface-800 p-5 flex flex-col gap-3">
-            <h2 class="text-base font-semibold m-0">{{ 'recipes.field.utensils' | translate }}</h2>
-            <div class="flex flex-wrap gap-2">
-              @for (u of orderedUtensils(); track u.utensilId ?? u.name) {
-                <span class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-surface-100 dark:bg-surface-800 text-sm">
-                  <app-library-thumb kind="utensil" [id]="u.utensilId" size="2rem" />
-                  {{ u.name }}
-                  @if (u.note) { <span class="text-surface-400">— {{ u.note }}</span> }
-                </span>
-              }
-            </div>
           </section>
         }
 
@@ -148,4 +227,18 @@
           (add)="doShare($event)"
           (remove)="doUnshare($event)" />
       </p-dialog>
+
+      <app-recipe-add-target-dialog
+        [(visible)]="addOpen"
+        [kind]="addKind()"
+        [recipeId]="r.id!"
+        [defaultServings]="selectedServings()" />
+
+      @if (cookMode()) {
+        <app-recipe-cook-mode
+          [title]="r.title ?? ''"
+          [steps]="orderedSteps()"
+          [ingredients]="cookIngredientLines()"
+          (close)="closeCookMode()" />
+      }
     }
