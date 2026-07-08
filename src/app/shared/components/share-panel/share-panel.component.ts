@@ -7,6 +7,7 @@ import { Select } from 'primeng/select';
 import { Checkbox } from 'primeng/checkbox';
 
 import { InfoHintComponent } from '@shared/components/info-hint/info-hint.component';
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { VocabService } from '@shared/vocab/vocab.service';
 
 /** One existing grant, normalized from the various *Share DTOs. */
@@ -39,6 +40,7 @@ export interface ShareRequest {
     Select,
     Checkbox,
     InfoHintComponent,
+    UserAvatarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './share-panel.component.html',

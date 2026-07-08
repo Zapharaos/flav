@@ -11,6 +11,7 @@
 
 export interface PlanningShoppingListInput { 
     description?: string;
+    familyPrivate?: boolean;
     name?: string;
 }
 

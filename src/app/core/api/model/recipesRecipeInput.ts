@@ -22,6 +22,10 @@ export interface RecipesRecipeInput {
     description?: string;
     diets?: Array<RecipesRecipeInput.DietsEnum>;
     difficulty?: string;
+    /**
+     * FamilyPrivate, when true, hides this recipe from the owner\'s family group.
+     */
+    familyPrivate?: boolean;
     fatG?: number;
     fiberG?: number;
     greenScore?: string;

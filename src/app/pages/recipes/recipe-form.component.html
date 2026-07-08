@@ -500,6 +500,13 @@
               <textarea pTextarea pSize="small" formControlName="note" rows="2" class="w-full"></textarea>
               <small class="text-surface-500">{{ 'recipes.field.notePrivate' | translate }}</small>
             </div>
+            <label class="flex items-center justify-between gap-3">
+              <span class="flex flex-col gap-0.5">
+                <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.familyPrivate.label' | translate }}</span>
+                <small class="text-surface-500">{{ 'family.familyPrivate.hint' | translate }}</small>
+              </span>
+              <p-toggleswitch formControlName="familyPrivate" />
+            </label>
           </section>
         </aside>
       </div>

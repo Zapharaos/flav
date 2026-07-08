@@ -15,6 +15,10 @@ export interface PlanningMealPlanEntry {
     id?: string;
     label?: string;
     mealPlanId?: string;
+    /**
+     * RecipeAccessible is true when the entry has no recipe (free-text label) or when the linked recipe is visible to the current viewer. False means the recipe is family_private to another member — the UI should show a placeholder.
+     */
+    recipeAccessible?: boolean;
     recipeId?: string;
     recipeTitle?: string;
     scheduledAt?: string;

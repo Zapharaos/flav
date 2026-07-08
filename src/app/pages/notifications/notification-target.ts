@@ -10,9 +10,11 @@ export function notificationLink(n: NotificationsNotification): unknown[] | null
     case 'collection_shared':
       return n.collectionId ? ['/app/shared/collections', n.collectionId] : ['/app/shared/collections'];
     case 'meal_plan_shared':
-      return n.mealPlanId ? ['/app/meal-plans', n.mealPlanId] : ['/app/shared/meal-plans'];
+      return n.mealPlanId ? ['/app/meal-plans', n.mealPlanId] : ['/app/meal-plans'];
     case 'shopping_list_shared':
-      return n.shoppingListId ? ['/app/shopping-lists', n.shoppingListId] : ['/app/shared/shopping-lists'];
+      return n.shoppingListId ? ['/app/shopping-lists', n.shoppingListId] : ['/app/shopping-lists'];
+    case 'family_invited':
+      return ['/app/profile/family'];
     default:
       return null;
   }
@@ -21,6 +23,11 @@ export function notificationLink(n: NotificationsNotification): unknown[] | null
 /** Resolved resource label shown in the notification row. */
 export function notificationResource(n: NotificationsNotification): string {
   return (
-    n.recipeTitle || n.collectionName || n.mealPlanName || n.shoppingListName || ''
+    n.recipeTitle ||
+    n.collectionName ||
+    n.mealPlanName ||
+    n.shoppingListName ||
+    n.familyGroupName ||
+    ''
   );
 }

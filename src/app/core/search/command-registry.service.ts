@@ -72,8 +72,6 @@ export class CommandRegistryService {
       // Shared with me
       nav('shared-recipes', 'shared', 'pi pi-users', '/app/shared/recipes'),
       nav('shared-collections', 'shared', 'pi pi-users', '/app/shared/collections'),
-      nav('shared-meal-plans', 'shared', 'pi pi-users', '/app/shared/meal-plans'),
-      nav('shared-shopping-lists', 'shared', 'pi pi-users', '/app/shared/shopping-lists'),
 
       // Account & settings
       nav('account', 'settings', 'pi pi-user', '/app/profile/account'),

@@ -3,6 +3,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { RecipesRecipeImage } from '@core/api';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
 import { RecipeCoverComponent } from './recipe-cover.component';
 
 /** Minimal fields the card renders — satisfied by both owned and shared recipes. */
@@ -15,12 +16,14 @@ export interface RecipeCardData {
   totalTimeMinutes?: number;
   images?: RecipesRecipeImage[];
   isFavorite?: boolean;
+  /** Origin in a unified listing: 'mine' | 'family' | 'shared'. */
+  source?: string;
 }
 
 /** Grid card for a recipe: cover image, title, course/difficulty and time. */
 @Component({
   selector: 'app-recipe-card',
-  imports: [TranslatePipe, RecipeCoverComponent],
+  imports: [TranslatePipe, RecipeCoverComponent, SourceBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-card.component.html',
 })

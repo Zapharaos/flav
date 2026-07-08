@@ -9,18 +9,23 @@ import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Skeleton } from 'primeng/skeleton';
 
 import { NotificationsNotification, NotificationsService } from '@core/api';
+import { FamilyFacade } from '@core/family';
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { notificationLink, notificationResource } from './notification-target';
+
+const UNREAD_ONLY_KEY = 'notifications.unreadOnly';
 
 const PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [DatePipe, FormsModule, TranslatePipe, ButtonModule, Paginator, ToggleSwitch, Skeleton],
+  imports: [DatePipe, FormsModule, TranslatePipe, ButtonModule, Paginator, ToggleSwitch, Skeleton, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notifications-page.component.html',
 })
 export class NotificationsPageComponent implements OnInit {
   private readonly api = inject(NotificationsService);
+  private readonly family = inject(FamilyFacade);
   private readonly router = inject(Router);
 
   protected readonly pageSize = PAGE_SIZE;
@@ -28,13 +33,15 @@ export class NotificationsPageComponent implements OnInit {
   protected readonly total = signal(0);
   protected readonly offset = signal(0);
   protected readonly loading = signal(false);
-  protected unreadOnly = false;
+  /** Persisted across sessions so the user's filter preference sticks. */
+  protected unreadOnly = localStorage.getItem(UNREAD_ONLY_KEY) === 'true';
 
   ngOnInit(): void {
     this.load();
   }
 
   protected reload(): void {
+    localStorage.setItem(UNREAD_ONLY_KEY, String(this.unreadOnly));
     this.offset.set(0);
     this.load();
   }
@@ -54,6 +61,27 @@ export class NotificationsPageComponent implements OnInit {
     if (link) {
       void this.router.navigate(link);
     }
+  }
+
+  /** Accept a pending family invitation carried by a `family_invited` notification. */
+  protected acceptInvite(n: NotificationsNotification): void {
+    if (!n.familyInvitationId) {
+      return;
+    }
+    this.family.acceptInvitation(n.familyInvitationId).subscribe(() => {
+      this.markRead(n);
+      void this.router.navigate(['/app/profile/family']);
+    });
+  }
+
+  /** Decline a pending family invitation carried by a `family_invited` notification. */
+  protected declineInvite(n: NotificationsNotification): void {
+    if (!n.familyInvitationId) {
+      return;
+    }
+    this.family.declineInvitation(n.familyInvitationId).subscribe(() => {
+      this.markRead(n);
+    });
   }
 
   protected markRead(n: NotificationsNotification): void {

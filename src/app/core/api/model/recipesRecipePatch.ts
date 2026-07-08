@@ -19,6 +19,7 @@ export interface RecipesRecipePatch {
     description?: string;
     diets?: Array<string>;
     difficulty?: string;
+    familyPrivate?: boolean;
     fatG?: number;
     fiberG?: number;
     greenScore?: string;

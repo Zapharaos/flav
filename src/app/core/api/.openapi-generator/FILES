@@ -6,6 +6,7 @@ api/admin.service.ts
 api/api.ts
 api/audit.service.ts
 api/auth.service.ts
+api/family.service.ts
 api/images.service.ts
 api/ingredients.service.ts
 api/limits.service.ts
@@ -36,9 +37,15 @@ model/eventsEventType.ts
 model/eventsLoginCountryStats.ts
 model/eventsSuspiciousLoginPage.ts
 model/eventsSuspiciousLoginRecord.ts
+model/familyFamilyGroupDetail.ts
+model/familyFamilyInvitation.ts
+model/familyFamilyMember.ts
 model/handlersChangePasswordRequest.ts
 model/handlersCreateMCPTokenRequest.ts
 model/handlersCreateMCPTokenResponse.ts
+model/handlersFamilyInviteRequest.ts
+model/handlersFamilyNameRequest.ts
+model/handlersFamilyRoleRequest.ts
 model/handlersMergeInput.ts
 model/handlersNameInput.ts
 model/handlersShareRequest.ts
@@ -64,8 +71,6 @@ model/planningMealPlanEntryPatch.ts
 model/planningMealPlanInput.ts
 model/planningMealPlanShare.ts
 model/planningRecipeGroup.ts
-model/planningSharedMealPlan.ts
-model/planningSharedShoppingList.ts
 model/planningShoppingList.ts
 model/planningShoppingListDetail.ts
 model/planningShoppingListInput.ts

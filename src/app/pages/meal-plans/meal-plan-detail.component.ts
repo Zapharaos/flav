@@ -1,7 +1,7 @@
 ﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -11,6 +11,8 @@ import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { InputNumber } from 'primeng/inputnumber';
 import { Skeleton } from 'primeng/skeleton';
+import { Textarea } from 'primeng/textarea';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import {
   MealPlansService,
@@ -25,6 +27,7 @@ import { RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
+import { SharingStatusComponent } from '@shared/components/sharing-status/sharing-status.component';
 import {
   ShareEntry,
   SharePanelComponent,
@@ -47,7 +50,10 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
     InputText,
     InputNumber,
     Skeleton,
+    Textarea,
+    ToggleSwitch,
     OwnerBadgeComponent,
+    SharingStatusComponent,
     SharePanelComponent,
     RecipeCoverComponent,
     RecipePickerDialogComponent,
@@ -60,10 +66,14 @@ export class MealPlanDetailComponent implements OnInit {
   private readonly shoppingListsApi = inject(ShoppingListsService);
   private readonly facade = inject(RecipeFacade);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly language = inject(LanguageService);
+
+  /** Set from `?share=1` (quick action from the list) to auto-open the share dialog once loaded. */
+  private autoShare = false;
 
   readonly id = input.required<string>();
 
@@ -126,6 +136,7 @@ export class MealPlanDetailComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    this.autoShare = this.route.snapshot.queryParamMap.get('share') === '1';
     this.load();
     this.facade.list({ limit: 200, sortBy: 'title', sortDir: 'asc' }).subscribe((res) =>
       this.myRecipes.set(res.items ?? []),
@@ -242,6 +253,50 @@ export class MealPlanDetailComponent implements OnInit {
     });
   }
 
+  // ── Edit plan metadata (name / description / familyPrivate) ───────────────
+  protected readonly editOpen = signal(false);
+  protected readonly savingMeta = signal(false);
+  protected editName = '';
+  protected editDescription = '';
+  protected editFamilyPrivate = false;
+
+  protected openEditPlan(): void {
+    const p = this.plan();
+    if (!p) {
+      return;
+    }
+    this.editName = p.name ?? '';
+    this.editDescription = p.description ?? '';
+    this.editFamilyPrivate = !!p.familyPrivate;
+    this.editOpen.set(true);
+  }
+
+  protected savePlan(): void {
+    const name = this.editName.trim();
+    if (!name || this.savingMeta()) {
+      return;
+    }
+    this.savingMeta.set(true);
+    this.api
+      .updateMealPlan(this.id(), {
+        name,
+        description: this.editDescription.trim() || undefined,
+        familyPrivate: this.editFamilyPrivate,
+      })
+      .subscribe({
+        next: (detail) => {
+          this.savingMeta.set(false);
+          this.editOpen.set(false);
+          this.plan.set(detail);
+          this.toast('mealPlans.updated');
+        },
+        error: (err: ApiError) => {
+          this.savingMeta.set(false);
+          this.error(err);
+        },
+      });
+  }
+
   /** Archive or restore the plan; the endpoint returns the refreshed detail. */
   protected toggleArchive(): void {
     const id = this.id();
@@ -328,6 +383,10 @@ export class MealPlanDetailComponent implements OnInit {
       next: (p) => {
         this.plan.set(p);
         this.loading.set(false);
+        if (this.autoShare && this.owner()) {
+          this.autoShare = false;
+          this.openShare();
+        }
       },
       error: () => this.loading.set(false),
     });

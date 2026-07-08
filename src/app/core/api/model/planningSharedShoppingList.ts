@@ -13,12 +13,20 @@ export interface PlanningSharedShoppingList {
     archivedAt?: string;
     createdAt?: string;
     description?: string;
+    /**
+     * FamilyPrivate, when true, hides this list from the owner\'s family group.
+     */
+    familyPrivate?: boolean;
     id?: string;
     itemCount?: number;
     name?: string;
     ownerEmail?: string;
     ownerName?: string;
     permission?: string;
+    /**
+     * Source indicates the origin in a unified listing: \"mine\", \"family\", or \"shared\".
+     */
+    source?: string;
     updatedAt?: string;
     userId?: string;
 }

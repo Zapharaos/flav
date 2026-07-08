@@ -1,13 +1,15 @@
 ﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
+import { Textarea } from 'primeng/textarea';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 import { InputNumber } from 'primeng/inputnumber';
 import { Checkbox } from 'primeng/checkbox';
 import { Select } from 'primeng/select';
@@ -34,6 +36,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
+import { SharingStatusComponent } from '@shared/components/sharing-status/sharing-status.component';
 import {
   ShareEntry,
   SharePanelComponent,
@@ -52,6 +55,8 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
     ButtonModule,
     Dialog,
     InputText,
+    Textarea,
+    ToggleSwitch,
     InputNumber,
     Checkbox,
     Skeleton,
@@ -59,6 +64,7 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
     SelectButton,
     NgTemplateOutlet,
     OwnerBadgeComponent,
+    SharingStatusComponent,
     SharePanelComponent,
     ComboboxComponent,
     LibraryThumbComponent,
@@ -75,6 +81,9 @@ export class ShoppingListDetailComponent implements OnInit {
   private readonly libraryLookup = inject(LibraryLookupService);
   private readonly language = inject(LanguageService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  /** Set from `?share=1` (quick action from the list) to auto-open the share dialog once loaded. */
+  private autoShare = false;
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
@@ -174,6 +183,7 @@ export class ShoppingListDetailComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    this.autoShare = this.route.snapshot.queryParamMap.get('share') === '1';
     this.load();
     this.libraryLookup.refresh('ingredient').subscribe((list) => {
       this.ingredientNames.set(list.map((i) => i.name ?? '').filter(Boolean));
@@ -471,6 +481,50 @@ export class ShoppingListDetailComponent implements OnInit {
     });
   }
 
+  // ── Edit list metadata (name / description / familyPrivate) ───────────────
+  protected readonly editOpen = signal(false);
+  protected readonly savingMeta = signal(false);
+  protected editName = '';
+  protected editDescription = '';
+  protected editFamilyPrivate = false;
+
+  protected openEditList(): void {
+    const l = this.list();
+    if (!l) {
+      return;
+    }
+    this.editName = l.name ?? '';
+    this.editDescription = l.description ?? '';
+    this.editFamilyPrivate = !!l.familyPrivate;
+    this.editOpen.set(true);
+  }
+
+  protected saveList(): void {
+    const name = this.editName.trim();
+    if (!name || this.savingMeta()) {
+      return;
+    }
+    this.savingMeta.set(true);
+    this.api
+      .updateShoppingList(this.id(), {
+        name,
+        description: this.editDescription.trim() || undefined,
+        familyPrivate: this.editFamilyPrivate,
+      })
+      .subscribe({
+        next: (detail) => {
+          this.savingMeta.set(false);
+          this.editOpen.set(false);
+          this.list.set(detail);
+          this.toast('shoppingLists.updated');
+        },
+        error: (err: ApiError) => {
+          this.savingMeta.set(false);
+          this.error(err);
+        },
+      });
+  }
+
   /** Archive or restore the list; the endpoint returns the refreshed detail. */
   protected toggleArchive(): void {
     const id = this.id();
@@ -512,6 +566,10 @@ export class ShoppingListDetailComponent implements OnInit {
       next: (l) => {
         this.list.set(l);
         this.loading.set(false);
+        if (this.autoShare && this.owner()) {
+          this.autoShare = false;
+          this.openShare();
+        }
       },
       error: () => this.loading.set(false),
     });

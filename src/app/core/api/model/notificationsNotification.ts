@@ -19,6 +19,9 @@ export interface NotificationsNotification {
     collectionId?: string;
     collectionName?: string;
     createdAt?: string;
+    familyGroupId?: string;
+    familyGroupName?: string;
+    familyInvitationId?: string;
     id?: string;
     mealPlanId?: string;
     mealPlanName?: string;

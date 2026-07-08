@@ -3,10 +3,14 @@ import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import {
+  MealPlansService,
+  PlanningMealPlan,
+  PlanningShoppingList,
   RecipeCollectionsService,
   RecipeSharingService,
   RecipesListResult,
   RecipesService,
+  ShoppingListsService,
   HandlersSharedRecipeListResponse,
   RecipesCollection,
   RecipesSharedCollection,
@@ -15,7 +19,13 @@ import {
 import { scoreText } from './command-match';
 
 /** The kind of data entity a remote result points at (also its section header). */
-export type RemoteKind = 'recipe' | 'shared-recipe' | 'collection' | 'shared-collection';
+export type RemoteKind =
+  | 'recipe'
+  | 'shared-recipe'
+  | 'meal-plan'
+  | 'shopping-list'
+  | 'collection'
+  | 'shared-collection';
 
 /** A single data-entity match, shaped for the palette (label + where to go). */
 export interface RemoteResult {
@@ -35,6 +45,8 @@ export interface RemoteResult {
 export const REMOTE_KIND_ORDER: readonly RemoteKind[] = [
   'recipe',
   'shared-recipe',
+  'meal-plan',
+  'shopping-list',
   'collection',
   'shared-collection',
 ];
@@ -43,6 +55,8 @@ export const REMOTE_KIND_ORDER: readonly RemoteKind[] = [
 export const REMOTE_KIND_LABEL: Record<RemoteKind, string> = {
   recipe: 'cmd.remote.recipe',
   'shared-recipe': 'cmd.remote.shared-recipe',
+  'meal-plan': 'cmd.remote.meal-plan',
+  'shopping-list': 'cmd.remote.shopping-list',
   collection: 'cmd.remote.collection',
   'shared-collection': 'cmd.remote.shared-collection',
 };
@@ -66,6 +80,8 @@ export class CommandSearchService {
   private readonly recipes = inject(RecipesService);
   private readonly sharing = inject(RecipeSharingService);
   private readonly collections = inject(RecipeCollectionsService);
+  private readonly mealPlans = inject(MealPlansService);
+  private readonly shoppingLists = inject(ShoppingListsService);
 
   search(query: string): Observable<RemoteResult[]> {
     const q = query.trim();
@@ -88,8 +104,14 @@ export class CommandSearchService {
       sharedCollections: this.collections
         .listSharedCollections()
         .pipe(catchError(() => of<RecipesSharedCollection[]>([]))),
+      mealPlans: this.mealPlans
+        .listMealPlans()
+        .pipe(catchError(() => of<PlanningMealPlan[]>([]))),
+      shoppingLists: this.shoppingLists
+        .listShoppingLists()
+        .pipe(catchError(() => of<PlanningShoppingList[]>([]))),
     }).pipe(
-      map(({ recipes, shared, collections, sharedCollections }) => [
+      map(({ recipes, shared, collections, sharedCollections, mealPlans, shoppingLists }) => [
         ...(recipes.items ?? []).map(
           (r): RemoteResult => ({
             id: `recipe:${r.id}`,
@@ -128,6 +150,26 @@ export class CommandSearchService {
             label: c.name ?? '',
             subtitle: c.ownerName || c.ownerEmail,
             route: `/app/shared/collections/${c.id}`,
+          }),
+        ),
+        ...topByName(mealPlans, q).map(
+          (p): RemoteResult => ({
+            id: `meal-plan:${p.id}`,
+            kind: 'meal-plan',
+            icon: 'pi pi-calendar',
+            label: p.name ?? '',
+            subtitle: p.source === 'family' || p.source === 'shared' ? p.ownerName || p.ownerEmail : undefined,
+            route: `/app/meal-plans/${p.id}`,
+          }),
+        ),
+        ...topByName(shoppingLists, q).map(
+          (l): RemoteResult => ({
+            id: `shopping-list:${l.id}`,
+            kind: 'shopping-list',
+            icon: 'pi pi-shopping-cart',
+            label: l.name ?? '',
+            subtitle: l.source === 'family' || l.source === 'shared' ? l.ownerName || l.ownerEmail : undefined,
+            route: `/app/shopping-lists/${l.id}`,
           }),
         ),
       ]),

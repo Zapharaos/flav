@@ -7,10 +7,18 @@
     "confirm": "Confirmer",
     "delete": "Supprimer",
     "remove": "Retirer",
+    "open": "Ouvrir",
     "edit": "Modifier",
     "back": "Retour",
     "loading": "Chargement…",
     "actions": "Actions",
+    "type": "Type",
+    "date": "Date",
+    "updated": "Modifié le",
+    "view": {
+      "cards": "Vue cartes",
+      "table": "Vue tableau"
+    },
     "language": "Langue",
     "or": "ou",
     "noResults": "Aucun résultat",
@@ -41,9 +49,72 @@
     "shoppingLists": "Listes de courses",
     "references": "Références",
     "notifications": "Notifications",
+    "family": "Famille",
     "group": {
       "recipes": "Recettes",
       "planning": "Planification"
+    }
+  },
+  "source": {
+    "family": "Famille",
+    "shared": "Partagé",
+    "by": "par",
+    "author": "Auteur",
+    "me": "Moi",
+    "sharedWithFamily": "Visible par votre famille",
+    "sharedWithCount": "Partagé avec {{ count }} personne(s)",
+    "privateRecipe": "Recette non partagée dans la famille",
+    "filter": {
+      "all": "Toutes origines",
+      "mine": "À moi",
+      "family": "Famille",
+      "shared": "Partagé",
+      "selected": "{0} origines"
+    }
+  },
+  "family": {
+    "title": "Famille",
+    "subtitle": "Partagez vos recettes et votre planification avec votre foyer.",
+    "emptyTitle": "Vous n'êtes dans aucune famille",
+    "emptyDescription": "Créez un groupe famille pour partager recettes, plans de repas et listes de courses avec les personnes qui vivent avec vous.",
+    "namePlaceholder": "Nom de la famille",
+    "create": "Créer une famille",
+    "rename": "Renommer",
+    "members": "Membres",
+    "you": "vous",
+    "role": {
+      "owner": "Propriétaire",
+      "admin": "Admin",
+      "member": "Membre"
+    },
+    "promote": "Promouvoir admin",
+    "demote": "Retirer admin",
+    "remove": "Retirer",
+    "removeConfirmHeader": "Retirer le membre",
+    "removeConfirm": "Retirer {{name}} de la famille ?",
+    "invitations": "Invitations en attente",
+    "invite": "Inviter",
+    "invitePlaceholder": "Adresse e-mail",
+    "noInvitations": "Aucune invitation en attente.",
+    "expiresOn": "Expire le",
+    "leave": "Quitter la famille",
+    "leaveConfirmHeader": "Quitter la famille",
+    "leaveConfirm": "Voulez-vous vraiment quitter ce groupe famille ?",
+    "disband": "Dissoudre la famille",
+    "disbandConfirmHeader": "Dissoudre la famille",
+    "disbandConfirm": "Ceci supprime définitivement le groupe famille pour tout le monde. Cette action est irréversible. Continuer ?",
+    "accept": "Accepter",
+    "decline": "Refuser",
+    "familyPrivate": {
+      "label": "Privé pour la famille",
+      "hint": "Activé, cet élément reste masqué pour votre groupe famille."
+    },
+    "toast": {
+      "created": "Famille créée.",
+      "renamed": "Famille renommée.",
+      "invited": "Invitation envoyée.",
+      "left": "Vous avez quitté la famille.",
+      "disbanded": "Famille dissoute."
     }
   },
   "toast": {
@@ -150,7 +221,8 @@
       "account": "Compte",
       "security": "Sécurité",
       "sessions": "Sessions",
-      "mcp": "MCP"
+      "mcp": "MCP",
+      "family": "Famille"
     },
     "avatar": "Photo de profil",
     "avatarDesc": "Affichée à côté de votre nom dans l'application et pour les personnes avec qui vous partagez des recettes.",
@@ -797,7 +869,10 @@
     "cooked": "Cuisiné",
     "schedule": "Planifier",
     "entries": "Recettes",
+    "edit": "Modifier le plan",
+    "updated": "Plan de repas mis à jour.",
     "recipeCount": "{{ count }} recette(s)",
+    "privateRecipeCount": "{{ count }} recette(s) non partagée(s) dans la famille",
     "searchPlaceholder": "Rechercher un plan…",
     "addFreeTextNamed": "Ajouter « {{name}} » en texte",
     "servings": "Personnes",
@@ -815,6 +890,10 @@
     "name": "Nom",
     "description": "Description",
     "itemCount": "{{ count }} article(s)",
+    "items": "Articles",
+    "edit": "Modifier la liste",
+    "updated": "Liste mise à jour.",
+    "privateRecipeCount": "{{ count }} recette(s) non partagée(s) dans la famille",
     "deleted": "Liste supprimée.",
     "deleteConfirm": "Supprimer cette liste ?",
     "deleteConfirmHeader": "Supprimer la liste",
@@ -893,7 +972,11 @@
       "notebook_shared": "a partagé son carnet",
       "collection_shared": "a partagé une collection",
       "meal_plan_shared": "a partagé un plan de repas",
-      "shopping_list_shared": "a partagé une liste de courses"
+      "shopping_list_shared": "a partagé une liste de courses",
+      "family_invited": "vous a invité dans sa famille",
+      "family_member_joined": "a rejoint la famille",
+      "family_member_left": "a quitté la famille",
+      "family_member_removed": "vous a retiré de la famille"
     }
   },
   "combobox": {
@@ -910,6 +993,8 @@
     "remote": {
       "recipe": "Recettes",
       "shared-recipe": "Recettes partagées",
+      "meal-plan": "Plans de repas",
+      "shopping-list": "Listes de courses",
       "collection": "Collections",
       "shared-collection": "Collections partagées"
     },

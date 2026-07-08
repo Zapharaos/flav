@@ -4,6 +4,9 @@
       class="group flex flex-col text-left w-full h-full rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden bg-surface-0 dark:bg-surface-900/40 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
       <div class="relative aspect-[4/3] w-full shrink-0 bg-surface-100 dark:bg-surface-800">
         <app-recipe-cover class="absolute inset-0" [recipe]="recipe()" [alt]="recipe().title ?? ''" iconClass="text-3xl" />
+        @if (recipe().source === 'family' || recipe().source === 'shared') {
+          <app-source-badge class="absolute top-2 left-2" [source]="recipe().source" />
+        }
         @if (showFavorite()) {
           <span
             role="button"

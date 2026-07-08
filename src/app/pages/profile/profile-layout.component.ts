@@ -12,6 +12,7 @@ const TABS: readonly ProfileTab[] = [
   { path: 'security', labelKey: 'profile.tabs.security' },
   { path: 'sessions', labelKey: 'profile.tabs.sessions' },
   { path: 'mcp', labelKey: 'profile.tabs.mcp' },
+  { path: 'family', labelKey: 'profile.tabs.family' },
 ];
 
 @Component({

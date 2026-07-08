@@ -16,6 +16,10 @@ export interface PlanningMealPlanDetail {
     description?: string;
     entries?: Array<PlanningMealPlanEntry>;
     entryCount?: number;
+    /**
+     * FamilyPrivate, when true, hides this meal plan from the owner\'s family group.
+     */
+    familyPrivate?: boolean;
     firstScheduledAt?: string;
     id?: string;
     lastScheduledAt?: string;
@@ -23,6 +27,19 @@ export interface PlanningMealPlanDetail {
     ownerEmail?: string;
     ownerName?: string;
     permission?: string;
+    privateRecipeCount?: number;
+    /**
+     * ShareCount is the number of explicit (non-family) shares on this plan.
+     */
+    shareCount?: number;
+    /**
+     * SharedWithFamily is true when the owner is in a family group and familyPrivate is false (i.e. family members can see this plan).
+     */
+    sharedWithFamily?: boolean;
+    /**
+     * Source indicates the origin in a unified listing: \"mine\", \"family\", or \"shared\".
+     */
+    source?: string;
     updatedAt?: string;
     userId?: string;
 }

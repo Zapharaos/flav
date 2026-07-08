@@ -1,0 +1,141 @@
+    <div class="flex flex-col gap-6">
+      <header class="flex flex-col gap-1">
+        <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'family.title' | translate }}</h1>
+        <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'family.subtitle' | translate }}</p>
+      </header>
+
+      @if (loading()) {
+        <div class="flex flex-col gap-3">
+          <p-skeleton width="12rem" height="1.5rem" />
+          <p-skeleton width="100%" height="4rem" />
+          <p-skeleton width="100%" height="4rem" />
+        </div>
+      } @else if (family(); as f) {
+        <!-- Group header -->
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-wrap items-center justify-between gap-4">
+          @if (editingName) {
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+              <input pInputText [(ngModel)]="renameValue" class="flex-1" (keyup.enter)="saveRename()" />
+              <p-button size="small" icon="pi pi-check" [loading]="busy()" (onClick)="saveRename()" />
+              <p-button size="small" severity="secondary" [text]="true" icon="pi pi-times" (onClick)="cancelRename()" />
+            </div>
+          } @else {
+            <div class="flex items-center gap-2 min-w-0">
+              <i class="pi pi-users text-primary-500"></i>
+              <h2 class="text-lg font-semibold m-0 truncate">{{ f.name }}</h2>
+              @if (isAdmin()) {
+                <p-button size="small" severity="secondary" [text]="true" icon="pi pi-pencil"
+                  [title]="'family.rename' | translate" (onClick)="startRename()" />
+              }
+            </div>
+          }
+          <div class="flex items-center gap-2">
+            <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-sign-out"
+              [label]="'family.leave' | translate" (onClick)="confirmLeave()" />
+            @if (isAdmin()) {
+              <p-button size="small" severity="danger" [outlined]="true" icon="pi pi-trash"
+                [label]="'family.disband' | translate" (onClick)="confirmDisband()" />
+            }
+          </div>
+        </section>
+
+        <!-- Members -->
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-4">
+          <h2 class="text-base font-semibold m-0">{{ 'family.members' | translate }}</h2>
+          <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+            @for (m of f.members ?? []; track m.id) {
+              <li class="flex items-center gap-3 py-3">
+                <app-user-avatar [userId]="m.userId" [name]="m.userName || m.userEmail || ''"
+                  sizeClass="w-9 h-9 text-xs" />
+                <div class="flex flex-col min-w-0 flex-1">
+                  <span class="text-sm font-medium truncate">
+                    {{ m.userName || m.userEmail }}
+                    @if (isSelf(m)) { <span class="text-xs text-surface-400">({{ 'family.you' | translate }})</span> }
+                  </span>
+                  <span class="text-xs text-surface-500 truncate">{{ m.userEmail }}</span>
+                </div>
+                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium"
+                  [class.bg-primary-100]="m.role === 'owner'"
+                  [class.text-primary-700]="m.role === 'owner'"
+                  [class.dark:bg-primary-500/20]="m.role === 'owner'"
+                  [class.dark:text-primary-300]="m.role === 'owner'"
+                  [class.bg-primary-50]="m.role === 'admin'"
+                  [class.text-primary-600]="m.role === 'admin'"
+                  [class.dark:bg-primary-500/10]="m.role === 'admin'"
+                  [class.bg-surface-100]="m.role === 'member'"
+                  [class.dark:bg-surface-800]="m.role === 'member'"
+                  [class.text-surface-500]="m.role === 'member'">
+                  @if (m.role === 'owner') { <i class="pi pi-crown text-[9px]"></i> }
+                  {{ 'family.role.' + m.role | translate }}
+                </span>
+                @if (isAdmin() && !isSelf(m) && m.role !== 'owner') {
+                  @if (m.role === 'admin') {
+                    <p-button size="small" severity="secondary" [text]="true" icon="pi pi-arrow-down"
+                      [title]="'family.demote' | translate" (onClick)="demote(m)" />
+                  } @else {
+                    <p-button size="small" severity="secondary" [text]="true" icon="pi pi-arrow-up"
+                      [title]="'family.promote' | translate" (onClick)="promote(m)" />
+                  }
+                  <p-button size="small" severity="danger" [text]="true" icon="pi pi-times"
+                    [title]="'family.remove' | translate" (onClick)="removeMember(m)" />
+                }
+              </li>
+            }
+          </ul>
+        </section>
+
+        <!-- Admin: invitations -->
+        @if (isAdmin()) {
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-4">
+            <h2 class="text-base font-semibold m-0">{{ 'family.invitations' | translate }}</h2>
+            <div class="flex items-start gap-2">
+              <div class="flex flex-col gap-1 flex-1">
+                <input pInputText type="email" [formControl]="inviteEmail"
+                  [placeholder]="'family.invitePlaceholder' | translate" class="w-full" (keyup.enter)="invite()" />
+              </div>
+              <p-button [label]="'family.invite' | translate" icon="pi pi-send" [loading]="busy()"
+                [disabled]="inviteEmail.invalid" (onClick)="invite()" />
+            </div>
+
+            @if (f.pendingInvitations?.length) {
+              <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+                @for (inv of f.pendingInvitations ?? []; track inv.id) {
+                  <li class="flex items-center gap-3 py-3">
+                    <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-100 dark:bg-surface-800 shrink-0">
+                      <i class="pi pi-envelope text-sm"></i>
+                    </span>
+                    <div class="flex flex-col min-w-0 flex-1">
+                      <span class="text-sm truncate">{{ inv.invitedUserName || inv.invitedUserEmail }}</span>
+                      <span class="text-xs text-surface-500">
+                        {{ 'family.expiresOn' | translate }} {{ inv.expiresAt | date: 'medium' }}
+                      </span>
+                    </div>
+                    <p-button size="small" severity="danger" [text]="true" icon="pi pi-times"
+                      [label]="'common.cancel' | translate" (onClick)="cancelInvitation(inv)" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="text-sm text-surface-500 m-0">{{ 'family.noInvitations' | translate }}</p>
+            }
+          </section>
+        }
+      } @else {
+        <!-- No group: create prompt -->
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-8 flex flex-col items-center gap-4 text-center">
+          <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary-50 dark:bg-primary-500/10 text-primary-500">
+            <i class="pi pi-users text-2xl"></i>
+          </span>
+          <div class="flex flex-col gap-1 max-w-md">
+            <h2 class="text-base font-semibold m-0">{{ 'family.emptyTitle' | translate }}</h2>
+            <p class="text-sm text-surface-500 m-0">{{ 'family.emptyDescription' | translate }}</p>
+          </div>
+          <div class="flex items-start gap-2 w-full max-w-sm">
+            <input pInputText [formControl]="createName"
+              [placeholder]="'family.namePlaceholder' | translate" class="flex-1" (keyup.enter)="createFamily()" />
+            <p-button [label]="'family.create' | translate" icon="pi pi-plus" [loading]="busy()"
+              [disabled]="createName.invalid" (onClick)="createFamily()" />
+          </div>
+        </section>
+      }
+    </div>

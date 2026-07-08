@@ -40,6 +40,8 @@
             @if (p.description) { <p class="text-surface-500 dark:text-surface-400 m-0">{{ p.description }}</p> }
             @if (!owner()) {
               <app-owner-badge [ownerId]="p.userId" [ownerEmail]="p.ownerEmail" [ownerName]="p.ownerName" [permission]="p.permission" />
+            } @else {
+              <app-sharing-status [labels]="true" [sharedWithFamily]="p.sharedWithFamily" [shareCount]="p.shareCount" />
             }
           </div>
           <div class="flex items-center gap-2">
@@ -49,6 +51,11 @@
             @if (owner()) {
               <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
               <p-button size="small" severity="secondary" [icon]="archived() ? 'pi pi-replay' : 'pi pi-check'" [label]="(archived() ? 'mealPlans.restore' : 'mealPlans.archive') | translate" (onClick)="toggleArchive()" />
+            }
+            @if (editable()) {
+              <p-button size="small" severity="secondary" icon="pi pi-pencil" [label]="'common.edit' | translate" (onClick)="openEditPlan()" />
+            }
+            @if (owner()) {
               <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="confirmDelete()" />
             }
           </div>
@@ -61,54 +68,72 @@
             <p-button size="small" icon="pi pi-plus" [label]="'mealPlans.addRecipe' | translate" (onClick)="pickerOpen.set(true)" />
           }
         </div>
-        <ul class="flex flex-col gap-2">
-          @for (e of entries(); track e.id) {
-            <li
-              class="flex items-center gap-3 rounded-lg border border-surface-200 dark:border-surface-800 p-3"
-              [class.cursor-pointer]="editable()"
-              (click)="editable() && toggleCooked(e, !e.cooked)">
-              @if (editable()) {
-                <p-checkbox [ngModel]="!!e.cooked" [binary]="true" (onChange)="toggleCooked(e, $event.checked)" (click)="$event.stopPropagation()" [title]="'mealPlans.cooked' | translate" />
-              }
-              @if (e.recipeId) {
-                <span class="w-14 h-14 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0" [class.opacity-60]="e.cooked">
-                  <app-recipe-cover [recipe]="recipeFor(e.recipeId)" [alt]="e.recipeTitle ?? ''" iconClass="text-base" />
-                </span>
-              }
-              <div class="flex-1 min-w-0">
-                @if (e.recipeId) {
-                  <a class="text-sm font-medium truncate block hover:text-primary-500 transition-colors w-fit" [class.line-through]="e.cooked" [class.text-surface-400]="e.cooked" [routerLink]="['/app/recipes', e.recipeId, 'preview']" [queryParams]="{ servings: e.servings ?? recipeServings(e) }" (click)="$event.stopPropagation()">{{ e.recipeTitle || ('mealPlans.recipe' | translate) }}</a>
-                } @else {
-                  <span class="text-sm" [class.line-through]="e.cooked" [class.text-surface-400]="e.cooked">{{ e.label }}</span>
-                }
-                <!-- Metadata chips under the title -->
-                @if (e.recipeId) {
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1">
-                    @if (e.servings || recipeServings(e)) {
-                      <span class="inline-flex items-center gap-1 text-[11px] text-surface-500">
-                        <i class="pi pi-users !text-[9px]"></i>{{ e.servings ?? recipeServings(e) }}
-                      </span>
+        <div class="overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
+          <table class="w-full text-sm">
+            <thead class="text-xs text-surface-500 border-b border-surface-200 dark:border-surface-800">
+              <tr>
+                <th class="px-4 py-2.5 w-px"></th>
+                <th class="text-left font-medium px-4 py-2.5">{{ 'mealPlans.recipe' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'mealPlans.servings' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'common.date' | translate }}</th>
+                <th class="px-4 py-2.5 w-px"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of entries(); track e.id) {
+                <tr class="border-b last:border-0 border-surface-100 dark:border-surface-800/60" [class.opacity-60]="e.cooked">
+                  <td class="px-4 py-2.5">
+                    @if (editable()) {
+                      <p-checkbox [ngModel]="!!e.cooked" [binary]="true" (onChange)="toggleCooked(e, $event.checked)" [title]="'mealPlans.cooked' | translate" />
                     }
+                  </td>
+                  <td class="px-4 py-2.5">
+                    <div class="flex items-center gap-3 min-w-0">
+                      @if (e.recipeId) {
+                        <span class="w-10 h-10 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0">
+                          <app-recipe-cover [recipe]="recipeFor(e.recipeId)" [alt]="e.recipeTitle ?? ''" iconClass="text-sm" />
+                        </span>
+                      }
+                      @if (e.recipeId && e.recipeAccessible !== false) {
+                        <a class="font-medium truncate hover:text-primary-500 transition-colors" [class.line-through]="e.cooked" [routerLink]="['/app/recipes', e.recipeId, 'preview']" [queryParams]="{ servings: e.servings ?? recipeServings(e) }">{{ e.recipeTitle || ('mealPlans.recipe' | translate) }}</a>
+                      } @else if (e.recipeId) {
+                        <span class="italic text-surface-400 inline-flex items-center gap-1.5" [title]="'source.privateRecipe' | translate"><i class="pi pi-lock text-[10px]"></i>{{ 'source.privateRecipe' | translate }}</span>
+                      } @else {
+                        <span [class.line-through]="e.cooked">{{ e.label }}</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">
+                    @if (e.recipeId && (e.servings || recipeServings(e))) {
+                      <span class="inline-flex items-center gap-1"><i class="pi pi-users text-[10px]"></i>{{ e.servings ?? recipeServings(e) }}</span>
+                    } @else {
+                      <span class="text-surface-400">—</span>
+                    }
+                  </td>
+                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">
                     @if (e.scheduledAt) {
-                      <span class="inline-flex items-center gap-1 text-[11px] text-surface-500">
-                        <i class="pi pi-calendar !text-[9px]"></i>{{ formatDateTime(e.scheduledAt) }}
-                      </span>
+                      {{ formatDateTime(e.scheduledAt) }}
+                    } @else {
+                      <span class="text-surface-400">—</span>
                     }
-                  </div>
-                }
-              </div>
-              <!-- Actions -->
-              @if (editable()) {
-                <div class="flex items-center gap-1 shrink-0" (click)="$event.stopPropagation()">
-                  <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" [title]="'common.edit' | translate" (onClick)="openEdit(e)" />
-                  <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [title]="'common.delete' | translate" (onClick)="removeEntry(e)" />
-                </div>
+                  </td>
+                  <td class="px-4 py-2.5">
+                    @if (editable()) {
+                      <div class="flex items-center justify-end gap-1">
+                        <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" [title]="'common.edit' | translate" (onClick)="openEdit(e)" />
+                        <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [title]="'common.delete' | translate" (onClick)="removeEntry(e)" />
+                      </div>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="py-12 text-center text-sm text-surface-500">{{ 'mealPlans.emptyEntries' | translate }}</td>
+                </tr>
               }
-            </li>
-          } @empty {
-            <li class="py-12 text-center text-sm text-surface-500 rounded-xl border border-dashed border-surface-300 dark:border-surface-700">{{ 'mealPlans.emptyEntries' | translate }}</li>
-          }
-        </ul>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <!-- Edit entry dialog (servings + scheduled date) -->
@@ -165,6 +190,30 @@
         [suggestionContext]="{ mealPlanId: id() }"
         (select)="onPickRecipe($event)"
         (selectFreeText)="onPickFreeText($event)" />
+
+      <p-dialog [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.edit' | translate">
+        <form (ngSubmit)="savePlan()" class="flex flex-col gap-4 pt-2">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.name' | translate }}</label>
+            <input pInputText [(ngModel)]="editName" name="editName" class="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.description' | translate }}</label>
+            <textarea pTextarea [(ngModel)]="editDescription" name="editDescription" rows="2" class="w-full"></textarea>
+          </div>
+          <label class="flex items-center justify-between gap-3">
+            <span class="flex flex-col gap-0.5">
+              <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.familyPrivate.label' | translate }}</span>
+              <small class="text-surface-500">{{ 'family.familyPrivate.hint' | translate }}</small>
+            </span>
+            <p-toggleswitch [(ngModel)]="editFamilyPrivate" name="editFamilyPrivate" />
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="editOpen.set(false)" />
+            <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="savingMeta()" [disabled]="savingMeta() || !editName.trim()" />
+          </div>
+        </form>
+      </p-dialog>
 
       <p-dialog [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
         <app-share-panel [shares]="shareEntries()" [saving]="sharing()" (add)="doShare($event)" (remove)="doUnshare($event)" />

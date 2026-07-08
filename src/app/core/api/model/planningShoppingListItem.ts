@@ -17,6 +17,7 @@ export interface PlanningShoppingListItem {
     name?: string;
     position?: number;
     quantity?: number;
+    recipeAccessible?: boolean;
     shoppingListId?: string;
     sourceRecipeId?: string;
     sourceRecipeImageId?: string;

@@ -26,6 +26,10 @@ export interface RecipesRecipeWithRelations {
     description?: string;
     diets?: Array<string>;
     difficulty?: string;
+    /**
+     * FamilyPrivate, when true, hides this recipe from the owner\'s family group.
+     */
+    familyPrivate?: boolean;
     fatG?: number;
     fiberG?: number;
     greenScore?: string;
@@ -45,6 +49,10 @@ export interface RecipesRecipeWithRelations {
     saltG?: number;
     saturatedFatG?: number;
     servings?: number;
+    /**
+     * Source indicates the origin of the recipe in a unified listing: \"mine\", \"family\", or \"shared\". Empty when the context makes the source implicit (e.g. single Get).
+     */
+    source?: string;
     sourceLink?: string;
     status?: string;
     steps?: Array<RecipesRecipeStep>;

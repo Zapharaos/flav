@@ -14,6 +14,10 @@ export interface PlanningSharedMealPlan {
     createdAt?: string;
     description?: string;
     entryCount?: number;
+    /**
+     * FamilyPrivate, when true, hides this meal plan from the owner\'s family group.
+     */
+    familyPrivate?: boolean;
     firstScheduledAt?: string;
     id?: string;
     lastScheduledAt?: string;
@@ -21,6 +25,10 @@ export interface PlanningSharedMealPlan {
     ownerEmail?: string;
     ownerName?: string;
     permission?: string;
+    /**
+     * Source indicates the origin in a unified listing: \"mine\", \"family\", or \"shared\".
+     */
+    source?: string;
     updatedAt?: string;
     userId?: string;
 }

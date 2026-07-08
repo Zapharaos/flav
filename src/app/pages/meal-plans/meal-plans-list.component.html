@@ -4,14 +4,9 @@
           <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'mealPlans.title' | translate }}</h1>
           <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'mealPlans.subtitle' | translate }}</p>
         </div>
-        <div class="flex items-center gap-2">
-          <a routerLink="/app/shared/meal-plans" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm text-surface-500 hover:text-primary-500 border border-surface-200 dark:border-surface-800">
-            <i class="pi pi-users text-xs"></i>{{ 'shared.mealPlans.title' | translate }}
-          </a>
-          @if (!archived()) {
-            <p-button icon="pi pi-plus" [label]="'mealPlans.create' | translate" (onClick)="openCreate()" />
-          }
-        </div>
+        @if (!archived()) {
+          <p-button icon="pi pi-plus" [label]="'mealPlans.create' | translate" (onClick)="openCreate()" />
+        }
       </header>
 
       <!-- Active / Archived tabs -->
@@ -30,31 +25,138 @@
         </button>
       </nav>
 
+      <!-- Filters & view toolbar -->
+      <div class="flex items-center gap-3 flex-wrap -mt-2">
+        @if (hasSharedPlans()) {
+          <app-source-filter [value]="sourceFilter()" (valueChange)="sourceFilter.set($event)" />
+        }
+        <div class="ml-auto inline-flex items-center gap-1 p-0.5 rounded-lg bg-surface-100 dark:bg-surface-800/60">
+          <button type="button" (click)="setView('cards')" [title]="'common.view.cards' | translate"
+            class="w-7 h-7 rounded-md inline-flex items-center justify-center transition-colors"
+            [class.bg-surface-0]="view() === 'cards'" [class.dark:bg-surface-700]="view() === 'cards'" [class.shadow-sm]="view() === 'cards'"
+            [class.text-surface-800]="view() === 'cards'" [class.dark:text-surface-100]="view() === 'cards'" [class.text-surface-500]="view() !== 'cards'">
+            <i class="pi pi-th-large text-xs"></i>
+          </button>
+          <button type="button" (click)="setView('table')" [title]="'common.view.table' | translate"
+            class="w-7 h-7 rounded-md inline-flex items-center justify-center transition-colors"
+            [class.bg-surface-0]="view() === 'table'" [class.dark:bg-surface-700]="view() === 'table'" [class.shadow-sm]="view() === 'table'"
+            [class.text-surface-800]="view() === 'table'" [class.dark:text-surface-100]="view() === 'table'" [class.text-surface-500]="view() !== 'table'">
+            <i class="pi pi-bars text-xs"></i>
+          </button>
+        </div>
+      </div>
+
       @if (loading()) {
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           @for (i of [1, 2, 3, 4, 5, 6]; track i) {
             <app-card-skeleton />
           }
         </div>
-      } @else if (plans().length === 0) {
+      } @else if (visiblePlans().length === 0) {
         <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ (archived() ? 'mealPlans.emptyArchived' : 'mealPlans.empty') | translate }}</div>
-      } @else {
+      } @else if (view() === 'cards') {
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          @for (p of plans(); track p.id) {
-            <button type="button" (click)="open(p)" class="flex flex-col text-left gap-2 rounded-xl border border-surface-200 dark:border-surface-800 p-5 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
-              <div class="flex items-center gap-2">
+          @for (p of visiblePlans(); track p.id) {
+            <div role="button" tabindex="0" (click)="open(p)" (keydown.enter)="open(p)"
+              class="group relative flex flex-col text-left gap-2 rounded-xl border border-surface-200 dark:border-surface-800 p-5 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors cursor-pointer">
+              <!-- Quick actions -->
+              <div class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                <app-card-menu [items]="menuItems(p)" />
+              </div>
+
+              <div class="flex items-center gap-2 pr-6">
                 <i class="pi pi-calendar text-primary-500"></i>
-                <h3 class="text-sm font-semibold m-0">{{ p.name }}</h3>
+                <h3 class="text-sm font-semibold m-0 truncate">{{ p.name }}</h3>
+                <app-source-badge class="ml-auto shrink-0" [source]="p.source" />
               </div>
               @if (p.description) { <p class="text-xs text-surface-500 m-0 line-clamp-2">{{ p.description }}</p> }
-              <span class="text-xs text-surface-400 mt-auto">{{ 'mealPlans.recipeCount' | translate: { count: p.entryCount ?? 0 } }}</span>
-            </button>
+              <div class="flex items-center gap-2 mt-auto flex-wrap">
+                <span class="text-xs text-surface-400">{{ 'mealPlans.recipeCount' | translate: { count: p.entryCount ?? 0 } }}</span>
+                @if (p.privateRecipeCount) {
+                  <span class="inline-flex items-center gap-1 text-xs text-surface-400" [title]="'mealPlans.privateRecipeCount' | translate: { count: p.privateRecipeCount }">
+                    <i class="pi pi-lock text-[10px]"></i>{{ p.privateRecipeCount }}
+                  </span>
+                }
+                @if (p.source === 'family' || p.source === 'shared') {
+                  <span class="ml-auto inline-flex items-center gap-1.5 text-xs text-surface-500">
+                    <app-user-avatar [userId]="p.userId" [name]="p.ownerName || p.ownerEmail || ''" sizeClass="w-6 h-6 text-[9px]" />
+                    <span class="truncate max-w-[8rem]">{{ p.ownerName || p.ownerEmail }}</span>
+                  </span>
+                } @else {
+                  <app-sharing-status class="ml-auto" [sharedWithFamily]="p.sharedWithFamily" [shareCount]="p.shareCount" />
+                }
+              </div>
+            </div>
           }
+        </div>
+      } @else {
+        <div class="overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
+          <table class="w-full text-sm">
+            <thead class="text-xs text-surface-500 border-b border-surface-200 dark:border-surface-800">
+              <tr>
+                <th class="text-left font-medium px-4 py-2.5">{{ 'mealPlans.name' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'mealPlans.entries' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5">{{ 'common.type' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5">{{ 'source.author' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'common.updated' | translate }}</th>
+                <th class="px-4 py-2.5 w-10"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of visiblePlans(); track p.id) {
+                <tr class="border-b last:border-0 border-surface-100 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30 cursor-pointer" (click)="open(p)">
+                  <td class="px-4 py-2.5">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <i class="pi pi-calendar text-primary-500 text-xs shrink-0"></i>
+                      <span class="font-medium truncate">{{ p.name }}</span>
+                    </div>
+                  </td>
+                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">
+                    {{ 'mealPlans.recipeCount' | translate: { count: p.entryCount ?? 0 } }}
+                    @if (p.privateRecipeCount) {
+                      <span class="inline-flex items-center gap-1 ml-1" [title]="'mealPlans.privateRecipeCount' | translate: { count: p.privateRecipeCount }"><i class="pi pi-lock text-[10px]"></i>{{ p.privateRecipeCount }}</span>
+                    }
+                  </td>
+                  <td class="px-4 py-2.5">
+                    @if (p.source === 'family' || p.source === 'shared') {
+                      <app-source-badge [source]="p.source" />
+                    } @else if (p.sharedWithFamily || p.shareCount) {
+                      <span class="inline-flex items-center gap-1.5">
+                        @if (p.sharedWithFamily) { <app-source-badge source="family" /> }
+                        @if (p.shareCount) {
+                          <span [title]="'source.sharedWithCount' | translate: { count: p.shareCount }"><app-source-badge source="shared" /></span>
+                        }
+                      </span>
+                    } @else {
+                      <span class="text-surface-400">—</span>
+                    }
+                  </td>
+                  <td class="px-4 py-2.5">
+                    @if (p.source === 'family' || p.source === 'shared') {
+                      <span class="inline-flex items-center gap-1.5 text-surface-500">
+                        <app-user-avatar [userId]="p.userId" [name]="p.ownerName || p.ownerEmail || ''" sizeClass="w-5 h-5 text-[9px]" />
+                        <span class="truncate max-w-[10rem]">{{ p.ownerName || p.ownerEmail }}</span>
+                      </span>
+                    } @else {
+                      <span class="inline-flex items-center gap-1.5 text-surface-500">
+                        <app-user-avatar [userId]="myId()" sizeClass="w-5 h-5 text-[9px]" />
+                        {{ 'source.me' | translate }}
+                      </span>
+                    }
+                  </td>
+                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">{{ formatDate(p.updatedAt) }}</td>
+                  <td class="px-4 py-2.5 text-right" (click)="$event.stopPropagation()">
+                    <app-card-menu [items]="menuItems(p)" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
       }
     </div>
 
-    <p-dialog [visible]="dialogOpen()" (visibleChange)="dialogOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.create' | translate">
+    <p-dialog [visible]="dialogOpen()" (visibleChange)="dialogOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="(editingId() ? 'mealPlans.edit' : 'mealPlans.create') | translate">
       <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.name' | translate }}</label>
@@ -64,9 +166,21 @@
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.description' | translate }}</label>
           <textarea pTextarea formControlName="description" rows="2" class="w-full"></textarea>
         </div>
+        <label class="flex items-center justify-between gap-3">
+          <span class="flex flex-col gap-0.5">
+            <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.familyPrivate.label' | translate }}</span>
+            <small class="text-surface-500">{{ 'family.familyPrivate.hint' | translate }}</small>
+          </span>
+          <p-toggleswitch formControlName="familyPrivate" />
+        </label>
         <div class="flex justify-end gap-2 pt-2">
           <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="dialogOpen.set(false)" />
           <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving() || form.invalid" />
         </div>
       </form>
+    </p-dialog>
+
+    <p-dialog [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }"
+      [header]="('share.title' | translate) + (shareTarget()?.name ? ' · ' + shareTarget()?.name : '')">
+      <app-share-panel [shares]="shareEntries()" [saving]="sharing()" (add)="doShare($event)" (remove)="doUnshare($event)" />
     </p-dialog>

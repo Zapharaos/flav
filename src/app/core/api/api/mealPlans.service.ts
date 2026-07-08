@@ -31,8 +31,6 @@ import { PlanningMealPlanInput } from '../model/planningMealPlanInput';
 // @ts-ignore
 import { PlanningMealPlanShare } from '../model/planningMealPlanShare';
 // @ts-ignore
-import { PlanningSharedMealPlan } from '../model/planningSharedMealPlan';
-// @ts-ignore
 import { RenderErrorResponse } from '../model/renderErrorResponse';
 
 // @ts-ignore
@@ -436,18 +434,19 @@ export class MealPlansService extends BaseService {
     }
 
     /**
-     * List your meal plans
-     * Lists the authenticated user\&#39;s meal plans, each with its entry count. By default only active plans are returned; pass archived&#x3D;true to list the archived ones instead.
+     * List accessible meal plans
+     * Returns a unified list of meal plans accessible to the viewer (own, family-shared, explicitly shared). Each plan carries source (mine/family/shared), ownerEmail, ownerName, permission and privateRecipeCount. Use archived&#x3D;true for archived plans; use source&#x3D; (comma-separated: mine,family,shared) to filter by origin.
      * @endpoint get /api/v1/user/meal-plans
      * @param archived list archived plans instead of active ones
+     * @param source comma-separated source filter: mine, family, shared
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listMealPlans(archived?: boolean, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<PlanningMealPlan>>;
-    public listMealPlans(archived?: boolean, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<PlanningMealPlan>>>;
-    public listMealPlans(archived?: boolean, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<PlanningMealPlan>>>;
-    public listMealPlans(archived?: boolean, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listMealPlans(archived?: boolean, source?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<PlanningMealPlan>>;
+    public listMealPlans(archived?: boolean, source?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<PlanningMealPlan>>>;
+    public listMealPlans(archived?: boolean, source?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<PlanningMealPlan>>>;
+    public listMealPlans(archived?: boolean, source?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -455,6 +454,15 @@ export class MealPlansService extends BaseService {
             localVarQueryParameters,
             'archived',
             <any>archived,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'source',
+            <any>source,
             QueryParamStyle.Form,
             false,
         );
@@ -505,16 +513,16 @@ export class MealPlansService extends BaseService {
     }
 
     /**
-     * List meal plans shared with you
-     * Lists the meal plans other users have shared with the authenticated user, annotated with the owner and your effective permission.
+     * List meal plans shared with you (deprecated)
+     * Deprecated — use GET /meal-plans?source&#x3D;family,shared instead.
      * @endpoint get /api/v1/user/shared/meal-plans
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listSharedMealPlans(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<PlanningSharedMealPlan>>;
-    public listSharedMealPlans(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<PlanningSharedMealPlan>>>;
-    public listSharedMealPlans(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<PlanningSharedMealPlan>>>;
+    public listSharedMealPlans(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<PlanningMealPlan>>;
+    public listSharedMealPlans(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<PlanningMealPlan>>>;
+    public listSharedMealPlans(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<PlanningMealPlan>>>;
     public listSharedMealPlans(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarHeaders = this.defaultHeaders;
@@ -547,7 +555,7 @@ export class MealPlansService extends BaseService {
 
         let localVarPath = `/api/v1/user/shared/meal-plans`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<Array<PlanningSharedMealPlan>>('get', `${basePath}${localVarPath}`,
+        return this.httpClient.request<Array<PlanningMealPlan>>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,

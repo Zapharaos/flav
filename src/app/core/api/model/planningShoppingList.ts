@@ -13,9 +13,29 @@ export interface PlanningShoppingList {
     archivedAt?: string;
     createdAt?: string;
     description?: string;
+    /**
+     * FamilyPrivate, when true, hides this list from the owner\'s family group.
+     */
+    familyPrivate?: boolean;
     id?: string;
     itemCount?: number;
     name?: string;
+    ownerEmail?: string;
+    ownerName?: string;
+    permission?: string;
+    privateRecipeCount?: number;
+    /**
+     * ShareCount is the number of explicit (non-family) shares on this list.
+     */
+    shareCount?: number;
+    /**
+     * SharedWithFamily is true when the owner is in a family group and familyPrivate is false.
+     */
+    sharedWithFamily?: boolean;
+    /**
+     * Source indicates the origin in a unified listing: \"mine\", \"family\", or \"shared\".
+     */
+    source?: string;
     updatedAt?: string;
     userId?: string;
 }

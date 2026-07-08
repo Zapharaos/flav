@@ -57,6 +57,11 @@ export const routes: Routes = [
                 (m) => m.ProfileMcpTokensComponent,
               ),
           },
+          {
+            path: 'family',
+            loadComponent: () =>
+              import('@pages/family/family-page.component').then((m) => m.FamilyPageComponent),
+          },
           { path: '', pathMatch: 'full', redirectTo: 'account' },
         ],
       },
@@ -146,13 +151,6 @@ export const routes: Routes = [
           import('@pages/meal-plans/meal-plans-list.component').then((m) => m.MealPlansListComponent),
       },
       {
-        path: 'app/shared/meal-plans',
-        loadComponent: () =>
-          import('@pages/meal-plans/shared-meal-plans-list.component').then(
-            (m) => m.SharedMealPlansListComponent,
-          ),
-      },
-      {
         path: 'app/meal-plans/:id',
         loadComponent: () =>
           import('@pages/meal-plans/meal-plan-detail.component').then((m) => m.MealPlanDetailComponent),
@@ -162,13 +160,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('@pages/shopping-lists/shopping-lists-list.component').then(
             (m) => m.ShoppingListsListComponent,
-          ),
-      },
-      {
-        path: 'app/shared/shopping-lists',
-        loadComponent: () =>
-          import('@pages/shopping-lists/shared-shopping-lists-list.component').then(
-            (m) => m.SharedShoppingListsListComponent,
           ),
       },
       {

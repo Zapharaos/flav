@@ -11,6 +11,7 @@
 
 export interface PlanningMealPlanInput { 
     description?: string;
+    familyPrivate?: boolean;
     name?: string;
 }
 

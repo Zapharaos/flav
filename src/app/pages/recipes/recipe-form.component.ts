@@ -17,6 +17,7 @@ import { InputNumber } from 'primeng/inputnumber';
 import { Textarea } from 'primeng/textarea';
 import { Select } from 'primeng/select';
 import { MultiSelect } from 'primeng/multiselect';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import {
   ReferencesService,
@@ -49,6 +50,7 @@ import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
     Textarea,
     Select,
     MultiSelect,
+    ToggleSwitch,
     ComboboxComponent,
     InfoHintComponent,
     AuthImageComponent,
@@ -150,6 +152,7 @@ export class RecipeFormComponent implements OnInit {
     caloriesKcal: new FormControl<number | null>(null),
     sourceLink: new FormControl('', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
+    familyPrivate: new FormControl(false, { nonNullable: true }),
     ingredients: new FormArray<FormGroup>([]),
     utensils: new FormArray<FormGroup>([]),
     steps: new FormArray<FormGroup>([]),
@@ -764,6 +767,7 @@ export class RecipeFormComponent implements OnInit {
       cuisine: this.cuisineValue().trim() || undefined,
       sourceLink: clean(v.sourceLink),
       note: clean(v.note),
+      familyPrivate: v.familyPrivate,
       diets: this.diets as RecipesRecipeInput.DietsEnum[],
       categories: this.categories(),
       tags: this.tags(),
@@ -808,6 +812,7 @@ export class RecipeFormComponent implements OnInit {
       caloriesKcal: r.caloriesKcal ?? null,
       sourceLink: r.sourceLink ?? '',
       note: r.note ?? '',
+      familyPrivate: r.familyPrivate ?? false,
     });
     this.cuisineValue.set(r.cuisine?.name ?? '');
     this.formImages.set(r.images ?? []);

@@ -7,10 +7,18 @@
     "confirm": "Confirm",
     "delete": "Delete",
     "remove": "Remove",
+    "open": "Open",
     "edit": "Edit",
     "back": "Back",
     "loading": "Loading…",
     "actions": "Actions",
+    "type": "Type",
+    "date": "Date",
+    "updated": "Updated",
+    "view": {
+      "cards": "Card view",
+      "table": "Table view"
+    },
     "language": "Language",
     "or": "or",
     "noResults": "No results",
@@ -41,9 +49,72 @@
     "shoppingLists": "Shopping lists",
     "references": "References",
     "notifications": "Notifications",
+    "family": "Family",
     "group": {
       "recipes": "Recipes",
       "planning": "Planning"
+    }
+  },
+  "source": {
+    "family": "Family",
+    "shared": "Shared",
+    "by": "by",
+    "author": "Author",
+    "me": "Me",
+    "sharedWithFamily": "Visible to your family",
+    "sharedWithCount": "Shared with {{ count }} people",
+    "privateRecipe": "Recipe not shared in the family",
+    "filter": {
+      "all": "All sources",
+      "mine": "Mine",
+      "family": "Family",
+      "shared": "Shared",
+      "selected": "{0} origins"
+    }
+  },
+  "family": {
+    "title": "Family",
+    "subtitle": "Share your recipes and planning with your household.",
+    "emptyTitle": "You're not in a family yet",
+    "emptyDescription": "Create a family group to share recipes, meal plans and shopping lists with the people you live with.",
+    "namePlaceholder": "Family name",
+    "create": "Create a family",
+    "rename": "Rename",
+    "members": "Members",
+    "you": "you",
+    "role": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member"
+    },
+    "promote": "Make admin",
+    "demote": "Remove admin",
+    "remove": "Remove",
+    "removeConfirmHeader": "Remove member",
+    "removeConfirm": "Remove {{name}} from the family?",
+    "invitations": "Pending invitations",
+    "invite": "Invite",
+    "invitePlaceholder": "Email address",
+    "noInvitations": "No pending invitations.",
+    "expiresOn": "Expires",
+    "leave": "Leave family",
+    "leaveConfirmHeader": "Leave family",
+    "leaveConfirm": "Are you sure you want to leave this family group?",
+    "disband": "Disband family",
+    "disbandConfirmHeader": "Disband family",
+    "disbandConfirm": "This permanently deletes the family group for everyone. This cannot be undone. Continue?",
+    "accept": "Accept",
+    "decline": "Decline",
+    "familyPrivate": {
+      "label": "Private from family",
+      "hint": "When on, this item stays hidden from your family group."
+    },
+    "toast": {
+      "created": "Family created.",
+      "renamed": "Family renamed.",
+      "invited": "Invitation sent.",
+      "left": "You left the family.",
+      "disbanded": "Family disbanded."
     }
   },
   "toast": {
@@ -150,7 +221,8 @@
       "account": "Account",
       "security": "Security",
       "sessions": "Sessions",
-      "mcp": "MCP"
+      "mcp": "MCP",
+      "family": "Family"
     },
     "avatar": "Profile picture",
     "avatarDesc": "Shown next to your name across the app and to people you share recipes with.",
@@ -797,7 +869,10 @@
     "cooked": "Cooked",
     "schedule": "Schedule",
     "entries": "Entries",
+    "edit": "Edit meal plan",
+    "updated": "Meal plan updated.",
     "recipeCount": "{{ count }} recipe(s)",
+    "privateRecipeCount": "{{ count }} recipe(s) not shared in the family",
     "searchPlaceholder": "Search a plan…",
     "addFreeTextNamed": "Add “{{name}}” as text",
     "servings": "Persons",
@@ -815,6 +890,10 @@
     "name": "Name",
     "description": "Description",
     "itemCount": "{{ count }} item(s)",
+    "items": "Items",
+    "edit": "Edit list",
+    "updated": "List updated.",
+    "privateRecipeCount": "{{ count }} recipe(s) not shared in the family",
     "deleted": "List deleted.",
     "deleteConfirm": "Delete this list?",
     "deleteConfirmHeader": "Delete list",
@@ -893,7 +972,11 @@
       "notebook_shared": "shared their notebook",
       "collection_shared": "shared a collection",
       "meal_plan_shared": "shared a meal plan",
-      "shopping_list_shared": "shared a shopping list"
+      "shopping_list_shared": "shared a shopping list",
+      "family_invited": "invited you to their family",
+      "family_member_joined": "joined the family",
+      "family_member_left": "left the family",
+      "family_member_removed": "removed you from the family"
     }
   },
   "combobox": {
@@ -910,6 +993,8 @@
     "remote": {
       "recipe": "Recipes",
       "shared-recipe": "Shared recipes",
+      "meal-plan": "Meal plans",
+      "shopping-list": "Shopping lists",
       "collection": "Collections",
       "shared-collection": "Shared collections"
     },
