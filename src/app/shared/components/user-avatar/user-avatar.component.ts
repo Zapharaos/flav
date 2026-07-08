@@ -1,0 +1,96 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+
+import { UsersService } from '@core/api';
+
+/**
+ * Round avatar for any user, fetched by id from the authenticated
+ * `GET /user/users/{id}/avatar` endpoint (raw bytes behind a Bearer token, so
+ * a plain `<img src>` can't carry the header — we fetch the blob and wrap it in
+ * an object URL). Falls back to the user's initials, then a generic user icon.
+ *
+ * `version` is an escape hatch for the *current* user: bumping it (see
+ * `AuthService.avatarVersion`) forces a re-fetch after an upload/removal.
+ */
+@Component({
+  selector: 'app-user-avatar',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <span
+      [class]="sizeClass()"
+      class="inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300 font-medium uppercase leading-none">
+      @if (url(); as u) {
+        <img [src]="u" [alt]="name()" class="w-full h-full object-cover" />
+      } @else if (initials(); as ini) {
+        {{ ini }}
+      } @else {
+        <i class="pi pi-user"></i>
+      }
+    </span>
+  `,
+})
+export class UserAvatarComponent {
+  private readonly usersApi = inject(UsersService);
+
+  readonly userId = input<string | undefined>();
+  readonly name = input<string>('');
+  /** When explicitly `false`, skip the fetch and go straight to the fallback. */
+  readonly hasAvatar = input<boolean | undefined>();
+  /** Tailwind sizing (dimensions + font size) for the circle. */
+  readonly sizeClass = input('w-7 h-7 text-[11px]');
+  /** Bump to force a re-fetch (used for the current user after upload/removal). */
+  readonly version = input(0);
+
+  protected readonly url = signal<string | null>(null);
+
+  /** Up to two uppercase initials derived from the display name, or '' if none. */
+  protected readonly initials = computed(() =>
+    this.name()
+      .split(/\s+/)
+      .filter((p) => p.length > 0)
+      .slice(0, 2)
+      .map((p) => p[0])
+      .join('')
+      .toUpperCase(),
+  );
+
+  private currentObjectUrl: string | null = null;
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    effect((onCleanup) => {
+      const id = this.userId();
+      this.version(); // dependency: re-fetch when bumped
+      this.revoke();
+      this.url.set(null);
+      if (!id || this.hasAvatar() === false) {
+        return;
+      }
+      const sub = this.usersApi.downloadUserAvatar(id).subscribe({
+        next: (blob) => {
+          this.revoke();
+          this.currentObjectUrl = URL.createObjectURL(blob);
+          this.url.set(this.currentObjectUrl);
+        },
+        error: () => this.url.set(null),
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
+    destroyRef.onDestroy(() => this.revoke());
+  }
+
+  private revoke(): void {
+    if (this.currentObjectUrl) {
+      URL.revokeObjectURL(this.currentObjectUrl);
+      this.currentObjectUrl = null;
+    }
+  }
+}

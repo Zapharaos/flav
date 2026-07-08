@@ -25,8 +25,9 @@ import {
   RecipesRecipeWithRelations,
   RecipesService,
 } from '@core/api';
-import { ApiError } from '@core/auth';
-import { LibraryImageService, LibraryLookupService } from '@core/recipes';
+import { ApiError, AuthService } from '@core/auth';
+import { LibraryImageService, LibraryLookupService, UploadLimitsService } from '@core/recipes';
+import { environment } from '@environments/environment';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
@@ -68,6 +69,8 @@ export class RecipeFormComponent implements OnInit {
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly vocab = inject(VocabService);
+  protected readonly uploadLimits = inject(UploadLimitsService);
+  private readonly authService = inject(AuthService);
 
   /** Present in edit mode (`/app/recipes/:id/edit`), absent when creating. */
   readonly id = input<string>();
@@ -108,9 +111,16 @@ export class RecipeFormComponent implements OnInit {
   protected readonly ingredientIdResolver = this.libraryLookup.idResolver('ingredient');
   protected readonly utensilIdResolver = this.libraryLookup.idResolver('utensil');
 
-  /** Recipe images: existing ones in edit mode; staged (uploaded after save) in create mode. */
+  /** Recipe media (images + videos): existing ones in edit mode; staged (uploaded after save) in create mode. */
   protected readonly formImages = signal<RecipesRecipeImage[]>([]);
-  protected readonly stagedFiles = signal<{ file: File; url: string; role: string }[]>([]);
+  protected readonly stagedFiles = signal<{ file: File; url: string; role: string; isVideo: boolean }[]>([]);
+
+  /** Existing media split by kind (edit mode). Videos carry role 'video'. */
+  protected readonly formPhotos = computed(() => this.formImages().filter((i) => i.role !== 'video'));
+  protected readonly formVideos = computed(() => this.formImages().filter((i) => i.role === 'video'));
+  /** Staged media split by kind (create mode). */
+  protected readonly stagedPhotos = computed(() => this.stagedFiles().filter((s) => !s.isVideo));
+  protected readonly stagedVideos = computed(() => this.stagedFiles().filter((s) => s.isVideo));
   /**
    * Images picked for ingredients that are NOT yet in the shared library, keyed by
    * their row's FormGroup. Kept local (freely replaceable, discarded if the row is
@@ -124,14 +134,6 @@ export class RecipeFormComponent implements OnInit {
   private readonly stagedUtensilImages = signal<Map<FormGroup, { file: File; url: string }>>(
     new Map(),
   );
-  protected uploadRole = 'gallery';
-  protected readonly imageRoleOptions = computed(() =>
-    (['cover', 'gallery'] as const).map((value) => ({
-      label: this.vocab.label('recipes.images.role.', value),
-      value,
-    })),
-  );
-
   protected readonly form = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     description: new FormControl('', { nonNullable: true }),
@@ -164,11 +166,15 @@ export class RecipeFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.uploadLimits.load();
     this.destroyRef.onDestroy(() => {
       for (const store of [this.stagedIngredientImages, this.stagedUtensilImages]) {
         for (const img of store().values()) {
           URL.revokeObjectURL(img.url);
         }
+      }
+      for (const s of this.stagedFiles()) {
+        URL.revokeObjectURL(s.url);
       }
     });
     this.loadSuggestions();
@@ -440,16 +446,83 @@ export class RecipeFormComponent implements OnInit {
     input.value = '';
   }
 
-  /** Upload (edit mode) or stage (create mode) the given image files. */
+  /**
+   * Streamed URL for an existing video, authenticated via `?token=` so a native
+   * `<video src>` can issue Range requests. Reading `authService.token()` here keeps
+   * it reactive — the URL regenerates if the JWT changes.
+   */
+  protected mediaUrl(img: RecipesRecipeImage): string {
+    const token = this.authService.token();
+    const path = `/api/v1/user/recipes/${this.id()}/images/${img.id}`;
+    return token
+      ? `${environment.apiUrl}${path}?token=${encodeURIComponent(token)}`
+      : `${environment.apiUrl}${path}`;
+  }
+
+  /**
+   * Classify a picked file as image or video. Falls back to the file extension when
+   * the OS reports an empty MIME type (common on Windows), so real videos aren't dropped.
+   */
+  private classify(file: File): 'image' | 'video' | null {
+    const t = file.type;
+    if (t.startsWith('image/')) {
+      return 'image';
+    }
+    if (t.startsWith('video/')) {
+      return 'video';
+    }
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'bmp', 'svg'].includes(ext)) {
+      return 'image';
+    }
+    if (['mp4', 'webm', 'mov', 'm4v', 'ogv', 'ogg'].includes(ext)) {
+      return 'video';
+    }
+    return null;
+  }
+
+  /**
+   * Upload (edit mode) or stage (create mode) the given media files. Images get role
+   * `gallery`; videos get role `video` after passing the size / MIME / count limits.
+   */
   private addFiles(files: File[]): void {
-    const images = files.filter((f) => f.type.startsWith('image/'));
-    if (!images.length) {
+    const recipeId = this.id();
+    const maxVideos = this.uploadLimits.limits()?.maxVideosPerRecipe ?? 0;
+    const maxVideoBytes = this.uploadLimits.maxVideoBytes();
+    let videoCount = recipeId ? this.formVideos().length : this.stagedVideos().length;
+
+    const accepted: { file: File; isVideo: boolean }[] = [];
+    for (const file of files) {
+      const kind = this.classify(file);
+      if (!kind) {
+        continue;
+      }
+      if (kind === 'video') {
+        if (maxVideoBytes !== Infinity && file.size > maxVideoBytes) {
+          this.warn('recipes.images.videos.errorSize', { max: this.uploadLimits.limits()?.maxVideoSizeMB });
+          continue;
+        }
+        if (!this.uploadLimits.isVideoMimeAllowed(file.type)) {
+          this.warn('recipes.images.videos.errorMime');
+          continue;
+        }
+        if (maxVideos > 0 && videoCount >= maxVideos) {
+          this.warn('recipes.images.videos.errorCount');
+          continue;
+        }
+        videoCount++;
+      }
+      accepted.push({ file, isVideo: kind === 'video' });
+    }
+    if (!accepted.length) {
       return;
     }
-    const recipeId = this.id();
+
     if (recipeId) {
       forkJoin(
-        images.map((f) => this.recipesApi.uploadRecipeImage(recipeId, f, this.uploadRole)),
+        accepted.map((a) =>
+          this.recipesApi.uploadRecipeImage(recipeId, a.file, a.isVideo ? 'video' : 'gallery'),
+        ),
       ).subscribe({
         next: () => {
           this.toast('recipes.images.uploaded');
@@ -460,12 +533,35 @@ export class RecipeFormComponent implements OnInit {
     } else {
       this.stagedFiles.set([
         ...this.stagedFiles(),
-        ...images.map((f) => ({ file: f, url: URL.createObjectURL(f), role: this.uploadRole })),
+        ...accepted.map((a) => ({
+          file: a.file,
+          url: URL.createObjectURL(a.file),
+          role: a.isVideo ? 'video' : 'gallery',
+          isVideo: a.isVideo,
+        })),
       ]);
     }
   }
 
-  /** Promote a staged file to cover, demoting any previous cover (create mode). */
+  /** Promote an existing image to the single cover, demoting the previous one (edit mode). */
+  protected setCover(img: RecipesRecipeImage): void {
+    const recipeId = this.id();
+    if (!recipeId || !img.id || img.role === 'cover') {
+      return;
+    }
+    const ops: Observable<unknown>[] = [];
+    const current = this.formImages().find((i) => i.role === 'cover' && i.id !== img.id);
+    if (current?.id) {
+      ops.push(this.recipesApi.patchRecipeImage(recipeId, current.id, { role: 'gallery' }));
+    }
+    ops.push(this.recipesApi.patchRecipeImage(recipeId, img.id, { role: 'cover' }));
+    forkJoin(ops).subscribe({
+      next: () => this.loadImages(),
+      error: (err: ApiError) => this.error(err),
+    });
+  }
+
+  /** Promote a staged file to the single cover, demoting any previous cover (create mode). */
   protected setStagedCover(staged: { url: string }): void {
     this.stagedFiles.set(
       this.stagedFiles().map((s) => ({
@@ -489,6 +585,105 @@ export class RecipeFormComponent implements OnInit {
   protected removeStaged(staged: { url: string }): void {
     URL.revokeObjectURL(staged.url);
     this.stagedFiles.set(this.stagedFiles().filter((s) => s.url !== staged.url));
+  }
+
+  // ── Existing-image reordering (edit mode, native HTML5 DnD) ───────────────
+  // Keyed by image id; drop persists the new order by patching each image's position.
+  protected readonly dragImageId = signal<string | null>(null);
+  protected readonly dragOverImageId = signal<string | null>(null);
+
+  protected onImageDragStart(event: DragEvent, img: RecipesRecipeImage): void {
+    this.dragImageId.set(img.id ?? null);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      // Firefox refuses to start a drag unless data is set on the transfer.
+      event.dataTransfer.setData('text/plain', img.id ?? '');
+    }
+  }
+  protected onImageDragOver(event: DragEvent, img: RecipesRecipeImage): void {
+    event.preventDefault();
+    event.stopPropagation(); // keep the file-drop zone from reacting to a card drag
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    this.dragOverImageId.set(img.id ?? null);
+  }
+  protected onImageDrop(event: DragEvent, target: RecipesRecipeImage): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const fromId = this.dragImageId();
+    this.dragImageId.set(null);
+    this.dragOverImageId.set(null);
+    const recipeId = this.id();
+    if (!recipeId || !fromId || !target.id || fromId === target.id) {
+      return;
+    }
+    const list = [...this.formImages()];
+    const from = list.findIndex((i) => i.id === fromId);
+    const to = list.findIndex((i) => i.id === target.id);
+    if (from < 0 || to < 0) {
+      return;
+    }
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+    this.formImages.set(list); // optimistic; reload reconciles with the server
+    forkJoin(
+      list.map((img, idx) => this.recipesApi.patchRecipeImage(recipeId, img.id!, { position: idx })),
+    ).subscribe({
+      next: () => this.loadImages(),
+      error: (err: ApiError) => {
+        this.error(err);
+        this.loadImages();
+      },
+    });
+  }
+  protected onImageDragEnd(): void {
+    this.dragImageId.set(null);
+    this.dragOverImageId.set(null);
+  }
+
+  // ── Staged-image reordering (create mode, native HTML5 DnD) ───────────────
+  // Keyed by blob url; drop reorders the local array (uploaded, in order, after save).
+  protected readonly dragStagedUrl = signal<string | null>(null);
+  protected readonly dragOverStagedUrl = signal<string | null>(null);
+
+  protected onStagedDragStart(event: DragEvent, staged: { url: string }): void {
+    this.dragStagedUrl.set(staged.url);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', staged.url);
+    }
+  }
+  protected onStagedDragOver(event: DragEvent, staged: { url: string }): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    this.dragOverStagedUrl.set(staged.url);
+  }
+  protected onStagedDrop(event: DragEvent, target: { url: string }): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const fromUrl = this.dragStagedUrl();
+    this.dragStagedUrl.set(null);
+    this.dragOverStagedUrl.set(null);
+    if (!fromUrl || fromUrl === target.url) {
+      return;
+    }
+    const list = [...this.stagedFiles()];
+    const from = list.findIndex((s) => s.url === fromUrl);
+    const to = list.findIndex((s) => s.url === target.url);
+    if (from < 0 || to < 0) {
+      return;
+    }
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+    this.stagedFiles.set(list);
+  }
+  protected onStagedDragEnd(): void {
+    this.dragStagedUrl.set(null);
+    this.dragOverStagedUrl.set(null);
   }
 
   private loadImages(): void {
@@ -687,6 +882,13 @@ export class RecipeFormComponent implements OnInit {
       severity: 'success',
       summary: this.translate.instant('toast.success'),
       detail: this.translate.instant(key),
+    });
+  }
+  private warn(key: string, params?: Record<string, unknown>): void {
+    this.messages.add({
+      severity: 'warn',
+      summary: this.translate.instant('toast.error'),
+      detail: this.translate.instant(key, params),
     });
   }
   private error(err: ApiError): void {

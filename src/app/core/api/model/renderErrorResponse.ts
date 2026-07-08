@@ -10,6 +10,7 @@
 
 
 export interface RenderErrorResponse { 
+    code?: string;
     message?: string;
     title?: string;
 }

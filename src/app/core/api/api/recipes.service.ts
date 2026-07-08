@@ -21,6 +21,8 @@ import { RecipesListResult } from '../model/recipesListResult';
 // @ts-ignore
 import { RecipesRecipeImage } from '../model/recipesRecipeImage';
 // @ts-ignore
+import { RecipesRecipeImagePatch } from '../model/recipesRecipeImagePatch';
+// @ts-ignore
 import { RecipesRecipeInput } from '../model/recipesRecipeInput';
 // @ts-ignore
 import { RecipesRecipePatch } from '../model/recipesRecipePatch';
@@ -1895,6 +1897,84 @@ export class RecipesService extends BaseService {
             {
                 context: localVarHttpContext,
                 body: request,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Patch a recipe image
+     * Updates the role and/or position of one of the authenticated user\&#39;s recipe images. Used for drag-and-drop reordering and toggling the cover image.
+     * @endpoint patch /api/v1/user/recipes/{id}/images/{imageId}
+     * @param id recipe id
+     * @param imageId image id
+     * @param patch fields to update
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public patchRecipeImage(id: string, imageId: string, patch: RecipesRecipeImagePatch, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesRecipeImage>;
+    public patchRecipeImage(id: string, imageId: string, patch: RecipesRecipeImagePatch, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesRecipeImage>>;
+    public patchRecipeImage(id: string, imageId: string, patch: RecipesRecipeImagePatch, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesRecipeImage>>;
+    public patchRecipeImage(id: string, imageId: string, patch: RecipesRecipeImagePatch, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling patchRecipeImage.');
+        }
+        if (imageId === null || imageId === undefined) {
+            throw new Error('Required parameter imageId was null or undefined when calling patchRecipeImage.');
+        }
+        if (patch === null || patch === undefined) {
+            throw new Error('Required parameter patch was null or undefined when calling patchRecipeImage.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/recipes/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/images/${this.configuration.encodeParam({name: "imageId", value: imageId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<RecipesRecipeImage>('patch', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: patch,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

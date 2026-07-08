@@ -32,11 +32,27 @@ export class AuthService {
 
   private readonly _currentUser = signal<UsersUserWithRoles | null>(null);
   private readonly _loaded = signal(false);
+  private readonly _avatarVersion = signal(0);
 
   /** The authenticated user, or null when logged out. */
   readonly currentUser = this._currentUser.asReadonly();
+  /**
+   * Monotonic counter bumped whenever the current user's avatar changes
+   * (upload/removal). Bind it to `<app-user-avatar [version]>` so the picture
+   * re-fetches immediately instead of showing a stale cached blob.
+   */
+  readonly avatarVersion = this._avatarVersion.asReadonly();
   /** True once a user object has been resolved into memory. */
   readonly isAuthenticated = computed(() => this._currentUser() !== null);
+  /**
+   * The current JWT as a reactive signal. Re-evaluates whenever the user
+   * session changes (login / logout / forceLogout), making it safe to read
+   * inside template expressions for authenticated URLs (e.g. ?token= params).
+   */
+  readonly token = computed(() => {
+    this._currentUser(); // dependency: re-run whenever the session changes
+    return this.tokenStorage.get();
+  });
   /**
    * Whether the user authenticated via an external identity provider (SSO).
    * Forward-compatible: reads an optional `identities` array if the backend
@@ -135,6 +151,32 @@ export class AuthService {
         if (current) {
           this._currentUser.set({ ...current, ...updated });
         }
+      }),
+    );
+  }
+
+  /** Upload (or replace) the current user's profile picture, then reconcile state. */
+  uploadAvatar(file: Blob): Observable<unknown> {
+    return this.usersApi.uploadAvatar(file).pipe(
+      tap(() => {
+        const current = this._currentUser();
+        if (current) {
+          this._currentUser.set({ ...current, hasAvatar: true });
+        }
+        this._avatarVersion.update((v) => v + 1);
+      }),
+    );
+  }
+
+  /** Remove the current user's profile picture, then reconcile state. */
+  deleteAvatar(): Observable<unknown> {
+    return this.usersApi.deleteAvatar().pipe(
+      tap(() => {
+        const current = this._currentUser();
+        if (current) {
+          this._currentUser.set({ ...current, hasAvatar: false });
+        }
+        this._avatarVersion.update((v) => v + 1);
       }),
     );
   }

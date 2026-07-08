@@ -27,6 +27,8 @@ export interface RemoteResult {
   /** Secondary line, e.g. the owner of a shared entity. */
   subtitle?: string;
   route: string;
+  /** Author's user id, used to render their avatar (recipes). */
+  authorId?: string;
 }
 
 /** Display order of the remote sections, under the static command groups. */
@@ -95,6 +97,7 @@ export class CommandSearchService {
             icon: 'pi pi-book',
             label: r.title ?? '',
             route: `/app/recipes/${r.id}`,
+            authorId: r.userId,
           }),
         ),
         ...(shared.items ?? []).map(
@@ -105,6 +108,7 @@ export class CommandSearchService {
             label: r.title ?? '',
             subtitle: r.ownerName || r.ownerEmail,
             route: `/app/shared/recipes/${r.id}`,
+            authorId: r.userId,
           }),
         ),
         ...topByName(collections, q).map(

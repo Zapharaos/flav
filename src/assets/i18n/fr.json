@@ -6,6 +6,7 @@
     "cancel": "Annuler",
     "confirm": "Confirmer",
     "delete": "Supprimer",
+    "remove": "Retirer",
     "edit": "Modifier",
     "back": "Retour",
     "loading": "Chargement…",
@@ -84,7 +85,11 @@
     "shopping-list-item-name-required": "Le nom de l'article est requis.",
     "library-merge-self": "Impossible de fusionner une entrée avec elle-même.",
     "library-merge-target-not-found": "L'entrée cible est introuvable.",
-    "library-image-admin-only": "Cette entrée a déjà une image — seul un admin peut la remplacer."
+    "library-image-admin-only": "Cette entrée a déjà une image — seul un admin peut la remplacer.",
+    "FILE_TOO_LARGE": "Ce fichier dépasse la taille autorisée.",
+    "MIME_NOT_ALLOWED": "Ce type de fichier n'est pas accepté.",
+    "COUNT_EXCEEDED": "Vous avez atteint le nombre maximum de médias pour cette recette.",
+    "QUOTA_EXCEEDED": "Votre espace de stockage est plein."
   },
   "auth": {
     "login": {
@@ -147,6 +152,11 @@
       "sessions": "Sessions",
       "mcp": "MCP"
     },
+    "avatar": "Photo de profil",
+    "avatarDesc": "Affichée à côté de votre nom dans l'application et pour les personnes avec qui vous partagez des recettes.",
+    "avatarUpload": "Importer une photo",
+    "avatarUpdated": "Photo de profil mise à jour.",
+    "avatarRemoved": "Photo de profil supprimée.",
     "personalInfo": "Informations personnelles",
     "personalInfoDesc": "Ces informations sont visibles sur votre compte.",
     "email": "Adresse e-mail",
@@ -548,6 +558,7 @@
   "recipes": {
     "title": "Mes recettes",
     "subtitle": "Créez, organisez et cuisinez vos recettes.",
+    "author": "Auteur",
     "create": "Nouvelle recette",
     "searchPlaceholder": "Rechercher une recette…",
     "empty": "Aucune recette.",
@@ -624,12 +635,24 @@
       "role": {
         "cover": "Couverture",
         "gallery": "Galerie",
-        "step": "Étape"
+        "step": "Étape",
+        "video": "Vidéo"
       },
-      "stagedHint": "Ces images seront téléversées une fois la recette enregistrée.",
-      "stagedEmpty": "Ajoutez des images — elles seront attachées à l’enregistrement de la recette.",
-      "dropHint": "Glissez des images ici ou cliquez pour parcourir",
-      "setCover": "Couverture"
+      "videos": {
+        "title": "Vidéos",
+        "upload": "Téléverser une vidéo",
+        "empty": "Aucune vidéo.",
+        "uploaded": "Vidéo téléversée.",
+        "counter": "{{count}} / {{max}} vidéo(s)",
+        "errorSize": "La vidéo dépasse {{max}} Mo.",
+        "errorMime": "Format vidéo non accepté.",
+        "errorCount": "Nombre maximum de vidéos atteint."
+      },
+      "stagedHint": "Ces médias seront téléversés une fois la recette enregistrée.",
+      "stagedEmpty": "Ajoutez des médias — ils seront attachés à l’enregistrement de la recette.",
+      "dropHint": "Glissez des images ou vidéos ici, ou cliquez pour parcourir",
+      "coverHint": "Cliquez sur l’étoile d’une image pour la définir comme couverture (une seule).",
+      "setCover": "Définir en couverture"
     },
     "form": {
       "createTitle": "Nouvelle recette",

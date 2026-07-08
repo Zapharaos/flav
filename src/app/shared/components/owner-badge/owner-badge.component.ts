@@ -1,17 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
+
 /**
  * Compact "owner + your permission" badge shown on resources shared with the
- * current user. Renders the owner identity and a colored permission chip.
+ * current user. Renders the owner's avatar, identity and a colored permission
+ * chip.
  */
 @Component({
   selector: 'app-owner-badge',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './owner-badge.component.html',
 })
 export class OwnerBadgeComponent {
+  readonly ownerId = input<string | undefined>();
   readonly ownerEmail = input<string | undefined>('');
   readonly ownerName = input<string | undefined>('');
   readonly permission = input<string | undefined>('');

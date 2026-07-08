@@ -59,9 +59,16 @@
               <span [class.font-semibold]="seg.hit" [class.underline]="seg.hit">{{ seg.text }}</span>
             }
           </span>
+          @if (item.authorId) {
+            <app-user-avatar
+              [userId]="item.authorId"
+              sizeClass="w-5 h-5 text-[9px]"
+              [class]="item.subtitle ? 'ml-3' : 'ml-auto'" />
+          }
           @if (item.subtitle) {
             <span
-              class="ml-auto pl-3 shrink-0 truncate text-xs"
+              class="pl-3 shrink-0 truncate text-xs"
+              [class.ml-auto]="!item.authorId"
               [class.text-white]="item.flatIndex === activeIndex()"
               [class.opacity-80]="item.flatIndex === activeIndex()"
               [class.text-surface-400]="item.flatIndex !== activeIndex()"

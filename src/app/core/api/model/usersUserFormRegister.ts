@@ -14,6 +14,10 @@ export interface UsersUserFormRegister {
     createdAt?: string;
     email?: string;
     firstName?: string;
+    /**
+     * HasAvatar is a derived flag exposed to clients so they know whether to render (and fetch) the profile picture.
+     */
+    hasAvatar?: boolean;
     id?: string;
     lastName?: string;
     password?: string;

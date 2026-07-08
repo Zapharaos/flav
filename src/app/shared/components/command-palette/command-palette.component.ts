@@ -17,6 +17,8 @@ import { catchError, debounceTime, distinctUntilChanged, map, switchMap, tap } f
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
+
 import {
   Command,
   COMMAND_GROUP_LABEL,
@@ -45,6 +47,8 @@ interface Item {
   icon: string;
   segments: Segment[];
   subtitle?: string;
+  /** Author's user id for entities that carry one (recipes) — renders an avatar. */
+  authorId?: string;
   flatIndex: number;
   activate: () => void;
 }
@@ -70,7 +74,7 @@ const MIN_REMOTE_QUERY = 2;
  */
 @Component({
   selector: 'app-command-palette',
-  imports: [FormsModule, TranslatePipe, Dialog, InputText],
+  imports: [FormsModule, TranslatePipe, Dialog, InputText, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './command-palette.component.html',
   host: { '(document:keydown)': 'onGlobalKey($event)' },
@@ -240,6 +244,7 @@ export class CommandPaletteComponent {
       icon: result.icon,
       segments: highlight(result.label, query),
       subtitle: result.subtitle,
+      authorId: result.authorId,
       flatIndex: 0,
       activate: () => this.runRemote(result),
     };

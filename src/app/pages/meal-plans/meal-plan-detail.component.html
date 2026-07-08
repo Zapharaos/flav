@@ -39,7 +39,7 @@
             </div>
             @if (p.description) { <p class="text-surface-500 dark:text-surface-400 m-0">{{ p.description }}</p> }
             @if (!owner()) {
-              <app-owner-badge [ownerEmail]="p.ownerEmail" [ownerName]="p.ownerName" [permission]="p.permission" />
+              <app-owner-badge [ownerId]="p.userId" [ownerEmail]="p.ownerEmail" [ownerName]="p.ownerName" [permission]="p.permission" />
             }
           </div>
           <div class="flex items-center gap-2">

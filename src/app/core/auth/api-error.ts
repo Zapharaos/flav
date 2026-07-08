@@ -26,8 +26,9 @@ function extractCode(body: unknown): string | undefined {
     return trimmed.length ? trimmed : undefined;
   }
   if (body && typeof body === 'object') {
-    // Auth endpoints use `message` (kebab-case code); admin endpoints use `error`.
-    for (const key of ['message', 'error'] as const) {
+    // `code` is the canonical error identifier (upload errors, etc.); fall back to
+    // `message` (auth endpoints) then `error` (admin endpoints).
+    for (const key of ['code', 'message', 'error'] as const) {
       const value = (body as Record<string, unknown>)[key];
       if (typeof value === 'string' && value.trim().length) {
         return value.trim();

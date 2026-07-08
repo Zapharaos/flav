@@ -3,9 +3,9 @@
   "configurations": [
     {
       "name": "flav-ui",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["start"],
-      "port": 4200
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["ng", "serve", "--port", "4201", "--proxy-config", "proxy.conf.json"],
+      "port": 4201
     }
   ]
 }

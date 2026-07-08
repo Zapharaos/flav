@@ -6,6 +6,7 @@
     "cancel": "Cancel",
     "confirm": "Confirm",
     "delete": "Delete",
+    "remove": "Remove",
     "edit": "Edit",
     "back": "Back",
     "loading": "Loading…",
@@ -84,7 +85,11 @@
     "shopping-list-item-name-required": "An item name is required.",
     "library-merge-self": "You cannot merge an entry into itself.",
     "library-merge-target-not-found": "The target entry was not found.",
-    "library-image-admin-only": "This entry already has an image — only an admin can replace it."
+    "library-image-admin-only": "This entry already has an image — only an admin can replace it.",
+    "FILE_TOO_LARGE": "This file exceeds the allowed size.",
+    "MIME_NOT_ALLOWED": "This file type is not accepted.",
+    "COUNT_EXCEEDED": "You have reached the maximum number of media files for this recipe.",
+    "QUOTA_EXCEEDED": "Your storage quota is full."
   },
   "auth": {
     "login": {
@@ -147,6 +152,11 @@
       "sessions": "Sessions",
       "mcp": "MCP"
     },
+    "avatar": "Profile picture",
+    "avatarDesc": "Shown next to your name across the app and to people you share recipes with.",
+    "avatarUpload": "Upload picture",
+    "avatarUpdated": "Profile picture updated.",
+    "avatarRemoved": "Profile picture removed.",
     "personalInfo": "Personal information",
     "personalInfoDesc": "This information is visible on your account.",
     "email": "Email address",
@@ -548,6 +558,7 @@
   "recipes": {
     "title": "My recipes",
     "subtitle": "Create, organize and cook your recipes.",
+    "author": "Author",
     "create": "New recipe",
     "searchPlaceholder": "Search a recipe…",
     "empty": "No recipes yet.",
@@ -624,12 +635,24 @@
       "role": {
         "cover": "Cover",
         "gallery": "Gallery",
-        "step": "Step"
+        "step": "Step",
+        "video": "Video"
       },
-      "stagedHint": "These images will be uploaded once the recipe is saved.",
-      "stagedEmpty": "Add images — they will be attached when you save the recipe.",
-      "dropHint": "Drag images here or click to browse",
-      "setCover": "Cover"
+      "videos": {
+        "title": "Videos",
+        "upload": "Upload a video",
+        "empty": "No videos yet.",
+        "uploaded": "Video uploaded.",
+        "counter": "{{count}} / {{max}} video(s)",
+        "errorSize": "The video exceeds {{max}} MB.",
+        "errorMime": "Video format not accepted.",
+        "errorCount": "Maximum number of videos reached."
+      },
+      "stagedHint": "These media will be uploaded once the recipe is saved.",
+      "stagedEmpty": "Add media — they will be attached when you save the recipe.",
+      "dropHint": "Drag images or videos here, or click to browse",
+      "coverHint": "Click the star on an image to make it the cover (only one).",
+      "setCover": "Set as cover"
     },
     "form": {
       "createTitle": "New recipe",

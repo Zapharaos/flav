@@ -24,7 +24,7 @@
                 <h3 class="text-sm font-semibold m-0">{{ l.name }}</h3>
               </div>
               <span class="text-xs text-surface-400">{{ 'shoppingLists.itemCount' | translate: { count: l.itemCount ?? 0 } }}</span>
-              <app-owner-badge [ownerEmail]="l.ownerEmail" [ownerName]="l.ownerName" [permission]="l.permission" />
+              <app-owner-badge [ownerId]="l.userId" [ownerEmail]="l.ownerEmail" [ownerName]="l.ownerName" [permission]="l.permission" />
             </button>
           }
         </div>

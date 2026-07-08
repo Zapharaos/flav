@@ -8,6 +8,7 @@ api/audit.service.ts
 api/auth.service.ts
 api/images.service.ts
 api/ingredients.service.ts
+api/limits.service.ts
 api/mCP.service.ts
 api/mealPlans.service.ts
 api/notifications.service.ts
@@ -47,6 +48,7 @@ model/handlersSharedRecipeResponse.ts
 model/handlersShoppingListGenerationResult.ts
 model/handlersShoppingListRemovalResult.ts
 model/handlersShoppingListReplaceResult.ts
+model/imagesvcLimitsInfo.ts
 model/mcptokensMCPToken.ts
 model/models.ts
 model/notificationsListResult.ts
@@ -82,6 +84,7 @@ model/recipesLibraryStatList.ts
 model/recipesListResult.ts
 model/recipesNotebookShare.ts
 model/recipesRecipeImage.ts
+model/recipesRecipeImagePatch.ts
 model/recipesRecipeIngredient.ts
 model/recipesRecipeInput.ts
 model/recipesRecipePatch.ts

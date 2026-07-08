@@ -16,6 +16,12 @@
             @if (r.description) {
               <p class="text-surface-500 dark:text-surface-400 m-0">{{ r.description }}</p>
             }
+            @if (r.userId) {
+              <div class="flex items-center gap-2 mt-1" [title]="'recipes.author' | translate">
+                <app-user-avatar [userId]="r.userId" sizeClass="w-6 h-6 text-[10px]" />
+                <span class="text-xs text-surface-500 dark:text-surface-400">{{ 'recipes.author' | translate }}</span>
+              </div>
+            }
           </div>
         </header>
 

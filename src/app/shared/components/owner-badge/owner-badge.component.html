@@ -1,6 +1,9 @@
     <span
-      class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300">
-      <i class="pi pi-user text-[10px]"></i>
+      class="inline-flex items-center gap-2 pl-1 pr-2.5 py-0.5 rounded-full text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300">
+      <app-user-avatar
+        [userId]="ownerId()"
+        [name]="ownerName() || ownerEmail() || ''"
+        sizeClass="w-5 h-5 text-[9px]" />
       <span class="truncate max-w-[14rem]">{{ ownerName() || ownerEmail() }}</span>
       @if (permission(); as p) {
         <span

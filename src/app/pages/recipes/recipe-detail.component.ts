@@ -1,12 +1,10 @@
 ﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
-import { Select } from 'primeng/select';
 
 import {
   RecipesRecipeImage,
@@ -15,11 +13,13 @@ import {
   RecipesService,
   RecipeSharingService,
 } from '@core/api';
-import { ApiError } from '@core/auth';
+import { ApiError, AuthService } from '@core/auth';
 import { RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { environment } from '@environments/environment';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import {
   ShareEntry,
   SharePanelComponent,
@@ -31,16 +31,15 @@ import { RecipeDetailSkeletonComponent } from './recipe-detail-skeleton.componen
 @Component({
   selector: 'app-recipe-detail',
   imports: [
-    FormsModule,
     RouterLink,
     TranslatePipe,
     ButtonModule,
     Dialog,
-    Select,
     RecipeDetailSkeletonComponent,
     AuthImageComponent,
     LibraryThumbComponent,
     SharePanelComponent,
+    UserAvatarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-detail.component.html',
@@ -54,6 +53,7 @@ export class RecipeDetailComponent implements OnInit {
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
   protected readonly vocab = inject(VocabService);
+  private readonly authService = inject(AuthService);
 
   readonly id = input.required<string>();
 
@@ -63,13 +63,13 @@ export class RecipeDetailComponent implements OnInit {
   protected readonly shareOpen = signal(false);
   protected readonly sharing = signal(false);
   protected readonly shares = signal<RecipesRecipeShare[]>([]);
-  protected uploadRole = 'gallery';
 
-  protected readonly roleOptions = computed(() =>
-    (['cover', 'gallery'] as const).map((value) => ({
-      label: this.vocab.label('recipes.images.role.', value),
-      value,
-    })),
+  protected readonly mediaImages = computed(() =>
+    (this.recipe()?.images ?? []).filter((img) => img.role !== 'video'),
+  );
+
+  protected readonly mediaVideos = computed(() =>
+    (this.recipe()?.images ?? []).filter((img) => img.role === 'video'),
   );
 
   protected readonly orderedSteps = computed(() =>
@@ -100,6 +100,20 @@ export class RecipeDetailComponent implements OnInit {
     }
     const imageId = img.id;
     return () => this.recipesApi.downloadRecipeImage(recipeId, imageId);
+  }
+
+  /**
+   * Builds an authenticated media URL using the ?token= query param so that
+   * <video src> can stream with native Range request support. Reading
+   * authService.token() inside a template expression makes this reactive —
+   * the URL regenerates automatically when the JWT changes (login / logout).
+   */
+  protected mediaUrl(recipeId: string, imageId: string): string {
+    const token = this.authService.token();
+    const path = `/api/v1/user/recipes/${recipeId}/images/${imageId}`;
+    return token
+      ? `${environment.apiUrl}${path}?token=${encodeURIComponent(token)}`
+      : `${environment.apiUrl}${path}`;
   }
 
   /** Optimistically flip the favorite flag; revert + toast on failure. */
@@ -158,33 +172,6 @@ export class RecipeDetailComponent implements OnInit {
     });
   }
 
-  protected upload(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    const id = this.recipe()?.id;
-    if (!file || !id) {
-      return;
-    }
-    this.recipesApi.uploadRecipeImage(id, file, this.uploadRole).subscribe({
-      next: () => {
-        input.value = '';
-        this.toast('recipes.images.uploaded');
-        this.load();
-      },
-      error: (err: ApiError) => this.error(err),
-    });
-  }
-
-  protected deleteImage(img: RecipesRecipeImage): void {
-    const id = this.recipe()?.id;
-    if (!id || !img.id) {
-      return;
-    }
-    this.recipesApi.deleteRecipeImage(id, img.id).subscribe({
-      next: () => this.load(),
-      error: (err: ApiError) => this.error(err),
-    });
-  }
 
   protected exportPdf(): void {
     const r = this.recipe();

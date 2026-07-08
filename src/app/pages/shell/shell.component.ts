@@ -6,6 +6,7 @@ import { AuthService } from '@core/auth';
 import { CommandPaletteService } from '@core/search';
 import { NotificationNavComponent } from '@pages/notifications/notification-nav.component';
 import { CommandPaletteComponent } from '@shared/components/command-palette/command-palette.component';
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
 interface NavItem {
   path: string;
@@ -55,6 +56,7 @@ const BOTTOM_NAV: readonly NavItem[] = [
     TranslatePipe,
     NotificationNavComponent,
     CommandPaletteComponent,
+    UserAvatarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.component.html',
@@ -68,8 +70,5 @@ export class ShellComponent {
     BOTTOM_NAV.filter((item) => !item.adminOnly || this.auth.isAdmin()),
   );
   protected readonly user = this.auth.currentUser;
-
-  protected initials(first?: string, last?: string): string {
-    return `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase() || '·';
-  }
+  protected readonly avatarVersion = this.auth.avatarVersion;
 }

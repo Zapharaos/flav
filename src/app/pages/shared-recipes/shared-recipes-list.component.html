@@ -24,7 +24,7 @@
           @for (r of recipes(); track r.id) {
             <div class="flex flex-col gap-2">
               <app-recipe-card [recipe]="r" (open)="open(r)" />
-              <app-owner-badge [ownerEmail]="r.ownerEmail" [ownerName]="r.ownerName" [permission]="r.permission" />
+              <app-owner-badge [ownerId]="r.userId" [ownerEmail]="r.ownerEmail" [ownerName]="r.ownerName" [permission]="r.permission" />
             </div>
           }
         </div>

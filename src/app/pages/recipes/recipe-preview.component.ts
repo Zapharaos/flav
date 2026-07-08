@@ -8,6 +8,7 @@ import { ButtonModule } from 'primeng/button';
 import { RecipesRecipeImage, RecipesRecipeWithRelations, RecipesService } from '@core/api';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { RecipeDetailSkeletonComponent } from './recipe-detail-skeleton.component';
 
@@ -20,6 +21,7 @@ import { RecipeDetailSkeletonComponent } from './recipe-detail-skeleton.componen
     RecipeDetailSkeletonComponent,
     AuthImageComponent,
     LibraryThumbComponent,
+    UserAvatarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-preview.component.html',
