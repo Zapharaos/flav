@@ -225,7 +225,8 @@ func sharedScope(viewerID uuid.UUID) sq.Sqlizer {
 // in `recipes`, so the owner/shared conditions never double it). excludeIDs drops
 // recipes already used (e.g. entries already in the current plan/list). The viewer's
 // private note is kept on owned rows and blanked on every non-owned row (the discovery
-// feed does not expose others' private notes). Sort by SortRandom to draw at random.
+// feed does not expose others' private notes); the viewer's own favorites are flagged
+// (IsFavorite). Sort by SortRandom to draw at random.
 func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter ListFilter, excludeIDs []uuid.UUID) ([]RecipeWithRelations, int64, error) {
 	filter.Normalize()
 	where := sq.And{
@@ -248,6 +249,11 @@ func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter Li
 		if recs[i].UserID != viewerID {
 			recs[i].Note = "" // do not expose another owner's private note in the feed
 		}
+	}
+	// Flag the viewer's favorites (only their own recipes can be favorited; shared rows
+	// stay false).
+	if err := r.markFavorites(viewerID, recs); err != nil {
+		return nil, 0, err
 	}
 	return recs, total, nil
 }

@@ -4,6 +4,7 @@ package planning
 
 import (
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -37,9 +38,9 @@ type Repository interface {
 	// plan (owner only). Idempotent. Returns ErrMealPlanNotFound when absent/not owned,
 	// and ErrMealPlanNameConflict when restoring collides with an active same-name plan.
 	SetMealPlanArchived(ownerID, id uuid.UUID, archived bool) error
-	// AddMealPlanEntry appends/creates an entry (edit access required). A non-nil
-	// RecipeID must reference one of the plan owner's recipes (else ErrMealPlanNotFound
-	// wrapped as recipe-not-found via ErrMealPlanEntryNotFound is not used; see impl).
+	// AddMealPlanEntry appends/creates an entry (edit access required). A non-nil RecipeID
+	// must reference a recipe accessible to the plan owner (their own or one shared with
+	// them), else ErrMealPlanEntryNotFound.
 	AddMealPlanEntry(actorID, mealPlanID uuid.UUID, input MealPlanEntryInput) (uuid.UUID, error)
 	// UpdateMealPlanEntry updates an entry's structure and schedule (edit access
 	// required); the Cooked status is preserved.
@@ -49,6 +50,11 @@ type Repository interface {
 	PatchMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID, patch MealPlanEntryPatch) error
 	// RemoveMealPlanEntry removes an entry (edit access required).
 	RemoveMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID) error
+	// LastCookedByRecipe returns, for each of the given recipe ids, the most recent time
+	// it was cooked in one of userID's own meal plans (an entry with cooked = true, dated
+	// by scheduled_at when set else created_at). Recipes never cooked are absent from the
+	// map. Feeds the suggestion novelty scoring. An empty ids slice returns an empty map.
+	LastCookedByRecipe(userID uuid.UUID, recipeIDs []uuid.UUID) (map[uuid.UUID]time.Time, error)
 
 	// ShareMealPlan grants sharedWithID access to a meal plan owned by ownerID.
 	// created is true for a brand-new grant, false when an existing grant was updated.

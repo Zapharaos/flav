@@ -10,6 +10,7 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/utils"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 // mealPlanSelect is the SELECT list for a meal-plan row plus its entry count. Prefix
@@ -356,6 +357,37 @@ func (r *PostgresRepository) RemoveMealPlanEntry(actorID, mealPlanID, entryID uu
 		return ErrMealPlanEntryNotFound
 	}
 	return nil
+}
+
+// LastCookedByRecipe returns the most recent cooked time per recipe among userID's own
+// plans (entries with cooked = true, dated by scheduled_at when set else created_at).
+// Recipes never cooked are simply absent from the map.
+func (r *PostgresRepository) LastCookedByRecipe(userID uuid.UUID, recipeIDs []uuid.UUID) (map[uuid.UUID]time.Time, error) {
+	out := make(map[uuid.UUID]time.Time)
+	if len(recipeIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.conn.Query(
+		`SELECT e.recipe_id, MAX(COALESCE(e.scheduled_at, e.created_at)) AS last_cooked
+		 FROM `+mealPlanEntryTable+` e
+		 JOIN `+mealPlanTable+` mp ON mp.id = e.meal_plan_id
+		 WHERE mp.user_id = $1 AND e.cooked = true AND e.recipe_id = ANY($2)
+		 GROUP BY e.recipe_id`,
+		userID, pq.Array(recipeIDs),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		var t time.Time
+		if err := rows.Scan(&id, &t); err != nil {
+			return nil, err
+		}
+		out[id] = t
+	}
+	return out, rows.Err()
 }
 
 // --- Meal-plan sharing (owner side) -------------------------------------------

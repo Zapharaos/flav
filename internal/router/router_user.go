@@ -88,11 +88,14 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 		r.Get("/vocabulary", handlers.GetRecipeVocabulary)
 		r.Get("/stats", handlers.GetRecipeStats)
 		r.Get("/favorites", handlers.ListFavoriteRecipes)
-		// Discovery over all accessible recipes (owned + shared): suggestion feed and
-		// the randomizer used by meal plans and shopping lists.
+		// Discovery over all accessible recipes (owned + shared): raw feed, ranked
+		// suggestions and the randomizer used by meal plans and shopping lists.
 		r.Get("/accessible", handlers.ListAccessibleRecipes)
+		r.Get("/suggestions", handlers.SuggestRecipes)
 		r.Get("/random", handlers.RandomRecipe)
 		r.Get("/{id}", handlers.GetRecipe)
+		// Read-only projection of an accessible recipe scaled to a target servings count.
+		r.Get("/{id}/preview", handlers.GetRecipePreview)
 		r.Patch("/{id}", handlers.PatchRecipe)
 		r.Delete("/{id}", handlers.DeleteRecipe)
 
@@ -203,6 +206,7 @@ func (router *Router) buildShoppingLists() func(r chi.Router) {
 		// before the "/{itemId}" param routes.
 		r.Post("/{id}/items", handlers.AddShoppingListItem)
 		r.Post("/{id}/items/from-recipe/{recipeId}", handlers.AddShoppingListItemsFromRecipe)
+		r.Put("/{id}/items/from-recipe/{recipeId}", handlers.ReplaceShoppingListItemsFromRecipe)
 		r.Delete("/{id}/items/from-recipe/{recipeId}", handlers.RemoveShoppingListRecipe)
 		r.Post("/{id}/items/from-meal-plan/{mealPlanId}", handlers.AddShoppingListItemsFromMealPlan)
 		r.Put("/{id}/items/{itemId}", handlers.UpdateShoppingListItem)

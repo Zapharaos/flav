@@ -329,6 +329,15 @@ definitions:
       removedCount:
         type: integer
     type: object
+  handlers.shoppingListReplaceResult:
+    properties:
+      addedCount:
+        type: integer
+      list:
+        $ref: '#/definitions/planning.ShoppingListDetail'
+      removedCount:
+        type: integer
+    type: object
   mcptokens.MCPToken:
     properties:
       createdAt:
@@ -423,6 +432,10 @@ definitions:
         type: number
       quantityKnown:
         type: boolean
+      remainingKnown:
+        type: boolean
+      remainingQuantity:
+        type: number
       sources:
         items:
           $ref: '#/definitions/planning.AggregatedSource'
@@ -578,8 +591,12 @@ definitions:
         type: array
       recipeId:
         type: string
+      recipeImageId:
+        type: string
       recipeTitle:
         type: string
+      servings:
+        type: integer
     type: object
   planning.SharedMealPlan:
     properties:
@@ -718,6 +735,10 @@ definitions:
         type: string
       sourceRecipeId:
         type: string
+      sourceRecipeImageId:
+        type: string
+      sourceRecipeServings:
+        type: integer
       sourceRecipeTitle:
         type: string
       unit:
@@ -737,6 +758,10 @@ definitions:
         type: number
       sourceRecipeId:
         type: string
+      sourceRecipeImageId:
+        type: string
+      sourceRecipeServings:
+        type: integer
       sourceRecipeTitle:
         type: string
       unit:
@@ -1472,6 +1497,115 @@ definitions:
         type: string
       title:
         type: string
+    type: object
+  recipes.SuggestedRecipe:
+    properties:
+      caloriesKcal:
+        type: number
+      carbsG:
+        type: number
+      categories:
+        items:
+          $ref: '#/definitions/recipes.Reference'
+        type: array
+      cookTimeMinutes:
+        type: integer
+      course:
+        enum:
+        - aperitif
+        - starter
+        - main
+        - dessert
+        - side
+        - drink
+        - breakfast
+        - snack
+        type: string
+      createdAt:
+        type: string
+      cuisine:
+        $ref: '#/definitions/recipes.Reference'
+      cuisineId:
+        type: string
+      description:
+        type: string
+      diets:
+        items:
+          type: string
+        type: array
+      difficulty:
+        type: string
+      fatG:
+        type: number
+      fiberG:
+        type: number
+      greenScore:
+        type: string
+      id:
+        type: string
+      images:
+        items:
+          $ref: '#/definitions/recipes.RecipeImage'
+        type: array
+      ingredients:
+        items:
+          $ref: '#/definitions/recipes.RecipeIngredient'
+        type: array
+      isFavorite:
+        description: |-
+          IsFavorite reports whether the requesting user has favorited this recipe. It is
+          populated only on the owner's own reads (Get/List/favorites); other read paths
+          (shared, collection) leave it false.
+        type: boolean
+      lastCookedAt:
+        type: string
+      note:
+        type: string
+      nutriScore:
+        type: string
+      prepTimeMinutes:
+        type: integer
+      priceLevel:
+        type: string
+      proteinG:
+        type: number
+      reason:
+        type: string
+      restTimeMinutes:
+        type: integer
+      saltG:
+        type: number
+      saturatedFatG:
+        type: number
+      servings:
+        type: integer
+      sourceLink:
+        type: string
+      status:
+        type: string
+      steps:
+        items:
+          $ref: '#/definitions/recipes.RecipeStep'
+        type: array
+      sugarG:
+        type: number
+      tags:
+        items:
+          $ref: '#/definitions/recipes.Reference'
+        type: array
+      title:
+        type: string
+      totalTimeMinutes:
+        description: Derived, read-only field (not stored). Populated by fillComputed.
+        type: integer
+      updatedAt:
+        type: string
+      userId:
+        type: string
+      utensils:
+        items:
+          $ref: '#/definitions/recipes.RecipeUtensil'
+        type: array
     type: object
   recipes.Utensil:
     properties:
@@ -6099,6 +6233,54 @@ paths:
       tags:
       - Recipes
       - Images
+  /api/v1/user/recipes/{id}/preview:
+    get:
+      description: Returns a recipe the authenticated user can access (owned or shared
+        with them), with its ingredient quantities and nutrition values rescaled to
+        the requested number of servings. Pass servings to scale; omit it (or pass
+        a non-positive value) to get the recipe at its own servings. Nothing is persisted
+        — this is a read-only projection. Other owners' private notes are never exposed.
+      operationId: GetRecipePreview
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: number of persons to scale quantities to (defaults to the recipe's
+          own servings)
+        in: query
+        name: servings
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: scaled recipe
+          schema:
+            $ref: '#/definitions/recipes.RecipeWithRelations'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Preview a recipe scaled to a number of servings
+      tags:
+      - Recipes
   /api/v1/user/recipes/{id}/shares:
     get:
       description: Lists the users one of the authenticated user's recipes is shared
@@ -6612,6 +6794,122 @@ paths:
       security:
       - Bearer: []
       summary: Aggregated recipe statistics
+      tags:
+      - Recipes
+  /api/v1/user/recipes/suggestions:
+    get:
+      description: 'Ranks recipes the authenticated user can access (owned + shared)
+        for discovery, rather than just listing them: it favors recipes not cooked
+        recently (or never), keeps the batch varied (penalizing recipes that share
+        ingredients / course / cuisine with each other and with what is already in
+        the given meal plan or shopping list), and gives favorites a small nudge.
+        Honors the same filters as the recipes list plus exclude. Pass mealPlanId
+        or shoppingListId for context (those recipes are excluded and used to diversify).
+        Each result carries a reason code (never_cooked, long_ago, recent) and lastCookedAt.'
+      operationId: SuggestRecipes
+      parameters:
+      - description: comma-separated statuses (draft, published, archived)
+        in: query
+        name: status
+        type: string
+      - description: comma-separated difficulties (easy, medium, hard)
+        in: query
+        name: difficulty
+        type: string
+      - description: comma-separated price levels (low, medium, high)
+        in: query
+        name: priceLevel
+        type: string
+      - description: comma-separated courses (aperitif, starter, main, dessert, side,
+          drink, breakfast, snack)
+        in: query
+        name: course
+        type: string
+      - description: comma-separated diets; a recipe must match ALL
+        in: query
+        name: diet
+        type: string
+      - description: comma-separated nutri-scores (A-E)
+        in: query
+        name: nutriScore
+        type: string
+      - description: comma-separated green-scores (A-E)
+        in: query
+        name: greenScore
+        type: string
+      - description: comma-separated category reference ids
+        in: query
+        name: categoryIds
+        type: string
+      - description: comma-separated tag reference ids
+        in: query
+        name: tagIds
+        type: string
+      - description: comma-separated utensil ids
+        in: query
+        name: utensilIds
+        type: string
+      - description: cuisine reference id
+        in: query
+        name: cuisineId
+        type: string
+      - description: maximum prep time in minutes
+        in: query
+        name: maxPrepTime
+        type: integer
+      - description: maximum total time (prep+cook+rest) in minutes
+        in: query
+        name: maxTotalTime
+        type: integer
+      - description: free-text search (title, description)
+        in: query
+        name: q
+        type: string
+      - description: comma-separated recipe ids to exclude (in addition to the context's
+          recipes)
+        in: query
+        name: exclude
+        type: string
+      - description: meal plan to suggest for (its recipes are excluded and diversified
+          against)
+        format: uuid
+        in: query
+        name: mealPlanId
+        type: string
+      - description: shopping list to suggest for (its recipes are excluded and diversified
+          against)
+        format: uuid
+        in: query
+        name: shoppingListId
+        type: string
+      - description: number of suggestions to return (default 25, max 200)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: ranked suggestions
+          schema:
+            items:
+              $ref: '#/definitions/recipes.SuggestedRecipe'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Suggest recipes to cook next
       tags:
       - Recipes
   /api/v1/user/recipes/vocabulary:
@@ -7862,6 +8160,66 @@ paths:
       security:
       - Bearer: []
       summary: Add a recipe's ingredients to a shopping list
+      tags:
+      - Shopping Lists
+    put:
+      description: 'Replaces every item a recipe contributed to a shopping list with
+        a freshly-scaled set for the given number of persons (remove + re-add in one
+        call), on a list you own or can edit. This is how the number of persons is
+        changed for a recipe already in the list: an in-place re-scale is deliberately
+        not offered, because it cannot reconcile items already checked off. The checked
+        state of THIS recipe''s items is reset (you are redefining what to buy); other
+        recipes are untouched. Omit servings to reset to the recipe''s own servings.
+        Returns the refreshed list with the removed and added counts.'
+      operationId: ReplaceShoppingListItemsFromRecipe
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: recipe id
+        format: uuid
+        in: path
+        name: recipeId
+        required: true
+        type: string
+      - description: number of persons to scale quantities to (defaults to the recipe's
+          own servings)
+        in: query
+        name: servings
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: refreshed list + removed/added counts
+          schema:
+            $ref: '#/definitions/handlers.shoppingListReplaceResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / planning-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Re-generate a recipe's items at a new serving count
       tags:
       - Shopping Lists
   /api/v1/user/shopping-lists/{id}/shares:

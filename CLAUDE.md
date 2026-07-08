@@ -124,7 +124,10 @@ only course and diet are controlled this way.
   `GetShoppingList` derives two server-computed views on `ShoppingListDetail` alongside
   the flat `Items` (the source of truth), both built on the same `AggregateByIngredient`:
   `ByIngredient` aggregates ALL items; `ByRecipe` partitions items by originating recipe
-  (manual bucket last) and aggregates WITHIN each group. Ingredients are matched by their
+  (manual bucket last) and aggregates WITHIN each group. Each `AggregatedIngredient` carries
+  both the grand-total `Quantity` and a `RemainingQuantity`/`RemainingKnown` = the sum of the
+  **unchecked** sources (what is still to buy) in the total's unit, so the UI can show "3 kg,
+  1 kg restant" once items are ticked off mid-shopping. Ingredients are matched by their
   **normalized name** — library names are unique case-insensitively and recipe lines
   denormalize that name, so a manually added item (which may carry no `ingredient_id`)
   merges with a recipe's line for the same ingredient. Whenever names match within the

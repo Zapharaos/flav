@@ -70,6 +70,48 @@ func TestAggregateSameUnit(t *testing.T) {
 	}
 }
 
+// TestAggregateRemainingQuantity: once some sources are checked, RemainingQuantity is the
+// sum of the UNCHECKED sources (what is still to buy), in the total's unit.
+func TestAggregateRemainingQuantity(t *testing.T) {
+	courgette := uuid.New()
+	rA, rB := uuid.New(), uuid.New()
+	items := []ShoppingListItem{
+		item("Courgette", ptr(1), "kg", &courgette, &rA, "A", true),  // bought
+		item("Courgette", ptr(2), "kg", &courgette, &rB, "B", false), // still to buy
+	}
+	g := AggregateByIngredient(items)[0]
+	if g.Quantity == nil || *g.Quantity != 3 || g.Unit != "kg" {
+		t.Fatalf("total = %v %q, want 3 kg", g.Quantity, g.Unit)
+	}
+	if !g.RemainingKnown || g.RemainingQuantity == nil || *g.RemainingQuantity != 2 {
+		t.Fatalf("remaining = %v known=%v, want 2 kg", g.RemainingQuantity, g.RemainingKnown)
+	}
+	if g.Checked {
+		t.Error("line should not be fully checked")
+	}
+
+	// Everything checked → remaining 0.
+	allChecked := []ShoppingListItem{
+		item("Courgette", ptr(1), "kg", &courgette, &rA, "A", true),
+		item("Courgette", ptr(2), "kg", &courgette, &rB, "B", true),
+	}
+	g = AggregateByIngredient(allChecked)[0]
+	if !g.Checked || g.RemainingQuantity == nil || *g.RemainingQuantity != 0 {
+		t.Fatalf("all-checked remaining = %v checked=%v, want 0", g.RemainingQuantity, g.Checked)
+	}
+
+	// An unchecked source with no quantity ("to taste") makes the remaining unknown, even
+	// though the checked line is quantified.
+	mixed := []ShoppingListItem{
+		item("Salt", ptr(5), "g", nil, &rA, "A", true),
+		item("Salt", nil, "g", nil, &rB, "B", false),
+	}
+	g = AggregateByIngredient(mixed)[0]
+	if g.RemainingKnown || g.RemainingQuantity != nil {
+		t.Fatalf("remaining should be unknown, got %v known=%v", g.RemainingQuantity, g.RemainingKnown)
+	}
+}
+
 // TestAggregateMetricNormalization: 400g (recipe A) + 0.6kg (recipe B) merge into 1kg.
 func TestAggregateMetricNormalization(t *testing.T) {
 	courgette := uuid.New()

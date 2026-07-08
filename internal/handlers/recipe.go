@@ -102,6 +102,58 @@ func GetRecipe(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, recipe)
 }
 
+// GetRecipePreview godoc
+//
+//	@ID				GetRecipePreview
+//	@Summary		Preview a recipe scaled to a number of servings
+//	@Description	Returns a recipe the authenticated user can access (owned or shared with them), with its ingredient quantities and nutrition values rescaled to the requested number of servings. Pass servings to scale; omit it (or pass a non-positive value) to get the recipe at its own servings. Nothing is persisted — this is a read-only projection. Other owners' private notes are never exposed.
+//	@Tags			Recipes
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id			path		string	true	"recipe id"	format(uuid)
+//	@Param			servings	query		integer	false	"number of persons to scale quantities to (defaults to the recipe's own servings)"
+//	@Success		200	{object}	recipes.RecipeWithRelations	"scaled recipe"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/recipes/{id}/preview [get]
+func GetRecipePreview(w http.ResponseWriter, r *http.Request) {
+	viewerID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	servings, err := parseOptInt(r.URL.Query().Get("servings"))
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+
+	// Owner-or-shared resolution, mirroring the planning domain: GetSharedRecipe returns
+	// the recipe for its owner and for anyone it is shared with, blanking private notes
+	// for non-owners.
+	rec, _, found, err := recipes.R().GetSharedRecipe(viewerID, id)
+	if err != nil {
+		render.Error(w, r, err, "Get recipe preview")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	target := 0
+	if servings != nil {
+		target = *servings
+	}
+	render.JSON(w, r, rec.Scaled(target))
+}
+
 // ListRecipes godoc
 //
 //	@ID				ListRecipes

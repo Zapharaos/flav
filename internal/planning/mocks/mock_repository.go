@@ -11,6 +11,7 @@ package mocks
 
 import (
 	reflect "reflect"
+	time "time"
 
 	planning "github.com/Zapharaos/flav-backend/internal/planning"
 	uuid "github.com/google/uuid"
@@ -174,6 +175,21 @@ func (m *MockRepository) GetShoppingList(actorID, id uuid.UUID) (planning.Shoppi
 func (mr *MockRepositoryMockRecorder) GetShoppingList(actorID, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetShoppingList", reflect.TypeOf((*MockRepository)(nil).GetShoppingList), actorID, id)
+}
+
+// LastCookedByRecipe mocks base method.
+func (m *MockRepository) LastCookedByRecipe(userID uuid.UUID, recipeIDs []uuid.UUID) (map[uuid.UUID]time.Time, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LastCookedByRecipe", userID, recipeIDs)
+	ret0, _ := ret[0].(map[uuid.UUID]time.Time)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// LastCookedByRecipe indicates an expected call of LastCookedByRecipe.
+func (mr *MockRepositoryMockRecorder) LastCookedByRecipe(userID, recipeIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LastCookedByRecipe", reflect.TypeOf((*MockRepository)(nil).LastCookedByRecipe), userID, recipeIDs)
 }
 
 // ListMealPlanShares mocks base method.

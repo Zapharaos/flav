@@ -44,16 +44,18 @@ type ShoppingList struct {
 // (aggregation key) and the originating recipe (id + title snapshot). Manually added
 // items leave these empty.
 type ShoppingListItem struct {
-	ID                uuid.UUID  `json:"id" db:"id"`
-	ShoppingListID    uuid.UUID  `json:"shoppingListId" db:"shopping_list_id"`
-	Position          int        `json:"position" db:"position"`
-	Name              string     `json:"name" db:"name"`
-	Quantity          *float64   `json:"quantity,omitempty" db:"quantity"`
-	Unit              string     `json:"unit" db:"unit"`
-	Checked           bool       `json:"checked" db:"checked"`
-	IngredientID      *uuid.UUID `json:"ingredientId,omitempty" db:"ingredient_id"`
-	SourceRecipeID    *uuid.UUID `json:"sourceRecipeId,omitempty" db:"source_recipe_id"`
-	SourceRecipeTitle string     `json:"sourceRecipeTitle,omitempty" db:"source_recipe_title"`
+	ID                   uuid.UUID  `json:"id" db:"id"`
+	ShoppingListID       uuid.UUID  `json:"shoppingListId" db:"shopping_list_id"`
+	Position             int        `json:"position" db:"position"`
+	Name                 string     `json:"name" db:"name"`
+	Quantity             *float64   `json:"quantity,omitempty" db:"quantity"`
+	Unit                 string     `json:"unit" db:"unit"`
+	Checked              bool       `json:"checked" db:"checked"`
+	IngredientID         *uuid.UUID `json:"ingredientId,omitempty" db:"ingredient_id"`
+	SourceRecipeID       *uuid.UUID `json:"sourceRecipeId,omitempty" db:"source_recipe_id"`
+	SourceRecipeTitle    string     `json:"sourceRecipeTitle,omitempty" db:"source_recipe_title"`
+	SourceRecipeImageID  *uuid.UUID `json:"sourceRecipeImageId,omitempty" db:"source_recipe_image_id"`
+	SourceRecipeServings *int       `json:"sourceRecipeServings,omitempty" db:"source_recipe_servings"`
 	dbutils.ModelTimes
 }
 
@@ -81,13 +83,15 @@ func (in ShoppingListInput) IsValid() (bool, error) {
 // the recipe/meal-plan generators. The source fields (IngredientID, SourceRecipeID,
 // SourceRecipeTitle) are populated by the generators; a manual add leaves them empty.
 type ShoppingListItemInput struct {
-	Name              string     `json:"name"`
-	Quantity          *float64   `json:"quantity"`
-	Unit              string     `json:"unit"`
-	Position          int        `json:"position"`
-	IngredientID      *uuid.UUID `json:"ingredientId,omitempty"`
-	SourceRecipeID    *uuid.UUID `json:"sourceRecipeId,omitempty"`
-	SourceRecipeTitle string     `json:"sourceRecipeTitle,omitempty"`
+	Name                 string     `json:"name"`
+	Quantity             *float64   `json:"quantity"`
+	Unit                 string     `json:"unit"`
+	Position             int        `json:"position"`
+	IngredientID         *uuid.UUID `json:"ingredientId,omitempty"`
+	SourceRecipeID       *uuid.UUID `json:"sourceRecipeId,omitempty"`
+	SourceRecipeTitle    string     `json:"sourceRecipeTitle,omitempty"`
+	SourceRecipeImageID  *uuid.UUID `json:"sourceRecipeImageId,omitempty"`
+	SourceRecipeServings *int       `json:"sourceRecipeServings,omitempty"`
 }
 
 // Normalize trims the name and unit.

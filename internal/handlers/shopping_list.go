@@ -51,9 +51,20 @@ func decodeShoppingItemInput(w http.ResponseWriter, r *http.Request) (planning.S
 // are assigned by AddShoppingListItems (appended after the list's existing items). Each
 // known quantity is multiplied by scale (1 = unchanged) so the list can be generated for
 // a different number of persons than the recipe's own servings; a nil quantity ("to
-// taste") stays nil.
-func recipeToItems(rec recipes.RecipeWithRelations, scale float64) []planning.ShoppingListItemInput {
+// taste") stays nil. effectiveServings is the actual person count used (the meal-plan
+// entry's override if set, otherwise the recipe's own servings).
+func recipeToItems(rec recipes.RecipeWithRelations, scale float64, effectiveServings int) []planning.ShoppingListItemInput {
 	recipeID := rec.ID
+	// Snapshot the cover image so RecipeGroup can expose it without a live recipe lookup.
+	var coverImageID *uuid.UUID
+	for i := range rec.Images {
+		if rec.Images[i].Role == recipes.ImageCover {
+			id := rec.Images[i].ID
+			coverImageID = &id
+			break
+		}
+	}
+	sv := effectiveServings
 	items := make([]planning.ShoppingListItemInput, 0, len(rec.Ingredients))
 	for _, ing := range rec.Ingredients {
 		ingredientID := ing.IngredientID
@@ -63,12 +74,14 @@ func recipeToItems(rec recipes.RecipeWithRelations, scale float64) []planning.Sh
 			quantity = &scaled
 		}
 		items = append(items, planning.ShoppingListItemInput{
-			Name:              ing.Name,
-			Quantity:          quantity,
-			Unit:              ing.Unit,
-			IngredientID:      &ingredientID,
-			SourceRecipeID:    &recipeID,
-			SourceRecipeTitle: rec.Title,
+			Name:                 ing.Name,
+			Quantity:             quantity,
+			Unit:                 ing.Unit,
+			IngredientID:         &ingredientID,
+			SourceRecipeID:       &recipeID,
+			SourceRecipeTitle:    rec.Title,
+			SourceRecipeImageID:  coverImageID,
+			SourceRecipeServings: &sv,
 		})
 	}
 	return items
@@ -120,6 +133,25 @@ func writeShoppingListGeneration(w http.ResponseWriter, r *http.Request, actorID
 type shoppingListRemovalResult struct {
 	RemovedCount int                         `json:"removedCount"`
 	List         planning.ShoppingListDetail `json:"list"`
+}
+
+// shoppingListReplaceResult is returned when a recipe's items are re-generated at a new
+// serving count: the refreshed list plus how many items were removed and re-added.
+type shoppingListReplaceResult struct {
+	RemovedCount int                         `json:"removedCount"`
+	AddedCount   int                         `json:"addedCount"`
+	List         planning.ShoppingListDetail `json:"list"`
+}
+
+// writeShoppingListReplacement loads the list the actor can access after a recipe's items
+// were replaced and writes it alongside the removed/added counts.
+func writeShoppingListReplacement(w http.ResponseWriter, r *http.Request, actorID, listID uuid.UUID, removed, added int) {
+	detail, found, err := planning.R().GetShoppingList(actorID, listID)
+	if err != nil || !found {
+		render.Error(w, r, nil, "")
+		return
+	}
+	render.JSON(w, r, shoppingListReplaceResult{RemovedCount: removed, AddedCount: added, List: detail})
 }
 
 // writeShoppingListRemoval loads the list the actor can access after a bulk removal and
@@ -584,13 +616,86 @@ func AddShoppingListItemsFromRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := recipeToItems(rec, planning.ScaleFactor(servings, rec.Servings))
+	effectiveServings := rec.Servings
+	if servings != nil {
+		effectiveServings = *servings
+	}
+	items := recipeToItems(rec, planning.ScaleFactor(servings, rec.Servings), effectiveServings)
 	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
 	if err != nil {
 		writeShoppingItemError(w, r, err, "Add recipe ingredients to shopping list")
 		return
 	}
 	writeShoppingListGeneration(w, r, actorID, listID, added)
+}
+
+// ReplaceShoppingListItemsFromRecipe godoc
+//
+//	@ID				ReplaceShoppingListItemsFromRecipe
+//	@Summary		Re-generate a recipe's items at a new serving count
+//	@Description	Replaces every item a recipe contributed to a shopping list with a freshly-scaled set for the given number of persons (remove + re-add in one call), on a list you own or can edit. This is how the number of persons is changed for a recipe already in the list: an in-place re-scale is deliberately not offered, because it cannot reconcile items already checked off. The checked state of THIS recipe's items is reset (you are redefining what to buy); other recipes are untouched. Omit servings to reset to the recipe's own servings. Returns the refreshed list with the removed and added counts.
+//	@Tags			Shopping Lists
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id			path		string	true	"shopping list id"	format(uuid)
+//	@Param			recipeId	path		string	true	"recipe id"			format(uuid)
+//	@Param			servings	query		integer	false	"number of persons to scale quantities to (defaults to the recipe's own servings)"
+//	@Success		200			{object}	shoppingListReplaceResult	"refreshed list + removed/added counts"
+//	@Failure		400			{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401			{string}	string					"Unauthorized"
+//	@Failure		403			{object}	render.ErrorResponse	"Forbidden / planning-forbidden"
+//	@Failure		404			{string}	string					"Not Found"
+//	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/shopping-lists/{id}/items/from-recipe/{recipeId} [put]
+func ReplaceShoppingListItemsFromRecipe(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	listID, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	recipeID, ok := ParseParamUUID(w, r, "recipeId")
+	if !ok {
+		return
+	}
+	servings, err := parseOptInt(r.URL.Query().Get("servings"))
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+
+	// Load the recipe first: if it is no longer accessible we must not destroy the existing
+	// items (we could not re-add them).
+	rec, _, found, err := recipes.R().GetSharedRecipe(actorID, recipeID)
+	if err != nil {
+		render.Error(w, r, err, "Load recipe for shopping list")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	removed, err := planning.R().RemoveShoppingListItemsByRecipe(actorID, listID, recipeID)
+	if err != nil {
+		writeShoppingItemError(w, r, err, "Replace recipe in shopping list")
+		return
+	}
+
+	effectiveServings := rec.Servings
+	if servings != nil {
+		effectiveServings = *servings
+	}
+	items := recipeToItems(rec, planning.ScaleFactor(servings, rec.Servings), effectiveServings)
+	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
+	if err != nil {
+		writeShoppingItemError(w, r, err, "Replace recipe in shopping list")
+		return
+	}
+	writeShoppingListReplacement(w, r, actorID, listID, removed, added)
 }
 
 // AddShoppingListItemsFromMealPlan godoc
@@ -665,7 +770,11 @@ func mealPlanItems(w http.ResponseWriter, r *http.Request, plan planning.MealPla
 		if !ok {
 			continue
 		}
-		items = append(items, recipeToItems(rec, planning.ScaleFactor(e.Servings, rec.Servings))...)
+		entryServings := rec.Servings
+		if e.Servings != nil {
+			entryServings = *e.Servings
+		}
+		items = append(items, recipeToItems(rec, planning.ScaleFactor(e.Servings, rec.Servings), entryServings)...)
 	}
 	return items, true
 }

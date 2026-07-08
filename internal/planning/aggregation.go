@@ -41,23 +41,34 @@ type AggregatedSource struct {
 // normalized display Unit, plus the individual Sources. Quantity/QuantityKnown are unset
 // when any contribution has no quantity (e.g. "to taste"): the sources still list what
 // is known. Checked is true only when every contributing item is checked.
+//
+// RemainingQuantity is the part still to buy: the sum of the UNCHECKED sources, in the
+// same Unit as Quantity (so the UI can show "3 kg, 1 kg restant" once some sources are
+// ticked off while shopping). It is 0 when everything is checked, and left unset (nil)
+// with RemainingKnown=false when an unchecked source has no quantity. RemainingKnown is
+// tracked independently of QuantityKnown (the remaining total can be known even if the
+// grand total is not, when the unquantified lines are already checked).
 type AggregatedIngredient struct {
-	IngredientID  *uuid.UUID         `json:"ingredientId,omitempty"`
-	Name          string             `json:"name"`
-	Unit          string             `json:"unit"`
-	Quantity      *float64           `json:"quantity,omitempty"`
-	QuantityKnown bool               `json:"quantityKnown"`
-	Checked       bool               `json:"checked"`
-	Sources       []AggregatedSource `json:"sources"`
+	IngredientID      *uuid.UUID         `json:"ingredientId,omitempty"`
+	Name              string             `json:"name"`
+	Unit              string             `json:"unit"`
+	Quantity          *float64           `json:"quantity,omitempty"`
+	QuantityKnown     bool               `json:"quantityKnown"`
+	RemainingQuantity *float64           `json:"remainingQuantity,omitempty"`
+	RemainingKnown    bool               `json:"remainingKnown"`
+	Checked           bool               `json:"checked"`
+	Sources           []AggregatedSource `json:"sources"`
 }
 
 // RecipeGroup is the shopping list grouped by originating recipe, with the group's items
 // aggregated by ingredient (same rule as the by-ingredient view, applied within the
 // group). A nil RecipeID (empty RecipeTitle) is the bucket for manually added items.
 type RecipeGroup struct {
-	RecipeID    *uuid.UUID             `json:"recipeId,omitempty"`
-	RecipeTitle string                 `json:"recipeTitle"`
-	Ingredients []AggregatedIngredient `json:"ingredients"`
+	RecipeID      *uuid.UUID             `json:"recipeId,omitempty"`
+	RecipeTitle   string                 `json:"recipeTitle"`
+	RecipeImageID *uuid.UUID             `json:"recipeImageId,omitempty"`
+	Servings      *int                   `json:"servings,omitempty"`
+	Ingredients   []AggregatedIngredient `json:"ingredients"`
 }
 
 // unitFamily maps a unit code to a metric family and its factor to the family's base
@@ -106,14 +117,27 @@ func prettyMetric(family string, base float64) (float64, string) {
 
 // aggBucket accumulates one aggregation group while iterating items.
 type aggBucket struct {
-	ingredientID  *uuid.UUID
-	name          string
-	family        string // "" when the bucket is a non-metric exact unit
-	exactUnit     string // display/exact unit for non-metric buckets
-	baseSum       float64
-	quantityKnown bool
-	checked       bool
-	sources       []AggregatedSource
+	ingredientID   *uuid.UUID
+	name           string
+	family         string // "" when the bucket is a non-metric exact unit
+	exactUnit      string // display/exact unit for non-metric buckets
+	baseSum        float64
+	quantityKnown  bool
+	remainingBase  float64 // sum of the UNCHECKED sources' base quantities
+	remainingKnown bool
+	checked        bool
+	sources        []AggregatedSource
+}
+
+// metricDivisor returns the factor to go from a metric family's base unit (g/ml) to the
+// given display unit, so a remaining amount can be expressed in the same unit as the total.
+func metricDivisor(unit string) float64 {
+	switch strings.ToLower(unit) {
+	case "kg", "l":
+		return 1000
+	default:
+		return 1
+	}
 }
 
 // AggregateByIngredient collapses items into one line per (ingredient, unit family).
@@ -145,9 +169,10 @@ func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 		b := buckets[key]
 		if b == nil {
 			b = &aggBucket{
-				name:          it.Name,
-				quantityKnown: true,
-				checked:       true,
+				name:           it.Name,
+				quantityKnown:  true,
+				remainingKnown: true,
+				checked:        true,
 			}
 			if metric {
 				b.family = family
@@ -163,14 +188,26 @@ func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 			b.ingredientID = it.IngredientID
 		}
 
+		base := 0.0
+		if it.Quantity != nil {
+			if metric {
+				base = *it.Quantity * factor
+			} else {
+				base = *it.Quantity
+			}
+		}
 		if it.Quantity == nil {
 			b.quantityKnown = false
-		} else if metric {
-			b.baseSum += *it.Quantity * factor
 		} else {
-			b.baseSum += *it.Quantity
+			b.baseSum += base
 		}
 		if !it.Checked {
+			// Only the unchecked contributions count toward what is still to buy.
+			if it.Quantity == nil {
+				b.remainingKnown = false
+			} else {
+				b.remainingBase += base
+			}
 			b.checked = false
 		}
 		b.sources = append(b.sources, AggregatedSource{
@@ -187,11 +224,12 @@ func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 	for _, key := range order {
 		b := buckets[key]
 		agg := AggregatedIngredient{
-			IngredientID:  b.ingredientID,
-			Name:          b.name,
-			QuantityKnown: b.quantityKnown,
-			Checked:       b.checked,
-			Sources:       b.sources,
+			IngredientID:   b.ingredientID,
+			Name:           b.name,
+			QuantityKnown:  b.quantityKnown,
+			RemainingKnown: b.remainingKnown,
+			Checked:        b.checked,
+			Sources:        b.sources,
 		}
 		if b.family != "" {
 			if b.quantityKnown {
@@ -203,11 +241,20 @@ func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 				_, unit := prettyMetric(b.family, 0)
 				agg.Unit = unit
 			}
+			if b.remainingKnown {
+				// Express the remaining amount in the same unit as the displayed total.
+				rem := b.remainingBase / metricDivisor(agg.Unit)
+				agg.RemainingQuantity = &rem
+			}
 		} else {
 			agg.Unit = b.exactUnit
 			if b.quantityKnown {
 				sum := b.baseSum
 				agg.Quantity = &sum
+			}
+			if b.remainingKnown {
+				rem := b.remainingBase
+				agg.RemainingQuantity = &rem
 			}
 		}
 		result = append(result, agg)
@@ -230,6 +277,8 @@ func GroupByRecipe(items []ShoppingListItem) []RecipeGroup {
 	type partition struct {
 		recipeID *uuid.UUID
 		title    string
+		imageID  *uuid.UUID
+		servings *int
 		items    []ShoppingListItem
 	}
 	parts := make(map[string]*partition)
@@ -242,7 +291,12 @@ func GroupByRecipe(items []ShoppingListItem) []RecipeGroup {
 		}
 		p := parts[key]
 		if p == nil {
-			p = &partition{recipeID: it.SourceRecipeID, title: it.SourceRecipeTitle}
+			p = &partition{
+				recipeID: it.SourceRecipeID,
+				title:    it.SourceRecipeTitle,
+				imageID:  it.SourceRecipeImageID,
+				servings: it.SourceRecipeServings,
+			}
 			parts[key] = p
 			order = append(order, key)
 		}
@@ -255,9 +309,11 @@ func GroupByRecipe(items []ShoppingListItem) []RecipeGroup {
 		// Aggregate within the group: the same ingredient repeated in one recipe (or
 		// among the manual items) collapses into a single summed line.
 		result = append(result, RecipeGroup{
-			RecipeID:    p.recipeID,
-			RecipeTitle: p.title,
-			Ingredients: AggregateByIngredient(p.items),
+			RecipeID:      p.recipeID,
+			RecipeTitle:   p.title,
+			RecipeImageID: p.imageID,
+			Servings:      p.servings,
+			Ingredients:   AggregateByIngredient(p.items),
 		})
 	}
 	sort.SliceStable(result, func(i, j int) bool {

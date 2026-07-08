@@ -190,6 +190,68 @@ func TestRepoMealPlanEntrySharedRecipeAndServings(t *testing.T) {
 	}
 }
 
+// TestRepoLastCookedByRecipe verifies the novelty signal: only entries marked cooked
+// count, the most recent date wins, and never-cooked recipes are absent from the map.
+func TestRepoLastCookedByRecipe(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+
+	planID, err := repo.CreateMealPlan(owner, MealPlanInput{Name: "Cooking log"})
+	if err != nil {
+		t.Fatalf("CreateMealPlan: %v", err)
+	}
+	cooked := insertRecipe(t, db, owner, "Cooked dish")
+	neverCooked := insertRecipe(t, db, owner, "Fresh dish")
+
+	older := time.Date(2026, 6, 1, 18, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 7, 1, 18, 0, 0, 0, time.UTC)
+
+	// Two cooked entries for the same recipe (older + newer) → the newer date wins.
+	e1, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{RecipeID: &cooked, ScheduledAt: &older})
+	if err != nil {
+		t.Fatalf("AddMealPlanEntry older: %v", err)
+	}
+	e2, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{RecipeID: &cooked, ScheduledAt: &newer})
+	if err != nil {
+		t.Fatalf("AddMealPlanEntry newer: %v", err)
+	}
+	yes := true
+	if err := repo.PatchMealPlanEntry(owner, planID, e1, MealPlanEntryPatch{Cooked: &yes}); err != nil {
+		t.Fatalf("Patch cooked e1: %v", err)
+	}
+	if err := repo.PatchMealPlanEntry(owner, planID, e2, MealPlanEntryPatch{Cooked: &yes}); err != nil {
+		t.Fatalf("Patch cooked e2: %v", err)
+	}
+	// An uncooked entry for the never-cooked recipe must NOT count.
+	if _, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{RecipeID: &neverCooked, ScheduledAt: &newer}); err != nil {
+		t.Fatalf("AddMealPlanEntry uncooked: %v", err)
+	}
+
+	got, err := repo.LastCookedByRecipe(owner, []uuid.UUID{cooked, neverCooked})
+	if err != nil {
+		t.Fatalf("LastCookedByRecipe: %v", err)
+	}
+	if _, ok := got[neverCooked]; ok {
+		t.Errorf("never-cooked recipe should be absent from the map")
+	}
+	last, ok := got[cooked]
+	if !ok {
+		t.Fatalf("cooked recipe missing from the map")
+	}
+	if !last.Equal(newer) {
+		t.Errorf("last cooked = %v, want %v (most recent)", last, newer)
+	}
+
+	// A different user sees nothing (scoped to their own plans).
+	stranger := insertUser(t, db)
+	if m, err := repo.LastCookedByRecipe(stranger, []uuid.UUID{cooked}); err != nil || len(m) != 0 {
+		t.Errorf("stranger last-cooked = %v err=%v, want empty", m, err)
+	}
+	// Empty ids → empty map, no query.
+	if m, err := repo.LastCookedByRecipe(owner, nil); err != nil || len(m) != 0 {
+		t.Errorf("empty ids = %v err=%v, want empty", m, err)
+	}
+}
+
 // TestRepoMealPlanEntryOrdering verifies entries order by scheduled_at (dated first,
 // chronologically), with undated entries last (by created_at) — no manual position.
 func TestRepoMealPlanEntryOrdering(t *testing.T) {
