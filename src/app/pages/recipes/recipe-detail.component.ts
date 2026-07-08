@@ -19,7 +19,6 @@ import { RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { environment } from '@environments/environment';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
-import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import {
@@ -46,6 +45,13 @@ interface NutrientRow {
   unit: string;
 }
 
+/** A time row (minutes) for the durations panel. */
+interface TimeRow {
+  key: string;
+  labelKey: string;
+  value: number;
+}
+
 @Component({
   selector: 'app-recipe-detail',
   imports: [
@@ -55,7 +61,6 @@ interface NutrientRow {
     Dialog,
     RecipeDetailSkeletonComponent,
     AuthImageComponent,
-    CardMenuComponent,
     LibraryThumbComponent,
     SharePanelComponent,
     UserAvatarComponent,
@@ -89,6 +94,7 @@ export class RecipeDetailComponent implements OnInit {
   /** Servings selected via the scaler; drives ingredient quantity scaling. */
   protected readonly selectedServings = signal(1);
   protected readonly cookMode = signal(false);
+  protected readonly timesOpen = signal(false);
   protected readonly nutritionOpen = signal(false);
   protected readonly addOpen = signal(false);
   protected readonly addKind = signal<AddTargetKind>('list');
@@ -144,7 +150,7 @@ export class RecipeDetailComponent implements OnInit {
         this.vocab.unitLabel(ing.unit) ?? '',
         ing.name ?? '',
       ].filter((p) => p.trim());
-      return { key: ing.id ?? String(i), text: parts.join(' ') };
+      return { key: ing.id ?? String(i), text: parts.join(' '), ingredientId: ing.ingredientId };
     }),
   );
 
@@ -167,23 +173,25 @@ export class RecipeDetailComponent implements OnInit {
     return rows.filter((row) => Number.isFinite(row.value));
   });
 
+  /** Prep/cook/rest/total times present on the recipe, as displayable rows. */
+  protected readonly times = computed<TimeRow[]>(() => {
+    const r = this.recipe();
+    if (!r) {
+      return [];
+    }
+    const rows: TimeRow[] = [
+      { key: 'prep', labelKey: 'recipes.times.prep', value: r.prepTimeMinutes ?? NaN },
+      { key: 'cook', labelKey: 'recipes.times.cook', value: r.cookTimeMinutes ?? NaN },
+      { key: 'rest', labelKey: 'recipes.times.rest', value: r.restTimeMinutes ?? NaN },
+      { key: 'total', labelKey: 'recipes.times.total', value: r.totalTimeMinutes ?? NaN },
+    ];
+    return rows.filter((row) => Number.isFinite(row.value) && row.value > 0);
+  });
+
   /** Whether the nutrition panel has anything to show (macros or scores). */
   protected readonly hasNutrition = computed(() => {
     const r = this.recipe();
     return this.nutrients().length > 0 || !!r?.nutriScore || !!r?.greenScore;
-  });
-
-  /** The overflow (⋯) menu items: add-to targets, edit, export, share, delete. */
-  protected readonly menuItems = computed<CardMenuItem[]>(() => {
-    const t = (k: string) => this.translate.instant(k);
-    return [
-      { label: t('recipes.addToPlan'), icon: 'pi-calendar', action: () => this.openAdd('plan') },
-      { label: t('recipes.addToList'), icon: 'pi-shopping-cart', action: () => this.openAdd('list') },
-      { label: t('common.edit'), icon: 'pi-pencil', action: () => this.goEdit(), separatorBefore: true },
-      { label: t('recipes.export'), icon: 'pi-file-pdf', action: () => this.exportPdf() },
-      { label: t('share.title'), icon: 'pi-share-alt', action: () => this.openShare() },
-      { label: t('common.delete'), icon: 'pi-trash', action: () => this.confirmDelete(), danger: true, separatorBefore: true },
-    ];
   });
 
   protected readonly shareEntries = computed<ShareEntry[]>(() =>
@@ -221,24 +229,69 @@ export class RecipeDetailComponent implements OnInit {
     this.cookMode.set(false);
   }
 
+  /** Normalize a user-entered source link to an absolute external URL. */
+  protected externalHref(url: string): string {
+    return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  }
+
+  /** Fixed 1..3 scale used to render the difficulty bars and price symbols. */
+  protected readonly levels = [1, 2, 3] as const;
+
+  /** Difficulty as a 1..3 rank (0 when unset) for the bar meter. */
+  protected difficultyLevel(): number {
+    return { easy: 1, medium: 2, hard: 3 }[this.recipe()?.difficulty ?? ''] ?? 0;
+  }
+
+  /** Price as a 1..3 rank (0 when unset) for the € symbols. */
+  protected priceLevelValue(): number {
+    return { low: 1, medium: 2, high: 3 }[this.recipe()?.priceLevel ?? ''] ?? 0;
+  }
+
+  /** A representative emoji for the recipe's course. */
+  protected courseEmoji(course: string | undefined): string {
+    return (
+      {
+        aperitif: '🥂',
+        starter: '🥗',
+        main: '🍽️',
+        dessert: '🍰',
+        side: '🍚',
+        drink: '🍹',
+        breakfast: '🥐',
+        snack: '🍿',
+      }[course ?? ''] ?? '🍴'
+    );
+  }
+
   protected openAdd(kind: AddTargetKind): void {
     this.addKind.set(kind);
     this.addOpen.set(true);
   }
 
-  private goEdit(): void {
-    const id = this.recipe()?.id;
-    if (id) {
-      void this.router.navigate(['/app/recipes', id, 'edit']);
+  /**
+   * Stable per-image blob loaders, keyed by image id. Memoized on the recipe so
+   * the `[load]` reference stays identical across unrelated change detections
+   * (e.g. the servings scaler) — otherwise `app-auth-image` would re-fetch on
+   * every tick.
+   */
+  private readonly imgLoaders = computed(() => {
+    const r = this.recipe();
+    const map = new Map<string, () => Observable<Blob>>();
+    if (!r?.id) {
+      return map;
     }
-  }
+    const recipeId = r.id;
+    for (const img of r.images ?? []) {
+      if (img.id) {
+        const imageId = img.id;
+        map.set(imageId, () => this.recipesApi.downloadRecipeImage(recipeId, imageId));
+      }
+    }
+    return map;
+  });
 
-  protected imgLoader(recipeId: string, img: RecipesRecipeImage): (() => Observable<Blob>) | null {
-    if (!img.id) {
-      return null;
-    }
-    const imageId = img.id;
-    return () => this.recipesApi.downloadRecipeImage(recipeId, imageId);
+  protected imgLoader(img: RecipesRecipeImage): (() => Observable<Blob>) | null {
+    return img.id ? this.imgLoaders().get(img.id) ?? null : null;
   }
 
   /**

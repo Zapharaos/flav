@@ -12,11 +12,14 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 
 import { RecipesRecipeStep } from '@core/api';
+import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
+import { RecipeCoverComponent, RecipeCoverData } from './recipe-cover.component';
 
 /** A single ingredient line, pre-scaled to the selected servings by the parent. */
 export interface CookIngredientLine {
   key: string;
   text: string;
+  ingredientId?: string;
 }
 
 /**
@@ -26,7 +29,7 @@ export interface CookIngredientLine {
  */
 @Component({
   selector: 'app-recipe-cook-mode',
-  imports: [TranslatePipe, ButtonModule],
+  imports: [TranslatePipe, ButtonModule, LibraryThumbComponent, RecipeCoverComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-[100] bg-surface-0 dark:bg-surface-950 overflow-y-auto">
@@ -48,17 +51,27 @@ export interface CookIngredientLine {
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <!-- ingredients: sticky reference -->
           <aside class="lg:col-span-1">
-            <div class="lg:sticky lg:top-6 rounded-xl border border-surface-200 dark:border-surface-800 p-5">
-              <h2 class="text-sm font-semibold uppercase tracking-wide text-surface-500 m-0 mb-3">
-                {{ 'recipes.field.ingredients' | translate }}
-              </h2>
-              <ul class="flex flex-col gap-2.5 text-base">
-                @for (line of ingredients(); track line.key) {
-                  <li class="leading-snug">{{ line.text }}</li>
-                } @empty {
-                  <li class="text-surface-400">{{ 'recipes.emptyIngredients' | translate }}</li>
-                }
-              </ul>
+            <div class="lg:sticky lg:top-6 flex flex-col gap-4">
+              @if (cover(); as c) {
+                <div class="aspect-[4/3] rounded-xl overflow-hidden border border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-900">
+                  <app-recipe-cover [recipe]="c" [alt]="title()" iconClass="text-4xl" />
+                </div>
+              }
+              <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-5">
+                <h2 class="text-sm font-semibold uppercase tracking-wide text-surface-500 m-0 mb-3">
+                  {{ 'recipes.field.ingredients' | translate }}
+                </h2>
+                <ul class="flex flex-col gap-2.5 text-base">
+                  @for (line of ingredients(); track line.key) {
+                    <li class="flex items-center gap-2.5 leading-snug">
+                      <app-library-thumb kind="ingredient" [id]="line.ingredientId" size="2.25rem" />
+                      <span>{{ line.text }}</span>
+                    </li>
+                  } @empty {
+                    <li class="text-surface-400">{{ 'recipes.emptyIngredients' | translate }}</li>
+                  }
+                </ul>
+              </div>
             </div>
           </aside>
 
@@ -97,6 +110,7 @@ export class RecipeCookModeComponent implements OnDestroy {
   readonly title = input('');
   readonly steps = input<RecipesRecipeStep[]>([]);
   readonly ingredients = input<CookIngredientLine[]>([]);
+  readonly cover = input<RecipeCoverData | null>(null);
 
   readonly close = output<void>();
 
