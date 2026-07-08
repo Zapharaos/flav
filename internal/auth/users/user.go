@@ -43,6 +43,14 @@ type User struct {
 	// LockedUntil is set when a soft lock is active due to repeated failed logins.
 	// Not serialized to JSON — callers should only expose the lock status, not the exact time.
 	LockedUntil *time.Time `json:"-"`
+	// AvatarKey / AvatarMime are the storage key and MIME type of the user's profile
+	// picture (NULL = none). Kept out of JSON; the client learns of the avatar via the
+	// HasAvatar flag and streams the bytes from GET /me/avatar.
+	AvatarKey  *string `json:"-"`
+	AvatarMime *string `json:"-"`
+	// HasAvatar is a derived flag exposed to clients so they know whether to render
+	// (and fetch) the profile picture.
+	HasAvatar bool `json:"hasAvatar"`
 	dbutils.ModelTimes
 }
 

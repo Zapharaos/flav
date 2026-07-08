@@ -18,7 +18,7 @@ import (
 
 const PGTable = "users"
 
-var PGFields = []string{"id", "email", "first_name", "last_name", "locked_until", "updated_at", "created_at"}
+var PGFields = []string{"id", "email", "first_name", "last_name", "locked_until", "avatar_key", "avatar_mime", "updated_at", "created_at"}
 
 // PostgresRepository is a repository containing the user users data based on a PSQL database and
 // implementing the repository interface
@@ -280,7 +280,7 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 
 	if rows.Next() {
 		var currentPass string
-		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt, &currentPass)
+		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.AvatarKey, &user.AvatarMime, &user.UpdatedAt, &user.CreatedAt, &currentPass)
 
 		if err != nil {
 			zap.L().Error("couldn't Scan the retrieved data", zap.Error(err))
@@ -291,6 +291,8 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 		if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
 			return user, false, ErrAccountLocked
 		}
+
+		user.HasAvatar = user.AvatarKey != nil && *user.AvatarKey != ""
 
 		err = bcrypt.CompareHashAndPassword([]byte(currentPass), []byte(password))
 		if err == nil {
@@ -401,10 +403,11 @@ func (r *PostgresRepository) UpdateLastActivity(userID uuid.UUID) error {
 // Scan scans the current row of the given rows and returns a User
 func (r *PostgresRepository) Scan(rows *sql.Rows) (User, error) {
 	user := User{}
-	err := rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.UpdatedAt, &user.CreatedAt)
+	err := rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.AvatarKey, &user.AvatarMime, &user.UpdatedAt, &user.CreatedAt)
 	if err != nil {
 		return User{}, errors.New("couldn't Scan the retrieved data: " + err.Error())
 	}
+	user.HasAvatar = user.AvatarKey != nil && *user.AvatarKey != ""
 	return user, nil
 }
 
@@ -523,6 +526,31 @@ func (r *PostgresRepository) IsSSO(userID uuid.UUID) (bool, error) {
 		`SELECT EXISTS(SELECT 1 FROM auth_identities WHERE user_id = $1)`, userID,
 	).Scan(&exists)
 	return exists, err
+}
+
+// SetAvatar stores (or replaces) the user's profile-picture storage key and MIME type.
+func (r *PostgresRepository) SetAvatar(userID uuid.UUID, key, mime string) error {
+	result, err := dbutils.NewStatement(r.conn).
+		Update(PGTable).
+		Set("avatar_key", key).
+		Set("avatar_mime", mime).
+		Set("updated_at", utils.GetNowTZ()).
+		Where("id = ?", userID).
+		Exec()
+	if err != nil {
+		return err
+	}
+	return dbutils.CheckRowAffected(result, 1)
+}
+
+// ClearAvatar removes the user's profile-picture reference (blob cleanup is the
+// caller's responsibility). Idempotent: clearing an already-empty avatar is fine.
+func (r *PostgresRepository) ClearAvatar(userID uuid.UUID) error {
+	_, err := r.conn.Exec(
+		`UPDATE users SET avatar_key = NULL, avatar_mime = NULL, updated_at = $1 WHERE id = $2`,
+		utils.GetNowTZ(), userID,
+	)
+	return err
 }
 
 // SetPassword replaces the stored password hash for a user (admin operation).

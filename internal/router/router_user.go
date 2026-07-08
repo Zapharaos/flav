@@ -10,6 +10,9 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/me", func(r chi.Router) {
 			r.Group(router.buildUserAccount())
 		})
+		// Any authenticated user may fetch another user's avatar so it can be shown
+		// next to their name (recipe authors, share recipients, …).
+		r.Get("/users/{id}/avatar", handlers.DownloadUserAvatar)
 		r.Route("/recipes", func(r chi.Router) {
 			r.Group(router.buildRecipes())
 		})
@@ -47,6 +50,26 @@ func (router *Router) buildUser() func(r chi.Router) {
 		})
 		r.Route("/shared/shopping-lists", func(r chi.Router) {
 			r.Get("/", handlers.ListSharedShoppingLists)
+		})
+		// Family groups — automatic edit-permission sharing within a household.
+		r.Route("/family", func(r chi.Router) {
+			r.Get("/", handlers.GetMyFamily)
+			r.Post("/", handlers.CreateFamily)
+			r.Put("/", handlers.UpdateFamilyName)
+			r.Delete("/", handlers.DeleteFamily)
+			r.Post("/leave", handlers.LeaveFamily)
+			r.Route("/members", func(r chi.Router) {
+				r.Get("/", handlers.ListFamilyMembers)
+				r.Delete("/{userId}", handlers.RemoveFamilyMember)
+				r.Put("/{userId}/role", handlers.PromoteFamilyMember)
+			})
+			r.Route("/invitations", func(r chi.Router) {
+				r.Get("/", handlers.ListFamilyInvitations)
+				r.Post("/", handlers.InviteToFamily)
+				r.Delete("/{id}", handlers.CancelInvitation)
+				r.Post("/{id}/accept", handlers.AcceptInvitation)
+				r.Post("/{id}/decline", handlers.DeclineInvitation)
+			})
 		})
 		// In-app notifications (e.g. "X shared a recipe with you").
 		r.Route("/notifications", func(r chi.Router) {
@@ -109,7 +132,10 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 		r.Route("/{id}/images", func(r chi.Router) {
 			r.Get("/", handlers.ListRecipeImages)
 			r.Post("/", handlers.UploadRecipeImage)
-			r.Get("/{imageId}", handlers.DownloadRecipeImage)
+			// GET /{imageId} is intentionally absent here: it is mounted at the
+			// router level with MediaMiddleware so that <video src="...?token=...">
+			// can stream authenticated content without an Authorization header.
+			r.Patch("/{imageId}", handlers.PatchRecipeImage)
 			r.Delete("/{imageId}", handlers.DeleteRecipeImage)
 		})
 
@@ -251,6 +277,11 @@ func (router *Router) buildUserAccount() func(r chi.Router) {
 		r.Put("/", handlers.UpdateUserSelf)
 		r.Delete("/", handlers.DeleteUserSelf)
 		r.Post("/logout", handlers.LogoutUser)
+
+		// Profile picture (avatar): single-image, a new upload replaces the previous.
+		r.Get("/avatar", handlers.DownloadAvatar)
+		r.Post("/avatar", handlers.UploadAvatar)
+		r.Delete("/avatar", handlers.DeleteAvatar)
 
 		// Change password (authenticated).
 		r.Put("/password", handlers.ChangePassword)

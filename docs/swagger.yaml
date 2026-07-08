@@ -111,6 +111,73 @@ definitions:
       userLastName:
         type: string
     type: object
+  family.FamilyGroupDetail:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: string
+      members:
+        items:
+          $ref: '#/definitions/family.FamilyMember'
+        type: array
+      name:
+        type: string
+      pendingInvitations:
+        items:
+          $ref: '#/definitions/family.FamilyInvitation'
+        type: array
+      updatedAt:
+        type: string
+    type: object
+  family.FamilyInvitation:
+    properties:
+      acceptedAt:
+        type: string
+      createdAt:
+        type: string
+      declinedAt:
+        type: string
+      expiresAt:
+        type: string
+      familyGroupId:
+        type: string
+      groupName:
+        type: string
+      id:
+        type: string
+      invitedById:
+        type: string
+      invitedUserEmail:
+        description: Resolved by JOIN at read time.
+        type: string
+      invitedUserId:
+        type: string
+      invitedUserName:
+        type: string
+    type: object
+  family.FamilyMember:
+    properties:
+      createdAt:
+        type: string
+      familyGroupId:
+        type: string
+      id:
+        type: string
+      invitedById:
+        type: string
+      joinedAt:
+        type: string
+      role:
+        type: string
+      userEmail:
+        description: Resolved by JOIN at read time.
+        type: string
+      userId:
+        type: string
+      userName:
+        type: string
+    type: object
   handlers.changePasswordRequest:
     properties:
       confirmation:
@@ -138,6 +205,21 @@ definitions:
       name:
         type: string
       token:
+        type: string
+    type: object
+  handlers.familyInviteRequest:
+    properties:
+      email:
+        type: string
+    type: object
+  handlers.familyNameRequest:
+    properties:
+      name:
+        type: string
+    type: object
+  handlers.familyRoleRequest:
+    properties:
+      role:
         type: string
     type: object
   handlers.mergeInput:
@@ -245,6 +327,10 @@ definitions:
         type: array
       difficulty:
         type: string
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this recipe from the owner's
+          family group.
+        type: boolean
       fatG:
         type: number
       fiberG:
@@ -287,6 +373,11 @@ definitions:
         type: number
       servings:
         type: integer
+      source:
+        description: |-
+          Source indicates the origin of the recipe in a unified listing: "mine", "family",
+          or "shared". Empty when the context makes the source implicit (e.g. single Get).
+        type: string
       sourceLink:
         type: string
       status:
@@ -338,6 +429,28 @@ definitions:
       removedCount:
         type: integer
     type: object
+  imagesvc.LimitsInfo:
+    properties:
+      allowedImageMimes:
+        items:
+          type: string
+        type: array
+      allowedVideoMimes:
+        items:
+          type: string
+        type: array
+      maxImageSizeMB:
+        type: integer
+      maxImagesPerRecipe:
+        type: integer
+      maxUserStorageMB:
+        description: 0 = unlimited
+        type: integer
+      maxVideoSizeMB:
+        type: integer
+      maxVideosPerRecipe:
+        type: integer
+    type: object
   mcptokens.MCPToken:
     properties:
       createdAt:
@@ -385,6 +498,12 @@ definitions:
       collectionName:
         type: string
       createdAt:
+        type: string
+      familyGroupId:
+        type: string
+      familyGroupName:
+        type: string
+      familyInvitationId:
         type: string
       id:
         type: string
@@ -468,6 +587,10 @@ definitions:
         type: string
       entryCount:
         type: integer
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this meal plan from the owner's
+          family group.
+        type: boolean
       firstScheduledAt:
         type: string
       id:
@@ -475,6 +598,10 @@ definitions:
       lastScheduledAt:
         type: string
       name:
+        type: string
+      source:
+        description: 'Source indicates the origin in a unified listing: "mine", "family",
+          or "shared".'
         type: string
       updatedAt:
         type: string
@@ -495,6 +622,10 @@ definitions:
         type: array
       entryCount:
         type: integer
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this meal plan from the owner's
+          family group.
+        type: boolean
       firstScheduledAt:
         type: string
       id:
@@ -508,6 +639,10 @@ definitions:
       ownerName:
         type: string
       permission:
+        type: string
+      source:
+        description: 'Source indicates the origin in a unified listing: "mine", "family",
+          or "shared".'
         type: string
       updatedAt:
         type: string
@@ -559,6 +694,8 @@ definitions:
     properties:
       description:
         type: string
+      familyPrivate:
+        type: boolean
       name:
         type: string
     type: object
@@ -608,6 +745,10 @@ definitions:
         type: string
       entryCount:
         type: integer
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this meal plan from the owner's
+          family group.
+        type: boolean
       firstScheduledAt:
         type: string
       id:
@@ -622,6 +763,10 @@ definitions:
         type: string
       permission:
         type: string
+      source:
+        description: 'Source indicates the origin in a unified listing: "mine", "family",
+          or "shared".'
+        type: string
       updatedAt:
         type: string
       userId:
@@ -635,6 +780,10 @@ definitions:
         type: string
       description:
         type: string
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this list from the owner's family
+          group.
+        type: boolean
       id:
         type: string
       itemCount:
@@ -646,6 +795,10 @@ definitions:
       ownerName:
         type: string
       permission:
+        type: string
+      source:
+        description: 'Source indicates the origin in a unified listing: "mine", "family",
+          or "shared".'
         type: string
       updatedAt:
         type: string
@@ -660,11 +813,19 @@ definitions:
         type: string
       description:
         type: string
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this list from the owner's family
+          group.
+        type: boolean
       id:
         type: string
       itemCount:
         type: integer
       name:
+        type: string
+      source:
+        description: 'Source indicates the origin in a unified listing: "mine", "family",
+          or "shared".'
         type: string
       updatedAt:
         type: string
@@ -687,6 +848,10 @@ definitions:
         type: string
       description:
         type: string
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this list from the owner's family
+          group.
+        type: boolean
       id:
         type: string
       itemCount:
@@ -703,6 +868,10 @@ definitions:
         type: string
       permission:
         type: string
+      source:
+        description: 'Source indicates the origin in a unified listing: "mine", "family",
+          or "shared".'
+        type: string
       updatedAt:
         type: string
       userId:
@@ -712,6 +881,8 @@ definitions:
     properties:
       description:
         type: string
+      familyPrivate:
+        type: boolean
       name:
         type: string
     type: object
@@ -980,6 +1151,13 @@ definitions:
       userId:
         type: string
     type: object
+  recipes.RecipeImagePatch:
+    properties:
+      position:
+        type: integer
+      role:
+        type: string
+    type: object
   recipes.RecipeIngredient:
     properties:
       id:
@@ -1043,6 +1221,10 @@ definitions:
         type: array
       difficulty:
         type: string
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this recipe from the owner's
+          family group.
+        type: boolean
       fatG:
         type: number
       fiberG:
@@ -1116,6 +1298,8 @@ definitions:
         type: array
       difficulty:
         type: string
+      familyPrivate:
+        type: boolean
       fatG:
         type: number
       fiberG:
@@ -1255,6 +1439,10 @@ definitions:
         type: array
       difficulty:
         type: string
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this recipe from the owner's
+          family group.
+        type: boolean
       fatG:
         type: number
       fiberG:
@@ -1295,6 +1483,11 @@ definitions:
         type: number
       servings:
         type: integer
+      source:
+        description: |-
+          Source indicates the origin of the recipe in a unified listing: "mine", "family",
+          or "shared". Empty when the context makes the source implicit (e.g. single Get).
+        type: string
       sourceLink:
         type: string
       status:
@@ -1400,6 +1593,10 @@ definitions:
         type: array
       difficulty:
         type: string
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this recipe from the owner's
+          family group.
+        type: boolean
       fatG:
         type: number
       fiberG:
@@ -1446,6 +1643,11 @@ definitions:
         type: number
       servings:
         type: integer
+      source:
+        description: |-
+          Source indicates the origin of the recipe in a unified listing: "mine", "family",
+          or "shared". Empty when the context makes the source implicit (e.g. single Get).
+        type: string
       sourceLink:
         type: string
       status:
@@ -1535,6 +1737,10 @@ definitions:
         type: array
       difficulty:
         type: string
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this recipe from the owner's
+          family group.
+        type: boolean
       fatG:
         type: number
       fiberG:
@@ -1579,6 +1785,11 @@ definitions:
         type: number
       servings:
         type: integer
+      source:
+        description: |-
+          Source indicates the origin of the recipe in a unified listing: "mine", "family",
+          or "shared". Empty when the context makes the source implicit (e.g. single Get).
+        type: string
       sourceLink:
         type: string
       status:
@@ -1694,6 +1905,8 @@ definitions:
     type: object
   render.ErrorResponse:
     properties:
+      code:
+        type: string
       message:
         type: string
       title:
@@ -1729,6 +1942,11 @@ definitions:
         type: string
       firstName:
         type: string
+      hasAvatar:
+        description: |-
+          HasAvatar is a derived flag exposed to clients so they know whether to render
+          (and fetch) the profile picture.
+        type: boolean
       id:
         type: string
       lastName:
@@ -1751,6 +1969,11 @@ definitions:
         type: string
       firstName:
         type: string
+      hasAvatar:
+        description: |-
+          HasAvatar is a derived flag exposed to clients so they know whether to render
+          (and fetch) the profile picture.
+        type: boolean
       id:
         type: string
       lastName:
@@ -1768,6 +1991,11 @@ definitions:
         type: string
       firstName:
         type: string
+      hasAvatar:
+        description: |-
+          HasAvatar is a derived flag exposed to clients so they know whether to render
+          (and fetch) the profile picture.
+        type: boolean
       id:
         type: string
       lastName:
@@ -1811,6 +2039,11 @@ definitions:
         type: string
       firstName:
         type: string
+      hasAvatar:
+        description: |-
+          HasAvatar is a derived flag exposed to clients so they know whether to render
+          (and fetch) the profile picture.
+        type: boolean
       id:
         type: string
       lastName:
@@ -3877,6 +4110,22 @@ paths:
       summary: Get a JWT token (authenticate)
       tags:
       - Auth
+  /api/v1/limits:
+    get:
+      description: |-
+        Returns the current upload limits and allowed MIME types so that
+        clients can validate files and display constraints before uploading.
+      operationId: GetLimits
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: current limits
+          schema:
+            $ref: '#/definitions/imagesvc.LimitsInfo'
+      summary: Get upload limits
+      tags:
+      - Limits
   /api/v1/user/collections:
     get:
       description: Lists the authenticated user's named collections, each with its
@@ -4357,6 +4606,504 @@ paths:
       summary: Revoke a collection share
       tags:
       - Recipe Collections
+  /api/v1/user/family:
+    delete:
+      description: Deletes the family group entirely (CASCADE removes members and
+        invitations). Requires admin role.
+      operationId: DeleteFamily
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Disband your family group
+      tags:
+      - Family
+    get:
+      description: Returns the authenticated user's family group with members and
+        pending invitations. 404 when the user does not belong to any group.
+      operationId: GetMyFamily
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: family group detail
+          schema:
+            $ref: '#/definitions/family.FamilyGroupDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get your family group
+      tags:
+      - Family
+    post:
+      consumes:
+      - application/json
+      description: Creates a new family group with the authenticated user as admin.
+        Returns 409 when the user already belongs to a group.
+      operationId: CreateFamily
+      parameters:
+      - description: group name
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.familyNameRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: created group id
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "409":
+          description: Conflict â€” already in a group
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a family group
+      tags:
+      - Family
+    put:
+      consumes:
+      - application/json
+      description: Renames the family group. Requires admin role.
+      operationId: UpdateFamilyName
+      parameters:
+      - description: new group name
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.familyNameRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Rename your family group
+      tags:
+      - Family
+  /api/v1/user/family/invitations:
+    get:
+      description: Returns all pending (not accepted, declined, or expired) invitations
+        for the family group. Requires admin role.
+      operationId: ListFamilyInvitations
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: pending invitations
+          schema:
+            items:
+              $ref: '#/definitions/family.FamilyInvitation'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List pending invitations
+      tags:
+      - Family
+    post:
+      consumes:
+      - application/json
+      description: Looks up the target user by email, creates an invitation (valid
+        7 days), and sends a notification. Requires admin role. Returns 404 when the
+        email is not registered, 409 when a pending invitation already exists or the
+        user is already in a group.
+      operationId: InviteToFamily
+      parameters:
+      - description: target email
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.familyInviteRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: created invitation id
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found â€” email not registered
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Invite a user to the family group
+      tags:
+      - Family
+  /api/v1/user/family/invitations/{id}:
+    delete:
+      description: Deletes an invitation before it is accepted or declined. Requires
+        admin role.
+      operationId: CancelInvitation
+      parameters:
+      - description: invitation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Cancel a pending invitation
+      tags:
+      - Family
+  /api/v1/user/family/invitations/{id}/accept:
+    post:
+      description: Marks the invitation accepted and joins the family group. The caller
+        must be the invited user. Returns 410 when the invitation has expired, 409
+        when the user is already in a group.
+      operationId: AcceptInvitation
+      parameters:
+      - description: invitation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "409":
+          description: Conflict â€” already in a group
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "410":
+          description: Gone â€” invitation expired
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Accept a family invitation
+      tags:
+      - Family
+  /api/v1/user/family/invitations/{id}/decline:
+    post:
+      description: Marks the invitation declined. The caller must be the invited user.
+      operationId: DeclineInvitation
+      parameters:
+      - description: invitation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Decline a family invitation
+      tags:
+      - Family
+  /api/v1/user/family/leave:
+    post:
+      description: Removes the authenticated user from their family group. Returns
+        400 when the user is the last admin and other members remain â€” promote someone
+        else first. Deletes the group if the user was the last member.
+      operationId: LeaveFamily
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request â€” last admin
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Leave your family group
+      tags:
+      - Family
+  /api/v1/user/family/members:
+    get:
+      description: Returns all members of the authenticated user's family group.
+      operationId: ListFamilyMembers
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: members
+          schema:
+            items:
+              $ref: '#/definitions/family.FamilyMember'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found â€” not in a group
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List family members
+      tags:
+      - Family
+  /api/v1/user/family/members/{userId}:
+    delete:
+      description: Removes a member by user ID. Requires admin role. Use /leave to
+        remove yourself.
+      operationId: RemoveFamilyMember
+      parameters:
+      - description: target user ID
+        in: path
+        name: userId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Remove a member from the family group
+      tags:
+      - Family
+  /api/v1/user/family/members/{userId}/role:
+    put:
+      consumes:
+      - application/json
+      description: Sets a member's role to admin or member. Requires admin role.
+      operationId: PromoteFamilyMember
+      parameters:
+      - description: target user ID
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: new role (admin|member)
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.familyRoleRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Change a member's role
+      tags:
+      - Family
   /api/v1/user/ingredients:
     get:
       description: Lists ingredients from the shared, app-level library. Optional
@@ -4744,6 +5491,105 @@ paths:
       summary: Update the currently authenticated user personal information
       tags:
       - Users
+  /api/v1/user/me/avatar:
+    delete:
+      description: Removes the authenticated user's profile picture. Idempotent.
+      operationId: DeleteAvatar
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Remove the current user's profile picture
+      tags:
+      - Users
+      - Images
+    get:
+      description: Streams the bytes of the authenticated user's profile picture.
+      operationId: DownloadAvatar
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: file
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Download the current user's profile picture
+      tags:
+      - Users
+      - Images
+    post:
+      consumes:
+      - multipart/form-data
+      description: 'Uploads (or replaces) the authenticated user''s profile picture.
+        Single-image model: a new upload replaces any previous avatar. Multipart form:
+        "file".'
+      operationId: UploadAvatar
+      parameters:
+      - description: image to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated user
+          schema:
+            $ref: '#/definitions/users.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "413":
+          description: Payload Too Large
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Upload the current user's profile picture
+      tags:
+      - Users
+      - Images
   /api/v1/user/me/logout:
     post:
       description: Terminates the current session only. Other active sessions (other
@@ -6230,6 +7076,60 @@ paths:
       security:
       - Bearer: []
       summary: Download a recipe image
+      tags:
+      - Recipes
+      - Images
+    patch:
+      consumes:
+      - application/json
+      description: Updates the role and/or position of one of the authenticated user's
+        recipe images. Used for drag-and-drop reordering and toggling the cover image.
+      operationId: PatchRecipeImage
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: image id
+        format: uuid
+        in: path
+        name: imageId
+        required: true
+        type: string
+      - description: fields to update
+        in: body
+        name: patch
+        required: true
+        schema:
+          $ref: '#/definitions/recipes.RecipeImagePatch'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated image
+          schema:
+            $ref: '#/definitions/recipes.RecipeImage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Patch a recipe image
       tags:
       - Recipes
       - Images
@@ -8385,6 +9285,44 @@ paths:
       summary: Create a shopping list from a meal plan
       tags:
       - Shopping Lists
+  /api/v1/user/users/{id}/avatar:
+    get:
+      description: Streams the bytes of the given user's profile picture. Available
+        to any authenticated user so avatars can be shown next to names (recipe authors,
+        share recipients, …).
+      operationId: DownloadUserAvatar
+      parameters:
+      - description: user id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: file
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Download another user's profile picture
+      tags:
+      - Users
+      - Images
   /api/v1/user/utensils:
     get:
       description: Lists utensils from the shared, app-level library. Optional case-insensitive
