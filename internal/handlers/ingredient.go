@@ -241,7 +241,7 @@ func UploadIngredientImageUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	maxBytes := maxUploadBytes()
+	maxBytes := imagesvc.MaxImageBytes()
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 	if err := r.ParseMultipartForm(maxBytes); err != nil {
 		render.BadRequest(w, r, errors.New("file too large or invalid multipart form"))

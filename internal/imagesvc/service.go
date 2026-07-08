@@ -5,8 +5,10 @@
 package imagesvc
 
 import (
+	"bytes"
 	"errors"
 	"io"
+	"net/http"
 	"path/filepath"
 	"strings"
 
@@ -22,9 +24,63 @@ var ErrStorageUnavailable = errors.New("storage backend not configured")
 // UploadRecipeImage stores the blob then records its metadata. If the metadata
 // insert fails (e.g. the recipe is not owned by userID → recipes.ErrNotFound) the
 // stored blob is removed so no orphan is left behind.
+//
+// Validates MIME type (server-side sniff), per-recipe media count, per-user quota,
+// and per-type file size limit before touching storage.
 func UploadRecipeImage(userID, recipeID uuid.UUID, stepID *uuid.UUID, role, fileName, mimeType string, src io.Reader) (recipes.RecipeImage, error) {
 	if storage.R() == nil {
 		return recipes.RecipeImage{}, ErrStorageUnavailable
+	}
+
+	// Server-side MIME sniffing: read the first 512 bytes, reconstruct the reader.
+	buf := make([]byte, 512)
+	n, _ := io.ReadFull(src, buf)
+	detected := http.DetectContentType(buf[:n])
+	src = io.MultiReader(bytes.NewReader(buf[:n]), src)
+
+	// If detection is specific, prefer it over the client-supplied type.
+	if detected != "application/octet-stream" {
+		mimeType = detected
+	} else if mimeType == "" {
+		mimeType = "application/octet-stream"
+	}
+
+	// Validate against the MIME whitelist (images + videos).
+	isVideo := role == recipes.ImageVideo
+	allowed := AllowedImageMIMEs()
+	if isVideo {
+		allowed = AllowedVideoMIMEs()
+	}
+	if !containsMIME(allowed, mimeType) {
+		return recipes.RecipeImage{}, recipes.ErrMIMENotAllowed
+	}
+
+	// Check per-recipe media count before writing anything.
+	if recipes.R() != nil {
+		count, err := recipes.R().CountRecipeMedia(recipeID, isVideo)
+		if err != nil {
+			return recipes.RecipeImage{}, err
+		}
+		limit := MaxImagesPerRecipe()
+		if isVideo {
+			limit = MaxVideosPerRecipe()
+		}
+		if count >= limit {
+			return recipes.RecipeImage{}, recipes.ErrCountExceeded
+		}
+	}
+
+	// Check per-user storage quota (if enabled).
+	if recipes.R() != nil {
+		if quota := MaxUserStorageBytes(); quota > 0 {
+			used, err := recipes.R().TotalUserStorageBytes(userID)
+			if err != nil {
+				return recipes.RecipeImage{}, err
+			}
+			if used >= quota {
+				return recipes.RecipeImage{}, recipes.ErrQuotaExceeded
+			}
+		}
 	}
 
 	fileName = SanitizeFileName(fileName)
@@ -34,6 +90,17 @@ func UploadRecipeImage(userID, recipeID uuid.UUID, stepID *uuid.UUID, role, file
 	size, err := storage.R().Save(key, src)
 	if err != nil {
 		return recipes.RecipeImage{}, err
+	}
+
+	// Enforce per-type size limit after save (belt-and-suspenders: the HTTP layer
+	// already caps the body, but the limit differs for images vs videos).
+	maxBytes := MaxImageBytes()
+	if isVideo {
+		maxBytes = MaxVideoBytes()
+	}
+	if size > maxBytes {
+		cleanupBlob(key)
+		return recipes.RecipeImage{}, recipes.ErrFileTooLarge
 	}
 
 	img := recipes.RecipeImage{
@@ -53,6 +120,16 @@ func UploadRecipeImage(userID, recipeID uuid.UUID, stepID *uuid.UUID, role, file
 		return recipes.RecipeImage{}, err
 	}
 	return img, nil
+}
+
+// containsMIME reports whether mime is in the allowed list.
+func containsMIME(allowed []string, mime string) bool {
+	for _, a := range allowed {
+		if a == mime {
+			return true
+		}
+	}
+	return false
 }
 
 // OpenRecipeImage returns an image's metadata together with a reader over its

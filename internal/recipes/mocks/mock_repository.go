@@ -99,6 +99,21 @@ func (mr *MockRepositoryMockRecorder) CountIngredients() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountIngredients", reflect.TypeOf((*MockRepository)(nil).CountIngredients))
 }
 
+// CountRecipeMedia mocks base method.
+func (m *MockRepository) CountRecipeMedia(recipeID uuid.UUID, isVideo bool) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountRecipeMedia", recipeID, isVideo)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountRecipeMedia indicates an expected call of CountRecipeMedia.
+func (mr *MockRepositoryMockRecorder) CountRecipeMedia(recipeID, isVideo any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountRecipeMedia", reflect.TypeOf((*MockRepository)(nil).CountRecipeMedia), recipeID, isVideo)
+}
+
 // CountUtensils mocks base method.
 func (m *MockRepository) CountUtensils() (int64, error) {
 	m.ctrl.T.Helper()
@@ -859,6 +874,21 @@ func (mr *MockRepositoryMockRecorder) Patch(userID, id, patch any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Patch", reflect.TypeOf((*MockRepository)(nil).Patch), userID, id, patch)
 }
 
+// PatchRecipeImage mocks base method.
+func (m *MockRepository) PatchRecipeImage(userID, id uuid.UUID, patch recipes.RecipeImagePatch) (recipes.RecipeImage, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PatchRecipeImage", userID, id, patch)
+	ret0, _ := ret[0].(recipes.RecipeImage)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PatchRecipeImage indicates an expected call of PatchRecipeImage.
+func (mr *MockRepositoryMockRecorder) PatchRecipeImage(userID, id, patch any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchRecipeImage", reflect.TypeOf((*MockRepository)(nil).PatchRecipeImage), userID, id, patch)
+}
+
 // PatchShared mocks base method.
 func (m *MockRepository) PatchShared(editorID, recipeID uuid.UUID, patch recipes.RecipePatch) error {
 	m.ctrl.T.Helper()
@@ -1004,6 +1034,21 @@ func (m *MockRepository) Stats(userID uuid.UUID, filter recipes.ListFilter) (rec
 func (mr *MockRepositoryMockRecorder) Stats(userID, filter any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Stats", reflect.TypeOf((*MockRepository)(nil).Stats), userID, filter)
+}
+
+// TotalUserStorageBytes mocks base method.
+func (m *MockRepository) TotalUserStorageBytes(userID uuid.UUID) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "TotalUserStorageBytes", userID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// TotalUserStorageBytes indicates an expected call of TotalUserStorageBytes.
+func (mr *MockRepositoryMockRecorder) TotalUserStorageBytes(userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TotalUserStorageBytes", reflect.TypeOf((*MockRepository)(nil).TotalUserStorageBytes), userID)
 }
 
 // UnshareCollection mocks base method.

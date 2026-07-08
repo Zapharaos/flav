@@ -72,17 +72,49 @@ logger:
 # Default value: "Europe/Paris"
 timezone: 'Europe/Paris'
 
-# File storage configuration (recipe & ingredient images, …)
+# File storage configuration (recipe & ingredient images, videos, …)
 storage:
-  # Directory where uploaded image files are stored (local disk backend).
+  # Directory where uploaded files are stored (local disk backend).
   # The directory is created on startup if it does not exist.
   # In production, override via FLAV_STORAGE_ATTACHMENTS_PATH.
   # Default value: "data/attachments"
   attachments_path: "data/attachments"
 
-  # Maximum allowed size per uploaded attachment, in megabytes.
+  # Maximum allowed size per uploaded image, in megabytes.
   # Default value: 10
   max_upload_mb: 10
+
+  # Maximum allowed size per uploaded video, in megabytes.
+  # Default value: 200
+  max_video_upload_mb: 200
+
+  # Maximum number of images (cover/gallery/step) per recipe.
+  # Default value: 20
+  max_images_per_recipe: 20
+
+  # Maximum number of videos per recipe.
+  # Default value: 5
+  max_videos_per_recipe: 5
+
+  # Maximum total storage per user across all recipes, in megabytes.
+  # Set to 0 to disable the per-user quota (unlimited).
+  # Default value: 0
+  max_user_quota_mb: 0
+
+  # Allowed MIME types for image uploads. Files whose detected type is not in
+  # this list are rejected with 400 MIME_NOT_ALLOWED.
+  # Default value: [image/jpeg, image/png, image/webp, image/gif]
+  allowed_image_mimes:
+    - image/jpeg
+    - image/png
+    - image/webp
+    - image/gif
+
+  # Allowed MIME types for video uploads (role=video).
+  # Default value: [video/mp4, video/webm]
+  allowed_video_mimes:
+    - video/mp4
+    - video/webm
 
 # Automatic web image lookup for shared ingredients & utensils.
 images:

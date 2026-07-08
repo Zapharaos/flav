@@ -1,28 +1,30 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
 	"github.com/Zapharaos/flav-backend/internal/imagesvc"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/Zapharaos/flav-backend/internal/storage"
 	"github.com/google/uuid"
-	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )
 
-// defaultMaxUploadMB is used when storage.max_upload_mb is unset.
-const defaultMaxUploadMB = 10
-
-// maxUploadBytes returns the configured per-file upload limit in bytes.
-func maxUploadBytes() int64 {
-	mb := viper.GetInt64("storage.max_upload_mb")
-	if mb <= 0 {
-		mb = defaultMaxUploadMB
+// maxUploadBodyBytes returns the body size cap for the multipart upload.
+// It uses the larger of the image and video limits so that the correct
+// per-type check can run inside imagesvc after MIME detection.
+func maxUploadBodyBytes() int64 {
+	img := imagesvc.MaxImageBytes()
+	vid := imagesvc.MaxVideoBytes()
+	if vid > img {
+		return vid
 	}
-	return mb << 20
+	return img
 }
 
 // UploadRecipeImage godoc
@@ -56,10 +58,10 @@ func UploadRecipeImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	maxBytes := maxUploadBytes()
+	maxBytes := maxUploadBodyBytes()
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 	if err := r.ParseMultipartForm(maxBytes); err != nil {
-		render.BadRequest(w, r, errors.New("file too large or invalid multipart form"))
+		render.TooLarge(w, r, errors.New("file too large or invalid multipart form"), "FILE_TOO_LARGE")
 		return
 	}
 
@@ -100,9 +102,72 @@ func UploadRecipeImage(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNotFound)
 		case errors.Is(err, imagesvc.ErrStorageUnavailable):
 			render.Error(w, r, err, "")
+		case errors.Is(err, recipes.ErrMIMENotAllowed):
+			render.UnsupportedMediaType(w, r, err, "MIME_NOT_ALLOWED")
+		case errors.Is(err, recipes.ErrFileTooLarge):
+			render.TooLarge(w, r, err, "FILE_TOO_LARGE")
+		case errors.Is(err, recipes.ErrCountExceeded):
+			render.LimitExceeded(w, r, err, "COUNT_EXCEEDED")
+		case errors.Is(err, recipes.ErrQuotaExceeded):
+			render.LimitExceeded(w, r, err, "QUOTA_EXCEEDED")
 		default:
 			render.Error(w, r, err, "Upload recipe image")
 		}
+		return
+	}
+
+	render.JSON(w, r, img)
+}
+
+// PatchRecipeImage godoc
+//
+//	@ID				PatchRecipeImage
+//	@Summary		Patch a recipe image
+//	@Description	Updates the role and/or position of one of the authenticated user's recipe images. Used for drag-and-drop reordering and toggling the cover image.
+//	@Tags			Recipes, Images
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id		path		string					true	"recipe id"		format(uuid)
+//	@Param			imageId	path		string					true	"image id"		format(uuid)
+//	@Param			patch	body		recipes.RecipeImagePatch	true	"fields to update"
+//	@Success		200	{object}	recipes.RecipeImage		"updated image"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/recipes/{id}/images/{imageId} [patch]
+func PatchRecipeImage(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	if _, ok := ParseParamUUID(w, r, "id"); !ok {
+		return
+	}
+	imageID, ok := ParseParamUUID(w, r, "imageId")
+	if !ok {
+		return
+	}
+
+	var patch recipes.RecipeImagePatch
+	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	if patch.Role != nil && !recipes.IsValidImageRole(*patch.Role) {
+		render.BadRequest(w, r, errors.New("invalid image role"))
+		return
+	}
+
+	img, err := recipes.R().PatchRecipeImage(userID, imageID, patch)
+	if err != nil {
+		if errors.Is(err, recipes.ErrRecipeImageNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		render.Error(w, r, err, "Patch recipe image")
 		return
 	}
 
@@ -185,6 +250,24 @@ func DownloadRecipeImage(w http.ResponseWriter, r *http.Request) {
 	// Guard against cross-recipe access via a mismatched path id.
 	if img.RecipeID != recipeID {
 		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	// Videos need Range request support so that browsers can seek/scrub without
+	// downloading the whole file. http.ServeContent handles this natively when
+	// given a ReadSeeker. For images we keep the simpler streaming path.
+	if img.Role == recipes.ImageVideo && storage.R() != nil {
+		rs, serr := storage.R().OpenSeekable(img.StorageKey)
+		if serr != nil {
+			render.Error(w, r, serr, "Open recipe video")
+			return
+		}
+		defer rs.Close()
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Type", img.MimeType)
+		w.Header().Set("Content-Disposition", "inline; filename="+strconv.Quote(img.FileName))
+		w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition")
+		http.ServeContent(w, r, img.FileName, time.Time{}, rs)
 		return
 	}
 

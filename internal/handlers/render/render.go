@@ -13,6 +13,7 @@ import (
 type ErrorResponse struct {
 	Title   string `json:"title"`
 	Message string `json:"message"`
+	Code    string `json:"code,omitempty"`
 }
 
 type CountResponse struct {
@@ -115,6 +116,39 @@ func UnprocessableEntity(w http.ResponseWriter, r *http.Request, err error) {
 		resp.Message = err.Error()
 	}
 	w.WriteHeader(http.StatusUnprocessableEntity)
+	JSON(w, r, resp)
+}
+
+// TooLarge returns HTTP 413 with a machine-readable code (e.g. FILE_TOO_LARGE).
+func TooLarge(w http.ResponseWriter, r *http.Request, err error, code string) {
+	resp := ErrorResponse{Title: "Payload Too Large", Code: code}
+	if err != nil {
+		zap.L().Debug("Payload Too Large", zap.Error(err))
+		resp.Message = err.Error()
+	}
+	w.WriteHeader(http.StatusRequestEntityTooLarge)
+	JSON(w, r, resp)
+}
+
+// LimitExceeded returns HTTP 422 with a machine-readable code (e.g. COUNT_EXCEEDED, QUOTA_EXCEEDED).
+func LimitExceeded(w http.ResponseWriter, r *http.Request, err error, code string) {
+	resp := ErrorResponse{Title: "Limit Exceeded", Code: code}
+	if err != nil {
+		zap.L().Debug("Limit Exceeded", zap.Error(err))
+		resp.Message = err.Error()
+	}
+	w.WriteHeader(http.StatusUnprocessableEntity)
+	JSON(w, r, resp)
+}
+
+// UnsupportedMediaType returns HTTP 415 with a machine-readable code (e.g. MIME_NOT_ALLOWED).
+func UnsupportedMediaType(w http.ResponseWriter, r *http.Request, err error, code string) {
+	resp := ErrorResponse{Title: "Unsupported Media Type", Code: code}
+	if err != nil {
+		zap.L().Debug("Unsupported Media Type", zap.Error(err))
+		resp.Message = err.Error()
+	}
+	w.WriteHeader(http.StatusUnsupportedMediaType)
 	JSON(w, r, resp)
 }
 

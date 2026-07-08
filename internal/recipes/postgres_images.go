@@ -93,6 +93,55 @@ func (r *PostgresRepository) DeleteRecipeImage(userID, id uuid.UUID) (RecipeImag
 	return img, nil
 }
 
+func (r *PostgresRepository) PatchRecipeImage(userID, id uuid.UUID, patch RecipeImagePatch) (RecipeImage, error) {
+	q := dbutils.NewStatement(r.conn).
+		Update(imageTable).
+		Where(sq.Eq{"id": id, "user_id": userID})
+	if patch.Role != nil {
+		q = q.Set("role", *patch.Role)
+	}
+	if patch.Position != nil {
+		q = q.Set("position", *patch.Position)
+	}
+	if _, err := q.Exec(); err != nil {
+		return RecipeImage{}, err
+	}
+	img, found, err := r.GetRecipeImage(userID, id)
+	if err != nil {
+		return RecipeImage{}, err
+	}
+	if !found {
+		return RecipeImage{}, ErrRecipeImageNotFound
+	}
+	return img, nil
+}
+
+func (r *PostgresRepository) CountRecipeMedia(recipeID uuid.UUID, isVideo bool) (int, error) {
+	var count int
+	var err error
+	if isVideo {
+		err = r.conn.QueryRow(
+			`SELECT COUNT(*) FROM `+imageTable+` WHERE recipe_id = $1 AND role = 'video'`,
+			recipeID,
+		).Scan(&count)
+	} else {
+		err = r.conn.QueryRow(
+			`SELECT COUNT(*) FROM `+imageTable+` WHERE recipe_id = $1 AND role != 'video'`,
+			recipeID,
+		).Scan(&count)
+	}
+	return count, err
+}
+
+func (r *PostgresRepository) TotalUserStorageBytes(userID uuid.UUID) (int64, error) {
+	var total int64
+	err := r.conn.QueryRow(
+		`SELECT COALESCE(SUM(size_bytes), 0) FROM `+imageTable+` WHERE user_id = $1`,
+		userID,
+	).Scan(&total)
+	return total, err
+}
+
 // --- Ingredient images (shared library, admin-managed) -----------------------
 
 // CreateIngredientImage inserts the metadata row only when the parent ingredient

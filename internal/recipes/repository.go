@@ -100,6 +100,15 @@ type Repository interface {
 	// the caller can delete the underlying blob. Returns ErrRecipeImageNotFound if
 	// no matching image exists.
 	DeleteRecipeImage(userID, id uuid.UUID) (RecipeImage, error)
+	// PatchRecipeImage applies a partial update (role, position) to one of the
+	// user's recipe images. Returns the updated record. Returns
+	// ErrRecipeImageNotFound if the image does not exist or belongs to another user.
+	PatchRecipeImage(userID, id uuid.UUID, patch RecipeImagePatch) (RecipeImage, error)
+	// CountRecipeMedia counts media rows for a recipe. When isVideo is true it counts
+	// only role='video' entries; otherwise it counts all non-video roles.
+	CountRecipeMedia(recipeID uuid.UUID, isVideo bool) (int, error)
+	// TotalUserStorageBytes returns the sum of size_bytes for all media owned by userID.
+	TotalUserStorageBytes(userID uuid.UUID) (int64, error)
 
 	// --- Sharing (user → user) ---
 	//

@@ -9,16 +9,19 @@ import (
 
 // Image roles (mirrors the DB CHECK). A cover/gallery image is recipe-level
 // (step_id NULL); a step image is attached to a specific step.
+// A video is recipe-level (step_id NULL).
 const (
 	ImageCover   = "cover"
 	ImageGallery = "gallery"
 	ImageStep    = "step"
+	ImageVideo   = "video"
 )
 
 var validImageRoles = map[string]struct{}{
 	ImageCover:   {},
 	ImageGallery: {},
 	ImageStep:    {},
+	ImageVideo:   {},
 }
 
 // IsValidImageRole reports whether r is a known image role.
@@ -27,7 +30,20 @@ func IsValidImageRole(r string) bool {
 	return ok
 }
 
-var ErrRecipeImageNotFound = errors.New("recipe-image-not-found")
+var (
+	ErrRecipeImageNotFound = errors.New("recipe-image-not-found")
+	ErrMIMENotAllowed      = errors.New("file type not allowed")
+	ErrFileTooLarge        = errors.New("file exceeds the size limit for this media type")
+	ErrCountExceeded       = errors.New("maximum media count reached for this recipe")
+	ErrQuotaExceeded       = errors.New("storage quota exceeded")
+)
+
+// RecipeImagePatch carries the mutable fields of a RecipeImage.
+// nil pointer = leave unchanged.
+type RecipeImagePatch struct {
+	Role     *string `json:"role,omitempty"`
+	Position *int    `json:"position,omitempty"`
+}
 
 // RecipeImage is metadata about a picture attached to a recipe (cover/gallery) or
 // to one of its steps. The file bytes live in the storage backend under

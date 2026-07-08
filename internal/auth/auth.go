@@ -163,14 +163,19 @@ func (a *Auth) ValidateToken(tokenString string) (jwt.MapClaims, error) {
 // Middleware is a middleware to authenticate and validate JWT tokens
 func (a *Auth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Only accept token from Authorization header (Bearer scheme).
-		// Query-string tokens are intentionally not supported: they appear in
-		// server logs, browser history and HTTP Referer headers.
+		// Extract token: header first, then query param (if CheckQuery is set).
+		// Query-string tokens are intentionally gated behind CheckQuery because
+		// they appear in server logs, browser history and HTTP Referer headers.
+		// Only enable CheckQuery on specific endpoints that require it
+		// (e.g. media download, where <video src> cannot send headers).
 		var tokenString string
 		if a.checks&CheckHeader != 0 {
 			tokenString = r.Header.Get("Authorization")
 			// Strip "Bearer " prefix per RFC 7235 — clients may send either format.
 			tokenString = strings.TrimPrefix(tokenString, "Bearer ")
+		}
+		if tokenString == "" && a.checks&CheckQuery != 0 {
+			tokenString = r.URL.Query().Get("token")
 		}
 
 		if tokenString == "" {
@@ -256,6 +261,15 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// MediaMiddleware is like Middleware but also accepts the JWT via a ?token=
+// query parameter. Use only on GET download endpoints where the browser's
+// native media element (<video src="...">) cannot inject an Authorization header.
+// The token still undergoes the same full validation as the header path.
+func (a *Auth) MediaMiddleware(next http.Handler) http.Handler {
+	media := &Auth{signingKey: a.signingKey, checks: CheckHeader | CheckQuery}
+	return media.Middleware(next)
 }
 
 // GetToken godoc

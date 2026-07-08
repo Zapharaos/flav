@@ -48,6 +48,12 @@ func (l *LocalStorage) Open(key string) (io.ReadCloser, error) {
 	return os.Open(l.path(key))
 }
 
+// OpenSeekable opens the file at key as a ReadSeekCloser so that HTTP Range
+// requests (video scrubbing) can be served via http.ServeContent.
+func (l *LocalStorage) OpenSeekable(key string) (io.ReadSeekCloser, error) {
+	return os.Open(l.path(key))
+}
+
 // Delete removes the file at key, treating a missing file as success.
 func (l *LocalStorage) Delete(key string) error {
 	err := os.Remove(l.path(key))

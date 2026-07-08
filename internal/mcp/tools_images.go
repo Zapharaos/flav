@@ -9,7 +9,6 @@ import (
 	"io"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/spf13/viper"
 	"go.uber.org/zap"
 
 	"github.com/Zapharaos/flav-backend/internal/imagesvc"
@@ -39,11 +38,11 @@ type imageReadOutput struct {
 
 type imageUploadInput struct {
 	RecipeID      string `json:"recipeId" jsonschema:"The recipe id (UUID) to attach the image to"`
-	Role          string `json:"role,omitempty" jsonschema:"Image role: cover, gallery or step (default gallery)"`
+	Role          string `json:"role,omitempty" jsonschema:"Image role: cover, gallery, step or video (default gallery)"`
 	StepID        string `json:"stepId,omitempty" jsonschema:"Step id (UUID); required when role=step"`
-	FileName      string `json:"fileName" jsonschema:"Original file name, e.g. dish.jpg"`
-	MimeType      string `json:"mimeType,omitempty" jsonschema:"MIME type, e.g. image/jpeg"`
-	ContentBase64 string `json:"contentBase64" jsonschema:"Base64-encoded image bytes"`
+	FileName      string `json:"fileName" jsonschema:"Original file name, e.g. dish.jpg or clip.mp4"`
+	MimeType      string `json:"mimeType,omitempty" jsonschema:"MIME type, e.g. image/jpeg or video/mp4"`
+	ContentBase64 string `json:"contentBase64" jsonschema:"Base64-encoded image or video bytes"`
 }
 
 type imageOutput struct {
@@ -89,12 +88,15 @@ func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInp
 	}
 	defer rc.Close()
 
-	max := maxUploadBytes()
-	if img.SizeBytes > max {
-		return nil, imageReadOutput{}, fmt.Errorf("image is too large to read inline (%d bytes); download it via the HTTP API instead", img.SizeBytes)
+	maxRead := imagesvc.MaxImageBytes()
+	if img.Role == recipes.ImageVideo {
+		maxRead = imagesvc.MaxVideoBytes()
+	}
+	if img.SizeBytes > maxRead {
+		return nil, imageReadOutput{}, fmt.Errorf("media file is too large to read inline (%d bytes); download it via the HTTP API instead", img.SizeBytes)
 	}
 
-	data, err := io.ReadAll(io.LimitReader(rc, max))
+	data, err := io.ReadAll(io.LimitReader(rc, maxRead))
 	if err != nil {
 		return nil, imageReadOutput{}, toolErr(err, "image_read")
 	}
@@ -140,8 +142,13 @@ func toolImageUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageUpl
 	if err != nil {
 		return nil, imageOutput{}, fmt.Errorf("invalid base64 content: %w", err)
 	}
-	if int64(len(data)) > maxUploadBytes() {
-		return nil, imageOutput{}, fmt.Errorf("file too large (max %d bytes)", maxUploadBytes())
+	isVideo := in.Role == recipes.ImageVideo
+	maxBytes := imagesvc.MaxImageBytes()
+	if isVideo {
+		maxBytes = imagesvc.MaxVideoBytes()
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, imageOutput{}, fmt.Errorf("file too large (max %d bytes)", maxBytes)
 	}
 
 	img, err := imagesvc.UploadRecipeImage(user.ID, recipeID, stepID, role, in.FileName, in.MimeType, bytes.NewReader(data))
@@ -189,13 +196,4 @@ func toRecipeImageDTO(img recipes.RecipeImage) recipeImageDTO {
 		d.StepID = img.StepID.String()
 	}
 	return d
-}
-
-// maxUploadBytes returns the configured per-file limit (mirrors the HTTP handler).
-func maxUploadBytes() int64 {
-	mb := viper.GetInt64("storage.max_upload_mb")
-	if mb <= 0 {
-		mb = 10
-	}
-	return mb << 20
 }

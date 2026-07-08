@@ -18,6 +18,7 @@ import (
 type Router struct {
 	Router  *chi.Mux
 	handler *handlers.Handler
+	auth    *auth.Auth
 }
 
 func New(auth *auth.Auth) *Router {
@@ -53,6 +54,7 @@ func New(auth *auth.Auth) *Router {
 	router := &Router{
 		Router:  r,
 		handler: handlers.NewHandler(),
+		auth:    auth,
 	}
 
 	r.Route("/api/v1", func(r chi.Router) {
@@ -66,7 +68,16 @@ func New(auth *auth.Auth) *Router {
 		mcpHandler := mcpapi.NewHandler()
 		r.With(mcpapi.RateLimiter(), mcpapi.LimitBody, mcpapi.Middleware).Handle("/mcp", mcpHandler)
 
-		// Build auth protected groups
+		// Media download routes: JWT accepted via Authorization header OR ?token=
+		// query param so that <video src="...?token=..."> works in browsers
+		// (which cannot inject headers on media element requests).
+		// Registered before the standard auth group so chi routes them independently.
+		r.Group(func(r chi.Router) {
+			r.Use(auth.MediaMiddleware)
+			r.Get("/user/recipes/{id}/images/{imageId}", handlers.DownloadRecipeImage)
+		})
+
+		// All other authenticated routes: header-only JWT.
 		r.Group(func(r chi.Router) {
 			r.Use(auth.Middleware)
 

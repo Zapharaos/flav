@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/app"
 	"github.com/Zapharaos/flav-backend/internal/auth"
 	"github.com/Zapharaos/flav-backend/internal/auth/mcptokens"
+	"github.com/Zapharaos/flav-backend/internal/imagesvc"
 	"github.com/go-chi/httprate"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -53,11 +54,16 @@ func LimitBody(next http.Handler) http.Handler {
 	})
 }
 
-// maxRequestBytes is the maximum accepted MCP request body. A legitimate 10 MB image
-// becomes ~13.4 MB once base64-encoded and wrapped in JSON, so 2× the file limit
-// leaves comfortable headroom while still bounding memory use.
+// maxRequestBytes is the maximum accepted MCP request body. A legitimate file
+// (image or video) becomes ~33% larger once base64-encoded and wrapped in JSON,
+// so 2× the larger of the two limits leaves comfortable headroom.
 func maxRequestBytes() int64 {
-	return maxUploadBytes() * 2
+	img := imagesvc.MaxImageBytes()
+	vid := imagesvc.MaxVideoBytes()
+	if vid > img {
+		return vid * 2
+	}
+	return img * 2
 }
 
 // Middleware authenticates an MCP request via a bearer MCP token, then injects

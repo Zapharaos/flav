@@ -16,6 +16,10 @@ type Storage interface {
 	Save(key string, r io.Reader) (int64, error)
 	// Open returns a reader over the blob at key. The caller must Close it.
 	Open(key string) (io.ReadCloser, error)
+	// OpenSeekable returns a ReadSeekCloser for the blob at key, enabling HTTP
+	// Range request support (required for video streaming / scrubbing in browsers).
+	// The caller must Close the returned value.
+	OpenSeekable(key string) (io.ReadSeekCloser, error)
 	// Delete removes the blob at key. Removing a missing key is not an error.
 	Delete(key string) error
 }
