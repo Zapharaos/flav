@@ -152,6 +152,18 @@ func UnsupportedMediaType(w http.ResponseWriter, r *http.Request, err error, cod
 	JSON(w, r, resp)
 }
 
+// Gone returns HTTP 410 when a resource existed but is no longer available (e.g.
+// an expired invitation).
+func Gone(w http.ResponseWriter, r *http.Request, err error) {
+	resp := ErrorResponse{Title: "Gone"}
+	if err != nil {
+		zap.L().Debug("Gone", zap.Error(err))
+		resp.Message = err.Error()
+	}
+	w.WriteHeader(http.StatusGone)
+	JSON(w, r, resp)
+}
+
 func Accepted(w http.ResponseWriter, r *http.Request, data interface{}) {
 	w.WriteHeader(http.StatusAccepted)
 	JSON(w, r, data)

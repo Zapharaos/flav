@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Zapharaos/flav-backend/internal/app"
@@ -156,6 +157,24 @@ func ParseParamBool(w http.ResponseWriter, r *http.Request, key string) (bool, b
 func queryArchived(r *http.Request) bool {
 	v, err := strconv.ParseBool(r.URL.Query().Get("archived"))
 	return err == nil && v
+}
+
+// querySources parses the optional `source` query parameter as a comma-separated list
+// of origin values (mine, family, shared). Returns nil when the parameter is absent or
+// empty, which callers interpret as "all sources".
+func querySources(r *http.Request) []string {
+	raw := r.URL.Query().Get("source")
+	if raw == "" {
+		return nil
+	}
+	var out []string
+	for _, s := range strings.Split(raw, ",") {
+		s = strings.TrimSpace(s)
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // ParseTimeQueryParam reads a query parameter from the URL and parses it as time.Time (RFC3339)

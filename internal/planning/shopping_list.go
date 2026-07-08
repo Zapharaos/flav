@@ -25,24 +25,47 @@ var (
 )
 
 // ShoppingList is a user-owned, named list of free-form items. ItemCount is derived
-// at read time and never persisted. ArchivedAt is nil for an active list and carries
-// the archival time otherwise (archiving is owner-only; archived lists are hidden from
-// the default owner/shared listings).
+// at read time and never persisted. ArchivedAt is nil for an active list.
+// OwnerEmail/OwnerName/Permission are populated by list and detail queries.
+// PrivateRecipeCount is the number of distinct source recipes that are marked
+// family_private by someone other than the current viewer.
 type ShoppingList struct {
 	ID          uuid.UUID  `json:"id" db:"id"`
 	UserID      uuid.UUID  `json:"userId" db:"user_id"`
 	Name        string     `json:"name" db:"name"`
 	Description string     `json:"description" db:"description"`
 	ArchivedAt  *time.Time `json:"archivedAt,omitempty" db:"archived_at"`
+	// FamilyPrivate, when true, hides this list from the owner's family group.
+	FamilyPrivate bool `json:"familyPrivate" db:"family_private"`
+	// Source indicates the origin in a unified listing: "mine", "family", or "shared".
+	Source string `json:"source" db:"-"`
 	dbutils.ModelTimes
 
-	ItemCount int `json:"itemCount" db:"item_count"`
+	ItemCount          int    `json:"itemCount" db:"item_count"`
+	OwnerEmail         string `json:"ownerEmail" db:"owner_email"`
+	OwnerName          string `json:"ownerName" db:"owner_name"`
+	Permission         string `json:"permission" db:"permission"`
+	PrivateRecipeCount int    `json:"privateRecipeCount" db:"private_recipe_count"`
+	// SharedWithFamily is true when the owner is in a family group and familyPrivate is false.
+	SharedWithFamily bool `json:"sharedWithFamily" db:"shared_with_family"`
+	// ShareCount is the number of explicit (non-family) shares on this list.
+	ShareCount int `json:"shareCount" db:"share_count"`
+}
+
+// ShoppingListListFilter holds the filters for the unified ListShoppingLists query.
+type ShoppingListListFilter struct {
+	// Archived selects between active (false) and archived (true) lists.
+	Archived bool
+	// Sources filters by origin; nil/empty returns all (mine + family + shared).
+	Sources []string
 }
 
 // ShoppingListItem is one line of a shopping list. When the item was generated from a
 // recipe (directly or via a meal plan) it carries its source: the global IngredientID
 // (aggregation key) and the originating recipe (id + title snapshot). Manually added
 // items leave these empty.
+// RecipeAccessible is false when source_recipe_id points to a recipe marked
+// family_private by someone other than the viewer — the title is blanked in that case.
 type ShoppingListItem struct {
 	ID                   uuid.UUID  `json:"id" db:"id"`
 	ShoppingListID       uuid.UUID  `json:"shoppingListId" db:"shopping_list_id"`
@@ -56,13 +79,15 @@ type ShoppingListItem struct {
 	SourceRecipeTitle    string     `json:"sourceRecipeTitle,omitempty" db:"source_recipe_title"`
 	SourceRecipeImageID  *uuid.UUID `json:"sourceRecipeImageId,omitempty" db:"source_recipe_image_id"`
 	SourceRecipeServings *int       `json:"sourceRecipeServings,omitempty" db:"source_recipe_servings"`
+	RecipeAccessible     bool       `json:"recipeAccessible" db:"recipe_accessible"`
 	dbutils.ModelTimes
 }
 
 // ShoppingListInput is the create/update payload for a shopping list.
 type ShoppingListInput struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	FamilyPrivate bool   `json:"familyPrivate"`
 }
 
 // Normalize trims surrounding whitespace before validation/persistence.
@@ -134,24 +159,12 @@ type ShoppingListShare struct {
 	SharedWithName  string `json:"sharedWithName" db:"shared_with_name"`
 }
 
-// SharedShoppingList is a list accessible to a viewer through a share, annotated with
-// the owner's identity and the viewer's effective permission.
-type SharedShoppingList struct {
-	ShoppingList
-	OwnerEmail string `json:"ownerEmail" db:"owner_email"`
-	OwnerName  string `json:"ownerName" db:"owner_name"`
-	Permission string `json:"permission" db:"permission"`
-}
-
-// ShoppingListDetail is a list with its ordered items, the owner's identity and the
-// viewer's effective permission. Serves both the owner and shared recipients. Items is
-// the flat source of truth; ByRecipe and ByIngredient are two server-computed views over
-// it (see aggregation.go) so the frontend can toggle the display without a refetch.
+// ShoppingListDetail is a list with its ordered items. OwnerEmail, OwnerName, Permission
+// and PrivateRecipeCount are inherited from the embedded ShoppingList. Items is the flat
+// source of truth; ByRecipe and ByIngredient are two server-computed views over it so
+// the frontend can toggle the display without a refetch.
 type ShoppingListDetail struct {
 	ShoppingList
-	OwnerEmail   string                 `json:"ownerEmail" db:"owner_email"`
-	OwnerName    string                 `json:"ownerName" db:"owner_name"`
-	Permission   string                 `json:"permission" db:"permission"`
 	Items        []ShoppingListItem     `json:"items"`
 	ByRecipe     []RecipeGroup          `json:"byRecipe"`
 	ByIngredient []AggregatedIngredient `json:"byIngredient"`

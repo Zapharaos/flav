@@ -330,10 +330,10 @@ func TestRepoMealPlanArchiveAndEntryStatus(t *testing.T) {
 	if err := repo.SetMealPlanArchived(owner, id, true); err != nil {
 		t.Fatalf("SetMealPlanArchived: %v", err)
 	}
-	if active, _ := repo.ListMealPlans(owner, false); containsPlan(active, id) {
+	if active, _ := repo.ListMealPlans(owner, MealPlanListFilter{Archived: false}); containsPlan(active, id) {
 		t.Error("archived plan still in active listing")
 	}
-	if arch, _ := repo.ListMealPlans(owner, true); !containsPlan(arch, id) {
+	if arch, _ := repo.ListMealPlans(owner, MealPlanListFilter{Archived: true}); !containsPlan(arch, id) {
 		t.Error("archived plan missing from archived listing")
 	}
 	d, found, _ := repo.GetMealPlan(owner, id)
@@ -400,8 +400,8 @@ func TestRepoMealPlanSharing(t *testing.T) {
 	}
 
 	// Shared listing shows it.
-	if shared, err := repo.ListSharedMealPlans(viewer); err != nil || len(shared) != 1 || shared[0].Permission != recipes.SharePermRead {
-		t.Fatalf("ListSharedMealPlans: %+v err=%v", shared, err)
+	if shared, err := repo.ListMealPlans(viewer, MealPlanListFilter{Sources: []string{recipes.SourceShared}}); err != nil || len(shared) != 1 || shared[0].Permission != recipes.SharePermRead {
+		t.Fatalf("ListMealPlans(shared): %+v err=%v", shared, err)
 	}
 	// Owner-side share listing.
 	if shares, err := repo.ListMealPlanShares(owner, id); err != nil || len(shares) != 1 || shares[0].SharedWithID != viewer {
@@ -500,10 +500,10 @@ func TestRepoShoppingListArchive(t *testing.T) {
 	if err := repo.SetShoppingListArchived(owner, id, true); err != nil {
 		t.Fatalf("SetShoppingListArchived: %v", err)
 	}
-	if active, _ := repo.ListShoppingLists(owner, false); containsList(active, id) {
+	if active, _ := repo.ListShoppingLists(owner, ShoppingListListFilter{Archived: false}); containsList(active, id) {
 		t.Error("archived list still in active listing")
 	}
-	if arch, _ := repo.ListShoppingLists(owner, true); !containsList(arch, id) {
+	if arch, _ := repo.ListShoppingLists(owner, ShoppingListListFilter{Archived: true}); !containsList(arch, id) {
 		t.Error("archived list missing from archived listing")
 	}
 
@@ -564,8 +564,8 @@ func TestRepoShoppingListSharing(t *testing.T) {
 		t.Fatalf("edit add: %v", err)
 	}
 
-	if shared, err := repo.ListSharedShoppingLists(viewer); err != nil || len(shared) != 1 {
-		t.Fatalf("ListSharedShoppingLists: %+v err=%v", shared, err)
+	if shared, err := repo.ListShoppingLists(viewer, ShoppingListListFilter{Sources: []string{recipes.SourceShared}}); err != nil || len(shared) != 1 {
+		t.Fatalf("ListShoppingLists(shared): %+v err=%v", shared, err)
 	}
 
 	if err := repo.UnshareShoppingList(owner, id, viewer); err != nil {

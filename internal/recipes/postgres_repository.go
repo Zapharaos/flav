@@ -35,7 +35,7 @@ var recipeFields = []string{
 	"difficulty", "price_level", "course", "nutri_score", "green_score",
 	"calories_kcal", "protein_g", "carbs_g", "fat_g",
 	"saturated_fat_g", "sugar_g", "fiber_g", "salt_g",
-	"status", "source_link", "note", "updated_at", "created_at",
+	"status", "source_link", "note", "family_private", "updated_at", "created_at",
 }
 
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
@@ -98,7 +98,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 			input.Difficulty, input.PriceLevel, input.Course, input.NutriScore, input.GreenScore,
 			input.CaloriesKcal, input.ProteinG, input.CarbsG, input.FatG,
 			input.SaturatedFatG, input.SugarG, input.FiberG, input.SaltG,
-			input.Status, input.SourceLink, input.Note, now, now).
+			input.Status, input.SourceLink, input.Note, input.FamilyPrivate, now, now).
 		Exec(); err != nil {
 		return uuid.Nil, err
 	}
@@ -165,6 +165,9 @@ func (r *PostgresRepository) List(userID uuid.UUID, filter ListFilter) ([]Recipe
 	}
 	if err := r.markFavorites(userID, list); err != nil {
 		return nil, 0, err
+	}
+	for i := range list {
+		list[i].Source = SourceMine
 	}
 	return list, total, nil
 }
@@ -290,6 +293,7 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 	setOptString(&ub, "status", patch.Status)
 	setOptString(&ub, "source_link", patch.SourceLink)
 	setOptString(&ub, "note", patch.Note)
+	setOptBool(&ub, "family_private", patch.FamilyPrivate)
 
 	// Always bump updated_at; also guarantees a SET clause even when only child
 	// collections change, so RowsAffected reflects existence.
@@ -407,6 +411,12 @@ func setOptInt(ub *sq.UpdateBuilder, col string, o utils.Optional[int]) {
 }
 
 func setOptFloatPtr(ub *sq.UpdateBuilder, col string, o utils.Optional[*float64]) {
+	if o.Present {
+		*ub = ub.Set(col, o.Value)
+	}
+}
+
+func setOptBool(ub *sq.UpdateBuilder, col string, o utils.Optional[bool]) {
 	if o.Present {
 		*ub = ub.Set(col, o.Value)
 	}

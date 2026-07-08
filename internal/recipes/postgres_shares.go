@@ -136,9 +136,10 @@ func (r *PostgresRepository) ListNotebookShares(ownerID uuid.UUID) ([]NotebookSh
 // gets permOwner and sees the note; a recipient sees the note only if at least one of
 // their grants was shared with include_note = true.
 func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID uuid.UUID, perm string, noteVisible, found bool, err error) {
+	var familyPrivate bool
 	err = r.conn.QueryRow(
-		`SELECT user_id FROM `+table+` WHERE id = $1 AND deleted_at IS NULL`, recipeID,
-	).Scan(&ownerID)
+		`SELECT user_id, family_private FROM `+table+` WHERE id = $1 AND deleted_at IS NULL`, recipeID,
+	).Scan(&ownerID, &familyPrivate)
 	if err == sql.ErrNoRows {
 		return uuid.Nil, "", false, false, nil
 	}
@@ -156,8 +157,15 @@ func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID
 		 UNION ALL
 		 SELECT cs.permission, cs.include_note FROM `+collectionShareTable+` cs
 		     JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
-		     WHERE ci.recipe_id = $1 AND cs.shared_with_id = $2`,
-		recipeID, viewerID, ownerID,
+		     WHERE ci.recipe_id = $1 AND cs.shared_with_id = $2
+		 UNION ALL
+		 SELECT 'edit', true
+		 FROM family_members fm_a
+		 JOIN family_members fm_b ON fm_b.family_group_id = fm_a.family_group_id
+		 WHERE fm_a.user_id = $2 AND fm_b.user_id = $3
+		   AND fm_a.user_id <> fm_b.user_id
+		   AND NOT $4`,
+		recipeID, viewerID, ownerID, familyPrivate,
 	)
 	if err != nil {
 		return uuid.Nil, "", false, false, err
@@ -216,6 +224,14 @@ func sharedScope(viewerID uuid.UUID) sq.Sqlizer {
 		sq.Expr("id IN (SELECT ci.recipe_id FROM "+collectionItemTable+" ci"+
 			" JOIN "+collectionShareTable+" cs ON cs.collection_id = ci.collection_id"+
 			" WHERE cs.shared_with_id = ?)", viewerID),
+		// Family group: recipes owned by members of the viewer's family group,
+		// unless the owner has marked the recipe family_private.
+		sq.Expr(`(user_id IN (
+			SELECT fm_owner.user_id
+			FROM family_members fm_viewer
+			JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
+			WHERE fm_viewer.user_id = ? AND fm_owner.user_id <> ?
+		) AND NOT family_private)`, viewerID, viewerID),
 	}
 }
 
@@ -245,8 +261,19 @@ func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter Li
 	if err != nil {
 		return nil, 0, err
 	}
+
+	familyMemberIDs, err := r.familyMemberUserIDsOf(viewerID)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	for i := range recs {
-		if recs[i].UserID != viewerID {
+		if recs[i].UserID == viewerID {
+			recs[i].Source = SourceMine
+		} else if _, isFamilyMember := familyMemberIDs[recs[i].UserID]; isFamilyMember {
+			recs[i].Source = SourceFamily
+		} else {
+			recs[i].Source = SourceShared
 			recs[i].Note = "" // do not expose another owner's private note in the feed
 		}
 	}
@@ -256,6 +283,31 @@ func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter Li
 		return nil, 0, err
 	}
 	return recs, total, nil
+}
+
+// familyMemberUserIDsOf returns a set of user IDs that share a family group with
+// userID. Returns an empty map when the user is not in any group.
+func (r *PostgresRepository) familyMemberUserIDsOf(userID uuid.UUID) (map[uuid.UUID]struct{}, error) {
+	rows, err := r.conn.Query(
+		`SELECT fm_owner.user_id
+		 FROM family_members fm_viewer
+		 JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
+		 WHERE fm_viewer.user_id = $1 AND fm_owner.user_id <> $1`,
+		userID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make(map[uuid.UUID]struct{})
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		result[id] = struct{}{}
+	}
+	return result, rows.Err()
 }
 
 // ListSharedWithMe returns a filtered, sorted, paginated page of the recipes shared
@@ -287,12 +339,22 @@ func (r *PostgresRepository) ListSharedWithMe(viewerID uuid.UUID, filter ListFil
 		return nil, 0, err
 	}
 
+	familyMemberIDs, err := r.familyMemberUserIDsOf(viewerID)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	out := make([]SharedRecipe, len(recs))
 	for i := range recs {
 		m := meta[recs[i].ID]
 		rec := recs[i]
 		if !m.noteVisible {
 			rec.Note = "" // private note not exposed by this viewer's grant
+		}
+		if _, isFamilyMember := familyMemberIDs[rec.UserID]; isFamilyMember {
+			rec.Source = SourceFamily
+		} else {
+			rec.Source = SourceShared
 		}
 		out[i] = SharedRecipe{
 			RecipeWithRelations: rec,

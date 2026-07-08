@@ -19,12 +19,11 @@ type Repository interface {
 	// CreateMealPlan creates a named meal plan for userID. Returns
 	// ErrMealPlanNameConflict on a duplicate (case-insensitive) name.
 	CreateMealPlan(userID uuid.UUID, input MealPlanInput) (uuid.UUID, error)
-	// ListMealPlans lists the user's own meal plans (with entry counts), ordered by
-	// name. archived selects which set is returned: false = active plans, true =
-	// archived plans.
-	ListMealPlans(userID uuid.UUID, archived bool) ([]MealPlan, error)
-	// ListSharedMealPlans lists the meal plans shared with viewerID.
-	ListSharedMealPlans(viewerID uuid.UUID) ([]SharedMealPlan, error)
+	// ListMealPlans returns a unified list of meal plans accessible to viewerID (own,
+	// family, and explicitly shared), filtered by filter.Archived and optionally by
+	// filter.Sources (nil/empty = all). Each plan carries Source, OwnerEmail, OwnerName,
+	// Permission and PrivateRecipeCount.
+	ListMealPlans(viewerID uuid.UUID, filter MealPlanListFilter) ([]MealPlan, error)
 	// GetMealPlan returns a meal plan accessible to actorID (owner or shared) with its
 	// ordered entries, the owner's identity and the actor's effective permission. found
 	// is false without access.
@@ -67,10 +66,11 @@ type Repository interface {
 	// --- Shopping lists ---
 
 	CreateShoppingList(userID uuid.UUID, input ShoppingListInput) (uuid.UUID, error)
-	// ListShoppingLists lists the user's own lists (with item counts), ordered by name.
-	// archived selects which set is returned: false = active, true = archived.
-	ListShoppingLists(userID uuid.UUID, archived bool) ([]ShoppingList, error)
-	ListSharedShoppingLists(viewerID uuid.UUID) ([]SharedShoppingList, error)
+	// ListShoppingLists returns a unified list of shopping lists accessible to viewerID
+	// (own, family, and explicitly shared), filtered by filter.Archived and optionally by
+	// filter.Sources (nil/empty = all). Each list carries Source, OwnerEmail, OwnerName,
+	// Permission and PrivateRecipeCount.
+	ListShoppingLists(viewerID uuid.UUID, filter ShoppingListListFilter) ([]ShoppingList, error)
 	GetShoppingList(actorID, id uuid.UUID) (ShoppingListDetail, bool, error)
 	UpdateShoppingList(ownerID, id uuid.UUID, input ShoppingListInput) error
 	DeleteShoppingList(ownerID, id uuid.UUID) error

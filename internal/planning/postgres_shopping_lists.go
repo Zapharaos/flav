@@ -6,6 +6,7 @@ import (
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/Zapharaos/flav-backend/internal/utils"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
@@ -13,7 +14,7 @@ import (
 
 // shoppingListSelect is the SELECT list for a list row plus its item count. Prefix
 // "sl" for the shopping_lists table.
-const shoppingListSelect = `sl.id, sl.user_id, sl.name, sl.description, sl.archived_at, sl.updated_at, sl.created_at,
+const shoppingListSelect = `sl.id, sl.user_id, sl.name, sl.description, sl.archived_at, sl.family_private, sl.updated_at, sl.created_at,
 	(SELECT count(*) FROM ` + shoppingItemTable + ` it WHERE it.shopping_list_id = sl.id) AS item_count`
 
 // --- Owner-side shopping-list management --------------------------------------
@@ -23,9 +24,9 @@ func (r *PostgresRepository) CreateShoppingList(userID uuid.UUID, input Shopping
 	id := uuid.New()
 	now := utils.GetNowTZ()
 	_, err := r.conn.Exec(
-		`INSERT INTO `+shoppingListTable+` (id, user_id, name, description, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $5)`,
-		id, userID, input.Name, input.Description, now,
+		`INSERT INTO `+shoppingListTable+` (id, user_id, name, description, family_private, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+		id, userID, input.Name, input.Description, input.FamilyPrivate, now,
 	)
 	if err != nil {
 		if utils.UniqueViolation(err) != nil {
@@ -36,31 +37,86 @@ func (r *PostgresRepository) CreateShoppingList(userID uuid.UUID, input Shopping
 	return id, nil
 }
 
-// ListShoppingLists lists the user's own active or archived shopping lists with their
-// item counts.
-func (r *PostgresRepository) ListShoppingLists(userID uuid.UUID, archived bool) ([]ShoppingList, error) {
+// shoppingListPrivateCountExpr is the subquery that counts source recipes inaccessible
+// to a given viewer ($1 = viewerID). Embedded as a SELECT column alias private_recipe_count.
+const shoppingListPrivateCountExpr = `(
+	SELECT count(DISTINCT it.source_recipe_id)
+	FROM ` + shoppingItemTable + ` it
+	JOIN ` + recipeTable + ` r ON r.id = it.source_recipe_id
+	WHERE it.shopping_list_id = sl.id
+	  AND r.user_id <> $1
+	  AND r.family_private = true
+) AS private_recipe_count`
+
+// ListShoppingLists returns a unified list of shopping lists accessible to viewerID
+// (own, family, and explicitly shared). It respects filter.Archived and optionally
+// filter.Sources (nil/empty = all). Each list carries Source, OwnerEmail, OwnerName,
+// Permission and PrivateRecipeCount.
+func (r *PostgresRepository) ListShoppingLists(viewerID uuid.UUID, filter ShoppingListListFilter) ([]ShoppingList, error) {
+	familyMemberIDs, err := r.familyMemberUserIDsOf(viewerID)
+	if err != nil {
+		return nil, err
+	}
+
 	rows, err := r.conn.Query(
-		`SELECT `+shoppingListSelect+`
+		`SELECT `+shoppingListSelect+`,
+		        ou.email AS owner_email,
+		        (ou.first_name || ' ' || ou.last_name) AS owner_name,
+		        CASE
+		            WHEN sl.user_id = $1 THEN '`+permOwner+`'
+		            WHEN s.id IS NOT NULL THEN s.permission
+		            ELSE 'edit'
+		        END AS permission,
+		        `+shoppingListPrivateCountExpr+`,
+		        (fm_viewer.user_id IS NOT NULL AND NOT sl.family_private) AS shared_with_family,
+		        (SELECT count(*) FROM `+shoppingShareTable+` s2 WHERE s2.shopping_list_id = sl.id) AS share_count
 		 FROM `+shoppingListTable+` sl
-		 WHERE sl.user_id = $1
+		 JOIN `+usersTable+` ou ON ou.id = sl.user_id
+		 LEFT JOIN `+shoppingShareTable+` s ON s.shopping_list_id = sl.id AND s.shared_with_id = $1
+		 LEFT JOIN family_members fm_viewer ON fm_viewer.user_id = $1
+		 LEFT JOIN family_members fm_owner
+		        ON fm_owner.family_group_id = fm_viewer.family_group_id
+		       AND fm_owner.user_id = sl.user_id
+		       AND NOT sl.family_private
+		 WHERE (sl.user_id = $1 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)
 		   AND (sl.archived_at IS NOT NULL) = $2
 		 ORDER BY lower(sl.name)`,
-		userID, archived,
+		viewerID, filter.Archived,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return dbutils.ScanAllStruct[ShoppingList](rows)
+	lists, err := dbutils.ScanAllStruct[ShoppingList](rows)
+	if err != nil {
+		return nil, err
+	}
+	var result []ShoppingList
+	for i := range lists {
+		if lists[i].UserID == viewerID {
+			lists[i].Source = recipes.SourceMine
+		} else if _, ok := familyMemberIDs[lists[i].UserID]; ok {
+			lists[i].Source = recipes.SourceFamily
+		} else {
+			lists[i].Source = recipes.SourceShared
+		}
+		if len(filter.Sources) == 0 || containsSource(filter.Sources, lists[i].Source) {
+			result = append(result, lists[i])
+		}
+	}
+	if result == nil {
+		result = []ShoppingList{}
+	}
+	return result, nil
 }
 
 // UpdateShoppingList renames / re-describes a list (owner only).
 func (r *PostgresRepository) UpdateShoppingList(ownerID, id uuid.UUID, input ShoppingListInput) error {
 	result, err := r.conn.Exec(
 		`UPDATE `+shoppingListTable+`
-		 SET name = $1, description = $2, updated_at = $3
-		 WHERE id = $4 AND user_id = $5`,
-		input.Name, input.Description, utils.GetNowTZ(), id, ownerID,
+		 SET name = $1, description = $2, family_private = $3, updated_at = $4
+		 WHERE id = $5 AND user_id = $6`,
+		input.Name, input.Description, input.FamilyPrivate, utils.GetNowTZ(), id, ownerID,
 	)
 	if err != nil {
 		if utils.UniqueViolation(err) != nil {
@@ -136,10 +192,20 @@ func (r *PostgresRepository) SetShoppingListArchived(ownerID, id uuid.UUID, arch
 func (r *PostgresRepository) shoppingListAccess(actorID, id uuid.UUID) (ownerID uuid.UUID, permission string, found bool, err error) {
 	err = r.conn.QueryRow(
 		`SELECT sl.user_id,
-		        CASE WHEN sl.user_id = $2 THEN '`+permOwner+`' ELSE s.permission END
+		        CASE
+		            WHEN sl.user_id = $2 THEN '`+permOwner+`'
+		            WHEN s.id IS NOT NULL THEN s.permission
+		            WHEN fm_owner.user_id IS NOT NULL THEN 'edit'
+		        END
 		 FROM `+shoppingListTable+` sl
 		 LEFT JOIN `+shoppingShareTable+` s ON s.shopping_list_id = sl.id AND s.shared_with_id = $2
-		 WHERE sl.id = $1 AND (sl.user_id = $2 OR s.id IS NOT NULL)`,
+		 LEFT JOIN family_members fm_actor ON fm_actor.user_id = $2
+		 LEFT JOIN family_members fm_owner
+		        ON fm_owner.family_group_id = fm_actor.family_group_id
+		       AND fm_owner.user_id = sl.user_id
+		       AND NOT sl.family_private
+		 WHERE sl.id = $1
+		   AND (sl.user_id = $2 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)`,
 		id, actorID,
 	).Scan(&ownerID, &permission)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -168,7 +234,7 @@ func (r *PostgresRepository) requireShoppingListEdit(actorID, id uuid.UUID) erro
 
 // GetShoppingList returns a list accessible to actorID with its ordered items.
 func (r *PostgresRepository) GetShoppingList(actorID, id uuid.UUID) (ShoppingListDetail, bool, error) {
-	_, permission, found, err := r.shoppingListAccess(actorID, id)
+	ownerID, permission, found, err := r.shoppingListAccess(actorID, id)
 	if err != nil || !found {
 		return ShoppingListDetail{}, found, err
 	}
@@ -176,11 +242,14 @@ func (r *PostgresRepository) GetShoppingList(actorID, id uuid.UUID) (ShoppingLis
 	rows, err := r.conn.Query(
 		`SELECT `+shoppingListSelect+`,
 		        ou.email AS owner_email,
-		        (ou.first_name || ' ' || ou.last_name) AS owner_name
+		        (ou.first_name || ' ' || ou.last_name) AS owner_name,
+		        `+shoppingListPrivateCountExpr+`,
+		        (EXISTS(SELECT 1 FROM family_members WHERE user_id = $1) AND NOT sl.family_private) AS shared_with_family,
+		        (SELECT count(*) FROM `+shoppingShareTable+` s2 WHERE s2.shopping_list_id = sl.id) AS share_count
 		 FROM `+shoppingListTable+` sl
 		 JOIN `+usersTable+` ou ON ou.id = sl.user_id
-		 WHERE sl.id = $1`,
-		id,
+		 WHERE sl.id = $2`,
+		actorID, id,
 	)
 	if err != nil {
 		return ShoppingListDetail{}, false, err
@@ -191,8 +260,12 @@ func (r *PostgresRepository) GetShoppingList(actorID, id uuid.UUID) (ShoppingLis
 		return ShoppingListDetail{}, ok, err
 	}
 	detail.Permission = permission
+	detail.Source, err = r.resolveSource(actorID, ownerID)
+	if err != nil {
+		return ShoppingListDetail{}, false, err
+	}
 
-	items, err := r.listShoppingItems(id)
+	items, err := r.listShoppingItems(id, actorID)
 	if err != nil {
 		return ShoppingListDetail{}, false, err
 	}
@@ -202,17 +275,30 @@ func (r *PostgresRepository) GetShoppingList(actorID, id uuid.UUID) (ShoppingLis
 	return detail, true, nil
 }
 
-// listShoppingItems returns the ordered items of a list.
-func (r *PostgresRepository) listShoppingItems(listID uuid.UUID) ([]ShoppingListItem, error) {
+// listShoppingItems returns the ordered items of a list with recipe accessibility flags.
+// When an item's source recipe is family_private and owned by someone other than viewerID,
+// source_recipe_title is blanked and recipe_accessible is false.
+func (r *PostgresRepository) listShoppingItems(listID, viewerID uuid.UUID) ([]ShoppingListItem, error) {
 	rows, err := r.conn.Query(
-		`SELECT id, shopping_list_id, position, name, quantity, unit, checked,
-		        ingredient_id, source_recipe_id, source_recipe_title,
-		        source_recipe_image_id, source_recipe_servings,
-		        updated_at, created_at
-		 FROM `+shoppingItemTable+`
-		 WHERE shopping_list_id = $1
-		 ORDER BY position, created_at`,
-		listID,
+		`SELECT it.id, it.shopping_list_id, it.position, it.name, it.quantity, it.unit, it.checked,
+		        it.ingredient_id, it.source_recipe_id,
+		        CASE
+		            WHEN it.source_recipe_id IS NULL OR r.user_id = $2 OR NOT r.family_private
+		            THEN it.source_recipe_title
+		            ELSE ''
+		        END AS source_recipe_title,
+		        it.source_recipe_image_id, it.source_recipe_servings,
+		        CASE
+		            WHEN it.source_recipe_id IS NULL OR r.user_id = $2 OR NOT r.family_private
+		            THEN true
+		            ELSE false
+		        END AS recipe_accessible,
+		        it.updated_at, it.created_at
+		 FROM `+shoppingItemTable+` it
+		 LEFT JOIN `+recipeTable+` r ON r.id = it.source_recipe_id AND r.deleted_at IS NULL
+		 WHERE it.shopping_list_id = $1
+		 ORDER BY it.position, it.created_at`,
+		listID, viewerID,
 	)
 	if err != nil {
 		return nil, err
@@ -427,27 +513,4 @@ func (r *PostgresRepository) ListShoppingListShares(ownerID, listID uuid.UUID) (
 	}
 	defer rows.Close()
 	return dbutils.ScanAllStruct[ShoppingListShare](rows)
-}
-
-// --- Shopping-list sharing (recipient side) -----------------------------------
-
-// ListSharedShoppingLists lists the lists shared with viewerID.
-func (r *PostgresRepository) ListSharedShoppingLists(viewerID uuid.UUID) ([]SharedShoppingList, error) {
-	rows, err := r.conn.Query(
-		`SELECT `+shoppingListSelect+`,
-		        ou.email AS owner_email,
-		        (ou.first_name || ' ' || ou.last_name) AS owner_name,
-		        s.permission AS permission
-		 FROM `+shoppingShareTable+` s
-		 JOIN `+shoppingListTable+` sl ON sl.id = s.shopping_list_id
-		 JOIN `+usersTable+` ou ON ou.id = sl.user_id
-		 WHERE s.shared_with_id = $1 AND sl.archived_at IS NULL
-		 ORDER BY lower(sl.name)`,
-		viewerID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return dbutils.ScanAllStruct[SharedShoppingList](rows)
 }

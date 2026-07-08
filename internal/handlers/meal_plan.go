@@ -8,6 +8,7 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
 	"github.com/Zapharaos/flav-backend/internal/notifications"
 	"github.com/Zapharaos/flav-backend/internal/planning"
+	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"go.uber.org/zap"
 )
 
@@ -92,12 +93,13 @@ func CreateMealPlan(w http.ResponseWriter, r *http.Request) {
 // ListMealPlans godoc
 //
 //	@ID				ListMealPlans
-//	@Summary		List your meal plans
-//	@Description	Lists the authenticated user's meal plans, each with its entry count. By default only active plans are returned; pass archived=true to list the archived ones instead.
+//	@Summary		List accessible meal plans
+//	@Description	Returns a unified list of meal plans accessible to the viewer (own, family-shared, explicitly shared). Each plan carries source (mine/family/shared), ownerEmail, ownerName, permission and privateRecipeCount. Use archived=true for archived plans; use source= (comma-separated: mine,family,shared) to filter by origin.
 //	@Tags			Meal Plans
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			archived	query		bool	false	"list archived plans instead of active ones"
+//	@Param			source		query		string	false	"comma-separated source filter: mine, family, shared"
 //	@Success		200	{array}		planning.MealPlan		"meal plans"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -108,7 +110,11 @@ func ListMealPlans(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	list, err := planning.R().ListMealPlans(userID, queryArchived(r))
+	filter := planning.MealPlanListFilter{
+		Archived: queryArchived(r),
+		Sources:  querySources(r),
+	}
+	list, err := planning.R().ListMealPlans(userID, filter)
 	if err != nil {
 		render.Error(w, r, err, "List meal plans")
 		return
@@ -621,15 +627,16 @@ func UnshareMealPlan(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// ListSharedMealPlans godoc
+// ListSharedMealPlans is kept for router compatibility but redirects to ListMealPlans
+// filtered to non-mine sources. Deprecated: use GET /meal-plans?source=family,shared.
 //
 //	@ID				ListSharedMealPlans
-//	@Summary		List meal plans shared with you
-//	@Description	Lists the meal plans other users have shared with the authenticated user, annotated with the owner and your effective permission.
+//	@Summary		List meal plans shared with you (deprecated)
+//	@Description	Deprecated — use GET /meal-plans?source=family,shared instead.
 //	@Tags			Meal Plans
 //	@Produce		json
 //	@Security		Bearer
-//	@Success		200	{array}		planning.SharedMealPlan	"shared meal plans"
+//	@Success		200	{array}		planning.MealPlan		"shared meal plans"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/shared/meal-plans [get]
@@ -639,7 +646,11 @@ func ListSharedMealPlans(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	list, err := planning.R().ListSharedMealPlans(viewerID)
+	filter := planning.MealPlanListFilter{
+		Archived: false,
+		Sources:  []string{recipes.SourceFamily, recipes.SourceShared},
+	}
+	list, err := planning.R().ListMealPlans(viewerID, filter)
 	if err != nil {
 		render.Error(w, r, err, "List shared meal plans")
 		return

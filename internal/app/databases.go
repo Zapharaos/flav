@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/auth/roles"
 	"github.com/Zapharaos/flav-backend/internal/auth/users"
 	"github.com/Zapharaos/flav-backend/internal/database"
+	"github.com/Zapharaos/flav-backend/internal/family"
 	"github.com/Zapharaos/flav-backend/internal/notifications"
 	"github.com/Zapharaos/flav-backend/internal/planning"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
@@ -92,6 +93,9 @@ func initPostgresRepositories() {
 
 	// Planning (meal plans & shopping lists)
 	planning.ReplaceGlobals(planning.NewPostgresRepository(db))
+
+	// Family groups
+	family.ReplaceGlobals(family.NewPostgresRepository(db))
 }
 
 func createSuperUser() {

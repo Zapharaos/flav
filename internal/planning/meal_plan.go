@@ -31,30 +31,51 @@ var (
 // read time and never persisted. FirstScheduledAt / LastScheduledAt are the min/max
 // scheduled_at across the plan's entries (nil when no entry is scheduled), also derived
 // at read time. ArchivedAt is nil for an active plan and carries the archival time
-// otherwise (archiving is owner-only; archived plans are hidden from the default
-// owner/shared listings).
+// otherwise (archiving is owner-only; archived plans are hidden from the default listing).
+// OwnerEmail/OwnerName/Permission are populated by list and detail queries.
+// PrivateRecipeCount is the number of entries whose recipe is marked family_private by
+// someone other than the viewer — those entries appear as inaccessible to family members.
 type MealPlan struct {
 	ID          uuid.UUID  `json:"id" db:"id"`
 	UserID      uuid.UUID  `json:"userId" db:"user_id"`
 	Name        string     `json:"name" db:"name"`
 	Description string     `json:"description" db:"description"`
 	ArchivedAt  *time.Time `json:"archivedAt,omitempty" db:"archived_at"`
+	// FamilyPrivate, when true, hides this meal plan from the owner's family group.
+	FamilyPrivate bool `json:"familyPrivate" db:"family_private"`
+	// Source indicates the origin in a unified listing: "mine", "family", or "shared".
+	Source string `json:"source" db:"-"`
 	dbutils.ModelTimes
 
-	EntryCount       int        `json:"entryCount" db:"entry_count"`
-	FirstScheduledAt *time.Time `json:"firstScheduledAt,omitempty" db:"first_scheduled_at"`
-	LastScheduledAt  *time.Time `json:"lastScheduledAt,omitempty" db:"last_scheduled_at"`
+	EntryCount         int        `json:"entryCount" db:"entry_count"`
+	FirstScheduledAt   *time.Time `json:"firstScheduledAt,omitempty" db:"first_scheduled_at"`
+	LastScheduledAt    *time.Time `json:"lastScheduledAt,omitempty" db:"last_scheduled_at"`
+	OwnerEmail         string     `json:"ownerEmail" db:"owner_email"`
+	OwnerName          string     `json:"ownerName" db:"owner_name"`
+	Permission         string     `json:"permission" db:"permission"`
+	PrivateRecipeCount int        `json:"privateRecipeCount" db:"private_recipe_count"`
+	// SharedWithFamily is true when the owner is in a family group and familyPrivate is false
+	// (i.e. family members can see this plan).
+	SharedWithFamily bool `json:"sharedWithFamily" db:"shared_with_family"`
+	// ShareCount is the number of explicit (non-family) shares on this plan.
+	ShareCount int `json:"shareCount" db:"share_count"`
+}
+
+// MealPlanListFilter holds the filters for the unified ListMealPlans query.
+type MealPlanListFilter struct {
+	// Archived selects between active (false) and archived (true) plans.
+	Archived bool
+	// Sources filters by origin; nil/empty returns all (mine + family + shared).
+	Sources []string
 }
 
 // MealPlanEntry is one line of a meal plan: either a reference to a recipe accessible to
 // the plan owner (RecipeID set, owned or shared) or free text (Label). RecipeTitle is
-// denormalized from the linked recipe at read time. Cooked is a shared checkbox (toggled
-// like a shopping-list item's Checked, so an edit-recipient can tick it off) and
-// ScheduledAt, when set, is when the entry is planned to be eaten. Entries have no manual
-// position: they are ordered by ScheduledAt (dated first, chronologically; undated last,
-// by CreatedAt). Servings, when set, is the number of persons this entry is planned for,
-// distinct from the recipe's own servings; nil means "use the recipe's servings" and it
-// scales the ingredient quantities when a shopping list is generated from the plan.
+// denormalized from the linked recipe at read time; when RecipeAccessible is false the
+// viewer cannot see the recipe (it is family_private to another member) and RecipeTitle
+// is blank. Cooked is a shared checkbox and ScheduledAt, when set, is the planned time.
+// Entries are ordered by ScheduledAt (dated first; undated last by CreatedAt). Servings,
+// when set, overrides the recipe's own servings for shopping-list scaling.
 type MealPlanEntry struct {
 	ID          uuid.UUID  `json:"id" db:"id"`
 	MealPlanID  uuid.UUID  `json:"mealPlanId" db:"meal_plan_id"`
@@ -66,12 +87,17 @@ type MealPlanEntry struct {
 	dbutils.ModelTimes
 
 	RecipeTitle string `json:"recipeTitle,omitempty" db:"recipe_title"`
+	// RecipeAccessible is true when the entry has no recipe (free-text label) or when
+	// the linked recipe is visible to the current viewer. False means the recipe is
+	// family_private to another member — the UI should show a placeholder.
+	RecipeAccessible bool `json:"recipeAccessible" db:"recipe_accessible"`
 }
 
 // MealPlanInput is the create/update payload for a meal plan.
 type MealPlanInput struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	FamilyPrivate bool   `json:"familyPrivate"`
 }
 
 // Normalize trims surrounding whitespace before validation/persistence.
@@ -144,21 +170,9 @@ type MealPlanShare struct {
 	SharedWithName  string `json:"sharedWithName" db:"shared_with_name"`
 }
 
-// SharedMealPlan is a meal plan accessible to a viewer through a share, annotated
-// with the owner's identity and the viewer's effective permission.
-type SharedMealPlan struct {
-	MealPlan
-	OwnerEmail string `json:"ownerEmail" db:"owner_email"`
-	OwnerName  string `json:"ownerName" db:"owner_name"`
-	Permission string `json:"permission" db:"permission"`
-}
-
-// MealPlanDetail is a meal plan with its ordered entries, the owner's identity and
-// the viewer's effective permission. Serves both the owner and shared recipients.
+// MealPlanDetail is a meal plan with its ordered entries. OwnerEmail, OwnerName,
+// Permission and PrivateRecipeCount are inherited from the embedded MealPlan.
 type MealPlanDetail struct {
 	MealPlan
-	OwnerEmail string          `json:"ownerEmail" db:"owner_email"`
-	OwnerName  string          `json:"ownerName" db:"owner_name"`
-	Permission string          `json:"permission" db:"permission"`
-	Entries    []MealPlanEntry `json:"entries"`
+	Entries []MealPlanEntry `json:"entries"`
 }

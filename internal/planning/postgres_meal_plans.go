@@ -15,7 +15,7 @@ import (
 
 // mealPlanSelect is the SELECT list for a meal-plan row plus its entry count. Prefix
 // "mp" for the meal_plans table.
-const mealPlanSelect = `mp.id, mp.user_id, mp.name, mp.description, mp.archived_at, mp.updated_at, mp.created_at,
+const mealPlanSelect = `mp.id, mp.user_id, mp.name, mp.description, mp.archived_at, mp.family_private, mp.updated_at, mp.created_at,
 	agg.entry_count, agg.first_scheduled_at, agg.last_scheduled_at`
 
 // mealPlanEntryAggJoin is a LATERAL join computing the per-plan derived fields
@@ -34,9 +34,9 @@ func (r *PostgresRepository) CreateMealPlan(userID uuid.UUID, input MealPlanInpu
 	id := uuid.New()
 	now := utils.GetNowTZ()
 	_, err := r.conn.Exec(
-		`INSERT INTO `+mealPlanTable+` (id, user_id, name, description, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $5)`,
-		id, userID, input.Name, input.Description, now,
+		`INSERT INTO `+mealPlanTable+` (id, user_id, name, description, family_private, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+		id, userID, input.Name, input.Description, input.FamilyPrivate, now,
 	)
 	if err != nil {
 		if utils.UniqueViolation(err) != nil {
@@ -47,31 +47,97 @@ func (r *PostgresRepository) CreateMealPlan(userID uuid.UUID, input MealPlanInpu
 	return id, nil
 }
 
-// ListMealPlans lists the user's own active or archived meal plans with their entry
-// counts.
-func (r *PostgresRepository) ListMealPlans(userID uuid.UUID, archived bool) ([]MealPlan, error) {
+// mealPlanPrivateCountExpr is the subquery that counts recipe entries inaccessible to
+// a given viewer ($1 = viewerID). Embedded as a SELECT column alias private_recipe_count.
+const mealPlanPrivateCountExpr = `(
+	SELECT count(DISTINCT e2.recipe_id)
+	FROM ` + mealPlanEntryTable + ` e2
+	JOIN ` + recipeTable + ` r2 ON r2.id = e2.recipe_id
+	WHERE e2.meal_plan_id = mp.id
+	  AND r2.user_id <> $1
+	  AND r2.family_private = true
+) AS private_recipe_count`
+
+// ListMealPlans returns a unified list of meal plans accessible to viewerID (own,
+// family, and explicitly shared). It respects filter.Archived and optionally
+// filter.Sources (nil/empty = all). Each plan carries Source, OwnerEmail, OwnerName,
+// Permission and PrivateRecipeCount.
+func (r *PostgresRepository) ListMealPlans(viewerID uuid.UUID, filter MealPlanListFilter) ([]MealPlan, error) {
+	familyMemberIDs, err := r.familyMemberUserIDsOf(viewerID)
+	if err != nil {
+		return nil, err
+	}
+
 	rows, err := r.conn.Query(
-		`SELECT `+mealPlanSelect+`
+		`SELECT `+mealPlanSelect+`,
+		        ou.email AS owner_email,
+		        (ou.first_name || ' ' || ou.last_name) AS owner_name,
+		        CASE
+		            WHEN mp.user_id = $1 THEN '`+permOwner+`'
+		            WHEN s.id IS NOT NULL THEN s.permission
+		            ELSE 'edit'
+		        END AS permission,
+		        `+mealPlanPrivateCountExpr+`,
+		        (fm_viewer.user_id IS NOT NULL AND NOT mp.family_private) AS shared_with_family,
+		        (SELECT count(*) FROM `+mealPlanShareTable+` s2 WHERE s2.meal_plan_id = mp.id) AS share_count
 		 FROM `+mealPlanTable+` mp`+mealPlanEntryAggJoin+`
-		 WHERE mp.user_id = $1
+		 JOIN `+usersTable+` ou ON ou.id = mp.user_id
+		 LEFT JOIN `+mealPlanShareTable+` s ON s.meal_plan_id = mp.id AND s.shared_with_id = $1
+		 LEFT JOIN family_members fm_viewer ON fm_viewer.user_id = $1
+		 LEFT JOIN family_members fm_owner
+		        ON fm_owner.family_group_id = fm_viewer.family_group_id
+		       AND fm_owner.user_id = mp.user_id
+		       AND NOT mp.family_private
+		 WHERE (mp.user_id = $1 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)
 		   AND (mp.archived_at IS NOT NULL) = $2
 		 ORDER BY lower(mp.name)`,
-		userID, archived,
+		viewerID, filter.Archived,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return dbutils.ScanAllStruct[MealPlan](rows)
+	plans, err := dbutils.ScanAllStruct[MealPlan](rows)
+	if err != nil {
+		return nil, err
+	}
+	// Set Source field (not a DB column) and apply optional source filter.
+	var result []MealPlan
+	for i := range plans {
+		if plans[i].UserID == viewerID {
+			plans[i].Source = recipes.SourceMine
+		} else if _, ok := familyMemberIDs[plans[i].UserID]; ok {
+			plans[i].Source = recipes.SourceFamily
+		} else {
+			plans[i].Source = recipes.SourceShared
+		}
+		if len(filter.Sources) == 0 || containsSource(filter.Sources, plans[i].Source) {
+			result = append(result, plans[i])
+		}
+	}
+	if result == nil {
+		result = []MealPlan{}
+	}
+	return result, nil
+}
+
+// containsSource reports whether source appears in the allowed list.
+func containsSource(allowed []string, source string) bool {
+	for _, s := range allowed {
+		if s == source {
+			return true
+		}
+	}
+	return false
 }
 
 // UpdateMealPlan renames / re-describes a meal plan (owner only).
 func (r *PostgresRepository) UpdateMealPlan(ownerID, id uuid.UUID, input MealPlanInput) error {
 	result, err := r.conn.Exec(
 		`UPDATE `+mealPlanTable+`
-		 SET name = $1, description = $2, updated_at = $3
-		 WHERE id = $4 AND user_id = $5`,
-		input.Name, input.Description, utils.GetNowTZ(), id, ownerID,
+		 SET name = $1, description = $2, family_private = $3, updated_at = $4
+		 WHERE id = $5 AND user_id = $6`,
+		input.Name, input.Description, input.FamilyPrivate, utils.GetNowTZ(), id, ownerID,
 	)
 	if err != nil {
 		if utils.UniqueViolation(err) != nil {
@@ -148,10 +214,20 @@ func (r *PostgresRepository) SetMealPlanArchived(ownerID, id uuid.UUID, archived
 func (r *PostgresRepository) mealPlanAccess(actorID, id uuid.UUID) (ownerID uuid.UUID, permission string, found bool, err error) {
 	err = r.conn.QueryRow(
 		`SELECT mp.user_id,
-		        CASE WHEN mp.user_id = $2 THEN '`+permOwner+`' ELSE s.permission END
+		        CASE
+		            WHEN mp.user_id = $2 THEN '`+permOwner+`'
+		            WHEN s.id IS NOT NULL THEN s.permission
+		            WHEN fm_owner.user_id IS NOT NULL THEN 'edit'
+		        END
 		 FROM `+mealPlanTable+` mp
 		 LEFT JOIN `+mealPlanShareTable+` s ON s.meal_plan_id = mp.id AND s.shared_with_id = $2
-		 WHERE mp.id = $1 AND (mp.user_id = $2 OR s.id IS NOT NULL)`,
+		 LEFT JOIN family_members fm_actor ON fm_actor.user_id = $2
+		 LEFT JOIN family_members fm_owner
+		        ON fm_owner.family_group_id = fm_actor.family_group_id
+		       AND fm_owner.user_id = mp.user_id
+		       AND NOT mp.family_private
+		 WHERE mp.id = $1
+		   AND (mp.user_id = $2 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)`,
 		id, actorID,
 	).Scan(&ownerID, &permission)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -181,7 +257,7 @@ func (r *PostgresRepository) requireMealPlanEdit(actorID, id uuid.UUID) (ownerID
 
 // GetMealPlan returns a meal plan accessible to actorID with its entries.
 func (r *PostgresRepository) GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail, bool, error) {
-	_, permission, found, err := r.mealPlanAccess(actorID, id)
+	ownerID, permission, found, err := r.mealPlanAccess(actorID, id)
 	if err != nil || !found {
 		return MealPlanDetail{}, found, err
 	}
@@ -189,11 +265,14 @@ func (r *PostgresRepository) GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail,
 	rows, err := r.conn.Query(
 		`SELECT `+mealPlanSelect+`,
 		        ou.email AS owner_email,
-		        (ou.first_name || ' ' || ou.last_name) AS owner_name
+		        (ou.first_name || ' ' || ou.last_name) AS owner_name,
+		        `+mealPlanPrivateCountExpr+`,
+		        (EXISTS(SELECT 1 FROM family_members WHERE user_id = $1) AND NOT mp.family_private) AS shared_with_family,
+		        (SELECT count(*) FROM `+mealPlanShareTable+` s2 WHERE s2.meal_plan_id = mp.id) AS share_count
 		 FROM `+mealPlanTable+` mp`+mealPlanEntryAggJoin+`
 		 JOIN `+usersTable+` ou ON ou.id = mp.user_id
-		 WHERE mp.id = $1`,
-		id,
+		 WHERE mp.id = $2`,
+		actorID, id,
 	)
 	if err != nil {
 		return MealPlanDetail{}, false, err
@@ -204,8 +283,12 @@ func (r *PostgresRepository) GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail,
 		return MealPlanDetail{}, ok, err
 	}
 	detail.Permission = permission
+	detail.Source, err = r.resolveSource(actorID, ownerID)
+	if err != nil {
+		return MealPlanDetail{}, false, err
+	}
 
-	entries, err := r.listMealPlanEntries(id)
+	entries, err := r.listMealPlanEntries(id, actorID)
 	if err != nil {
 		return MealPlanDetail{}, false, err
 	}
@@ -214,18 +297,27 @@ func (r *PostgresRepository) GetMealPlan(actorID, id uuid.UUID) (MealPlanDetail,
 }
 
 // listMealPlanEntries returns the ordered entries of a plan, resolving the recipe title
-// for entries that reference a recipe. The join is unscoped by owner, so titles resolve
-// for shared recipes too (any live recipe row).
-func (r *PostgresRepository) listMealPlanEntries(mealPlanID uuid.UUID) ([]MealPlanEntry, error) {
+// and accessibility for the given viewer. When the linked recipe is family_private and
+// owned by someone other than viewerID, the title is blanked and RecipeAccessible=false.
+func (r *PostgresRepository) listMealPlanEntries(mealPlanID, viewerID uuid.UUID) ([]MealPlanEntry, error) {
 	rows, err := r.conn.Query(
 		`SELECT e.id, e.meal_plan_id, e.recipe_id, e.label,
 		        e.cooked, e.scheduled_at, e.servings, e.updated_at, e.created_at,
-		        COALESCE(rc.title, '') AS recipe_title
+		        CASE
+		            WHEN e.recipe_id IS NULL OR rc.user_id = $2 OR NOT rc.family_private
+		            THEN COALESCE(rc.title, '')
+		            ELSE ''
+		        END AS recipe_title,
+		        CASE
+		            WHEN e.recipe_id IS NULL OR rc.user_id = $2 OR NOT rc.family_private
+		            THEN true
+		            ELSE false
+		        END AS recipe_accessible
 		 FROM `+mealPlanEntryTable+` e
 		 LEFT JOIN `+recipeTable+` rc ON rc.id = e.recipe_id AND rc.deleted_at IS NULL
 		 WHERE e.meal_plan_id = $1
 		 ORDER BY e.scheduled_at ASC NULLS LAST, e.created_at`,
-		mealPlanID,
+		mealPlanID, viewerID,
 	)
 	if err != nil {
 		return nil, err
@@ -447,25 +539,43 @@ func (r *PostgresRepository) ListMealPlanShares(ownerID, mealPlanID uuid.UUID) (
 	return dbutils.ScanAllStruct[MealPlanShare](rows)
 }
 
-// --- Meal-plan sharing (recipient side) ---------------------------------------
+// resolveSource returns the source label ("mine", "family", or "shared") for a resource
+// owned by ownerID as seen by actorID.
+func (r *PostgresRepository) resolveSource(actorID, ownerID uuid.UUID) (string, error) {
+	if ownerID == actorID {
+		return recipes.SourceMine, nil
+	}
+	members, err := r.familyMemberUserIDsOf(actorID)
+	if err != nil {
+		return "", err
+	}
+	if _, ok := members[ownerID]; ok {
+		return recipes.SourceFamily, nil
+	}
+	return recipes.SourceShared, nil
+}
 
-// ListSharedMealPlans lists the meal plans shared with viewerID.
-func (r *PostgresRepository) ListSharedMealPlans(viewerID uuid.UUID) ([]SharedMealPlan, error) {
+// familyMemberUserIDsOf returns a set of user IDs that share a family group with
+// userID. Returns an empty map when the user is not in any group.
+func (r *PostgresRepository) familyMemberUserIDsOf(userID uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	rows, err := r.conn.Query(
-		`SELECT `+mealPlanSelect+`,
-		        ou.email AS owner_email,
-		        (ou.first_name || ' ' || ou.last_name) AS owner_name,
-		        s.permission AS permission
-		 FROM `+mealPlanShareTable+` s
-		 JOIN `+mealPlanTable+` mp ON mp.id = s.meal_plan_id`+mealPlanEntryAggJoin+`
-		 JOIN `+usersTable+` ou ON ou.id = mp.user_id
-		 WHERE s.shared_with_id = $1 AND mp.archived_at IS NULL
-		 ORDER BY lower(mp.name)`,
-		viewerID,
+		`SELECT fm_owner.user_id
+		 FROM family_members fm_viewer
+		 JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
+		 WHERE fm_viewer.user_id = $1 AND fm_owner.user_id <> $1`,
+		userID,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return dbutils.ScanAllStruct[SharedMealPlan](rows)
+	result := make(map[uuid.UUID]struct{})
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		result[id] = struct{}{}
+	}
+	return result, rows.Err()
 }

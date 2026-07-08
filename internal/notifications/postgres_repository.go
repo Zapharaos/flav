@@ -28,32 +28,36 @@ func NewPostgresRepository(dbClient *sqlx.DB) Repository {
 // COALESCE'd display fields (actor identity, resource labels). COALESCE keeps NULLs
 // from LEFT JOINs out of the non-nullable string scan targets.
 const selectColumns = `n.id, n.user_id, n.type, n.actor_id, n.recipe_id, n.collection_id,
-	n.meal_plan_id, n.shopping_list_id,
+	n.meal_plan_id, n.shopping_list_id, n.family_group_id, n.family_invitation_id,
 	n.permission, n.read_at, n.created_at,
 	COALESCE(au.email, '')                                   AS actor_email,
 	COALESCE(au.first_name || ' ' || au.last_name, '')       AS actor_name,
 	COALESCE(rc.title, '')                                   AS recipe_title,
 	COALESCE(col.name, '')                                   AS collection_name,
 	COALESCE(mp.name, '')                                    AS meal_plan_name,
-	COALESCE(sl.name, '')                                    AS shopping_list_name`
+	COALESCE(sl.name, '')                                    AS shopping_list_name,
+	COALESCE(fg.name, '')                                    AS family_group_name`
 
 // fromJoins is the shared FROM/JOIN clause resolving the display fields. The label
 // tables are referenced read-only; the notification's own FKs keep them consistent.
 const fromJoins = ` FROM ` + table + ` n
-	LEFT JOIN users au             ON au.id = n.actor_id
-	LEFT JOIN recipes rc           ON rc.id = n.recipe_id
+	LEFT JOIN users au               ON au.id  = n.actor_id
+	LEFT JOIN recipes rc             ON rc.id  = n.recipe_id
 	LEFT JOIN recipe_collections col ON col.id = n.collection_id
-	LEFT JOIN meal_plans mp        ON mp.id = n.meal_plan_id
-	LEFT JOIN shopping_lists sl    ON sl.id = n.shopping_list_id`
+	LEFT JOIN meal_plans mp          ON mp.id  = n.meal_plan_id
+	LEFT JOIN shopping_lists sl      ON sl.id  = n.shopping_list_id
+	LEFT JOIN family_groups fg       ON fg.id  = n.family_group_id`
 
 // Create inserts a notification and returns its id.
 func (r *PostgresRepository) Create(n Notification) (uuid.UUID, error) {
 	id := uuid.New()
 	_, err := r.conn.Exec(
 		`INSERT INTO `+table+`
-		 (id, user_id, type, actor_id, recipe_id, collection_id, meal_plan_id, shopping_list_id, permission, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		id, n.UserID, n.Type, n.ActorID, n.RecipeID, n.CollectionID, n.MealPlanID, n.ShoppingListID, n.Permission, utils.GetNowTZ(),
+		 (id, user_id, type, actor_id, recipe_id, collection_id, meal_plan_id, shopping_list_id,
+		  family_group_id, family_invitation_id, permission, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		id, n.UserID, n.Type, n.ActorID, n.RecipeID, n.CollectionID, n.MealPlanID, n.ShoppingListID,
+		n.FamilyGroupID, n.FamilyInvitationID, n.Permission, utils.GetNowTZ(),
 	)
 	if err != nil {
 		return uuid.Nil, err

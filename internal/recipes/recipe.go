@@ -151,6 +151,8 @@ type Recipe struct {
 	Status     string `json:"status" db:"status"`
 	SourceLink string `json:"sourceLink" db:"source_link"`
 	Note       string `json:"note" db:"note"`
+	// FamilyPrivate, when true, hides this recipe from the owner's family group.
+	FamilyPrivate bool `json:"familyPrivate" db:"family_private"`
 
 	dbutils.ModelTimes
 
@@ -162,6 +164,13 @@ type Recipe struct {
 func (r *Recipe) fillComputed() {
 	r.TotalTimeMinutes = r.PrepTimeMinutes + r.CookTimeMinutes + r.RestTimeMinutes
 }
+
+// Source values indicate where a recipe originates in a unified listing.
+const (
+	SourceMine   = "mine"
+	SourceFamily = "family"
+	SourceShared = "shared"
+)
 
 // RecipeWithRelations is a Recipe together with its ingredients, steps, utensils,
 // categories and tags. It is the shape returned by the read endpoints.
@@ -179,6 +188,9 @@ type RecipeWithRelations struct {
 	// populated only on the owner's own reads (Get/List/favorites); other read paths
 	// (shared, collection) leave it false.
 	IsFavorite bool `json:"isFavorite"`
+	// Source indicates the origin of the recipe in a unified listing: "mine", "family",
+	// or "shared". Empty when the context makes the source implicit (e.g. single Get).
+	Source string `json:"source,omitempty" db:"-"`
 }
 
 // RecipeInput is the create payload. Cuisine/categories/tags/utensils/ingredients
@@ -188,6 +200,8 @@ type RecipeInput struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Cuisine     string `json:"cuisine"`
+	// FamilyPrivate, when true, hides this recipe from the owner's family group.
+	FamilyPrivate bool `json:"familyPrivate"`
 
 	Servings        int `json:"servings"`
 	PrepTimeMinutes int `json:"prepTimeMinutes"`
@@ -294,9 +308,10 @@ type RecipePatch struct {
 	FiberG        utils.Optional[*float64] `json:"fiberG" swaggertype:"number"`
 	SaltG         utils.Optional[*float64] `json:"saltG" swaggertype:"number"`
 
-	Status     utils.Optional[string] `json:"status" swaggertype:"string"`
-	SourceLink utils.Optional[string] `json:"sourceLink" swaggertype:"string"`
-	Note       utils.Optional[string] `json:"note" swaggertype:"string"`
+	Status        utils.Optional[string] `json:"status" swaggertype:"string"`
+	SourceLink    utils.Optional[string] `json:"sourceLink" swaggertype:"string"`
+	Note          utils.Optional[string] `json:"note" swaggertype:"string"`
+	FamilyPrivate utils.Optional[bool]   `json:"familyPrivate" swaggertype:"boolean"`
 
 	Ingredients utils.Optional[[]IngredientInput] `json:"ingredients" swaggertype:"array,object"`
 	Utensils    utils.Optional[[]UtensilInput]    `json:"utensils" swaggertype:"array,object"`

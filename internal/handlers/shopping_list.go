@@ -206,12 +206,13 @@ func CreateShoppingList(w http.ResponseWriter, r *http.Request) {
 // ListShoppingLists godoc
 //
 //	@ID				ListShoppingLists
-//	@Summary		List your shopping lists
-//	@Description	Lists the authenticated user's shopping lists, each with its item count. By default only active lists are returned; pass archived=true to list the archived ones instead.
+//	@Summary		List shopping lists
+//	@Description	Lists shopping lists accessible to the authenticated user (own, family, and explicitly shared). By default all sources and active lists are returned; filter with source (comma-separated: mine,family,shared) and archived=true.
 //	@Tags			Shopping Lists
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			archived	query		bool	false	"list archived lists instead of active ones"
+//	@Param			source		query		string	false	"comma-separated source filter: mine,family,shared"
 //	@Success		200	{array}		planning.ShoppingList	"shopping lists"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -222,7 +223,11 @@ func ListShoppingLists(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	list, err := planning.R().ListShoppingLists(userID, queryArchived(r))
+	filter := planning.ShoppingListListFilter{
+		Archived: queryArchived(r),
+		Sources:  querySources(r),
+	}
+	list, err := planning.R().ListShoppingLists(userID, filter)
 	if err != nil {
 		render.Error(w, r, err, "List shopping lists")
 		return
@@ -963,12 +968,12 @@ func UnshareShoppingList(w http.ResponseWriter, r *http.Request) {
 // ListSharedShoppingLists godoc
 //
 //	@ID				ListSharedShoppingLists
-//	@Summary		List shopping lists shared with you
-//	@Description	Lists the shopping lists other users have shared with the authenticated user, annotated with the owner and your effective permission.
+//	@Summary		List shopping lists shared with you (deprecated)
+//	@Description	Deprecated: use GET /shopping-lists?source=family,shared instead.
 //	@Tags			Shopping Lists
 //	@Produce		json
 //	@Security		Bearer
-//	@Success		200	{array}		planning.SharedShoppingList	"shared shopping lists"
+//	@Success		200	{array}		planning.ShoppingList	"shared shopping lists"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/shared/shopping-lists [get]
@@ -978,7 +983,11 @@ func ListSharedShoppingLists(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	list, err := planning.R().ListSharedShoppingLists(viewerID)
+	filter := planning.ShoppingListListFilter{
+		Archived: false,
+		Sources:  []string{recipes.SourceFamily, recipes.SourceShared},
+	}
+	list, err := planning.R().ListShoppingLists(viewerID, filter)
 	if err != nil {
 		render.Error(w, r, err, "List shared shopping lists")
 		return

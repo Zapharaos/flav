@@ -599,6 +599,23 @@ definitions:
         type: string
       name:
         type: string
+      ownerEmail:
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
+      privateRecipeCount:
+        type: integer
+      shareCount:
+        description: ShareCount is the number of explicit (non-family) shares on this
+          plan.
+        type: integer
+      sharedWithFamily:
+        description: |-
+          SharedWithFamily is true when the owner is in a family group and familyPrivate is false
+          (i.e. family members can see this plan).
+        type: boolean
       source:
         description: 'Source indicates the origin in a unified listing: "mine", "family",
           or "shared".'
@@ -640,6 +657,17 @@ definitions:
         type: string
       permission:
         type: string
+      privateRecipeCount:
+        type: integer
+      shareCount:
+        description: ShareCount is the number of explicit (non-family) shares on this
+          plan.
+        type: integer
+      sharedWithFamily:
+        description: |-
+          SharedWithFamily is true when the owner is in a family group and familyPrivate is false
+          (i.e. family members can see this plan).
+        type: boolean
       source:
         description: 'Source indicates the origin in a unified listing: "mine", "family",
           or "shared".'
@@ -661,6 +689,12 @@ definitions:
         type: string
       mealPlanId:
         type: string
+      recipeAccessible:
+        description: |-
+          RecipeAccessible is true when the entry has no recipe (free-text label) or when
+          the linked recipe is visible to the current viewer. False means the recipe is
+          family_private to another member — the UI should show a placeholder.
+        type: boolean
       recipeId:
         type: string
       recipeTitle:
@@ -735,76 +769,6 @@ definitions:
       servings:
         type: integer
     type: object
-  planning.SharedMealPlan:
-    properties:
-      archivedAt:
-        type: string
-      createdAt:
-        type: string
-      description:
-        type: string
-      entryCount:
-        type: integer
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this meal plan from the owner's
-          family group.
-        type: boolean
-      firstScheduledAt:
-        type: string
-      id:
-        type: string
-      lastScheduledAt:
-        type: string
-      name:
-        type: string
-      ownerEmail:
-        type: string
-      ownerName:
-        type: string
-      permission:
-        type: string
-      source:
-        description: 'Source indicates the origin in a unified listing: "mine", "family",
-          or "shared".'
-        type: string
-      updatedAt:
-        type: string
-      userId:
-        type: string
-    type: object
-  planning.SharedShoppingList:
-    properties:
-      archivedAt:
-        type: string
-      createdAt:
-        type: string
-      description:
-        type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this list from the owner's family
-          group.
-        type: boolean
-      id:
-        type: string
-      itemCount:
-        type: integer
-      name:
-        type: string
-      ownerEmail:
-        type: string
-      ownerName:
-        type: string
-      permission:
-        type: string
-      source:
-        description: 'Source indicates the origin in a unified listing: "mine", "family",
-          or "shared".'
-        type: string
-      updatedAt:
-        type: string
-      userId:
-        type: string
-    type: object
   planning.ShoppingList:
     properties:
       archivedAt:
@@ -823,6 +787,22 @@ definitions:
         type: integer
       name:
         type: string
+      ownerEmail:
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
+      privateRecipeCount:
+        type: integer
+      shareCount:
+        description: ShareCount is the number of explicit (non-family) shares on this
+          list.
+        type: integer
+      sharedWithFamily:
+        description: SharedWithFamily is true when the owner is in a family group
+          and familyPrivate is false.
+        type: boolean
       source:
         description: 'Source indicates the origin in a unified listing: "mine", "family",
           or "shared".'
@@ -868,6 +848,16 @@ definitions:
         type: string
       permission:
         type: string
+      privateRecipeCount:
+        type: integer
+      shareCount:
+        description: ShareCount is the number of explicit (non-family) shares on this
+          list.
+        type: integer
+      sharedWithFamily:
+        description: SharedWithFamily is true when the owner is in a family group
+          and familyPrivate is false.
+        type: boolean
       source:
         description: 'Source indicates the origin in a unified listing: "mine", "family",
           or "shared".'
@@ -902,6 +892,8 @@ definitions:
         type: integer
       quantity:
         type: number
+      recipeAccessible:
+        type: boolean
       shoppingListId:
         type: string
       sourceRecipeId:
@@ -5715,15 +5707,21 @@ paths:
       - Auth
   /api/v1/user/meal-plans:
     get:
-      description: Lists the authenticated user's meal plans, each with its entry
-        count. By default only active plans are returned; pass archived=true to list
-        the archived ones instead.
+      description: 'Returns a unified list of meal plans accessible to the viewer
+        (own, family-shared, explicitly shared). Each plan carries source (mine/family/shared),
+        ownerEmail, ownerName, permission and privateRecipeCount. Use archived=true
+        for archived plans; use source= (comma-separated: mine,family,shared) to filter
+        by origin.'
       operationId: ListMealPlans
       parameters:
       - description: list archived plans instead of active ones
         in: query
         name: archived
         type: boolean
+      - description: 'comma-separated source filter: mine, family, shared'
+        in: query
+        name: source
+        type: string
       produces:
       - application/json
       responses:
@@ -5743,7 +5741,7 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: List your meal plans
+      summary: List accessible meal plans
       tags:
       - Meal Plans
     post:
@@ -8173,8 +8171,7 @@ paths:
       - Recipe Collections
   /api/v1/user/shared/meal-plans:
     get:
-      description: Lists the meal plans other users have shared with the authenticated
-        user, annotated with the owner and your effective permission.
+      description: Deprecated — use GET /meal-plans?source=family,shared instead.
       operationId: ListSharedMealPlans
       produces:
       - application/json
@@ -8183,7 +8180,7 @@ paths:
           description: shared meal plans
           schema:
             items:
-              $ref: '#/definitions/planning.SharedMealPlan'
+              $ref: '#/definitions/planning.MealPlan'
             type: array
         "401":
           description: Unauthorized
@@ -8195,7 +8192,7 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: List meal plans shared with you
+      summary: List meal plans shared with you (deprecated)
       tags:
       - Meal Plans
   /api/v1/user/shared/recipes:
@@ -8471,8 +8468,7 @@ paths:
       - Recipes
   /api/v1/user/shared/shopping-lists:
     get:
-      description: Lists the shopping lists other users have shared with the authenticated
-        user, annotated with the owner and your effective permission.
+      description: 'Deprecated: use GET /shopping-lists?source=family,shared instead.'
       operationId: ListSharedShoppingLists
       produces:
       - application/json
@@ -8481,7 +8477,7 @@ paths:
           description: shared shopping lists
           schema:
             items:
-              $ref: '#/definitions/planning.SharedShoppingList'
+              $ref: '#/definitions/planning.ShoppingList'
             type: array
         "401":
           description: Unauthorized
@@ -8493,20 +8489,24 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: List shopping lists shared with you
+      summary: List shopping lists shared with you (deprecated)
       tags:
       - Shopping Lists
   /api/v1/user/shopping-lists:
     get:
-      description: Lists the authenticated user's shopping lists, each with its item
-        count. By default only active lists are returned; pass archived=true to list
-        the archived ones instead.
+      description: 'Lists shopping lists accessible to the authenticated user (own,
+        family, and explicitly shared). By default all sources and active lists are
+        returned; filter with source (comma-separated: mine,family,shared) and archived=true.'
       operationId: ListShoppingLists
       parameters:
       - description: list archived lists instead of active ones
         in: query
         name: archived
         type: boolean
+      - description: 'comma-separated source filter: mine,family,shared'
+        in: query
+        name: source
+        type: string
       produces:
       - application/json
       responses:
@@ -8526,7 +8526,7 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: List your shopping lists
+      summary: List shopping lists
       tags:
       - Shopping Lists
     post:
