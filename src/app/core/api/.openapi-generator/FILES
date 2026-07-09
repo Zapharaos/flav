@@ -1,5 +1,4 @@
 .gitignore
-.openapi-generator-ignore
 README.md
 api.base.service.ts
 api.module.ts
@@ -25,6 +24,7 @@ api/security.service.ts
 api/shoppingLists.service.ts
 api/users.service.ts
 api/utensils.service.ts
+api/wishLists.service.ts
 configuration.ts
 encoder.ts
 git_push.sh
@@ -54,6 +54,8 @@ model/handlersSharedRecipeResponse.ts
 model/handlersShoppingListGenerationResult.ts
 model/handlersShoppingListRemovalResult.ts
 model/handlersShoppingListReplaceResult.ts
+model/handlersWishToMealPlanResult.ts
+model/handlersWishToShoppingListResult.ts
 model/imagesvcLimitsInfo.ts
 model/mcptokensMCPToken.ts
 model/models.ts
@@ -115,6 +117,11 @@ model/usersUserFormSignIn.ts
 model/usersUserSession.ts
 model/usersUserUpdateSelf.ts
 model/usersUserWithRoles.ts
+model/wishlistWishList.ts
+model/wishlistWishListDetail.ts
+model/wishlistWishListInput.ts
+model/wishlistWishListItem.ts
+model/wishlistWishListItemInput.ts
 param.ts
 provide-api.ts
 query.params.ts

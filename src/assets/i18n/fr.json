@@ -48,6 +48,7 @@
     "collections": "Collections",
     "mealPlans": "Menus",
     "shoppingLists": "Listes de courses",
+    "wishLists": "Listes de souhaits",
     "references": "Références",
     "notifications": "Notifications",
     "family": "Famille",
@@ -162,7 +163,10 @@
     "FILE_TOO_LARGE": "Ce fichier dépasse la taille autorisée.",
     "MIME_NOT_ALLOWED": "Ce type de fichier n'est pas accepté.",
     "COUNT_EXCEEDED": "Vous avez atteint le nombre maximum de médias pour cette recette.",
-    "QUOTA_EXCEEDED": "Votre espace de stockage est plein."
+    "QUOTA_EXCEEDED": "Votre espace de stockage est plein.",
+    "wish-list-name-required": "Un nom est requis.",
+    "wish-list-name-conflict": "Vous avez déjà une liste de souhaits portant ce nom.",
+    "wish-list-item-invalid": "Indiquez soit une recette, soit un libellé en texte libre."
   },
   "auth": {
     "login": {
@@ -981,6 +985,68 @@
     "servingsResetWarning": "Les articles cochés de cette recette seront réinitialisés.",
     "servingsUpdated": "Portions mises à jour."
   },
+  "wishLists": {
+    "title": "Listes de souhaits",
+    "subtitle": "Notez vos envies de repas à cuisiner plus tard.",
+    "create": "Nouvelle liste",
+    "defaultName": "Souhaits – {{ date }}",
+    "empty": "Aucune liste de souhaits.",
+    "emptyArchived": "Aucune liste de souhaits archivée.",
+    "name": "Nom",
+    "description": "Description",
+    "edit": "Modifier la liste",
+    "updated": "Liste mise à jour.",
+    "deleted": "Liste supprimée.",
+    "deleteConfirm": "Supprimer cette liste de souhaits ?",
+    "deleteConfirmHeader": "Supprimer la liste",
+    "filterActive": "Actives",
+    "filterArchived": "Archivées",
+    "archive": "Archiver",
+    "restore": "Restaurer",
+    "archived": "Liste archivée.",
+    "restored": "Liste restaurée.",
+    "completed": "Archivée",
+    "wishes": "Souhaits",
+    "itemCount": "{{ count }} à réaliser",
+    "fulfilledCount": "{{ count }} fait(s)",
+    "privateRecipeCount": "{{ count }} recette(s) non partagée(s) dans la famille",
+    "tabActive": "À réaliser",
+    "tabDone": "Faits",
+    "addWish": "Ajouter un souhait",
+    "chooseRecipe": "Choisir une recette",
+    "freeTextLabel": "Souhait texte libre",
+    "labelPlaceholder": "ex. Refaire ce curry",
+    "note": "Note",
+    "notePlaceholder": "Note optionnelle",
+    "add": "Ajouter",
+    "emptyItems": "Aucun souhait. Ajoutez une recette ou une idée en texte libre.",
+    "emptyDone": "Rien de réalisé pour l'instant.",
+    "privateRecipe": "Recette privée",
+    "recipeWish": "Recette",
+    "markFulfilled": "Marquer comme réalisé",
+    "reactivate": "Remettre à réaliser",
+    "fulfilledOn": "Réalisé le {{ date }}",
+    "wishFulfilled": "Souhait marqué comme réalisé.",
+    "wishReactivated": "Souhait remis à réaliser.",
+    "added": "Souhait ajouté.",
+    "removed": "Souhait retiré.",
+    "itemUpdated": "Souhait mis à jour.",
+    "editWish": "Modifier le souhait",
+    "removeConfirm": "Retirer ce souhait ?",
+    "removeConfirmHeader": "Retirer le souhait",
+    "addToMealPlan": "Ajouter au menu",
+    "addToShoppingList": "Ajouter à une liste de courses",
+    "chooseMealPlan": "Ajouter au menu",
+    "chooseShoppingList": "Ajouter à une liste de courses",
+    "servings": "Personnes",
+    "markFulfilledOnAdd": "Marquer ce souhait comme réalisé",
+    "addedToMealPlan": "Ajouté au menu.",
+    "addedToShoppingList": "{{ count }} article(s) ajouté(s) à la liste de courses.",
+    "noMealPlans": "Aucun menu modifiable.",
+    "noShoppingLists": "Aucune liste de courses modifiable.",
+    "searchMealPlan": "Rechercher un menu…",
+    "searchShoppingList": "Rechercher une liste…"
+  },
   "shared": {
     "recipes": {
       "title": "Partagé avec moi",
@@ -1054,30 +1120,105 @@
       "fr": "français langue française",
       "en": "anglais english langue anglaise"
     },
-    "recipes": { "label": "Recettes", "keywords": "recette carnet livre plats mes recettes" },
-    "recipe-new": { "label": "Nouvelle recette", "keywords": "créer ajouter nouvelle recette" },
-    "collections": { "label": "Collections", "keywords": "dossier dossiers regrouper" },
-    "references": { "label": "Références", "keywords": "tags étiquettes catégories cuisines" },
-    "meal-plans": { "label": "Menus", "keywords": "menu planning semaine repas" },
-    "shopping-lists": { "label": "Listes de courses", "keywords": "courses caddie achats panier épicerie" },
-    "notifications": { "label": "Notifications", "keywords": "cloche alertes activité" },
-    "shared-recipes": { "label": "Recettes partagées", "keywords": "partage partagé reçu conjoint" },
-    "shared-collections": { "label": "Collections partagées", "keywords": "partage partagé dossier reçu" },
-    "shared-meal-plans": { "label": "Plans partagés", "keywords": "partage partagé menu reçu" },
-    "shared-shopping-lists": { "label": "Listes partagées", "keywords": "partage partagé courses reçu" },
-    "account": { "label": "Mon compte", "keywords": "profil identité email nom prénom" },
-    "security": { "label": "Sécurité", "keywords": "mot de passe sécurité authentification" },
-    "sessions": { "label": "Sessions", "keywords": "appareils connexions déconnexion à distance" },
-    "mcp": { "label": "Jetons MCP", "keywords": "jeton clé intégration accès" },
-    "settings": { "label": "Paramètres", "keywords": "réglages préférences options langue thème" },
-    "logout": { "label": "Se déconnecter", "keywords": "déconnexion quitter sortir fermer session" },
-    "theme-light": { "label": "Thème clair", "keywords": "clair jour blanc lumineux" },
-    "theme-dark": { "label": "Thème sombre", "keywords": "sombre nuit noir foncé" },
-    "theme-system": { "label": "Thème système", "keywords": "automatique système appareil" },
-    "admin-users": { "label": "Utilisateurs", "keywords": "administration comptes membres" },
-    "admin-roles": { "label": "Rôles", "keywords": "administration droits sécurité" },
-    "admin-permissions": { "label": "Permissions", "keywords": "administration droits accès sécurité" },
-    "admin-ingredients": { "label": "Ingrédients (admin)", "keywords": "administration librairie bibliothèque aliments" },
-    "admin-utensils": { "label": "Ustensiles (admin)", "keywords": "administration librairie matériel" }
+    "recipes": {
+      "label": "Recettes",
+      "keywords": "recette carnet livre plats mes recettes"
+    },
+    "recipe-new": {
+      "label": "Nouvelle recette",
+      "keywords": "créer ajouter nouvelle recette"
+    },
+    "collections": {
+      "label": "Collections",
+      "keywords": "dossier dossiers regrouper"
+    },
+    "references": {
+      "label": "Références",
+      "keywords": "tags étiquettes catégories cuisines"
+    },
+    "meal-plans": {
+      "label": "Menus",
+      "keywords": "menu planning semaine repas"
+    },
+    "shopping-lists": {
+      "label": "Listes de courses",
+      "keywords": "courses caddie achats panier épicerie"
+    },
+    "notifications": {
+      "label": "Notifications",
+      "keywords": "cloche alertes activité"
+    },
+    "shared-recipes": {
+      "label": "Recettes partagées",
+      "keywords": "partage partagé reçu conjoint"
+    },
+    "shared-collections": {
+      "label": "Collections partagées",
+      "keywords": "partage partagé dossier reçu"
+    },
+    "shared-meal-plans": {
+      "label": "Plans partagés",
+      "keywords": "partage partagé menu reçu"
+    },
+    "shared-shopping-lists": {
+      "label": "Listes partagées",
+      "keywords": "partage partagé courses reçu"
+    },
+    "account": {
+      "label": "Mon compte",
+      "keywords": "profil identité email nom prénom"
+    },
+    "security": {
+      "label": "Sécurité",
+      "keywords": "mot de passe sécurité authentification"
+    },
+    "sessions": {
+      "label": "Sessions",
+      "keywords": "appareils connexions déconnexion à distance"
+    },
+    "mcp": {
+      "label": "Jetons MCP",
+      "keywords": "jeton clé intégration accès"
+    },
+    "settings": {
+      "label": "Paramètres",
+      "keywords": "réglages préférences options langue thème"
+    },
+    "logout": {
+      "label": "Se déconnecter",
+      "keywords": "déconnexion quitter sortir fermer session"
+    },
+    "theme-light": {
+      "label": "Thème clair",
+      "keywords": "clair jour blanc lumineux"
+    },
+    "theme-dark": {
+      "label": "Thème sombre",
+      "keywords": "sombre nuit noir foncé"
+    },
+    "theme-system": {
+      "label": "Thème système",
+      "keywords": "automatique système appareil"
+    },
+    "admin-users": {
+      "label": "Utilisateurs",
+      "keywords": "administration comptes membres"
+    },
+    "admin-roles": {
+      "label": "Rôles",
+      "keywords": "administration droits sécurité"
+    },
+    "admin-permissions": {
+      "label": "Permissions",
+      "keywords": "administration droits accès sécurité"
+    },
+    "admin-ingredients": {
+      "label": "Ingrédients (admin)",
+      "keywords": "administration librairie bibliothèque aliments"
+    },
+    "admin-utensils": {
+      "label": "Ustensiles (admin)",
+      "keywords": "administration librairie matériel"
+    }
   }
 }

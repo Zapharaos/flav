@@ -142,6 +142,20 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'app/wish-lists',
+        loadComponent: () =>
+          import('@pages/wish-lists/wish-lists-list.component').then(
+            (m) => m.WishListsListComponent,
+          ),
+      },
+      {
+        path: 'app/wish-lists/:id',
+        loadComponent: () =>
+          import('@pages/wish-lists/wish-list-detail.component').then(
+            (m) => m.WishListDetailComponent,
+          ),
+      },
+      {
         path: 'app/notifications',
         loadComponent: () =>
           import('@pages/notifications/notifications-page.component').then(

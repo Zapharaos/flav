@@ -40,4 +40,6 @@ export * from './users.service';
 import { UsersService } from './users.service';
 export * from './utensils.service';
 import { UtensilsService } from './utensils.service';
-export const APIS = [AdminService, AuditService, AuthService, FamilyService, ImagesService, IngredientsService, LimitsService, MCPService, MealPlansService, NotificationsService, PermissionService, RecipeCollectionsService, RecipeSharingService, RecipesService, ReferencesService, RoleService, SSOService, SecurityService, ShoppingListsService, UsersService, UtensilsService];
+export * from './wishLists.service';
+import { WishListsService } from './wishLists.service';
+export const APIS = [AdminService, AuditService, AuthService, FamilyService, ImagesService, IngredientsService, LimitsService, MCPService, MealPlansService, NotificationsService, PermissionService, RecipeCollectionsService, RecipeSharingService, RecipesService, ReferencesService, RoleService, SSOService, SecurityService, ShoppingListsService, UsersService, UtensilsService, WishListsService];

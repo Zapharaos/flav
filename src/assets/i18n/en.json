@@ -48,6 +48,7 @@
     "collections": "Collections",
     "mealPlans": "Menus",
     "shoppingLists": "Shopping lists",
+    "wishLists": "Wish lists",
     "references": "References",
     "notifications": "Notifications",
     "family": "Family",
@@ -162,7 +163,10 @@
     "FILE_TOO_LARGE": "This file exceeds the allowed size.",
     "MIME_NOT_ALLOWED": "This file type is not accepted.",
     "COUNT_EXCEEDED": "You have reached the maximum number of media files for this recipe.",
-    "QUOTA_EXCEEDED": "Your storage quota is full."
+    "QUOTA_EXCEEDED": "Your storage quota is full.",
+    "wish-list-name-required": "A name is required.",
+    "wish-list-name-conflict": "You already have a wish list with this name.",
+    "wish-list-item-invalid": "Provide either a recipe or a free-text label."
   },
   "auth": {
     "login": {
@@ -981,6 +985,68 @@
     "servingsResetWarning": "The checked items from this recipe will be reset.",
     "servingsUpdated": "Servings updated."
   },
+  "wishLists": {
+    "title": "Wish lists",
+    "subtitle": "Jot down meal cravings to cook later.",
+    "create": "New list",
+    "defaultName": "Wishes – {{ date }}",
+    "empty": "No wish lists yet.",
+    "emptyArchived": "No archived wish lists.",
+    "name": "Name",
+    "description": "Description",
+    "edit": "Edit list",
+    "updated": "List updated.",
+    "deleted": "List deleted.",
+    "deleteConfirm": "Delete this wish list?",
+    "deleteConfirmHeader": "Delete list",
+    "filterActive": "Active",
+    "filterArchived": "Archived",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archived": "List archived.",
+    "restored": "List restored.",
+    "completed": "Archived",
+    "wishes": "Wishes",
+    "itemCount": "{{ count }} to do",
+    "fulfilledCount": "{{ count }} done",
+    "privateRecipeCount": "{{ count }} recipe(s) not shared in the family",
+    "tabActive": "To do",
+    "tabDone": "Done",
+    "addWish": "Add a wish",
+    "chooseRecipe": "Choose a recipe",
+    "freeTextLabel": "Free-text wish",
+    "labelPlaceholder": "e.g. Make that curry again",
+    "note": "Note",
+    "notePlaceholder": "Optional note",
+    "add": "Add",
+    "emptyItems": "No wishes yet. Add a recipe or a free-text idea.",
+    "emptyDone": "Nothing fulfilled yet.",
+    "privateRecipe": "Private recipe",
+    "recipeWish": "Recipe",
+    "markFulfilled": "Mark as done",
+    "reactivate": "Move back to to-do",
+    "fulfilledOn": "Done on {{ date }}",
+    "wishFulfilled": "Wish marked as done.",
+    "wishReactivated": "Wish moved back to to-do.",
+    "added": "Wish added.",
+    "removed": "Wish removed.",
+    "itemUpdated": "Wish updated.",
+    "editWish": "Edit wish",
+    "removeConfirm": "Remove this wish?",
+    "removeConfirmHeader": "Remove wish",
+    "addToMealPlan": "Add to a menu",
+    "addToShoppingList": "Add to a shopping list",
+    "chooseMealPlan": "Add to a menu",
+    "chooseShoppingList": "Add to a shopping list",
+    "servings": "Persons",
+    "markFulfilledOnAdd": "Mark this wish as done",
+    "addedToMealPlan": "Added to the menu.",
+    "addedToShoppingList": "{{ count }} item(s) added to the shopping list.",
+    "noMealPlans": "No editable menus.",
+    "noShoppingLists": "No editable shopping lists.",
+    "searchMealPlan": "Search a menu…",
+    "searchShoppingList": "Search a list…"
+  },
   "shared": {
     "recipes": {
       "title": "Shared with me",
@@ -1054,30 +1120,105 @@
       "fr": "french français language",
       "en": "english language"
     },
-    "recipes": { "label": "Recipes", "keywords": "recipe cookbook book dishes my recipes" },
-    "recipe-new": { "label": "New recipe", "keywords": "create add new recipe" },
-    "collections": { "label": "Collections", "keywords": "folder folders group" },
-    "references": { "label": "References", "keywords": "tags labels categories cuisines" },
-    "meal-plans": { "label": "Menus", "keywords": "menu planning week meals" },
-    "shopping-lists": { "label": "Shopping lists", "keywords": "groceries cart shopping basket" },
-    "notifications": { "label": "Notifications", "keywords": "bell alerts activity" },
-    "shared-recipes": { "label": "Shared recipes", "keywords": "share shared received spouse" },
-    "shared-collections": { "label": "Shared collections", "keywords": "share shared folder received" },
-    "shared-meal-plans": { "label": "Shared menus", "keywords": "share shared menu received" },
-    "shared-shopping-lists": { "label": "Shared shopping lists", "keywords": "share shared groceries received" },
-    "account": { "label": "My account", "keywords": "profile identity email name" },
-    "security": { "label": "Security", "keywords": "password security authentication" },
-    "sessions": { "label": "Sessions", "keywords": "devices connections sign out remote" },
-    "mcp": { "label": "MCP tokens", "keywords": "token key integration access" },
-    "settings": { "label": "Settings", "keywords": "preferences options language theme" },
-    "logout": { "label": "Sign out", "keywords": "logout sign out quit close session" },
-    "theme-light": { "label": "Light theme", "keywords": "light day bright white" },
-    "theme-dark": { "label": "Dark theme", "keywords": "dark night black" },
-    "theme-system": { "label": "System theme", "keywords": "automatic system device" },
-    "admin-users": { "label": "Users", "keywords": "administration accounts members" },
-    "admin-roles": { "label": "Roles", "keywords": "administration rights security" },
-    "admin-permissions": { "label": "Permissions", "keywords": "administration rights access security" },
-    "admin-ingredients": { "label": "Ingredients (admin)", "keywords": "administration library food" },
-    "admin-utensils": { "label": "Utensils (admin)", "keywords": "administration library equipment" }
+    "recipes": {
+      "label": "Recipes",
+      "keywords": "recipe cookbook book dishes my recipes"
+    },
+    "recipe-new": {
+      "label": "New recipe",
+      "keywords": "create add new recipe"
+    },
+    "collections": {
+      "label": "Collections",
+      "keywords": "folder folders group"
+    },
+    "references": {
+      "label": "References",
+      "keywords": "tags labels categories cuisines"
+    },
+    "meal-plans": {
+      "label": "Menus",
+      "keywords": "menu planning week meals"
+    },
+    "shopping-lists": {
+      "label": "Shopping lists",
+      "keywords": "groceries cart shopping basket"
+    },
+    "notifications": {
+      "label": "Notifications",
+      "keywords": "bell alerts activity"
+    },
+    "shared-recipes": {
+      "label": "Shared recipes",
+      "keywords": "share shared received spouse"
+    },
+    "shared-collections": {
+      "label": "Shared collections",
+      "keywords": "share shared folder received"
+    },
+    "shared-meal-plans": {
+      "label": "Shared menus",
+      "keywords": "share shared menu received"
+    },
+    "shared-shopping-lists": {
+      "label": "Shared shopping lists",
+      "keywords": "share shared groceries received"
+    },
+    "account": {
+      "label": "My account",
+      "keywords": "profile identity email name"
+    },
+    "security": {
+      "label": "Security",
+      "keywords": "password security authentication"
+    },
+    "sessions": {
+      "label": "Sessions",
+      "keywords": "devices connections sign out remote"
+    },
+    "mcp": {
+      "label": "MCP tokens",
+      "keywords": "token key integration access"
+    },
+    "settings": {
+      "label": "Settings",
+      "keywords": "preferences options language theme"
+    },
+    "logout": {
+      "label": "Sign out",
+      "keywords": "logout sign out quit close session"
+    },
+    "theme-light": {
+      "label": "Light theme",
+      "keywords": "light day bright white"
+    },
+    "theme-dark": {
+      "label": "Dark theme",
+      "keywords": "dark night black"
+    },
+    "theme-system": {
+      "label": "System theme",
+      "keywords": "automatic system device"
+    },
+    "admin-users": {
+      "label": "Users",
+      "keywords": "administration accounts members"
+    },
+    "admin-roles": {
+      "label": "Roles",
+      "keywords": "administration rights security"
+    },
+    "admin-permissions": {
+      "label": "Permissions",
+      "keywords": "administration rights access security"
+    },
+    "admin-ingredients": {
+      "label": "Ingredients (admin)",
+      "keywords": "administration library food"
+    },
+    "admin-utensils": {
+      "label": "Utensils (admin)",
+      "keywords": "administration library equipment"
+    }
   }
 }
