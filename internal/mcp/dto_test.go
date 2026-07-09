@@ -34,7 +34,6 @@ func TestToRecipeDTO(t *testing.T) {
 		Ingredients: []recipes.RecipeIngredient{{Name: "dark chocolate", Quantity: fptr(200), Unit: "g"}},
 		Utensils:    []recipes.RecipeUtensil{{Name: "whisk", Note: "large"}},
 		Steps:       []recipes.RecipeStep{{ID: stepID, Position: 0, Instruction: "Melt", DurationMinutes: 5}},
-		Categories:  []recipes.Reference{{Name: "dessert"}},
 		Tags:        []recipes.Reference{{Name: "veggie"}},
 		Images:      []recipes.RecipeImage{{ID: uuid.New(), Role: recipes.ImageStep, FileName: "s.jpg", StepID: &stepID}},
 	}
@@ -59,8 +58,8 @@ func TestToRecipeDTO(t *testing.T) {
 	if len(d.Steps) != 1 || d.Steps[0].ID != stepID.String() {
 		t.Fatalf("steps = %+v", d.Steps)
 	}
-	if len(d.Categories) != 1 || d.Categories[0] != "dessert" || len(d.Tags) != 1 || d.Tags[0] != "veggie" {
-		t.Fatalf("categories/tags = %v / %v", d.Categories, d.Tags)
+	if len(d.Tags) != 1 || d.Tags[0] != "veggie" {
+		t.Fatalf("tags = %v", d.Tags)
 	}
 	if len(d.Images) != 1 || d.Images[0].Role != recipes.ImageStep || d.Images[0].StepID != stepID.String() {
 		t.Fatalf("images = %+v", d.Images)
@@ -74,7 +73,7 @@ func TestToRecipeDTOEmptyCollectionsAreNonNil(t *testing.T) {
 	// The API contract returns [] (not null) for empty collections.
 	d := toRecipeDTO(recipes.RecipeWithRelations{})
 	if d.Ingredients == nil || d.Utensils == nil || d.Steps == nil ||
-		d.Categories == nil || d.Tags == nil || d.Images == nil {
+		d.Tags == nil || d.Images == nil {
 		t.Fatalf("empty collections must marshal as [], not null: %+v", d)
 	}
 	if d.Cuisine != "" {
@@ -90,7 +89,7 @@ func TestToolRecipeVocabulary(t *testing.T) {
 	if len(out.Statuses) != 3 || len(out.Difficulties) != 3 || len(out.PriceLevels) != 3 {
 		t.Fatalf("vocab sizes wrong: %+v", out)
 	}
-	if len(out.ReferenceKinds) != 3 || len(out.ImageRoles) != 3 {
+	if len(out.ReferenceKinds) != 2 || len(out.ImageRoles) != 3 {
 		t.Fatalf("vocab kinds/roles wrong: %+v", out)
 	}
 	contains := func(s []string, v string) bool {

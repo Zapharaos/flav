@@ -89,7 +89,7 @@ func TestEnumValidators(t *testing.T) {
 		"price":      {PriceLow, PriceMedium, PriceHigh},
 		"status":     {StatusDraft, StatusPublished, StatusArchived},
 		"score":      {"", "A", "B", "C", "D", "E"},
-		"kind":       {KindCuisine, KindCategory, KindTag},
+		"kind":       {KindCuisine, KindTag},
 		"role":       {ImageCover, ImageGallery, ImageStep},
 	}
 	for _, v := range valid["difficulty"] {

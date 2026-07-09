@@ -39,6 +39,56 @@ func (r *PostgresRepository) ListReferences(userID uuid.UUID, kind string) ([]Re
 	return dbutils.ScanAllStruct[Reference](rows)
 }
 
+// ListAccessibleReferences returns the references of kind available to userID across
+// their family group, deduplicated by normalized name. When several members share a
+// name, the viewer's own row wins (so its id and color are theirs); otherwise the
+// first family row (by id) is kept, deterministically. The returned ids stay usable as
+// recipe filters because ListAccessibleRecipes expands them by name anyway. For a user
+// in no group this collapses to their own references (identical to ListReferences).
+func (r *PostgresRepository) ListAccessibleReferences(userID uuid.UUID, kind string) ([]Reference, error) {
+	rows, err := dbutils.NewStatement(r.conn).
+		Select(refFields...).
+		From(refTable).
+		Where(sq.Eq{"kind": kind}).
+		Where(sq.Or{
+			sq.Eq{"user_id": userID},
+			sq.Expr(`user_id IN (
+				SELECT fm_owner.user_id
+				FROM family_members fm_viewer
+				JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
+				WHERE fm_viewer.user_id = ?
+			)`, userID),
+		}).
+		OrderBy("lower(name) asc", "id asc").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	all, err := dbutils.ScanAllStruct[Reference](rows)
+	if err != nil {
+		return nil, err
+	}
+
+	// Deduplicate by normalized name, preferring the viewer's own row for that name so
+	// its id/color are theirs. Two passes keep it independent of the SQL row order.
+	pick := make(map[string]int) // normalized name -> index in out
+	out := make([]Reference, 0, len(all))
+	for _, ref := range all {
+		key := strings.ToLower(strings.TrimSpace(ref.Name))
+		if idx, ok := pick[key]; ok {
+			// Upgrade to the viewer's own row if we now see it.
+			if ref.UserID == userID && out[idx].UserID != userID {
+				out[idx] = ref
+			}
+			continue
+		}
+		pick[key] = len(out)
+		out = append(out, ref)
+	}
+	return out, nil
+}
+
 func (r *PostgresRepository) UpdateReference(userID uuid.UUID, ref Reference) error {
 	result, err := dbutils.NewStatement(r.conn).
 		Update(refTable).
@@ -132,7 +182,7 @@ func (r *PostgresRepository) resolveCuisine(userID uuid.UUID, name string) (*uui
 	return &id, nil
 }
 
-// resolveRefIDs resolves (creating if needed) a set of category/tag references by
+// resolveRefIDs resolves (creating if needed) a set of tag references by
 // name, skipping blanks.
 func (r *PostgresRepository) resolveRefIDs(userID uuid.UUID, kind string, names []string) ([]uuid.UUID, error) {
 	ids := make([]uuid.UUID, 0, len(names))

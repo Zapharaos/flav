@@ -214,25 +214,57 @@ func (r *PostgresRepository) GetSharedRecipe(viewerID, recipeID uuid.UUID) (Reci
 	return rec, perm, true, nil
 }
 
-// sharedScope restricts the unaliased `recipes` table to those a viewer can access
-// through any grant — a single-recipe share, a whole-notebook share, or a named
-// collection share.
-func sharedScope(viewerID uuid.UUID) sq.Sqlizer {
+// explicitShareScope restricts the unaliased `recipes` table to rows the viewer can
+// access through an explicit grant — single-recipe, whole-notebook or named-collection.
+func explicitShareScope(viewerID uuid.UUID) sq.Sqlizer {
 	return sq.Or{
 		sq.Expr("id IN (SELECT recipe_id FROM "+shareTable+" WHERE shared_with_id = ?)", viewerID),
 		sq.Expr("user_id IN (SELECT owner_id FROM "+notebookShareTable+" WHERE shared_with_id = ?)", viewerID),
 		sq.Expr("id IN (SELECT ci.recipe_id FROM "+collectionItemTable+" ci"+
 			" JOIN "+collectionShareTable+" cs ON cs.collection_id = ci.collection_id"+
 			" WHERE cs.shared_with_id = ?)", viewerID),
-		// Family group: recipes owned by members of the viewer's family group,
-		// unless the owner has marked the recipe family_private.
-		sq.Expr(`(user_id IN (
-			SELECT fm_owner.user_id
-			FROM family_members fm_viewer
-			JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
-			WHERE fm_viewer.user_id = ? AND fm_owner.user_id <> ?
-		) AND NOT family_private)`, viewerID, viewerID),
 	}
+}
+
+// familyScope restricts the unaliased `recipes` table to rows owned by members of
+// the viewer's family group, excluding recipes the owner has marked family_private.
+func familyScope(viewerID uuid.UUID) sq.Sqlizer {
+	return sq.Expr(`(user_id IN (
+		SELECT fm_owner.user_id
+		FROM family_members fm_viewer
+		JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
+		WHERE fm_viewer.user_id = ? AND fm_owner.user_id <> ?
+	) AND NOT family_private)`, viewerID, viewerID)
+}
+
+// sharedScope is the union of explicitShareScope and familyScope — every row the
+// viewer can access as a non-owner. Used by ListSharedWithMe.
+func sharedScope(viewerID uuid.UUID) sq.Sqlizer {
+	return sq.Or{explicitShareScope(viewerID), familyScope(viewerID)}
+}
+
+// accessScope builds the WHERE predicate for ListAccessibleRecipes based on which
+// sources the viewer wants. Empty sources means all (mine + family + shared).
+func accessScope(viewerID uuid.UUID, sources []string) sq.Sqlizer {
+	wantAll := len(sources) == 0
+	wantMine := wantAll || containsSource(sources, SourceMine)
+	wantFamily := wantAll || containsSource(sources, SourceFamily)
+	wantShared := wantAll || containsSource(sources, SourceShared)
+
+	var parts sq.Or
+	if wantMine {
+		parts = append(parts, sq.Eq{"user_id": viewerID})
+	}
+	if wantFamily {
+		parts = append(parts, familyScope(viewerID))
+	}
+	if wantShared {
+		parts = append(parts, explicitShareScope(viewerID))
+	}
+	if len(parts) == 0 {
+		return sq.Expr("false")
+	}
+	return parts
 }
 
 // ListAccessibleRecipes returns a filtered, sorted, paginated page of every recipe the
@@ -247,13 +279,17 @@ func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter Li
 	filter.Normalize()
 	where := sq.And{
 		sq.Eq{"deleted_at": nil},
-		sq.Or{
-			sq.Eq{"user_id": viewerID},
-			sharedScope(viewerID),
-		},
+		accessScope(viewerID, filter.Sources),
 	}
 	if len(excludeIDs) > 0 {
 		where = append(where, sq.Expr("id <> ALL(?)", pq.Array(excludeIDs)))
+	}
+	// Reference filters (tag, cuisine) are per-user, but the accessible scope spans the
+	// viewer's family: expand each requested reference id to every homonym (same kind +
+	// normalized name) owned by a family member, so filtering by "Fruit" also matches a
+	// relative's "Fruit"-tagged recipe. No-op for solo users.
+	if err := r.expandFamilyReferenceFilter(viewerID, &filter); err != nil {
+		return nil, 0, err
 	}
 	where = append(where, filter.predicates()...)
 
@@ -308,6 +344,78 @@ func (r *PostgresRepository) familyMemberUserIDsOf(userID uuid.UUID) (map[uuid.U
 		result[id] = struct{}{}
 	}
 	return result, rows.Err()
+}
+
+// expandFamilyReferenceFilter rewrites the tag and cuisine reference filters in place
+// so they match by normalized name across the viewer's family group (Option 1). Each
+// requested reference id is replaced by the full set of references sharing its (kind,
+// lower(name)) that are owned by the viewer or a member of their family group. For a
+// solo user (no family) the set collapses back to the viewer's own ids, leaving the
+// filter unchanged.
+func (r *PostgresRepository) expandFamilyReferenceFilter(viewerID uuid.UUID, filter *ListFilter) error {
+	if len(filter.TagIDs) == 0 && filter.CuisineID == nil {
+		return nil
+	}
+
+	if len(filter.TagIDs) > 0 {
+		expanded, err := r.expandReferenceIDsByName(viewerID, filter.TagIDs)
+		if err != nil {
+			return err
+		}
+		if len(expanded) > 0 {
+			filter.TagIDs = expanded
+		}
+	}
+	if filter.CuisineID != nil {
+		expanded, err := r.expandReferenceIDsByName(viewerID, []uuid.UUID{*filter.CuisineID})
+		if err != nil {
+			return err
+		}
+		if len(expanded) > 0 {
+			filter.cuisineIDs = expanded
+		}
+	}
+	return nil
+}
+
+// expandReferenceIDsByName returns every reference id that shares a (kind, lower(name))
+// with one of the given ids and is owned by viewerID or a member of viewerID's family
+// group. The originating ids owned within that scope are naturally included. Preserves
+// kind via the self-join, so tag and cuisine ids can be expanded together.
+func (r *PostgresRepository) expandReferenceIDsByName(viewerID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := r.conn.Query(
+		`SELECT DISTINCT r2.id
+		 FROM `+refTable+` r1
+		 JOIN `+refTable+` r2
+		   ON r2.kind = r1.kind AND lower(r2.name) = lower(r1.name)
+		 WHERE r1.id = ANY($1)
+		   AND (
+		     r2.user_id = $2
+		     OR r2.user_id IN (
+		       SELECT fm_owner.user_id
+		       FROM family_members fm_viewer
+		       JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
+		       WHERE fm_viewer.user_id = $2
+		     )
+		   )`,
+		pq.Array(ids), viewerID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 // ListSharedWithMe returns a filtered, sorted, paginated page of the recipes shared

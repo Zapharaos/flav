@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
+	"github.com/Zapharaos/flav-backend/internal/imagesvc"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -17,7 +18,7 @@ import (
 //
 //	@ID				CreateRecipe
 //	@Summary		Create a recipe
-//	@Description	Creates a recipe for the currently authenticated user. Cuisine, categories, tags, utensils and ingredients are passed by name and resolved/created automatically.
+//	@Description	Creates a recipe for the currently authenticated user. Cuisine, tags, utensils and ingredients are passed by name and resolved/created automatically.
 //	@Tags			Recipes
 //	@Accept			json
 //	@Produce		json
@@ -64,22 +65,29 @@ func CreateRecipe(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, created)
 }
 
+// sharedRecipeResponse is a recipe returned to a viewer (owner or recipient),
+// carrying the viewer's effective permission alongside the recipe fields.
+type sharedRecipeResponse struct {
+	recipes.RecipeWithRelations
+	Permission string `json:"permission"`
+}
+
 // GetRecipe godoc
 //
 //	@ID				GetRecipe
 //	@Summary		Get a recipe
-//	@Description	Gets one of the authenticated user's recipes by id, with all its relations.
+//	@Description	Gets a recipe the authenticated user can access (owned or shared with them), with all its relations and the viewer's effective permission. Others' private notes are blanked unless a matching grant opted in.
 //	@Tags			Recipes
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			id	path		string	true	"recipe id"	format(uuid)
-//	@Success		200	{object}	recipes.RecipeWithRelations	"recipe"
+//	@Success		200	{object}	sharedRecipeResponse	"recipe"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/recipes/{id} [get]
 func GetRecipe(w http.ResponseWriter, r *http.Request) {
-	userID, ok := GetUserIDFromContext(r)
+	viewerID, ok := GetUserIDFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -89,7 +97,7 @@ func GetRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	recipe, found, err := recipes.R().Get(userID, id)
+	rec, permission, found, err := recipes.R().GetSharedRecipe(viewerID, id)
 	if err != nil {
 		render.Error(w, r, err, "Get recipe")
 		return
@@ -99,7 +107,7 @@ func GetRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	render.JSON(w, r, recipe)
+	render.JSON(w, r, sharedRecipeResponse{RecipeWithRelations: rec, Permission: permission})
 }
 
 // GetRecipePreview godoc
@@ -169,12 +177,15 @@ func GetRecipePreview(w http.ResponseWriter, r *http.Request) {
 //	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL (vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free)"
 //	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
 //	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
-//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
 //	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
 //	@Param			cuisineId		query		string	false	"cuisine reference id"
 //	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
 //	@Param			maxTotalTime	query		integer	false	"maximum total time (prep+cook+rest) in minutes"
+//	@Param			minTotalTime	query		integer	false	"minimum total time (prep+cook+rest) in minutes"
+//	@Param			minCalories		query		number	false	"minimum calories (kcal) per serving"
+//	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
+//	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
 //	@Param			q				query		string	false	"free-text search (title, description, note)"
 //	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status"
 //	@Param			sortDir			query		string	false	"asc or desc"
@@ -228,12 +239,16 @@ func ListRecipes(w http.ResponseWriter, r *http.Request) {
 //	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL (vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free)"
 //	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
 //	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
-//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
 //	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
 //	@Param			cuisineId		query		string	false	"cuisine reference id"
 //	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
 //	@Param			maxTotalTime	query		integer	false	"maximum total time (prep+cook+rest) in minutes"
+//	@Param			minTotalTime	query		integer	false	"minimum total time (prep+cook+rest) in minutes"
+//	@Param			minCalories		query		number	false	"minimum calories (kcal) per serving"
+//	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
+//	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
+//	@Param			source			query		string	false	"comma-separated source filter: mine, family, shared (default: all)"
 //	@Param			q				query		string	false	"free-text search (title, description)"
 //	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (e.g. already added)"
 //	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course, random"
@@ -257,6 +272,7 @@ func ListAccessibleRecipes(w http.ResponseWriter, r *http.Request) {
 		render.BadRequest(w, r, err)
 		return
 	}
+	filter.Sources = querySources(r)
 	exclude, err := parseUUIDCSV(r.URL.Query().Get("exclude"))
 	if err != nil {
 		render.BadRequest(w, r, err)
@@ -293,12 +309,16 @@ func ListAccessibleRecipes(w http.ResponseWriter, r *http.Request) {
 //	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL"
 //	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
 //	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
-//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
 //	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
 //	@Param			cuisineId		query		string	false	"cuisine reference id"
 //	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
 //	@Param			maxTotalTime	query		integer	false	"maximum total time (prep+cook+rest) in minutes"
+//	@Param			minTotalTime	query		integer	false	"minimum total time (prep+cook+rest) in minutes"
+//	@Param			minCalories		query		number	false	"minimum calories (kcal) per serving"
+//	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
+//	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
+//	@Param			source			query		string	false	"comma-separated source filter: mine, family, shared (default: all)"
 //	@Param			q				query		string	false	"free-text search (title, description)"
 //	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (e.g. already added)"
 //	@Success		200	{object}	recipes.RecipeWithRelations	"a random accessible recipe"
@@ -319,6 +339,7 @@ func RandomRecipe(w http.ResponseWriter, r *http.Request) {
 		render.BadRequest(w, r, err)
 		return
 	}
+	filter.Sources = querySources(r)
 	exclude, err := parseUUIDCSV(r.URL.Query().Get("exclude"))
 	if err != nil {
 		render.BadRequest(w, r, err)
@@ -345,21 +366,22 @@ func RandomRecipe(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				PatchRecipe
 //	@Summary		Partially update a recipe
-//	@Description	Updates only the provided fields of a recipe. Collections (ingredients, utensils, steps, categories, tags) replace the whole set when present. Steps keep their id to preserve their images.
+//	@Description	Updates only the provided fields of a recipe. Requires ownership or an edit grant; read-only recipients get 403. Collections (ingredients, utensils, steps, tags) replace the whole set when present. Steps keep their id to preserve their images.
 //	@Tags			Recipes
 //	@Accept			json
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			id		path		string				true	"recipe id"	format(uuid)
 //	@Param			request	body		recipes.RecipePatch	true	"partial recipe payload"
-//	@Success		200		{object}	recipes.RecipeWithRelations	"updated recipe"
+//	@Success		200		{object}	sharedRecipeResponse	"updated recipe"
 //	@Failure		400		{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401		{string}	string					"Unauthorized"
+//	@Failure		403		{object}	render.ErrorResponse	"Forbidden / recipe-share-forbidden"
 //	@Failure		404		{string}	string					"Not Found"
 //	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/recipes/{id} [patch]
 func PatchRecipe(w http.ResponseWriter, r *http.Request) {
-	userID, ok := GetUserIDFromContext(r)
+	editorID, ok := GetUserIDFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -381,21 +403,68 @@ func PatchRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := recipes.R().Patch(userID, id, patch); err != nil {
-		if errors.Is(err, recipes.ErrNotFound) {
+	if err := recipes.R().PatchShared(editorID, id, patch); err != nil {
+		switch {
+		case errors.Is(err, recipes.ErrNotFound):
 			w.WriteHeader(http.StatusNotFound)
-			return
+		case errors.Is(err, recipes.ErrShareForbidden):
+			render.Forbidden(w, r, err)
+		default:
+			render.Error(w, r, err, "Patch recipe")
 		}
-		render.Error(w, r, err, "Patch recipe")
 		return
 	}
 
-	updated, found, err := recipes.R().Get(userID, id)
+	rec, permission, found, err := recipes.R().GetSharedRecipe(editorID, id)
 	if err != nil || !found {
 		render.Error(w, r, nil, "")
 		return
 	}
-	render.JSON(w, r, updated)
+	render.JSON(w, r, sharedRecipeResponse{RecipeWithRelations: rec, Permission: permission})
+}
+
+// CopyRecipe godoc
+//
+//	@ID				CopyRecipe
+//	@Summary		Copy a recipe into your collection
+//	@Description	Deep-copies a recipe accessible to the authenticated user (owned or shared with them) into their own collection as a new, independent recipe, including its images.
+//	@Tags			Recipes
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"recipe id"	format(uuid)
+//	@Success		200	{object}	recipes.RecipeWithRelations	"the created copy"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{string}	string					"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/recipes/{id}/copy [post]
+func CopyRecipe(w http.ResponseWriter, r *http.Request) {
+	viewerID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	newID, err := imagesvc.CopyRecipe(viewerID, id)
+	if err != nil {
+		if errors.Is(err, recipes.ErrNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		render.Error(w, r, err, "Copy recipe")
+		return
+	}
+
+	created, found, err := recipes.R().Get(viewerID, newID)
+	if err != nil || !found {
+		zap.L().Error("Cannot load recipe after copy", zap.String("uuid", newID.String()), zap.Error(err))
+		render.Error(w, r, nil, "")
+		return
+	}
+	render.JSON(w, r, created)
 }
 
 // DeleteRecipe godoc
@@ -468,12 +537,15 @@ func GetRecipeVocabulary(w http.ResponseWriter, r *http.Request) {
 //	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL (vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free)"
 //	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
 //	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
-//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
 //	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
 //	@Param			cuisineId		query		string	false	"cuisine reference id"
 //	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
 //	@Param			maxTotalTime	query		integer	false	"maximum total time (prep+cook+rest) in minutes"
+//	@Param			minTotalTime	query		integer	false	"minimum total time (prep+cook+rest) in minutes"
+//	@Param			minCalories		query		number	false	"minimum calories (kcal) per serving"
+//	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
+//	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
 //	@Param			q				query		string	false	"free-text search (title, description, note)"
 //	@Success		200	{object}	recipes.Stats			"aggregated stats"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
@@ -515,9 +587,6 @@ func parseRecipeFilter(r *http.Request) (recipes.ListFilter, error) {
 	f.GreenScores = splitCSV(q.Get("greenScore"))
 
 	var err error
-	if f.CategoryIDs, err = parseUUIDCSV(q.Get("categoryIds")); err != nil {
-		return f, err
-	}
 	if f.TagIDs, err = parseUUIDCSV(q.Get("tagIds")); err != nil {
 		return f, err
 	}
@@ -530,7 +599,19 @@ func parseRecipeFilter(r *http.Request) (recipes.ListFilter, error) {
 	if f.MaxPrepTime, err = parseOptInt(q.Get("maxPrepTime")); err != nil {
 		return f, err
 	}
+	if f.MinTotalTime, err = parseOptInt(q.Get("minTotalTime")); err != nil {
+		return f, err
+	}
 	if f.MaxTotalTime, err = parseOptInt(q.Get("maxTotalTime")); err != nil {
+		return f, err
+	}
+	if f.MinCalories, err = parseOptFloat(q.Get("minCalories")); err != nil {
+		return f, err
+	}
+	if f.MaxCalories, err = parseOptFloat(q.Get("maxCalories")); err != nil {
+		return f, err
+	}
+	if f.FamilyPrivate, err = parseOptBool(q.Get("familyPrivate")); err != nil {
 		return f, err
 	}
 
@@ -611,4 +692,26 @@ func parseOptInt(raw string) (*int, error) {
 		return nil, errors.New("invalid number: " + raw)
 	}
 	return &n, nil
+}
+
+func parseOptFloat(raw string) (*float64, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	n, err := strconv.ParseFloat(raw, 64)
+	if err != nil {
+		return nil, errors.New("invalid number: " + raw)
+	}
+	return &n, nil
+}
+
+func parseOptBool(raw string) (*bool, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	b, err := strconv.ParseBool(raw)
+	if err != nil {
+		return nil, errors.New("invalid boolean: " + raw)
+	}
+	return &b, nil
 }

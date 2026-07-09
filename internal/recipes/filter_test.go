@@ -69,7 +69,6 @@ func TestListFilterConditions(t *testing.T) {
 	}
 
 	// Rich filter exercises each branch.
-	catID := uuid.New()
 	tagID := uuid.New()
 	utID := uuid.New()
 	maxTotal := 45
@@ -78,7 +77,6 @@ func TestListFilterConditions(t *testing.T) {
 		Difficulties: []string{DifficultyEasy, DifficultyMedium},
 		PriceLevels:  []string{PriceLow},
 		NutriScores:  []string{"A", "B"},
-		CategoryIDs:  []uuid.UUID{catID},
 		TagIDs:       []uuid.UUID{tagID},
 		UtensilIDs:   []uuid.UUID{utID},
 		MaxTotalTime: &maxTotal,
@@ -91,7 +89,6 @@ func TestListFilterConditions(t *testing.T) {
 		"price_level IN",
 		"nutri_score IN",
 		"ILIKE",
-		"recipe_category_links",
 		"recipe_tag_links",
 		"recipe_utensil_links",
 		"prep_time_minutes + cook_time_minutes + rest_time_minutes",

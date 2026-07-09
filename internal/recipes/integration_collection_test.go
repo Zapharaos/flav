@@ -150,13 +150,13 @@ func TestRepoCollectionNotePrivacy(t *testing.T) {
 		t.Fatalf("AddRecipeToCollection: %v", err)
 	}
 
-	// Shared without notes → blanked in the shared-collection view.
+	// Shared without notes → blanked in the collection recipes view.
 	if _, err := repo.ShareCollection(owner, colID, viewer, SharePermRead, false); err != nil {
 		t.Fatalf("ShareCollection: %v", err)
 	}
-	_, recs, _, found, err := repo.GetSharedCollection(viewer, colID, ListFilter{})
-	if err != nil || !found || len(recs) != 1 {
-		t.Fatalf("GetSharedCollection: found=%v recs=%d err=%v", found, len(recs), err)
+	recs, _, err := repo.ListCollectionRecipes(viewer, colID, ListFilter{})
+	if err != nil || len(recs) != 1 {
+		t.Fatalf("ListCollectionRecipes: recs=%d err=%v", len(recs), err)
 	}
 	if recs[0].Note != "" {
 		t.Errorf("collection note leaked: %q", recs[0].Note)
@@ -172,7 +172,7 @@ func TestRepoCollectionNotePrivacy(t *testing.T) {
 	if _, err := repo.ShareCollection(owner, colID, viewer, SharePermRead, true); err != nil {
 		t.Fatalf("ShareCollection include-note: %v", err)
 	}
-	_, recs, _, _, _ = repo.GetSharedCollection(viewer, colID, ListFilter{})
+	recs, _, _ = repo.ListCollectionRecipes(viewer, colID, ListFilter{})
 	if len(recs) != 1 || recs[0].Note != "add extra butter" {
 		t.Errorf("note not exposed after opt-in: %q", recs[0].Note)
 	}
@@ -216,18 +216,22 @@ func TestRepoCollectionShare(t *testing.T) {
 		t.Error("non-member recipe should be inaccessible")
 	}
 
-	// The shared-collection listing shows it with owner + permission + count.
-	shared, err := repo.ListSharedCollections(viewer)
-	if err != nil || len(shared) != 1 {
-		t.Fatalf("ListSharedCollections: n=%d err=%v", len(shared), err)
+	// The unified collection listing shows it with owner + permission + count.
+	sharedList, err := repo.ListCollections(viewer, CollectionListFilter{Sources: []string{SourceShared}})
+	if err != nil || len(sharedList) != 1 {
+		t.Fatalf("ListCollections(source=shared): n=%d err=%v", len(sharedList), err)
 	}
-	if shared[0].Permission != SharePermRead || shared[0].OwnerEmail == "" || shared[0].RecipeCount != 1 {
-		t.Errorf("shared collection = %+v", shared[0])
+	if sharedList[0].Permission != SharePermRead || sharedList[0].OwnerEmail == "" || sharedList[0].RecipeCount != 1 {
+		t.Errorf("shared collection = %+v", sharedList[0])
 	}
 
-	sc, recs, total, found, err := repo.GetSharedCollection(viewer, colID, ListFilter{})
-	if err != nil || !found || sc.Permission != SharePermRead || total != 1 || len(recs) != 1 || recs[0].ID != inID {
-		t.Fatalf("GetSharedCollection: found=%v perm=%q recs=%d total=%d err=%v", found, sc.Permission, len(recs), total, err)
+	sc, found, err := repo.GetCollection(viewer, colID)
+	if err != nil || !found || sc.Permission != SharePermRead {
+		t.Fatalf("GetCollection(viewer): found=%v perm=%q err=%v", found, sc.Permission, err)
+	}
+	recs, total, err := repo.ListCollectionRecipes(viewer, colID, ListFilter{})
+	if err != nil || total != 1 || len(recs) != 1 || recs[0].ID != inID {
+		t.Fatalf("ListCollectionRecipes(viewer): recs=%d total=%d err=%v", len(recs), total, err)
 	}
 
 	// Upgrade to edit → effective permission on the member recipe follows.
@@ -251,7 +255,7 @@ func TestRepoCollectionShare(t *testing.T) {
 	if _, _, found, _ := repo.GetSharedRecipe(viewer, inID); found {
 		t.Error("member recipe accessible after revoke")
 	}
-	if _, _, _, found, _ := repo.GetSharedCollection(viewer, colID, ListFilter{}); found {
+	if _, found, _ := repo.GetCollection(viewer, colID); found {
 		t.Error("shared collection accessible after revoke")
 	}
 }

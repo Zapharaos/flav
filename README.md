@@ -21,7 +21,7 @@ skeleton and adds a full recipe domain on top.
 - **Recipes** — per-user recipes with description, servings, prep/cook/rest times
   (+ derived total), difficulty & price-level indicators, nutri-score, green-score,
   per-serving nutritional values, an ordered ingredient list, ordered steps,
-  utensils, per-user cuisine/category/tag references, and images (cover / gallery /
+  utensils, per-user cuisine/tag references, and images (cover / gallery /
   per-step). Full CRUD, PATCH, filtered/paginated listing and aggregate stats.
 - **Shared libraries** — **ingredients** and **utensils** live in app-level shared
   catalogues: any user may add entries (deduplicated by name), only admins may
@@ -127,7 +127,7 @@ GET    /api/v1/user/recipes/{id}/images
 POST   /api/v1/user/recipes/{id}/images        # multipart: file, role, stepId?
 GET    /api/v1/user/recipes/{id}/images/{imageId}   # download
 DELETE /api/v1/user/recipes/{id}/images/{imageId}
-GET    /api/v1/user/references/{kind}         # cuisine|category|tag
+GET    /api/v1/user/references/{kind}         # cuisine|tag
 POST   /api/v1/user/references/{kind}
 PUT    /api/v1/user/references/{kind}/{id}
 DELETE /api/v1/user/references/{kind}/{id}

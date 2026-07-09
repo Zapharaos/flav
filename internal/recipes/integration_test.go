@@ -50,7 +50,6 @@ func sampleInput() RecipeInput {
 	in := RecipeInput{
 		Title:           "Chocolate mousse",
 		Cuisine:         "French",
-		Categories:      []string{"dessert"},
 		Tags:            []string{"veggie"},
 		Servings:        4,
 		PrepTimeMinutes: 20,
@@ -91,9 +90,9 @@ func TestRepoCreateAndGet(t *testing.T) {
 	if len(rec.Ingredients) != 2 || rec.Ingredients[0].Name == "" {
 		t.Errorf("ingredients = %+v", rec.Ingredients)
 	}
-	if len(rec.Utensils) != 2 || len(rec.Steps) != 2 || len(rec.Categories) != 1 || len(rec.Tags) != 1 {
-		t.Errorf("relations: utensils=%d steps=%d cats=%d tags=%d",
-			len(rec.Utensils), len(rec.Steps), len(rec.Categories), len(rec.Tags))
+	if len(rec.Utensils) != 2 || len(rec.Steps) != 2 || len(rec.Tags) != 1 {
+		t.Errorf("relations: utensils=%d steps=%d tags=%d",
+			len(rec.Utensils), len(rec.Steps), len(rec.Tags))
 	}
 	// Get for a different user must not find it.
 	other := insertUser(t, repo.conn)

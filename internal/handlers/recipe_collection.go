@@ -11,16 +11,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// sharedCollectionResponse is a collection shared with a recipient, carrying the
-// viewer's effective permission and a filtered/paginated page of its recipes.
-type sharedCollectionResponse struct {
-	recipes.SharedCollection
-	Recipes []recipes.RecipeWithRelations `json:"recipes"`
-	Total   int64                         `json:"total"`
-	Limit   uint64                        `json:"limit"`
-	Offset  uint64                        `json:"offset"`
-}
-
 // decodeCollectionInput decodes and validates a collection payload, writing the
 // HTTP error and returning ok=false on any problem.
 func decodeCollectionInput(w http.ResponseWriter, r *http.Request) (recipes.CollectionInput, bool) {
@@ -86,11 +76,12 @@ func CreateCollection(w http.ResponseWriter, r *http.Request) {
 // ListCollections godoc
 //
 //	@ID				ListCollections
-//	@Summary		List your collections
-//	@Description	Lists the authenticated user's named collections, each with its recipe count.
+//	@Summary		List accessible collections
+//	@Description	Returns a unified list of collections accessible to the viewer (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared), ownerEmail, ownerName, permission and shareCount. Use source= (comma-separated: mine,family,shared) to filter by origin.
 //	@Tags			Recipe Collections
 //	@Produce		json
 //	@Security		Bearer
+//	@Param			source	query		string	false	"comma-separated source filter: mine, family, shared"
 //	@Success		200	{array}		recipes.Collection		"collections"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -102,7 +93,10 @@ func ListCollections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	list, err := recipes.R().ListCollections(userID)
+	filter := recipes.CollectionListFilter{
+		Sources: querySources(r),
+	}
+	list, err := recipes.R().ListCollections(userID, filter)
 	if err != nil {
 		render.Error(w, r, err, "List collections")
 		return
@@ -114,7 +108,7 @@ func ListCollections(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				GetCollection
 //	@Summary		Get a collection
-//	@Description	Gets one of the authenticated user's collections by id (metadata + recipe count). Use the recipes sub-resource for its recipes.
+//	@Description	Gets a collection accessible to the authenticated user (owned, family-shared, or explicitly shared) by id (metadata + recipe count). Use the recipes sub-resource for its recipes.
 //	@Tags			Recipe Collections
 //	@Produce		json
 //	@Security		Bearer
@@ -125,7 +119,7 @@ func ListCollections(w http.ResponseWriter, r *http.Request) {
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/collections/{id} [get]
 func GetCollection(w http.ResponseWriter, r *http.Request) {
-	userID, ok := GetUserIDFromContext(r)
+	viewerID, ok := GetUserIDFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -135,7 +129,7 @@ func GetCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	col, found, err := recipes.R().GetCollection(userID, id)
+	col, found, err := recipes.R().GetCollection(viewerID, id)
 	if err != nil {
 		render.Error(w, r, err, "Get collection")
 		return
@@ -191,7 +185,7 @@ func UpdateCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, found, err := recipes.R().GetCollection(userID, id)
+	updated, found, err := recipes.R().GetCollection(userID, id) // owner-scoped: userID is the owner here
 	if err != nil || !found {
 		render.Error(w, r, nil, "")
 		return
@@ -250,12 +244,15 @@ func DeleteCollection(w http.ResponseWriter, r *http.Request) {
 //	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL"
 //	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
 //	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
-//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
 //	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
 //	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
 //	@Param			cuisineId		query		string	false	"cuisine reference id"
 //	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
 //	@Param			maxTotalTime	query		integer	false	"maximum total time in minutes"
+//	@Param			minTotalTime	query		integer	false	"minimum total time (prep+cook+rest) in minutes"
+//	@Param			minCalories		query		number	false	"minimum calories (kcal) per serving"
+//	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
+//	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
 //	@Param			q				query		string	false	"free-text search (title, description, note)"
 //	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course"
 //	@Param			sortDir			query		string	false	"asc or desc"
@@ -268,7 +265,7 @@ func DeleteCollection(w http.ResponseWriter, r *http.Request) {
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/collections/{id}/recipes [get]
 func ListCollectionRecipes(w http.ResponseWriter, r *http.Request) {
-	userID, ok := GetUserIDFromContext(r)
+	viewerID, ok := GetUserIDFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -283,7 +280,7 @@ func ListCollectionRecipes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, total, err := recipes.R().ListCollectionRecipes(userID, id, filter)
+	items, total, err := recipes.R().ListCollectionRecipes(viewerID, id, filter)
 	if err != nil {
 		if errors.Is(err, recipes.ErrCollectionNotFound) {
 			w.WriteHeader(http.StatusNotFound)
@@ -494,99 +491,4 @@ func UnshareCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// ListSharedCollections godoc
-//
-//	@ID				ListSharedCollections
-//	@Summary		List collections shared with you
-//	@Description	Lists every named collection other users have shared with the authenticated user, annotated with the owner, your effective permission and the recipe count.
-//	@Tags			Recipe Collections
-//	@Produce		json
-//	@Security		Bearer
-//	@Success		200	{array}		recipes.SharedCollection	"shared collections"
-//	@Failure		401	{string}	string					"Unauthorized"
-//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router			/api/v1/user/shared/collections [get]
-func ListSharedCollections(w http.ResponseWriter, r *http.Request) {
-	viewerID, ok := GetUserIDFromContext(r)
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-
-	list, err := recipes.R().ListSharedCollections(viewerID)
-	if err != nil {
-		render.Error(w, r, err, "List shared collections")
-		return
-	}
-	render.JSON(w, r, list)
-}
-
-// GetSharedCollection godoc
-//
-//	@ID				GetSharedCollection
-//	@Summary		Get a collection shared with you
-//	@Description	Returns a collection shared with the authenticated user, a filtered/paginated page of its recipes and your effective permission. Supports the same filters, sorting and pagination as GET /recipes.
-//	@Tags			Recipe Collections
-//	@Produce		json
-//	@Security		Bearer
-//	@Param			id				path		string	true	"collection id"	format(uuid)
-//	@Param			status			query		string	false	"comma-separated statuses (draft, published, archived)"
-//	@Param			difficulty		query		string	false	"comma-separated difficulties (easy, medium, hard)"
-//	@Param			priceLevel		query		string	false	"comma-separated price levels (low, medium, high)"
-//	@Param			course			query		string	false	"comma-separated courses"
-//	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL"
-//	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
-//	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
-//	@Param			categoryIds		query		string	false	"comma-separated category reference ids"
-//	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
-//	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
-//	@Param			cuisineId		query		string	false	"cuisine reference id"
-//	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
-//	@Param			maxTotalTime	query		integer	false	"maximum total time in minutes"
-//	@Param			q				query		string	false	"free-text search (title, description, note)"
-//	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course"
-//	@Param			sortDir			query		string	false	"asc or desc"
-//	@Param			limit			query		integer	false	"page size (default 25, max 200)"
-//	@Param			offset			query		integer	false	"page offset"
-//	@Success		200	{object}	sharedCollectionResponse	"shared collection"
-//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
-//	@Failure		401	{string}	string					"Unauthorized"
-//	@Failure		404	{string}	string					"Not Found"
-//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router			/api/v1/user/shared/collections/{id} [get]
-func GetSharedCollection(w http.ResponseWriter, r *http.Request) {
-	viewerID, ok := GetUserIDFromContext(r)
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	id, ok := ParseParamUUID(w, r, "id")
-	if !ok {
-		return
-	}
-	filter, err := parseRecipeFilter(r)
-	if err != nil {
-		render.BadRequest(w, r, err)
-		return
-	}
-
-	col, recipeList, total, found, err := recipes.R().GetSharedCollection(viewerID, id, filter)
-	if err != nil {
-		render.Error(w, r, err, "Get shared collection")
-		return
-	}
-	if !found {
-		w.WriteHeader(http.StatusNotFound)
-		return
-	}
-	filter.Normalize()
-	render.JSON(w, r, sharedCollectionResponse{
-		SharedCollection: col,
-		Recipes:          recipeList,
-		Total:            total,
-		Limit:            filter.Limit,
-		Offset:           filter.Offset,
-	})
 }

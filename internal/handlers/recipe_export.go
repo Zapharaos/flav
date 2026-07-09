@@ -21,7 +21,7 @@ const maxCoverImageBytes = 8 << 20 // 8 MiB
 //
 //	@ID				ExportRecipePDF
 //	@Summary		Export a recipe as PDF
-//	@Description	Renders one of the authenticated user's recipes to a print-ready PDF (ingredients, steps, nutrition, notes). Returns 501 when no PDF rendering engine is available on the server.
+//	@Description	Renders a recipe the authenticated user can access (owned or shared with them) to a print-ready PDF (ingredients, steps, nutrition, notes). The private note is omitted unless a matching grant opted in. Returns 501 when no PDF rendering engine is available on the server.
 //	@Tags			Recipes
 //	@Produce		application/pdf
 //	@Security		Bearer
@@ -33,45 +33,6 @@ const maxCoverImageBytes = 8 << 20 // 8 MiB
 //	@Failure		501	{object}	render.ErrorResponse	"Not Implemented"
 //	@Router			/api/v1/user/recipes/{id}/export/pdf [get]
 func ExportRecipePDF(w http.ResponseWriter, r *http.Request) {
-	userID, ok := GetUserIDFromContext(r)
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	id, ok := ParseParamUUID(w, r, "id")
-	if !ok {
-		return
-	}
-
-	recipe, found, err := recipes.R().Get(userID, id)
-	if err != nil {
-		render.Error(w, r, err, "Get recipe for export")
-		return
-	}
-	if !found {
-		w.WriteHeader(http.StatusNotFound)
-		return
-	}
-
-	writeRecipePDF(w, r, recipe)
-}
-
-// ExportSharedRecipePDF godoc
-//
-//	@ID				ExportSharedRecipePDF
-//	@Summary		Export a shared recipe as PDF
-//	@Description	Renders a recipe shared with the authenticated user to a print-ready PDF. The private note is omitted unless a matching grant opted in. Returns 501 when no PDF rendering engine is available on the server.
-//	@Tags			Recipes
-//	@Produce		application/pdf
-//	@Security		Bearer
-//	@Param			id	path		string	true	"recipe id"	format(uuid)
-//	@Success		200	{file}		binary					"pdf"
-//	@Failure		401	{string}	string					"Unauthorized"
-//	@Failure		404	{string}	string					"Not Found"
-//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Failure		501	{object}	render.ErrorResponse	"Not Implemented"
-//	@Router			/api/v1/user/shared/recipes/{id}/export/pdf [get]
-func ExportSharedRecipePDF(w http.ResponseWriter, r *http.Request) {
 	viewerID, ok := GetUserIDFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -84,7 +45,7 @@ func ExportSharedRecipePDF(w http.ResponseWriter, r *http.Request) {
 
 	recipe, _, found, err := recipes.R().GetSharedRecipe(viewerID, id)
 	if err != nil {
-		render.Error(w, r, err, "Get shared recipe for export")
+		render.Error(w, r, err, "Get recipe for export")
 		return
 	}
 	if !found {

@@ -1,6 +1,6 @@
 // Package mcp exposes the recipes domain over the Model Context Protocol so an
 // LLM agent can create, read, search, update and delete recipes, manage their
-// references (cuisine/category/tag), add to the shared ingredient/utensil
+// references (cuisine/tag), add to the shared ingredient/utensil
 // libraries and read/write recipe images.
 //
 // Requests are authenticated by the MCP-token Middleware, which injects the user

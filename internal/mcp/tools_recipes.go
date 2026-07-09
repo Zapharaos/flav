@@ -32,7 +32,6 @@ type recipeListInput struct {
 	NutriScores  []string `json:"nutriScores,omitempty" jsonschema:"Filter by nutri-score letters A-E"`
 	GreenScores  []string `json:"greenScores,omitempty" jsonschema:"Filter by green-score letters A-E"`
 	Cuisine      string   `json:"cuisine,omitempty" jsonschema:"Filter by cuisine name (exact, case-insensitive)"`
-	Categories   []string `json:"categories,omitempty" jsonschema:"Match recipes having ANY of these category names"`
 	Tags         []string `json:"tags,omitempty" jsonschema:"Match recipes having ANY of these tag names"`
 	Utensils     []string `json:"utensils,omitempty" jsonschema:"Match recipes using ANY of these utensil names"`
 	MaxPrepTime  *int     `json:"maxPrepTime,omitempty" jsonschema:"Maximum prep time in minutes"`
@@ -103,7 +102,6 @@ type recipeCreateInput struct {
 	Ingredients []recipeIngredientInput `json:"ingredients,omitempty" jsonschema:"Ordered ingredient lines"`
 	Utensils    []recipeUtensilInput    `json:"utensils,omitempty" jsonschema:"Ordered utensil lines; names created in the shared library if new"`
 	Steps       []recipeStepInput       `json:"steps,omitempty" jsonschema:"Ordered preparation steps"`
-	Categories  []string                `json:"categories,omitempty" jsonschema:"Category names; created if new"`
 	Tags        []string                `json:"tags,omitempty" jsonschema:"Tag names; created if new"`
 	Diets       []string                `json:"diets,omitempty" jsonschema:"Controlled dietary labels: vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free"`
 }
@@ -132,7 +130,6 @@ type recipePatchInput struct {
 	Ingredients *[]recipeIngredientInput `json:"ingredients,omitempty" jsonschema:"Replace the whole ingredient list"`
 	Utensils    *[]recipeUtensilInput    `json:"utensils,omitempty" jsonschema:"Replace the whole utensil list"`
 	Steps       *[]recipeStepInput       `json:"steps,omitempty" jsonschema:"Replace the whole step list"`
-	Categories  *[]string                `json:"categories,omitempty" jsonschema:"Replace the whole category set"`
 	Tags        *[]string                `json:"tags,omitempty" jsonschema:"Replace the whole tag set"`
 	Diets       *[]string                `json:"diets,omitempty" jsonschema:"Replace the whole diet set: vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free"`
 }
@@ -220,7 +217,6 @@ func toolRecipeCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeC
 		Ingredients:     toIngredientInputs(in.Ingredients),
 		Utensils:        toUtensilInputs(in.Utensils),
 		Steps:           toStepInputs(in.Steps),
-		Categories:      in.Categories,
 		Tags:            in.Tags,
 		Diets:           in.Diets,
 	}
@@ -276,9 +272,6 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 	}
 	if in.Steps != nil {
 		patch.Steps = utils.Optional[[]recipes.StepInput]{Present: true, Value: toStepInputs(*in.Steps)}
-	}
-	if in.Categories != nil {
-		patch.Categories = utils.Optional[[]string]{Present: true, Value: *in.Categories}
 	}
 	if in.Tags != nil {
 		patch.Tags = utils.Optional[[]string]{Present: true, Value: *in.Tags}
@@ -349,7 +342,7 @@ func toolRecipeVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ struct
 		ReferenceKinds: v.ReferenceKinds,
 		ImageRoles:     v.ImageRoles,
 		SortFields:     v.SortFields,
-		Notes:          "Times are in minutes; nutritional values are per serving. Ingredients and utensils come from a shared library and are addressed by name (auto-created). Cuisine/category/tag are per-user references, also by name. Course is a single meal-role enum; diets are a fixed controlled vocabulary (diet filters are ANDed). Units are locale-independent code suggestions for an ingredient's unit; the field is free-form (any string, including empty, is accepted).",
+		Notes:          "Times are in minutes; nutritional values are per serving. Ingredients and utensils come from a shared library and are addressed by name (auto-created). Cuisine/tag are per-user references, also by name. Course is a single meal-role enum; diets are a fixed controlled vocabulary (diet filters are ANDed). Units are locale-independent code suggestions for an ingredient's unit; the field is free-form (any string, including empty, is accepted).",
 	}, nil
 }
 
@@ -421,16 +414,6 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 		}
 		idCopy := id
 		f.CuisineID = &idCopy
-	}
-	if len(in.Categories) > 0 {
-		ids, err := resolveExistingRefs(userID, recipes.KindCategory, in.Categories)
-		if err != nil {
-			return f, false, err
-		}
-		if len(ids) == 0 {
-			return f, false, nil
-		}
-		f.CategoryIDs = ids
 	}
 	if len(in.Tags) > 0 {
 		ids, err := resolveExistingRefs(userID, recipes.KindTag, in.Tags)

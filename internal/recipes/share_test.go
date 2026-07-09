@@ -55,7 +55,6 @@ func TestRecipeToInput(t *testing.T) {
 		Ingredients: []RecipeIngredient{{Name: "flour", Quantity: fp(200), Unit: "g", Note: "sifted"}},
 		Utensils:    []RecipeUtensil{{Name: "whisk"}, {Name: "bowl"}},
 		Steps:       []RecipeStep{{ID: stepID, Title: "Mix", Instruction: "Mix it", DurationMinutes: 5}},
-		Categories:  []Reference{{Name: "dessert"}},
 		Tags:        []Reference{{Name: "sweet"}},
 		Images:      []RecipeImage{{FileName: "x.jpg"}},
 	}
@@ -74,8 +73,8 @@ func TestRecipeToInput(t *testing.T) {
 	if len(in.Utensils) != 2 || in.Utensils[0].Name != "whisk" {
 		t.Errorf("utensils not copied: %+v", in.Utensils)
 	}
-	if len(in.Categories) != 1 || in.Categories[0] != "dessert" || len(in.Tags) != 1 || in.Tags[0] != "sweet" {
-		t.Errorf("references not copied: cats=%+v tags=%+v", in.Categories, in.Tags)
+	if len(in.Tags) != 1 || in.Tags[0] != "sweet" {
+		t.Errorf("references not copied: tags=%+v", in.Tags)
 	}
 	// Steps are copied by content but must NOT carry their source ids (they belong
 	// to the original recipe), so Create inserts fresh rows.

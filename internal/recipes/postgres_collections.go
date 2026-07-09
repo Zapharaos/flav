@@ -20,10 +20,25 @@ const (
 
 // collectionSelect is the SELECT list for a collection row plus its non-deleted
 // recipe count. Prefix "c" for the collection table.
-const collectionSelect = `c.id, c.user_id, c.name, c.description, c.updated_at, c.created_at,
+const collectionSelect = `c.id, c.user_id, c.name, c.description, c.family_private, c.updated_at, c.created_at,
 	(SELECT count(*) FROM ` + collectionItemTable + ` ci
 	   JOIN ` + table + ` rr ON rr.id = ci.recipe_id AND rr.deleted_at IS NULL
 	   WHERE ci.collection_id = c.id) AS recipe_count`
+
+// collectionUnifiedSelect extends collectionSelect with the fields needed by the
+// unified listing: owner identity, effective permission, family visibility flag and
+// explicit share count. The caller must JOIN users ou ON ou.id = c.user_id and
+// supply $1 = viewerID for the permission CASE and the family joins.
+const collectionUnifiedSelect = collectionSelect + `,
+	ou.email AS owner_email,
+	(ou.first_name || ' ' || ou.last_name) AS owner_name,
+	CASE
+	    WHEN c.user_id = $1 THEN '` + permOwner + `'
+	    WHEN s.id IS NOT NULL THEN s.permission
+	    ELSE 'edit'
+	END AS permission,
+	(fm_viewer.user_id IS NOT NULL AND NOT c.family_private) AS shared_with_family,
+	(SELECT count(*) FROM ` + collectionShareTable + ` s2 WHERE s2.collection_id = c.id) AS share_count`
 
 // --- Owner-side collection management -----------------------------------------
 
@@ -32,9 +47,9 @@ func (r *PostgresRepository) CreateCollection(userID uuid.UUID, input Collection
 	id := uuid.New()
 	now := utils.GetNowTZ()
 	_, err := r.conn.Exec(
-		`INSERT INTO `+collectionTable+` (id, user_id, name, description, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $5)`,
-		id, userID, input.Name, input.Description, now,
+		`INSERT INTO `+collectionTable+` (id, user_id, name, description, family_private, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+		id, userID, input.Name, input.Description, input.FamilyPrivate, now,
 	)
 	if err != nil {
 		if utils.UniqueViolation(err) != nil {
@@ -45,44 +60,145 @@ func (r *PostgresRepository) CreateCollection(userID uuid.UUID, input Collection
 	return id, nil
 }
 
-// ListCollections lists the user's collections with their recipe counts.
-func (r *PostgresRepository) ListCollections(userID uuid.UUID) ([]Collection, error) {
+// ListCollections returns a unified list of collections accessible to viewerID
+// (own, family, and explicitly shared). Each collection carries Source,
+// OwnerEmail, OwnerName, Permission, SharedWithFamily and ShareCount. An optional
+// Sources filter restricts the result to one or more origins.
+func (r *PostgresRepository) ListCollections(viewerID uuid.UUID, filter CollectionListFilter) ([]Collection, error) {
+	familyMemberIDs, err := r.familyMemberUserIDsOf(viewerID)
+	if err != nil {
+		return nil, err
+	}
+
 	rows, err := r.conn.Query(
-		`SELECT `+collectionSelect+`
+		`SELECT `+collectionUnifiedSelect+`
 		 FROM `+collectionTable+` c
-		 WHERE c.user_id = $1
+		 JOIN users ou ON ou.id = c.user_id
+		 LEFT JOIN `+collectionShareTable+` s ON s.collection_id = c.id AND s.shared_with_id = $1
+		 LEFT JOIN family_members fm_viewer ON fm_viewer.user_id = $1
+		 LEFT JOIN family_members fm_owner
+		        ON fm_owner.family_group_id = fm_viewer.family_group_id
+		       AND fm_owner.user_id = c.user_id
+		       AND NOT c.family_private
+		 WHERE (c.user_id = $1 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)
 		 ORDER BY lower(c.name)`,
-		userID,
+		viewerID,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return dbutils.ScanAllStruct[Collection](rows)
+	collections, err := dbutils.ScanAllStruct[Collection](rows)
+	if err != nil {
+		return nil, err
+	}
+	// Set Source field (not a DB column) and apply optional source filter.
+	var result []Collection
+	for i := range collections {
+		if collections[i].UserID == viewerID {
+			collections[i].Source = SourceMine
+		} else if _, ok := familyMemberIDs[collections[i].UserID]; ok {
+			collections[i].Source = SourceFamily
+		} else {
+			collections[i].Source = SourceShared
+		}
+		if len(filter.Sources) == 0 || containsSource(filter.Sources, collections[i].Source) {
+			result = append(result, collections[i])
+		}
+	}
+	if result == nil {
+		result = []Collection{}
+	}
+	return result, nil
 }
 
-// GetCollection returns a single collection owned by userID.
-func (r *PostgresRepository) GetCollection(userID, id uuid.UUID) (Collection, bool, error) {
+// containsSource reports whether source appears in the allowed list.
+func containsSource(allowed []string, source string) bool {
+	for _, s := range allowed {
+		if s == source {
+			return true
+		}
+	}
+	return false
+}
+
+// collectionAccess resolves whether viewerID can access collectionID (as owner,
+// family member, or explicit share recipient) and whether they may see recipe notes.
+// found is false when the collection does not exist or the viewer has no access.
+func (r *PostgresRepository) collectionAccess(viewerID, collectionID uuid.UUID) (noteVisible bool, found bool, err error) {
+	err = r.conn.QueryRow(`
+		SELECT
+		    CASE
+		        WHEN c.user_id = $1 THEN true
+		        WHEN s.id IS NOT NULL THEN s.include_note
+		        ELSE false
+		    END AS note_visible
+		FROM `+collectionTable+` c
+		LEFT JOIN `+collectionShareTable+` s ON s.collection_id = c.id AND s.shared_with_id = $1
+		LEFT JOIN family_members fm_viewer ON fm_viewer.user_id = $1
+		LEFT JOIN family_members fm_owner
+		       ON fm_owner.family_group_id = fm_viewer.family_group_id
+		      AND fm_owner.user_id = c.user_id
+		      AND NOT c.family_private
+		WHERE c.id = $2
+		  AND (c.user_id = $1 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)`,
+		viewerID, collectionID,
+	).Scan(&noteVisible)
+	if err == sql.ErrNoRows {
+		return false, false, nil
+	}
+	return noteVisible, err == nil, err
+}
+
+// GetCollection returns a single collection accessible to viewerID (as owner,
+// family member, or explicit share recipient), with the unified read-time fields.
+// found is false when the collection does not exist or the viewer has no access.
+func (r *PostgresRepository) GetCollection(viewerID, id uuid.UUID) (Collection, bool, error) {
 	rows, err := r.conn.Query(
-		`SELECT `+collectionSelect+`
+		`SELECT `+collectionUnifiedSelect+`
 		 FROM `+collectionTable+` c
-		 WHERE c.id = $1 AND c.user_id = $2`,
-		id, userID,
+		 JOIN users ou ON ou.id = c.user_id
+		 LEFT JOIN `+collectionShareTable+` s ON s.collection_id = c.id AND s.shared_with_id = $1
+		 LEFT JOIN family_members fm_viewer ON fm_viewer.user_id = $1
+		 LEFT JOIN family_members fm_owner
+		        ON fm_owner.family_group_id = fm_viewer.family_group_id
+		       AND fm_owner.user_id = c.user_id
+		       AND NOT c.family_private
+		 WHERE c.id = $2
+		   AND (c.user_id = $1 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)`,
+		viewerID, id,
 	)
 	if err != nil {
 		return Collection{}, false, err
 	}
 	defer rows.Close()
-	return dbutils.ScanFirstStruct[Collection](rows)
+	col, found, err := dbutils.ScanFirstStruct[Collection](rows)
+	if err != nil || !found {
+		return Collection{}, found, err
+	}
+	if col.Permission == permOwner {
+		col.Source = SourceMine
+	} else {
+		familyMemberIDs, ferr := r.familyMemberUserIDsOf(viewerID)
+		if ferr != nil {
+			return Collection{}, false, ferr
+		}
+		if _, ok := familyMemberIDs[col.UserID]; ok {
+			col.Source = SourceFamily
+		} else {
+			col.Source = SourceShared
+		}
+	}
+	return col, true, nil
 }
 
 // UpdateCollection renames / re-describes a collection.
 func (r *PostgresRepository) UpdateCollection(userID, id uuid.UUID, input CollectionInput) error {
 	result, err := r.conn.Exec(
 		`UPDATE `+collectionTable+`
-		 SET name = $1, description = $2, updated_at = $3
-		 WHERE id = $4 AND user_id = $5`,
-		input.Name, input.Description, utils.GetNowTZ(), id, userID,
+		 SET name = $1, description = $2, family_private = $3, updated_at = $4
+		 WHERE id = $5 AND user_id = $6`,
+		input.Name, input.Description, input.FamilyPrivate, utils.GetNowTZ(), id, userID,
 	)
 	if err != nil {
 		if utils.UniqueViolation(err) != nil {
@@ -144,14 +260,29 @@ func collectionScope(collectionID uuid.UUID) sq.Sqlizer {
 }
 
 // ListCollectionRecipes returns a filtered, sorted, paginated page of the recipes in
-// a collection owned by userID (with all their relations) and the total match count.
-func (r *PostgresRepository) ListCollectionRecipes(userID, collectionID uuid.UUID, filter ListFilter) ([]RecipeWithRelations, int64, error) {
-	if err := r.assertCollectionOwned(userID, collectionID); err != nil {
+// a collection accessible to viewerID (owner, family member, or explicit share
+// recipient) and the total match count. Private notes are blanked for non-owners
+// unless a matching grant set include_note = true.
+func (r *PostgresRepository) ListCollectionRecipes(viewerID, collectionID uuid.UUID, filter ListFilter) ([]RecipeWithRelations, int64, error) {
+	noteVisible, found, err := r.collectionAccess(viewerID, collectionID)
+	if err != nil {
 		return nil, 0, err
+	}
+	if !found {
+		return nil, 0, ErrCollectionNotFound
 	}
 	filter.Normalize()
 	where := append(sq.And{sq.Eq{"deleted_at": nil}, collectionScope(collectionID)}, filter.predicates()...)
-	return r.pageRecipesWhere(where, filter)
+	list, total, err := r.pageRecipesWhere(where, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !noteVisible {
+		for i := range list {
+			list[i].Note = ""
+		}
+	}
+	return list, total, nil
 }
 
 // AddRecipeToCollection adds one of the user's recipes to one of the user's
@@ -253,79 +384,4 @@ func (r *PostgresRepository) ListCollectionShares(ownerID, collectionID uuid.UUI
 	}
 	defer rows.Close()
 	return dbutils.ScanAllStruct[CollectionShare](rows)
-}
-
-// --- Collection sharing (recipient side) --------------------------------------
-
-// sharedCollectionSelect is the SELECT list for a collection shared with a viewer:
-// the collection row + recipe count + owner identity + the viewer's permission.
-const sharedCollectionSelect = collectionSelect + `,
-	ou.email AS owner_email,
-	(ou.first_name || ' ' || ou.last_name) AS owner_name,
-	s.permission AS permission`
-
-// ListSharedCollections lists the collections shared with viewerID.
-func (r *PostgresRepository) ListSharedCollections(viewerID uuid.UUID) ([]SharedCollection, error) {
-	rows, err := r.conn.Query(
-		`SELECT `+sharedCollectionSelect+`
-		 FROM `+collectionShareTable+` s
-		 JOIN `+collectionTable+` c ON c.id = s.collection_id
-		 JOIN users ou ON ou.id = c.user_id
-		 WHERE s.shared_with_id = $1
-		 ORDER BY lower(c.name)`,
-		viewerID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return dbutils.ScanAllStruct[SharedCollection](rows)
-}
-
-// GetSharedCollection returns a collection shared with viewerID together with a
-// filtered, sorted, paginated page of its recipes, the total match count and the
-// viewer's effective permission. found is false without access.
-func (r *PostgresRepository) GetSharedCollection(viewerID, collectionID uuid.UUID, filter ListFilter) (SharedCollection, []RecipeWithRelations, int64, bool, error) {
-	rows, err := r.conn.Query(
-		`SELECT `+sharedCollectionSelect+`
-		 FROM `+collectionShareTable+` s
-		 JOIN `+collectionTable+` c ON c.id = s.collection_id
-		 JOIN users ou ON ou.id = c.user_id
-		 WHERE s.shared_with_id = $1 AND s.collection_id = $2`,
-		viewerID, collectionID,
-	)
-	if err != nil {
-		return SharedCollection{}, nil, 0, false, err
-	}
-	sc, found, err := dbutils.ScanFirstStruct[SharedCollection](rows)
-	rows.Close()
-	if err != nil || !found {
-		return SharedCollection{}, nil, 0, found, err
-	}
-
-	filter.Normalize()
-	where := append(sq.And{sq.Eq{"deleted_at": nil}, collectionScope(collectionID)}, filter.predicates()...)
-	list, total, err := r.pageRecipesWhere(where, filter)
-	if err != nil {
-		return SharedCollection{}, nil, 0, false, err
-	}
-
-	// Blank the private note on any recipe not exposed to this viewer (the note is
-	// visible only when a grant — this collection's, or another — set include_note).
-	if len(list) > 0 {
-		ids := make([]uuid.UUID, len(list))
-		for i := range list {
-			ids[i] = list[i].ID
-		}
-		meta, err := r.sharedRecipeMeta(viewerID, ids)
-		if err != nil {
-			return SharedCollection{}, nil, 0, false, err
-		}
-		for i := range list {
-			if !meta[list[i].ID].noteVisible {
-				list[i].Note = ""
-			}
-		}
-	}
-	return sc, list, total, true, nil
 }

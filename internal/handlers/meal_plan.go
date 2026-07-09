@@ -8,7 +8,6 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
 	"github.com/Zapharaos/flav-backend/internal/notifications"
 	"github.com/Zapharaos/flav-backend/internal/planning"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"go.uber.org/zap"
 )
 
@@ -625,35 +624,4 @@ func UnshareMealPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// ListSharedMealPlans is kept for router compatibility but redirects to ListMealPlans
-// filtered to non-mine sources. Deprecated: use GET /meal-plans?source=family,shared.
-//
-//	@ID				ListSharedMealPlans
-//	@Summary		List meal plans shared with you (deprecated)
-//	@Description	Deprecated — use GET /meal-plans?source=family,shared instead.
-//	@Tags			Meal Plans
-//	@Produce		json
-//	@Security		Bearer
-//	@Success		200	{array}		planning.MealPlan		"shared meal plans"
-//	@Failure		401	{string}	string					"Unauthorized"
-//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router			/api/v1/user/shared/meal-plans [get]
-func ListSharedMealPlans(w http.ResponseWriter, r *http.Request) {
-	viewerID, ok := GetUserIDFromContext(r)
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	filter := planning.MealPlanListFilter{
-		Archived: false,
-		Sources:  []string{recipes.SourceFamily, recipes.SourceShared},
-	}
-	list, err := planning.R().ListMealPlans(viewerID, filter)
-	if err != nil {
-		render.Error(w, r, err, "List shared meal plans")
-		return
-	}
-	render.JSON(w, r, list)
 }

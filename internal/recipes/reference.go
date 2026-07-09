@@ -7,19 +7,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// Reference kinds. Cuisine is single-valued on a recipe; categories and tags are
-// many-to-many. These are per-user personal taxonomy (unlike the shared ingredient
-// and utensil libraries).
+// Reference kinds. Cuisine is single-valued on a recipe; tags are many-to-many.
+// These are per-user personal taxonomy (unlike the shared ingredient and utensil
+// libraries).
 const (
-	KindCuisine  = "cuisine"
-	KindCategory = "category"
-	KindTag      = "tag"
+	KindCuisine = "cuisine"
+	KindTag     = "tag"
 )
 
 var validKinds = map[string]struct{}{
-	KindCuisine:  {},
-	KindCategory: {},
-	KindTag:      {},
+	KindCuisine: {},
+	KindTag:     {},
 }
 
 // IsValidKind reports whether k is a known reference kind.
@@ -34,8 +32,8 @@ var (
 	ErrReferenceNotFound     = errors.New("reference-not-found")
 )
 
-// Reference is a reusable, user-scoped label (a cuisine, category or tag) that
-// recipes point to. Color is only meaningful for categories/tags.
+// Reference is a reusable, user-scoped label (a cuisine or tag) that
+// recipes point to. Color is only meaningful for tags.
 type Reference struct {
 	ID     uuid.UUID `json:"id" db:"id"`
 	UserID uuid.UUID `json:"userId" db:"user_id"`

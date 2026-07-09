@@ -244,62 +244,12 @@ definitions:
       permission:
         type: string
     type: object
-  handlers.sharedCollectionResponse:
-    properties:
-      createdAt:
-        type: string
-      description:
-        type: string
-      id:
-        type: string
-      limit:
-        type: integer
-      name:
-        type: string
-      offset:
-        type: integer
-      ownerEmail:
-        type: string
-      ownerName:
-        type: string
-      permission:
-        type: string
-      recipeCount:
-        type: integer
-      recipes:
-        items:
-          $ref: '#/definitions/recipes.RecipeWithRelations'
-        type: array
-      total:
-        type: integer
-      updatedAt:
-        type: string
-      userId:
-        type: string
-    type: object
-  handlers.sharedRecipeListResponse:
-    properties:
-      items:
-        items:
-          $ref: '#/definitions/recipes.SharedRecipe'
-        type: array
-      limit:
-        type: integer
-      offset:
-        type: integer
-      total:
-        type: integer
-    type: object
   handlers.sharedRecipeResponse:
     properties:
       caloriesKcal:
         type: number
       carbsG:
         type: number
-      categories:
-        items:
-          $ref: '#/definitions/recipes.Reference'
-        type: array
       cookTimeMinutes:
         type: integer
       course:
@@ -970,12 +920,36 @@ definitions:
         type: string
       description:
         type: string
+      familyPrivate:
+        description: FamilyPrivate, when true, hides this collection from the owner's
+          family group.
+        type: boolean
       id:
         type: string
       name:
         type: string
+      ownerEmail:
+        description: Fields populated by the unified listing query.
+        type: string
+      ownerName:
+        type: string
+      permission:
+        type: string
       recipeCount:
         type: integer
+      shareCount:
+        description: ShareCount is the number of explicit (non-family) shares on this
+          collection.
+        type: integer
+      sharedWithFamily:
+        description: |-
+          SharedWithFamily is true when the owner is in a family group and familyPrivate
+          is false (i.e. family members can see this collection).
+        type: boolean
+      source:
+        description: 'Source indicates the origin in a unified listing: "mine", "family",
+          or "shared".'
+        type: string
       updatedAt:
         type: string
       userId:
@@ -985,6 +959,8 @@ definitions:
     properties:
       description:
         type: string
+      familyPrivate:
+        type: boolean
       name:
         type: string
     type: object
@@ -1177,10 +1153,6 @@ definitions:
         type: number
       carbsG:
         type: number
-      categories:
-        items:
-          type: string
-        type: array
       cookTimeMinutes:
         type: integer
       course:
@@ -1272,10 +1244,6 @@ definitions:
         type: number
       carbsG:
         type: number
-      categories:
-        items:
-          type: string
-        type: array
       cookTimeMinutes:
         type: integer
       course:
@@ -1400,10 +1368,6 @@ definitions:
         type: number
       carbsG:
         type: number
-      categories:
-        items:
-          $ref: '#/definitions/recipes.Reference'
-        type: array
       cookTimeMinutes:
         type: integer
       course:
@@ -1525,149 +1489,6 @@ definitions:
       userId:
         type: string
     type: object
-  recipes.SharedCollection:
-    properties:
-      createdAt:
-        type: string
-      description:
-        type: string
-      id:
-        type: string
-      name:
-        type: string
-      ownerEmail:
-        type: string
-      ownerName:
-        type: string
-      permission:
-        type: string
-      recipeCount:
-        type: integer
-      updatedAt:
-        type: string
-      userId:
-        type: string
-    type: object
-  recipes.SharedRecipe:
-    properties:
-      caloriesKcal:
-        type: number
-      carbsG:
-        type: number
-      categories:
-        items:
-          $ref: '#/definitions/recipes.Reference'
-        type: array
-      cookTimeMinutes:
-        type: integer
-      course:
-        enum:
-        - aperitif
-        - starter
-        - main
-        - dessert
-        - side
-        - drink
-        - breakfast
-        - snack
-        type: string
-      createdAt:
-        type: string
-      cuisine:
-        $ref: '#/definitions/recipes.Reference'
-      cuisineId:
-        type: string
-      description:
-        type: string
-      diets:
-        items:
-          type: string
-        type: array
-      difficulty:
-        type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this recipe from the owner's
-          family group.
-        type: boolean
-      fatG:
-        type: number
-      fiberG:
-        type: number
-      greenScore:
-        type: string
-      id:
-        type: string
-      images:
-        items:
-          $ref: '#/definitions/recipes.RecipeImage'
-        type: array
-      ingredients:
-        items:
-          $ref: '#/definitions/recipes.RecipeIngredient'
-        type: array
-      isFavorite:
-        description: |-
-          IsFavorite reports whether the requesting user has favorited this recipe. It is
-          populated only on the owner's own reads (Get/List/favorites); other read paths
-          (shared, collection) leave it false.
-        type: boolean
-      note:
-        type: string
-      nutriScore:
-        type: string
-      ownerEmail:
-        type: string
-      ownerName:
-        type: string
-      permission:
-        type: string
-      prepTimeMinutes:
-        type: integer
-      priceLevel:
-        type: string
-      proteinG:
-        type: number
-      restTimeMinutes:
-        type: integer
-      saltG:
-        type: number
-      saturatedFatG:
-        type: number
-      servings:
-        type: integer
-      source:
-        description: |-
-          Source indicates the origin of the recipe in a unified listing: "mine", "family",
-          or "shared". Empty when the context makes the source implicit (e.g. single Get).
-        type: string
-      sourceLink:
-        type: string
-      status:
-        type: string
-      steps:
-        items:
-          $ref: '#/definitions/recipes.RecipeStep'
-        type: array
-      sugarG:
-        type: number
-      tags:
-        items:
-          $ref: '#/definitions/recipes.Reference'
-        type: array
-      title:
-        type: string
-      totalTimeMinutes:
-        description: Derived, read-only field (not stored). Populated by fillComputed.
-        type: integer
-      updatedAt:
-        type: string
-      userId:
-        type: string
-      utensils:
-        items:
-          $ref: '#/definitions/recipes.RecipeUtensil'
-        type: array
-    type: object
   recipes.Stats:
     properties:
       avgCaloriesKcal:
@@ -1698,10 +1519,6 @@ definitions:
         type: number
       carbsG:
         type: number
-      categories:
-        items:
-          $ref: '#/definitions/recipes.Reference'
-        type: array
       cookTimeMinutes:
         type: integer
       course:
@@ -2054,9 +1871,9 @@ info:
     url: https://matthieu-freitag.com
   description: 'Backend API for Flav, a personal recipe manager: per-user recipes
     (ingredients, steps, images, nutrition), shared ingredient & utensil libraries,
-    per-user cuisine/category/tag references, opt-in sharing (single recipe, whole
-    notebook or named collection), meal plans & shopping lists, in-app notifications,
-    and an MCP server exposing the recipes domain to LLM agents.'
+    per-user cuisine/tag references, opt-in sharing (single recipe, whole notebook
+    or named collection), meal plans & shopping lists, in-app notifications, and an
+    MCP server exposing the recipes domain to LLM agents.'
   license:
     name: MIT
     url: https://github.com/Zapharaos/flav-backend/blob/main/LICENSE
@@ -4120,9 +3937,16 @@ paths:
       - Limits
   /api/v1/user/collections:
     get:
-      description: Lists the authenticated user's named collections, each with its
-        recipe count.
+      description: 'Returns a unified list of collections accessible to the viewer
+        (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared),
+        ownerEmail, ownerName, permission and shareCount. Use source= (comma-separated:
+        mine,family,shared) to filter by origin.'
       operationId: ListCollections
+      parameters:
+      - description: 'comma-separated source filter: mine, family, shared'
+        in: query
+        name: source
+        type: string
       produces:
       - application/json
       responses:
@@ -4142,7 +3966,7 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: List your collections
+      summary: List accessible collections
       tags:
       - Recipe Collections
     post:
@@ -4216,8 +4040,9 @@ paths:
       tags:
       - Recipe Collections
     get:
-      description: Gets one of the authenticated user's collections by id (metadata
-        + recipe count). Use the recipes sub-resource for its recipes.
+      description: Gets a collection accessible to the authenticated user (owned,
+        family-shared, or explicitly shared) by id (metadata + recipe count). Use
+        the recipes sub-resource for its recipes.
       operationId: GetCollection
       parameters:
       - description: collection id
@@ -4338,10 +4163,6 @@ paths:
         in: query
         name: greenScore
         type: string
-      - description: comma-separated category reference ids
-        in: query
-        name: categoryIds
-        type: string
       - description: comma-separated tag reference ids
         in: query
         name: tagIds
@@ -4362,6 +4183,22 @@ paths:
         in: query
         name: maxTotalTime
         type: integer
+      - description: minimum total time (prep+cook+rest) in minutes
+        in: query
+        name: minTotalTime
+        type: integer
+      - description: minimum calories (kcal) per serving
+        in: query
+        name: minCalories
+        type: number
+      - description: maximum calories (kcal) per serving
+        in: query
+        name: maxCalories
+        type: number
+      - description: 'private flag: true = only private, false = only non-private'
+        in: query
+        name: familyPrivate
+        type: boolean
       - description: free-text search (title, description, note)
         in: query
         name: q
@@ -6578,10 +6415,6 @@ paths:
         in: query
         name: greenScore
         type: string
-      - description: comma-separated category reference ids
-        in: query
-        name: categoryIds
-        type: string
       - description: comma-separated tag reference ids
         in: query
         name: tagIds
@@ -6602,6 +6435,22 @@ paths:
         in: query
         name: maxTotalTime
         type: integer
+      - description: minimum total time (prep+cook+rest) in minutes
+        in: query
+        name: minTotalTime
+        type: integer
+      - description: minimum calories (kcal) per serving
+        in: query
+        name: minCalories
+        type: number
+      - description: maximum calories (kcal) per serving
+        in: query
+        name: maxCalories
+        type: number
+      - description: 'private flag: true = only private, false = only non-private'
+        in: query
+        name: familyPrivate
+        type: boolean
       - description: free-text search (title, description, note)
         in: query
         name: q
@@ -6651,8 +6500,7 @@ paths:
       consumes:
       - application/json
       description: Creates a recipe for the currently authenticated user. Cuisine,
-        categories, tags, utensils and ingredients are passed by name and resolved/created
-        automatically.
+        tags, utensils and ingredients are passed by name and resolved/created automatically.
       operationId: CreateRecipe
       parameters:
       - description: recipe payload
@@ -6717,8 +6565,9 @@ paths:
       tags:
       - Recipes
     get:
-      description: Gets one of the authenticated user's recipes by id, with all its
-        relations.
+      description: Gets a recipe the authenticated user can access (owned or shared
+        with them), with all its relations and the viewer's effective permission.
+        Others' private notes are blanked unless a matching grant opted in.
       operationId: GetRecipe
       parameters:
       - description: recipe id
@@ -6733,7 +6582,7 @@ paths:
         "200":
           description: recipe
           schema:
-            $ref: '#/definitions/recipes.RecipeWithRelations'
+            $ref: '#/definitions/handlers.sharedRecipeResponse'
         "401":
           description: Unauthorized
           schema:
@@ -6754,9 +6603,10 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Updates only the provided fields of a recipe. Collections (ingredients,
-        utensils, steps, categories, tags) replace the whole set when present. Steps
-        keep their id to preserve their images.
+      description: Updates only the provided fields of a recipe. Requires ownership
+        or an edit grant; read-only recipients get 403. Collections (ingredients,
+        utensils, steps, tags) replace the whole set when present. Steps keep their
+        id to preserve their images.
       operationId: PatchRecipe
       parameters:
       - description: recipe id
@@ -6777,11 +6627,52 @@ paths:
         "200":
           description: updated recipe
           schema:
-            $ref: '#/definitions/recipes.RecipeWithRelations'
+            $ref: '#/definitions/handlers.sharedRecipeResponse'
         "400":
           description: Bad Request
           schema:
             $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden / recipe-share-forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Partially update a recipe
+      tags:
+      - Recipes
+  /api/v1/user/recipes/{id}/copy:
+    post:
+      description: Deep-copies a recipe accessible to the authenticated user (owned
+        or shared with them) into their own collection as a new, independent recipe,
+        including its images.
+      operationId: CopyRecipe
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: the created copy
+          schema:
+            $ref: '#/definitions/recipes.RecipeWithRelations'
         "401":
           description: Unauthorized
           schema:
@@ -6796,14 +6687,15 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: Partially update a recipe
+      summary: Copy a recipe into your collection
       tags:
       - Recipes
   /api/v1/user/recipes/{id}/export/pdf:
     get:
-      description: Renders one of the authenticated user's recipes to a print-ready
-        PDF (ingredients, steps, nutrition, notes). Returns 501 when no PDF rendering
-        engine is available on the server.
+      description: Renders a recipe the authenticated user can access (owned or shared
+        with them) to a print-ready PDF (ingredients, steps, nutrition, notes). The
+        private note is omitted unless a matching grant opted in. Returns 501 when
+        no PDF rendering engine is available on the server.
       operationId: ExportRecipePDF
       parameters:
       - description: recipe id
@@ -7331,10 +7223,6 @@ paths:
         in: query
         name: greenScore
         type: string
-      - description: comma-separated category reference ids
-        in: query
-        name: categoryIds
-        type: string
       - description: comma-separated tag reference ids
         in: query
         name: tagIds
@@ -7355,6 +7243,27 @@ paths:
         in: query
         name: maxTotalTime
         type: integer
+      - description: minimum total time (prep+cook+rest) in minutes
+        in: query
+        name: minTotalTime
+        type: integer
+      - description: minimum calories (kcal) per serving
+        in: query
+        name: minCalories
+        type: number
+      - description: maximum calories (kcal) per serving
+        in: query
+        name: maxCalories
+        type: number
+      - description: 'private flag: true = only private, false = only non-private'
+        in: query
+        name: familyPrivate
+        type: boolean
+      - description: 'comma-separated source filter: mine, family, shared (default:
+          all)'
+        in: query
+        name: source
+        type: string
       - description: free-text search (title, description)
         in: query
         name: q
@@ -7438,10 +7347,6 @@ paths:
         in: query
         name: greenScore
         type: string
-      - description: comma-separated category reference ids
-        in: query
-        name: categoryIds
-        type: string
       - description: comma-separated tag reference ids
         in: query
         name: tagIds
@@ -7462,6 +7367,22 @@ paths:
         in: query
         name: maxTotalTime
         type: integer
+      - description: minimum total time (prep+cook+rest) in minutes
+        in: query
+        name: minTotalTime
+        type: integer
+      - description: minimum calories (kcal) per serving
+        in: query
+        name: minCalories
+        type: number
+      - description: maximum calories (kcal) per serving
+        in: query
+        name: maxCalories
+        type: number
+      - description: 'private flag: true = only private, false = only non-private'
+        in: query
+        name: familyPrivate
+        type: boolean
       - description: free-text search (title, description, note)
         in: query
         name: q
@@ -7545,10 +7466,6 @@ paths:
         in: query
         name: greenScore
         type: string
-      - description: comma-separated category reference ids
-        in: query
-        name: categoryIds
-        type: string
       - description: comma-separated tag reference ids
         in: query
         name: tagIds
@@ -7569,6 +7486,27 @@ paths:
         in: query
         name: maxTotalTime
         type: integer
+      - description: minimum total time (prep+cook+rest) in minutes
+        in: query
+        name: minTotalTime
+        type: integer
+      - description: minimum calories (kcal) per serving
+        in: query
+        name: minCalories
+        type: number
+      - description: maximum calories (kcal) per serving
+        in: query
+        name: maxCalories
+        type: number
+      - description: 'private flag: true = only private, false = only non-private'
+        in: query
+        name: familyPrivate
+        type: boolean
+      - description: 'comma-separated source filter: mine, family, shared (default:
+          all)'
+        in: query
+        name: source
+        type: string
       - description: free-text search (title, description)
         in: query
         name: q
@@ -7642,10 +7580,6 @@ paths:
         in: query
         name: greenScore
         type: string
-      - description: comma-separated category reference ids
-        in: query
-        name: categoryIds
-        type: string
       - description: comma-separated tag reference ids
         in: query
         name: tagIds
@@ -7666,6 +7600,22 @@ paths:
         in: query
         name: maxTotalTime
         type: integer
+      - description: minimum total time (prep+cook+rest) in minutes
+        in: query
+        name: minTotalTime
+        type: integer
+      - description: minimum calories (kcal) per serving
+        in: query
+        name: minCalories
+        type: number
+      - description: maximum calories (kcal) per serving
+        in: query
+        name: maxCalories
+        type: number
+      - description: 'private flag: true = only private, false = only non-private'
+        in: query
+        name: familyPrivate
+        type: boolean
       - description: free-text search (title, description, note)
         in: query
         name: q
@@ -7735,10 +7685,6 @@ paths:
         in: query
         name: greenScore
         type: string
-      - description: comma-separated category reference ids
-        in: query
-        name: categoryIds
-        type: string
       - description: comma-separated tag reference ids
         in: query
         name: tagIds
@@ -7759,6 +7705,22 @@ paths:
         in: query
         name: maxTotalTime
         type: integer
+      - description: minimum total time (prep+cook+rest) in minutes
+        in: query
+        name: minTotalTime
+        type: integer
+      - description: minimum calories (kcal) per serving
+        in: query
+        name: minCalories
+        type: number
+      - description: maximum calories (kcal) per serving
+        in: query
+        name: maxCalories
+        type: number
+      - description: 'private flag: true = only private, false = only non-private'
+        in: query
+        name: familyPrivate
+        type: boolean
       - description: free-text search (title, description)
         in: query
         name: q
@@ -7836,18 +7798,28 @@ paths:
       - Recipes
   /api/v1/user/references/{kind}:
     get:
-      description: Lists the authenticated user's references (cuisine, category or
-        tag).
+      description: 'Lists references (cuisine or tag) of the given kind. By default
+        returns the authenticated user''s own references (editable — rename/color/delete).
+        With scope=family it returns the family-wide set: the union of every group
+        member''s references deduplicated by normalized name (the viewer''s own row
+        wins), for populating recipe filter/autocomplete UIs so a relative''s tag
+        is selectable. Falls back to the own set when the user is in no group.'
       operationId: ListReferences
       parameters:
       - description: reference kind
         enum:
         - cuisine
-        - category
         - tag
         in: path
         name: kind
         required: true
+        type: string
+      - description: own (default) or family
+        enum:
+        - own
+        - family
+        in: query
+        name: scope
         type: string
       produces:
       - application/json
@@ -7885,7 +7857,6 @@ paths:
       - description: reference kind
         enum:
         - cuisine
-        - category
         - tag
         in: path
         name: kind
@@ -7935,7 +7906,6 @@ paths:
       - description: reference kind
         enum:
         - cuisine
-        - category
         - tag
         in: path
         name: kind
@@ -7977,7 +7947,6 @@ paths:
       - description: reference kind
         enum:
         - cuisine
-        - category
         - tag
         in: path
         name: kind
@@ -8028,470 +7997,6 @@ paths:
       tags:
       - Recipes
       - References
-  /api/v1/user/shared/collections:
-    get:
-      description: Lists every named collection other users have shared with the authenticated
-        user, annotated with the owner, your effective permission and the recipe count.
-      operationId: ListSharedCollections
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: shared collections
-          schema:
-            items:
-              $ref: '#/definitions/recipes.SharedCollection'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: List collections shared with you
-      tags:
-      - Recipe Collections
-  /api/v1/user/shared/collections/{id}:
-    get:
-      description: Returns a collection shared with the authenticated user, a filtered/paginated
-        page of its recipes and your effective permission. Supports the same filters,
-        sorting and pagination as GET /recipes.
-      operationId: GetSharedCollection
-      parameters:
-      - description: collection id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: comma-separated statuses (draft, published, archived)
-        in: query
-        name: status
-        type: string
-      - description: comma-separated difficulties (easy, medium, hard)
-        in: query
-        name: difficulty
-        type: string
-      - description: comma-separated price levels (low, medium, high)
-        in: query
-        name: priceLevel
-        type: string
-      - description: comma-separated courses
-        in: query
-        name: course
-        type: string
-      - description: comma-separated diets; a recipe must match ALL
-        in: query
-        name: diet
-        type: string
-      - description: comma-separated nutri-scores (A-E)
-        in: query
-        name: nutriScore
-        type: string
-      - description: comma-separated green-scores (A-E)
-        in: query
-        name: greenScore
-        type: string
-      - description: comma-separated category reference ids
-        in: query
-        name: categoryIds
-        type: string
-      - description: comma-separated tag reference ids
-        in: query
-        name: tagIds
-        type: string
-      - description: comma-separated utensil ids
-        in: query
-        name: utensilIds
-        type: string
-      - description: cuisine reference id
-        in: query
-        name: cuisineId
-        type: string
-      - description: maximum prep time in minutes
-        in: query
-        name: maxPrepTime
-        type: integer
-      - description: maximum total time in minutes
-        in: query
-        name: maxTotalTime
-        type: integer
-      - description: free-text search (title, description, note)
-        in: query
-        name: q
-        type: string
-      - description: 'sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes,
-          difficulty, status, course'
-        in: query
-        name: sortBy
-        type: string
-      - description: asc or desc
-        in: query
-        name: sortDir
-        type: string
-      - description: page size (default 25, max 200)
-        in: query
-        name: limit
-        type: integer
-      - description: page offset
-        in: query
-        name: offset
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: shared collection
-          schema:
-            $ref: '#/definitions/handlers.sharedCollectionResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Get a collection shared with you
-      tags:
-      - Recipe Collections
-  /api/v1/user/shared/meal-plans:
-    get:
-      description: Deprecated — use GET /meal-plans?source=family,shared instead.
-      operationId: ListSharedMealPlans
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: shared meal plans
-          schema:
-            items:
-              $ref: '#/definitions/planning.MealPlan'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: List meal plans shared with you (deprecated)
-      tags:
-      - Meal Plans
-  /api/v1/user/shared/recipes:
-    get:
-      description: Lists the recipes other users have shared with the authenticated
-        user (individually, via a whole-notebook share or via a named-collection share),
-        annotated with the owner and your effective permission. Supports the same
-        filters, sorting and pagination as GET /recipes.
-      operationId: ListSharedRecipes
-      parameters:
-      - description: comma-separated statuses (draft, published, archived)
-        in: query
-        name: status
-        type: string
-      - description: comma-separated difficulties (easy, medium, hard)
-        in: query
-        name: difficulty
-        type: string
-      - description: comma-separated price levels (low, medium, high)
-        in: query
-        name: priceLevel
-        type: string
-      - description: comma-separated courses
-        in: query
-        name: course
-        type: string
-      - description: comma-separated diets; a recipe must match ALL
-        in: query
-        name: diet
-        type: string
-      - description: comma-separated nutri-scores (A-E)
-        in: query
-        name: nutriScore
-        type: string
-      - description: comma-separated green-scores (A-E)
-        in: query
-        name: greenScore
-        type: string
-      - description: comma-separated category reference ids
-        in: query
-        name: categoryIds
-        type: string
-      - description: comma-separated tag reference ids
-        in: query
-        name: tagIds
-        type: string
-      - description: comma-separated utensil ids
-        in: query
-        name: utensilIds
-        type: string
-      - description: cuisine reference id
-        in: query
-        name: cuisineId
-        type: string
-      - description: maximum prep time in minutes
-        in: query
-        name: maxPrepTime
-        type: integer
-      - description: maximum total time in minutes
-        in: query
-        name: maxTotalTime
-        type: integer
-      - description: free-text search (title, description, note)
-        in: query
-        name: q
-        type: string
-      - description: 'sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes,
-          difficulty, status, course'
-        in: query
-        name: sortBy
-        type: string
-      - description: asc or desc
-        in: query
-        name: sortDir
-        type: string
-      - description: page size (default 25, max 200)
-        in: query
-        name: limit
-        type: integer
-      - description: page offset
-        in: query
-        name: offset
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: page of shared recipes
-          schema:
-            $ref: '#/definitions/handlers.sharedRecipeListResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: List recipes shared with you
-      tags:
-      - Recipe Sharing
-  /api/v1/user/shared/recipes/{id}:
-    get:
-      description: Returns a recipe shared with the authenticated user, with all its
-        relations and your effective permission.
-      operationId: GetSharedRecipe
-      parameters:
-      - description: recipe id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: shared recipe
-          schema:
-            $ref: '#/definitions/handlers.sharedRecipeResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Get a recipe shared with you
-      tags:
-      - Recipe Sharing
-    patch:
-      consumes:
-      - application/json
-      description: Applies a partial update to a recipe shared with the authenticated
-        user. Requires an 'edit' grant; read-only recipients get 403. The recipe stays
-        owned by its author.
-      operationId: PatchSharedRecipe
-      parameters:
-      - description: recipe id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: partial recipe payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/recipes.RecipePatch'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: updated recipe
-          schema:
-            $ref: '#/definitions/handlers.sharedRecipeResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "403":
-          description: Forbidden / recipe-share-forbidden
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Edit a recipe shared with you
-      tags:
-      - Recipe Sharing
-  /api/v1/user/shared/recipes/{id}/copy:
-    post:
-      description: Deep-copies a recipe accessible to the authenticated user (shared
-        with them, or their own) into their own collection as a new, independent recipe,
-        including its images.
-      operationId: CopySharedRecipe
-      parameters:
-      - description: recipe id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: the created copy
-          schema:
-            $ref: '#/definitions/recipes.RecipeWithRelations'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Copy a recipe into your collection
-      tags:
-      - Recipe Sharing
-  /api/v1/user/shared/recipes/{id}/export/pdf:
-    get:
-      description: Renders a recipe shared with the authenticated user to a print-ready
-        PDF. The private note is omitted unless a matching grant opted in. Returns
-        501 when no PDF rendering engine is available on the server.
-      operationId: ExportSharedRecipePDF
-      parameters:
-      - description: recipe id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/pdf
-      responses:
-        "200":
-          description: pdf
-          schema:
-            type: file
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "501":
-          description: Not Implemented
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Export a shared recipe as PDF
-      tags:
-      - Recipes
-  /api/v1/user/shared/shopping-lists:
-    get:
-      description: 'Deprecated: use GET /shopping-lists?source=family,shared instead.'
-      operationId: ListSharedShoppingLists
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: shared shopping lists
-          schema:
-            items:
-              $ref: '#/definitions/planning.ShoppingList'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: List shopping lists shared with you (deprecated)
-      tags:
-      - Shopping Lists
   /api/v1/user/shopping-lists:
     get:
       description: 'Lists shopping lists accessible to the authenticated user (own,

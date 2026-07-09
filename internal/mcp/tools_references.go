@@ -13,7 +13,7 @@ import (
 )
 
 type referenceKindInput struct {
-	Kind string `json:"kind" jsonschema:"One of: cuisine, category, tag"`
+	Kind string `json:"kind" jsonschema:"One of: cuisine, tag"`
 }
 
 type referenceListOutput struct {
@@ -21,9 +21,9 @@ type referenceListOutput struct {
 }
 
 type referenceCreateInput struct {
-	Kind  string `json:"kind" jsonschema:"One of: cuisine, category, tag"`
+	Kind  string `json:"kind" jsonschema:"One of: cuisine, tag"`
 	Name  string `json:"name" jsonschema:"Display name (unique per kind, case-insensitive)"`
-	Color string `json:"color,omitempty" jsonschema:"Optional hex color (categories/tags), e.g. #4F46E5"`
+	Color string `json:"color,omitempty" jsonschema:"Optional hex color (tags), e.g. #4F46E5"`
 }
 
 type referenceUpdateInput struct {

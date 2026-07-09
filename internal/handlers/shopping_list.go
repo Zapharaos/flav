@@ -964,33 +964,3 @@ func UnshareShoppingList(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
-
-// ListSharedShoppingLists godoc
-//
-//	@ID				ListSharedShoppingLists
-//	@Summary		List shopping lists shared with you (deprecated)
-//	@Description	Deprecated: use GET /shopping-lists?source=family,shared instead.
-//	@Tags			Shopping Lists
-//	@Produce		json
-//	@Security		Bearer
-//	@Success		200	{array}		planning.ShoppingList	"shared shopping lists"
-//	@Failure		401	{string}	string					"Unauthorized"
-//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router			/api/v1/user/shared/shopping-lists [get]
-func ListSharedShoppingLists(w http.ResponseWriter, r *http.Request) {
-	viewerID, ok := GetUserIDFromContext(r)
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	filter := planning.ShoppingListListFilter{
-		Archived: false,
-		Sources:  []string{recipes.SourceFamily, recipes.SourceShared},
-	}
-	list, err := planning.R().ListShoppingLists(viewerID, filter)
-	if err != nil {
-		render.Error(w, r, err, "List shared shopping lists")
-		return
-	}
-	render.JSON(w, r, list)
-}

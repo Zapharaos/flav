@@ -38,19 +38,19 @@ func registerTools(s *mcpsdk.Server) {
 	// Recipes
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "recipe_list",
-		Description: "List and search the user's recipes with filters (status, difficulty, price level, nutri/green score, cuisine, category/tag/utensil names, max prep/total time, free-text query), sorting and pagination. Returns a page of recipes plus the total match count.",
+		Description: "List and search the user's recipes with filters (status, difficulty, price level, nutri/green score, cuisine, tag/utensil names, max prep/total time, free-text query), sorting and pagination. Returns a page of recipes plus the total match count.",
 	}, toolRecipeList)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "recipe_get",
-		Description: "Get a single recipe by id, including its ingredients, steps, utensils, categories, tags, images and total time.",
+		Description: "Get a single recipe by id, including its ingredients, steps, utensils, tags, images and total time.",
 	}, toolRecipeGet)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "recipe_create",
-		Description: "Create a recipe. Times are in minutes; nutritional values per serving. Cuisine/category/tag are per-user references and ingredients/utensils belong to a shared library — all passed by name and created automatically if new. title is required.",
+		Description: "Create a recipe. Times are in minutes; nutritional values per serving. Cuisine/tag are per-user references and ingredients/utensils belong to a shared library — all passed by name and created automatically if new. title is required.",
 	}, toolRecipeCreate)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "recipe_patch",
-		Description: "Partially update a recipe: only the provided fields change. Collections (ingredients, utensils, steps, categories, tags) replace the whole set when provided; an empty string clears the cuisine.",
+		Description: "Partially update a recipe: only the provided fields change. Collections (ingredients, utensils, steps, tags) replace the whole set when provided; an empty string clears the cuisine.",
 	}, toolRecipePatch)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "recipe_delete",
@@ -65,14 +65,14 @@ func registerTools(s *mcpsdk.Server) {
 		Description: "Return the controlled vocabularies: valid statuses, difficulties, price levels, scores, reference kinds, image roles and sortable fields. Call this first if unsure which values are accepted.",
 	}, toolRecipeVocabulary)
 
-	// References (cuisine, category, tag) — per-user taxonomy
+	// References (cuisine, tag) — per-user taxonomy
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "reference_list",
-		Description: "List the user's references of a given kind (cuisine, category or tag), with their ids, names and colors.",
+		Description: "List the user's references of a given kind (cuisine or tag), with their ids, names and colors.",
 	}, toolReferenceList)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "reference_create",
-		Description: "Create a reference (cuisine/category/tag). Usually unnecessary since recipe tools create references by name, but useful to set a color up front.",
+		Description: "Create a reference (cuisine/tag). Usually unnecessary since recipe tools create references by name, but useful to set a color up front.",
 	}, toolReferenceCreate)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "reference_update",

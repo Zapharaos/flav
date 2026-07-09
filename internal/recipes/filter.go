@@ -37,15 +37,29 @@ type ListFilter struct {
 	PriceLevels  []string
 	Courses      []string
 	Diets        []string
-	CategoryIDs  []uuid.UUID
 	TagIDs       []uuid.UUID
 	UtensilIDs   []uuid.UUID
 	CuisineID    *uuid.UUID
+	// cuisineIDs is an internal, family-expanded set of cuisine reference ids. When
+	// non-empty it supersedes CuisineID in the predicates (matching ANY of them), so a
+	// family member's homonym cuisine also matches. Populated only by
+	// ListAccessibleRecipes via expandFamilyReferenceFilter; left nil elsewhere.
+	cuisineIDs   []uuid.UUID
 	NutriScores  []string
 	GreenScores  []string
 	MaxPrepTime  *int
+	MinTotalTime *int
 	MaxTotalTime *int
-	Search       string
+	MinCalories  *float64
+	MaxCalories  *float64
+	// FamilyPrivate filters on the per-recipe private flag: nil = both, true = only
+	// private recipes, false = only non-private ones. Most meaningful on the owner's own
+	// list (others' private recipes are already excluded from the accessible scope).
+	FamilyPrivate *bool
+	// Sources restricts ListAccessibleRecipes to one or more origins: "mine", "family",
+	// "shared". Nil/empty means all. Ignored by other listing methods.
+	Sources []string
+	Search  string
 
 	Limit   uint64
 	Offset  uint64
@@ -118,14 +132,31 @@ func (f ListFilter) predicates() []sq.Sqlizer {
 	if len(f.GreenScores) > 0 {
 		conds = append(conds, sq.Eq{"green_score": f.GreenScores})
 	}
-	if f.CuisineID != nil {
+	if len(f.cuisineIDs) > 0 {
+		// Family-expanded set: match any cuisine reference sharing the requested name.
+		conds = append(conds, sq.Eq{"cuisine_id": f.cuisineIDs})
+	} else if f.CuisineID != nil {
 		conds = append(conds, sq.Eq{"cuisine_id": *f.CuisineID})
 	}
 	if f.MaxPrepTime != nil {
 		conds = append(conds, sq.LtOrEq{"prep_time_minutes": *f.MaxPrepTime})
 	}
+	if f.MinTotalTime != nil {
+		conds = append(conds, sq.GtOrEq{"(prep_time_minutes + cook_time_minutes + rest_time_minutes)": *f.MinTotalTime})
+	}
 	if f.MaxTotalTime != nil {
 		conds = append(conds, sq.LtOrEq{"(prep_time_minutes + cook_time_minutes + rest_time_minutes)": *f.MaxTotalTime})
+	}
+	// Calories are per-serving and nullable; NULL (unknown) rows are excluded by these
+	// comparisons, which is the desired behaviour for a bounded search.
+	if f.MinCalories != nil {
+		conds = append(conds, sq.GtOrEq{"calories_kcal": *f.MinCalories})
+	}
+	if f.MaxCalories != nil {
+		conds = append(conds, sq.LtOrEq{"calories_kcal": *f.MaxCalories})
+	}
+	if f.FamilyPrivate != nil {
+		conds = append(conds, sq.Eq{"family_private": *f.FamilyPrivate})
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + s + "%"
@@ -135,9 +166,6 @@ func (f ListFilter) predicates() []sq.Sqlizer {
 			sq.ILike{"note": like},
 		})
 	}
-	if len(f.CategoryIDs) > 0 {
-		conds = append(conds, linkSubquery("recipe_category_links", "reference_id", f.CategoryIDs))
-	}
 	if len(f.TagIDs) > 0 {
 		conds = append(conds, linkSubquery("recipe_tag_links", "reference_id", f.TagIDs))
 	}
@@ -145,7 +173,7 @@ func (f ListFilter) predicates() []sq.Sqlizer {
 		conds = append(conds, linkSubquery("recipe_utensil_links", "utensil_id", f.UtensilIDs))
 	}
 	// Diet filters are ANDed: a recipe must carry every requested diet (e.g. vegan
-	// AND gluten-free), unlike categories/tags which match any.
+	// AND gluten-free), unlike tags which match any.
 	for _, d := range f.Diets {
 		conds = append(conds, sq.Expr(
 			"id IN (SELECT recipe_id FROM "+dietLinkTable+" WHERE diet = ?)", d))

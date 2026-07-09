@@ -3,7 +3,7 @@
 Flav ships a [Model Context Protocol](https://modelcontextprotocol.io) server that
 exposes the **recipes** domain to LLM agents (Claude Desktop, the MCP Inspector,
 or any MCP-capable client). An agent can create, read, search, update and delete
-recipes, manage their references (cuisine / category / tag), add to the shared
+recipes, manage their references (cuisine / tag), add to the shared
 ingredient & utensil libraries, and read & write recipe images.
 
 Recipes and references are scoped to the user who owns the MCP token: a token can
@@ -109,7 +109,7 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
   `carbsG`, `fatG`, `saturatedFatG`, `sugarG`, `fiberG`, `saltG`.
 - **Scores** (`nutriScore`, `greenScore`) are a single letter `A`–`E`.
 - **References are passed by name and auto-created.** `cuisine: "Italian"` or
-  `categories: ["dessert"]` resolves existing per-user references (case-insensitive)
+  `tags: ["dessert"]` resolves existing per-user references (case-insensitive)
   or creates them. You rarely need the reference tools directly.
 - **Ingredients & utensils are a shared library, addressed by name.** Passing
   `ingredients: [{ "name": "flour", "quantity": 200, "unit": "g" }]` or
@@ -119,7 +119,7 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
   with an optional `note`.
 - **Course** is a single meal-role enum; **diets** are a fixed controlled
   vocabulary (unlike free-form tags). Diet list filters are ANDed (a recipe must
-  carry every requested diet), whereas category/tag filters match any.
+  carry every requested diet), whereas tag filters match any.
 - Call **`recipe_vocabulary`** to discover valid statuses, difficulties, price
   levels, courses, diets, units, scores, reference kinds, image roles and sortable
   fields.
@@ -135,9 +135,9 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `recipe_list` | Search/list with filters, sort, pagination | `statuses[]`, `difficulties[]`, `priceLevels[]`, `courses[]`, `diets[]`, `nutriScores[]`, `greenScores[]`, `cuisine`, `categories[]`, `tags[]`, `utensils[]`, `maxPrepTime`, `maxTotalTime`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
+| `recipe_list` | Search/list with filters, sort, pagination | `statuses[]`, `difficulties[]`, `priceLevels[]`, `courses[]`, `diets[]`, `nutriScores[]`, `greenScores[]`, `cuisine`, `tags[]`, `utensils[]`, `maxPrepTime`, `maxTotalTime`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
 | `recipe_get` | Fetch one recipe with all relations | `id` |
-| `recipe_create` | Create a recipe | `title` (required), `description`, `cuisine`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `restTimeMinutes`, `difficulty`, `priceLevel`, `course`, `nutriScore`, `greenScore`, nutrition fields, `status`, `sourceLink`, `note`, `ingredients[]`, `utensils[]`, `steps[]`, `categories[]`, `tags[]`, `diets[]` |
+| `recipe_create` | Create a recipe | `title` (required), `description`, `cuisine`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `restTimeMinutes`, `difficulty`, `priceLevel`, `course`, `nutriScore`, `greenScore`, nutrition fields, `status`, `sourceLink`, `note`, `ingredients[]`, `utensils[]`, `steps[]`, `tags[]`, `diets[]` |
 | `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course; collections (incl. `diets`) replace the whole set |
 | `recipe_delete` | Soft-delete | `id` |
 | `recipe_stats` | Aggregates over the same filters as list | same filter args as `recipe_list` (pagination/sort ignored) |
@@ -158,7 +158,7 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 | `reference_update` | Rename / recolor | `id`, `name`, `color?` |
 | `reference_delete` | Delete (recipes keep their other data) | `id` |
 
-`kind` ∈ `cuisine`, `category`, `tag`.
+`kind` ∈ `cuisine`, `tag`.
 
 ### Shared libraries (ingredients, utensils)
 
@@ -196,7 +196,7 @@ via the HTTP API.
 recipe_create {
   "title": "Chocolate mousse", "cuisine": "French",
   "course": "dessert", "diets": ["vegetarian", "gluten_free"],
-  "categories": ["dessert"], "tags": ["chocolate", "make-ahead"],
+  "tags": ["chocolate", "make-ahead"],
   "servings": 4, "prepTimeMinutes": 20, "cookTimeMinutes": 0, "restTimeMinutes": 120,
   "difficulty": "easy", "priceLevel": "low", "nutriScore": "D",
   "caloriesKcal": 320,

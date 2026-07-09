@@ -150,9 +150,6 @@ func addInfoSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations) {
 		}
 		add("Régimes", strings.Join(labels, ", "))
 	}
-	if cats := referenceNames(rec.Categories); cats != "" {
-		add("Catégories", cats)
-	}
 	if tags := referenceNames(rec.Tags); tags != "" {
 		add("Tags", tags)
 	}

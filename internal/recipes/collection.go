@@ -22,20 +22,42 @@ var (
 // Collection is a user-owned, named folder ("Desserts", "Weeknight") grouping a
 // subset of that user's recipes (many-to-many). RecipeCount is derived at read
 // time (counting non-deleted member recipes) and never persisted.
+// In unified listings (ListCollections) the read-time fields Source, OwnerEmail,
+// OwnerName, Permission, SharedWithFamily and ShareCount are also populated.
 type Collection struct {
 	ID          uuid.UUID `json:"id" db:"id"`
 	UserID      uuid.UUID `json:"userId" db:"user_id"`
 	Name        string    `json:"name" db:"name"`
 	Description string    `json:"description" db:"description"`
+	// FamilyPrivate, when true, hides this collection from the owner's family group.
+	FamilyPrivate bool `json:"familyPrivate" db:"family_private"`
+	// Source indicates the origin in a unified listing: "mine", "family", or "shared".
+	Source string `json:"source" db:"-"`
 	dbutils.ModelTimes
 
 	RecipeCount int `json:"recipeCount" db:"recipe_count"`
+	// Fields populated by the unified listing query.
+	OwnerEmail string `json:"ownerEmail" db:"owner_email"`
+	OwnerName  string `json:"ownerName" db:"owner_name"`
+	Permission string `json:"permission" db:"permission"`
+	// SharedWithFamily is true when the owner is in a family group and familyPrivate
+	// is false (i.e. family members can see this collection).
+	SharedWithFamily bool `json:"sharedWithFamily" db:"shared_with_family"`
+	// ShareCount is the number of explicit (non-family) shares on this collection.
+	ShareCount int `json:"shareCount" db:"share_count"`
 }
 
 // CollectionInput is the create/update payload for a collection.
 type CollectionInput struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	FamilyPrivate bool   `json:"familyPrivate"`
+}
+
+// CollectionListFilter holds the filters for the unified ListCollections query.
+type CollectionListFilter struct {
+	// Sources filters by origin; nil/empty returns all (mine + family + shared).
+	Sources []string
 }
 
 // Normalize trims surrounding whitespace before validation/persistence.
@@ -68,11 +90,7 @@ type CollectionShare struct {
 	SharedWithName  string `json:"sharedWithName" db:"shared_with_name"`
 }
 
-// SharedCollection is a collection accessible to a viewer through a share,
-// annotated with the owner's identity and the viewer's effective permission.
-type SharedCollection struct {
-	Collection
-	OwnerEmail string `json:"ownerEmail" db:"owner_email"`
-	OwnerName  string `json:"ownerName" db:"owner_name"`
-	Permission string `json:"permission" db:"permission"`
-}
+// SharedCollection is a collection accessible to a viewer through a share or
+// family membership. OwnerEmail, OwnerName and Permission are already embedded
+// via Collection and populated by the shared/family listing queries.
+type SharedCollection = Collection

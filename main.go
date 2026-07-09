@@ -25,7 +25,7 @@ var (
 
 //	@version		v1
 //	@title			Flav API
-//	@description	Backend API for Flav, a personal recipe manager: per-user recipes (ingredients, steps, images, nutrition), shared ingredient & utensil libraries, per-user cuisine/category/tag references, opt-in sharing (single recipe, whole notebook or named collection), meal plans & shopping lists, in-app notifications, and an MCP server exposing the recipes domain to LLM agents.
+//	@description	Backend API for Flav, a personal recipe manager: per-user recipes (ingredients, steps, images, nutrition), shared ingredient & utensil libraries, per-user cuisine/tag references, opt-in sharing (single recipe, whole notebook or named collection), meal plans & shopping lists, in-app notifications, and an MCP server exposing the recipes domain to LLM agents.
 
 //	@contact.name	Zapharaos
 //	@contact.url	https://matthieu-freitag.com

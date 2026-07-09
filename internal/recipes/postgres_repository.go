@@ -20,7 +20,6 @@ const (
 	utensilImgTable     = "utensil_images"
 	recipeIngredientTbl = "recipe_ingredients"
 	utensilLinkTable    = "recipe_utensil_links"
-	categoryLinkTable   = "recipe_category_links"
 	tagLinkTable        = "recipe_tag_links"
 	dietLinkTable       = "recipe_diet_links"
 	stepTable           = "recipe_steps"
@@ -72,10 +71,6 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 	if err != nil {
 		return uuid.Nil, err
 	}
-	categoryIDs, err := r.resolveRefIDs(userID, KindCategory, input.Categories)
-	if err != nil {
-		return uuid.Nil, err
-	}
 	tagIDs, err := r.resolveRefIDs(userID, KindTag, input.Tags)
 	if err != nil {
 		return uuid.Nil, err
@@ -107,9 +102,6 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 		return uuid.Nil, err
 	}
 	if err := setUtensilLines(tx, id, utensilLines); err != nil {
-		return uuid.Nil, err
-	}
-	if err := setRefLinks(tx, categoryLinkTable, id, userID, categoryIDs, KindCategory); err != nil {
 		return uuid.Nil, err
 	}
 	if err := setRefLinks(tx, tagLinkTable, id, userID, tagIDs, KindTag); err != nil {
@@ -228,7 +220,6 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 		cuisineID    *uuid.UUID
 		lines        []ingredientLine
 		utensilLines []utensilLine
-		categoryIDs  []uuid.UUID
 		tagIDs       []uuid.UUID
 		err          error
 	)
@@ -244,11 +235,6 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 	}
 	if patch.Utensils.Present {
 		if utensilLines, err = r.resolveUtensilLines(userID, patch.Utensils.Value); err != nil {
-			return err
-		}
-	}
-	if patch.Categories.Present {
-		if categoryIDs, err = r.resolveRefIDs(userID, KindCategory, patch.Categories.Value); err != nil {
 			return err
 		}
 	}
@@ -318,11 +304,6 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 	}
 	if patch.Utensils.Present {
 		if err := setUtensilLines(tx, id, utensilLines); err != nil {
-			return err
-		}
-	}
-	if patch.Categories.Present {
-		if err := setRefLinks(tx, categoryLinkTable, id, userID, categoryIDs, KindCategory); err != nil {
 			return err
 		}
 	}
@@ -437,7 +418,6 @@ func (r *PostgresRepository) attachRelations(list []Recipe) ([]RecipeWithRelatio
 			Ingredients: []RecipeIngredient{},
 			Utensils:    []RecipeUtensil{},
 			Steps:       []RecipeStep{},
-			Categories:  []Reference{},
 			Tags:        []Reference{},
 			Diets:       []string{},
 			Images:      []RecipeImage{},
@@ -460,10 +440,6 @@ func (r *PostgresRepository) attachRelations(list []Recipe) ([]RecipeWithRelatio
 		return nil, err
 	}
 	steps, err := r.getSteps(ids)
-	if err != nil {
-		return nil, err
-	}
-	cats, err := r.getRefLinks(categoryLinkTable, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -494,9 +470,6 @@ func (r *PostgresRepository) attachRelations(list []Recipe) ([]RecipeWithRelatio
 		}
 		if v, ok := steps[rid]; ok {
 			result[i].Steps = v
-		}
-		if v, ok := cats[rid]; ok {
-			result[i].Categories = v
 		}
 		if v, ok := tags[rid]; ok {
 			result[i].Tags = v
@@ -601,7 +574,7 @@ func (r *PostgresRepository) getSteps(recipeIDs []uuid.UUID) (map[uuid.UUID][]Re
 	return out, nil
 }
 
-// refLinkRow is the scan target when loading category/tag links joined with their
+// refLinkRow is the scan target when loading tag links joined with their
 // reference rows.
 type refLinkRow struct {
 	RecipeID uuid.UUID `db:"recipe_id"`
@@ -783,7 +756,7 @@ func setDietLinks(tx *sql.Tx, recipeID uuid.UUID, diets []string) error {
 	return nil
 }
 
-// setRefLinks replaces the category/tag links for a recipe. The INSERT ... SELECT
+// setRefLinks replaces the tag links for a recipe. The INSERT ... SELECT
 // guards ownership and kind, so foreign or wrong-kind ids are silently ignored.
 func setRefLinks(tx *sql.Tx, linkTable string, recipeID, userID uuid.UUID, refIDs []uuid.UUID, kind string) error {
 	if _, err := tx.Exec(`DELETE FROM `+linkTable+` WHERE recipe_id=$1`, recipeID); err != nil {

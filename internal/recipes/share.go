@@ -149,9 +149,6 @@ func recipeToInput(rec RecipeWithRelations) RecipeInput {
 			DurationMinutes: s.DurationMinutes,
 		})
 	}
-	for _, c := range rec.Categories {
-		in.Categories = append(in.Categories, c.Name)
-	}
 	for _, t := range rec.Tags {
 		in.Tags = append(in.Tags, t.Name)
 	}

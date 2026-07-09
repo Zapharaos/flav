@@ -91,7 +91,6 @@ type recipeDTO struct {
 	Ingredients []recipeIngredientDTO `json:"ingredients"`
 	Utensils    []recipeUtensilDTO    `json:"utensils"`
 	Steps       []recipeStepDTO       `json:"steps"`
-	Categories  []string              `json:"categories"`
 	Tags        []string              `json:"tags"`
 	Diets       []string              `json:"diets"`
 	Images      []recipeImageDTO      `json:"images"`
@@ -153,10 +152,6 @@ func toRecipeDTO(rec recipes.RecipeWithRelations) recipeDTO {
 			Instruction: s.Instruction, DurationMinutes: s.DurationMinutes,
 		})
 	}
-	cats := make([]string, 0, len(rec.Categories))
-	for _, c := range rec.Categories {
-		cats = append(cats, c.Name)
-	}
 	tags := make([]string, 0, len(rec.Tags))
 	for _, t := range rec.Tags {
 		tags = append(tags, t.Name)
@@ -203,7 +198,6 @@ func toRecipeDTO(rec recipes.RecipeWithRelations) recipeDTO {
 		Ingredients:      ingredients,
 		Utensils:         utensils,
 		Steps:            steps,
-		Categories:       cats,
 		Tags:             tags,
 		Diets:            diets,
 		Images:           images,

@@ -30,7 +30,7 @@ func BuildVocabulary() Vocabulary {
 		Diets:          Diets,
 		Units:          Units,
 		Scores:         []string{"A", "B", "C", "D", "E"},
-		ReferenceKinds: []string{KindCuisine, KindCategory, KindTag},
+		ReferenceKinds: []string{KindCuisine, KindTag},
 		ImageRoles:     []string{ImageCover, ImageGallery, ImageStep},
 		SortFields:     []string{"createdAt", "title", "prepTimeMinutes", "cookTimeMinutes", "difficulty", "status", "course"},
 	}

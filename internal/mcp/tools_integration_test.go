@@ -47,11 +47,10 @@ func setupMCP(t *testing.T) (context.Context, uuid.UUID) {
 func TestMCPRecipeToolFlow(t *testing.T) {
 	ctx, _ := setupMCP(t)
 
-	// create — by-name cuisine/categories/tags/utensils/ingredients are resolved.
+	// create — by-name cuisine/tags/utensils/ingredients are resolved.
 	_, created, err := toolRecipeCreate(ctx, nil, recipeCreateInput{
 		Title:           "Pasta",
 		Cuisine:         "Italian",
-		Categories:      []string{"main"},
 		Tags:            []string{"quick"},
 		Ingredients:     []recipeIngredientInput{{Name: "pasta", Quantity: fptr(200), Unit: "g"}},
 		Utensils:        []recipeUtensilInput{{Name: "pot"}},

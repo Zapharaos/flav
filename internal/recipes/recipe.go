@@ -172,15 +172,14 @@ const (
 	SourceShared = "shared"
 )
 
-// RecipeWithRelations is a Recipe together with its ingredients, steps, utensils,
-// categories and tags. It is the shape returned by the read endpoints.
+// RecipeWithRelations is a Recipe together with its ingredients, steps, utensils
+// and tags. It is the shape returned by the read endpoints.
 type RecipeWithRelations struct {
 	Recipe
 	Cuisine     *Reference         `json:"cuisine"`
 	Ingredients []RecipeIngredient `json:"ingredients"`
 	Utensils    []RecipeUtensil    `json:"utensils"`
 	Steps       []RecipeStep       `json:"steps"`
-	Categories  []Reference        `json:"categories"`
 	Tags        []Reference        `json:"tags"`
 	Diets       []string           `json:"diets"`
 	Images      []RecipeImage      `json:"images"`
@@ -193,9 +192,9 @@ type RecipeWithRelations struct {
 	Source string `json:"source,omitempty" db:"-"`
 }
 
-// RecipeInput is the create payload. Cuisine/categories/tags/utensils/ingredients
-// are all addressed by name (created if missing); ingredients & utensils feed the
-// shared libraries, categories/tags/cuisine the user's references.
+// RecipeInput is the create payload. Cuisine/tags/utensils/ingredients are all
+// addressed by name (created if missing); ingredients & utensils feed the shared
+// libraries, tags/cuisine the user's references.
 type RecipeInput struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
@@ -223,7 +222,6 @@ type RecipeInput struct {
 	Ingredients []IngredientInput `json:"ingredients"`
 	Utensils    []UtensilInput    `json:"utensils"`
 	Steps       []StepInput       `json:"steps"`
-	Categories  []string          `json:"categories"`
 	Tags        []string          `json:"tags"`
 	Diets       []string          `json:"diets" enums:"vegan,vegetarian,pescatarian,meat,fish,seafood,gluten_free,dairy_free"`
 }
@@ -316,7 +314,6 @@ type RecipePatch struct {
 	Ingredients utils.Optional[[]IngredientInput] `json:"ingredients" swaggertype:"array,object"`
 	Utensils    utils.Optional[[]UtensilInput]    `json:"utensils" swaggertype:"array,object"`
 	Steps       utils.Optional[[]StepInput]       `json:"steps" swaggertype:"array,object"`
-	Categories  utils.Optional[[]string]          `json:"categories" swaggertype:"array,string"`
 	Tags        utils.Optional[[]string]          `json:"tags" swaggertype:"array,string"`
 	Diets       utils.Optional[[]string]          `json:"diets" swaggertype:"array,string"`
 }
