@@ -65,6 +65,11 @@ func (router *Router) buildUser() func(r chi.Router) {
 		r.Route("/shopping-lists", func(r chi.Router) {
 			r.Group(router.buildShoppingLists())
 		})
+		// Wish lists — lightweight, unplanned meal wishes, family-shared (no
+		// individual sharing). A single access-scoped tree serves owners and family.
+		r.Route("/wish-lists", func(r chi.Router) {
+			r.Group(router.buildWishLists())
+		})
 
 		// ── Family ───────────────────────────────────────────────────────────────
 		// Family groups — automatic edit-permission sharing within a household.
@@ -294,6 +299,44 @@ func (router *Router) buildShoppingLists() func(r chi.Router) {
 				r.Get("/", handlers.ListShoppingListShares)
 				r.Post("/", handlers.ShareShoppingList)
 				r.Delete("/{userId}", handlers.UnshareShoppingList)
+			})
+		})
+	}
+}
+
+// buildWishLists wires the wish-list routes. Wish lists are user-owned and shared with
+// the owner's family only (no individual sharing): a single access-scoped tree serves
+// owners and family co-members (who hold implicit edit access). The to-meal-plan /
+// to-shopping-list gateways turn a wish into a plan entry or shopping items in one call.
+func (router *Router) buildWishLists() func(r chi.Router) {
+	return func(r chi.Router) {
+		r.Get("/", handlers.ListWishLists)
+		r.Post("/", handlers.CreateWishList)
+
+		r.Route("/{id}", func(r chi.Router) {
+			// Per-list CRUD (owner only for mutations).
+			r.Get("/", handlers.GetWishList)
+			r.Put("/", handlers.UpdateWishList)
+			r.Delete("/", handlers.DeleteWishList)
+
+			// Archive / restore (owner only).
+			r.Put("/archive", handlers.ArchiveWishList)
+			r.Delete("/archive", handlers.UnarchiveWishList)
+
+			// Items (owner or family). Static gateway routes registered before
+			// "/{itemId}" to avoid param capture.
+			r.Route("/items", func(r chi.Router) {
+				r.Post("/", handlers.AddWishListItem)
+				r.Route("/{itemId}", func(r chi.Router) {
+					r.Put("/", handlers.UpdateWishListItem)
+					r.Delete("/", handlers.RemoveWishListItem)
+					// Mark done / active again (any family member can tick it off).
+					r.Put("/fulfill", handlers.FulfillWishListItem)
+					r.Delete("/fulfill", handlers.UnfulfillWishListItem)
+					// Gateways to planning entities.
+					r.Post("/to-meal-plan/{mealPlanId}", handlers.AddWishToMealPlan)
+					r.Post("/to-shopping-list/{shoppingListId}", handlers.AddWishToShoppingList)
+				})
 			})
 		})
 	}

@@ -172,6 +172,35 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 Editing and deleting library entries (and managing ingredient images) is admin-only
 via the HTTP API.
 
+### Wish lists
+
+Lightweight, unplanned collections of meal wishes (a recipe reference or free text).
+Shared with the user's **family** by default (set `familyPrivate` to keep private);
+there is no individual sharing. Family co-members hold implicit **edit** access.
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `wishlist_list` | List accessible wish lists (own + family) | `archived?` |
+| `wishlist_get` | Get a wish list with its items | `id`, `fulfilled?` |
+| `wishlist_create` | Create a wish list | `name`, `description?`, `familyPrivate?` |
+| `wishlist_update` | Rename / re-describe / toggle privacy | `id`, `name`, `description?`, `familyPrivate?` |
+| `wishlist_delete` | Delete a wish list (owner only) | `id` |
+| `wishlist_archive` | Archive / restore (owner only) | `id`, `archived` |
+| `wishlist_add_item` | Add a wish (recipe **or** free text) | `id`, `recipeId?`, `label?`, `note?` |
+| `wishlist_remove_item` | Remove a wish | `id`, `itemId` |
+| `wishlist_fulfill_item` | Mark a wish done / active again | `id`, `itemId`, `fulfilled` |
+| `wishlist_add_to_meal_plan` | Turn a wish into a meal-plan entry | `id`, `itemId`, `mealPlanId`, `remove?` |
+
+A wish carries **exactly one** of `recipeId` (must be accessible to the list owner) or
+`label` (free text). `wishlist_add_to_meal_plan` requires access to both the wish list
+and the target meal plan; `fulfill: true` also marks the wish done on its list (kept as
+history, not deleted — adding it to a plan means it is being acted on).
+
+A wish can be **fulfilled** (made / no longer wanted) by any family member via
+`wishlist_fulfill_item` — this is what keeps an idea from lingering when the person who
+cooks it is not the one who added it. Fulfilled wishes drop out of the default view;
+read them back with `wishlist_get` + `fulfilled: true`.
+
 ### Recipe images
 
 | Tool | Description | Key arguments |

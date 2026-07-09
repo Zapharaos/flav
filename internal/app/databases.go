@@ -13,6 +13,7 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/notifications"
 	"github.com/Zapharaos/flav-backend/internal/planning"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
+	"github.com/Zapharaos/flav-backend/internal/wishlist"
 	"github.com/Zapharaos/flav-backend/migrations"
 	"github.com/Zapharaos/flav-backend/migrations/seeds"
 	"github.com/google/uuid"
@@ -85,17 +86,20 @@ func initPostgresRepositories() {
 	events.ReplaceGlobals(events.NewPostgresRepository(db))
 	mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db))
 
-	// Recipes
-	recipes.ReplaceGlobals(recipes.NewPostgresRepository(db))
-
 	// Notifications
 	notifications.ReplaceGlobals(notifications.NewPostgresRepository(db))
+
+	// Recipes
+	recipes.ReplaceGlobals(recipes.NewPostgresRepository(db))
 
 	// Planning (meal plans & shopping lists)
 	planning.ReplaceGlobals(planning.NewPostgresRepository(db))
 
 	// Family groups
 	family.ReplaceGlobals(family.NewPostgresRepository(db))
+
+	// Wish lists (family-shared meal wishes)
+	wishlist.ReplaceGlobals(wishlist.NewPostgresRepository(db))
 }
 
 func createSuperUser() {
