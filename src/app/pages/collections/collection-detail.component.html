@@ -6,13 +6,24 @@
 
         <header class="flex flex-wrap items-start justify-between gap-3">
           <div class="flex flex-col gap-1">
-            <h1 class="text-2xl font-semibold tracking-tight m-0">{{ c.name }}</h1>
+            <div class="flex items-center gap-2">
+              <h1 class="text-2xl font-semibold tracking-tight m-0">{{ c.name }}</h1>
+              <app-source-badge [source]="c.source" />
+            </div>
             @if (c.description) { <p class="text-surface-500 dark:text-surface-400 m-0">{{ c.description }}</p> }
+            @if (!owns() && (c.ownerName || c.ownerEmail)) {
+              <p class="text-xs text-surface-400 m-0">{{ c.ownerName || c.ownerEmail }}</p>
+            }
           </div>
           <div class="flex items-center gap-2">
-            <p-button size="small" severity="secondary" icon="pi pi-plus" [label]="'collections.addRecipes' | translate" (onClick)="openPicker()" />
-            <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
-            <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="confirmDelete()" />
+            @if (mayEdit()) {
+              <p-button size="small" severity="secondary" icon="pi pi-plus" [label]="'collections.addRecipes' | translate" (onClick)="openPicker()" />
+            }
+            @if (owns()) {
+              <p-button size="small" severity="secondary" icon="pi pi-pencil" [label]="'common.edit' | translate" (onClick)="openEdit()" />
+              <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
+              <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="confirmDelete()" />
+            }
           </div>
         </header>
 
@@ -29,7 +40,9 @@
             @for (r of recipes(); track r.id) {
               <div class="flex flex-col gap-2">
                 <app-recipe-card [recipe]="r" (open)="openRecipe(r)" />
-                <p-button size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="'collections.remove' | translate" (onClick)="removeRecipe(r)" />
+                @if (mayEdit()) {
+                  <p-button size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="'collections.remove' | translate" (onClick)="removeRecipe(r)" />
+                }
               </div>
             }
           </div>
@@ -37,7 +50,7 @@
       </div>
 
       <!-- Recipe picker -->
-      <p-dialog [visible]="pickerOpen()" (visibleChange)="pickerOpen.set($event)" [modal]="true" [style]="{ width: '34rem' }" [header]="'collections.addRecipes' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="pickerOpen()" (visibleChange)="pickerOpen.set($event)" [modal]="true" [style]="{ width: '34rem' }" [header]="'collections.addRecipes' | translate">
         <span class="relative w-full block mb-3">
           <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
           <input pInputText [formControl]="pickerSearch" [placeholder]="'recipes.searchPlaceholder' | translate" class="w-full !pl-9" />
@@ -59,7 +72,32 @@
       </p-dialog>
 
       <!-- Share -->
-      <p-dialog [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
         <app-share-panel [shares]="shareEntries()" [allowIncludeNote]="true" [saving]="sharing()" (add)="doShare($event)" (remove)="doUnshare($event)" />
+      </p-dialog>
+
+      <!-- Edit -->
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'common.edit' | translate">
+        <form [formGroup]="form" (ngSubmit)="saveEdit()" class="flex flex-col gap-4 pt-2">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'collections.name' | translate }}</label>
+            <input pInputText formControlName="name" class="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'collections.description' | translate }}</label>
+            <textarea pTextarea formControlName="description" rows="2" class="w-full"></textarea>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-col gap-0.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.familyPrivate.label' | translate }}</label>
+              <span class="text-xs text-surface-400">{{ 'family.familyPrivate.hint' | translate }}</span>
+            </div>
+            <p-toggleSwitch formControlName="familyPrivate" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="editOpen.set(false)" />
+            <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving() || form.invalid" />
+          </div>
+        </form>
       </p-dialog>
     }

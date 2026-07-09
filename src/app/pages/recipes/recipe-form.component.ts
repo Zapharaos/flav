@@ -82,11 +82,9 @@ export class RecipeFormComponent implements OnInit {
   protected readonly loading = signal(false);
   protected diets: string[] = [];
   protected readonly cuisineValue = signal('');
-  protected readonly categories = signal<string[]>([]);
   protected readonly tags = signal<string[]>([]);
 
   protected readonly cuisineNames = signal<string[]>([]);
-  protected readonly categoryNames = signal<string[]>([]);
   protected readonly tagNames = signal<string[]>([]);
   protected readonly ingredientNames = signal<string[]>([]);
   protected readonly utensilNames = signal<string[]>([]);
@@ -769,7 +767,6 @@ export class RecipeFormComponent implements OnInit {
       note: clean(v.note),
       familyPrivate: v.familyPrivate,
       diets: this.diets as RecipesRecipeInput.DietsEnum[],
-      categories: this.categories(),
       tags: this.tags(),
       utensils: this.utensils.getRawValue()
         .filter((u) => (u['name'] as string)?.trim())
@@ -817,7 +814,6 @@ export class RecipeFormComponent implements OnInit {
     this.cuisineValue.set(r.cuisine?.name ?? '');
     this.formImages.set(r.images ?? []);
     this.diets = [...(r.diets ?? [])];
-    this.categories.set((r.categories ?? []).map((c) => c.name ?? '').filter(Boolean));
     this.tags.set((r.tags ?? []).map((t) => t.name ?? '').filter(Boolean));
     this.utensils.clear();
     for (const u of [...(r.utensils ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))) {
@@ -858,13 +854,12 @@ export class RecipeFormComponent implements OnInit {
   }
 
   private loadSuggestions(): void {
-    this.referencesApi.listReferences('cuisine').subscribe((refs) =>
+    // Autocomplete uses the family-wide vocabulary so a relative's cuisine/tag is
+    // suggestable; names still resolve/create in the user's own namespace on save.
+    this.referencesApi.listReferences('cuisine', 'family').subscribe((refs) =>
       this.cuisineNames.set(refs.map((r) => r.name ?? '').filter(Boolean)),
     );
-    this.referencesApi.listReferences('category').subscribe((refs) =>
-      this.categoryNames.set(refs.map((r) => r.name ?? '').filter(Boolean)),
-    );
-    this.referencesApi.listReferences('tag').subscribe((refs) =>
+    this.referencesApi.listReferences('tag', 'family').subscribe((refs) =>
       this.tagNames.set(refs.map((r) => r.name ?? '').filter(Boolean)),
     );
     this.libraryLookup.refresh('ingredient').subscribe((list) => {

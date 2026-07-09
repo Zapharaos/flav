@@ -4,7 +4,7 @@
       [label]="'notebook.share' | translate"
       (onClick)="open()" />
 
-    <p-dialog [visible]="dialogOpen()" (visibleChange)="dialogOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'notebook.shareTitle' | translate">
+    <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="dialogOpen()" (visibleChange)="dialogOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'notebook.shareTitle' | translate">
       <p class="text-sm text-surface-500 dark:text-surface-400 mb-4 mt-0">{{ 'notebook.shareDesc' | translate }}</p>
       <app-share-panel
         [shares]="entries()"

@@ -67,7 +67,7 @@
       </div>
 
       <!-- Merge dialog -->
-      <p-dialog [visible]="mergeOpen()" (visibleChange)="mergeOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'admin.library.mergeTitle' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="mergeOpen()" (visibleChange)="mergeOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'admin.library.mergeTitle' | translate">
         <p class="text-sm text-surface-500 dark:text-surface-400 mt-0 mb-3">{{ 'admin.library.mergeHint' | translate }}</p>
         <span class="relative w-full block mb-3">
           <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>

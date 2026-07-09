@@ -44,7 +44,7 @@ export const UNITS = [
   'cube', 'wedge', 'zest', 'ball', 'scoop', 'roll', 'sheet', 'strip',
   'can', 'jar', 'bottle', 'glass', 'packet', 'sachet', 'bag', 'box', 'carton',
 ] as const;
-export const REFERENCE_KINDS = ['cuisine', 'category', 'tag'] as const;
+export const REFERENCE_KINDS = ['cuisine', 'tag'] as const;
 export const IMAGE_ROLES = ['cover', 'gallery', 'step'] as const;
 export const PERMISSIONS = ['read', 'edit'] as const;
 

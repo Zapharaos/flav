@@ -66,6 +66,7 @@
     "sharedWithCount": "Partagé avec {{ count }} personne(s)",
     "privateRecipe": "Recette non partagée dans la famille",
     "filter": {
+      "label": "Origine",
       "all": "Toutes origines",
       "mine": "À moi",
       "family": "Famille",
@@ -626,12 +627,13 @@
   "notebook": {
     "share": "Partager le carnet",
     "shareTitle": "Partager tout mon carnet",
-    "shareDesc": "Donne accès à toutes vos recettes, présentes et futures."
+    "shareDesc": "Donne accès à toutes les recettes que vous avez créées vous-même, présentes et futures. Les recettes de votre famille ou partagées avec vous ne sont pas incluses."
   },
   "recipes": {
     "title": "Mes recettes",
     "subtitle": "Créez, organisez et cuisinez vos recettes.",
     "author": "Auteur",
+    "createdAt": "Date d'ajout",
     "create": "Nouvelle recette",
     "searchPlaceholder": "Rechercher une recette…",
     "empty": "Aucune recette.",
@@ -730,7 +732,16 @@
     "filters": {
       "title": "Filtres",
       "sort": "Tri",
-      "clear": "Réinitialiser"
+      "clear": "Réinitialiser",
+      "totalTime": "Temps total",
+      "calories": "Calories / portion",
+      "min": "Min",
+      "max": "Max",
+      "familyPrivate": {
+        "all": "Toutes",
+        "onlyPrivate": "Privées uniquement",
+        "onlyShared": "Non privées uniquement"
+      }
     },
     "images": {
       "title": "Images",
@@ -809,7 +820,7 @@
       "stepTitle": "Titre de l'étape",
       "min": "min",
       "stepInstruction": "Instruction",
-      "sourceLink": "Lien source",
+      "sourceLink": "Source",
       "notePrivate": "Privée par défaut — partagée seulement si vous l’activez au partage.",
       "pickOrType": "Choisir ou taper pour créer…",
       "createOption": "Créer « {{name}} »",
@@ -859,6 +870,7 @@
     "create": "Nouvelle collection",
     "empty": "Aucune collection.",
     "created": "Collection créée.",
+    "updated": "Collection mise à jour.",
     "deleted": "Collection supprimée.",
     "name": "Nom",
     "description": "Description",

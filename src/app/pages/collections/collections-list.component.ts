@@ -1,29 +1,34 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import { RecipeCollectionsService, RecipesCollection } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { CardSkeletonComponent } from '@shared/components/card-skeleton/card-skeleton.component';
+import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
+import { SourceFilterComponent, SourceFilterValue } from '@shared/components/source-filter/source-filter.component';
 
 @Component({
   selector: 'app-collections-list',
   imports: [
     ReactiveFormsModule,
-    RouterLink,
     TranslatePipe,
     ButtonModule,
     Dialog,
     InputText,
     Textarea,
+    ToggleSwitch,
     CardSkeletonComponent,
+    SourceBadgeComponent,
+    SourceFilterComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './collections-list.component.html',
@@ -38,10 +43,27 @@ export class CollectionsListComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly dialogOpen = signal(false);
+  /** Origin filter (client-side): empty = all; the endpoint returns mine + family + shared unified. */
+  protected readonly sourceFilter = signal<SourceFilterValue[]>([]);
+
+  /** Collections matching the active origin filter ('mine' covers items with no explicit source). */
+  protected readonly visibleCollections = computed(() => {
+    const f = this.sourceFilter();
+    const list = this.collections();
+    return f.length === 0
+      ? list
+      : list.filter((c) => f.includes((c.source || 'mine') as SourceFilterValue));
+  });
+
+  /** True when any fetched collection comes from family/shared — gates the origin filter UI. */
+  protected readonly hasSharedCollections = computed(() =>
+    this.collections().some((c) => c.source === 'family' || c.source === 'shared'),
+  );
 
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     description: new FormControl('', { nonNullable: true }),
+    familyPrivate: new FormControl(false, { nonNullable: true }),
   });
 
   ngOnInit(): void {
@@ -49,7 +71,7 @@ export class CollectionsListComponent implements OnInit {
   }
 
   protected openCreate(): void {
-    this.form.reset({ name: '', description: '' });
+    this.form.reset({ name: '', description: '', familyPrivate: false });
     this.dialogOpen.set(true);
   }
 
@@ -64,8 +86,8 @@ export class CollectionsListComponent implements OnInit {
       return;
     }
     this.saving.set(true);
-    const { name, description } = this.form.getRawValue();
-    this.api.createCollection({ name, description: description || undefined }).subscribe({
+    const { name, description, familyPrivate } = this.form.getRawValue();
+    this.api.createCollection({ name, description: description || undefined, familyPrivate }).subscribe({
       next: () => {
         this.saving.set(false);
         this.dialogOpen.set(false);

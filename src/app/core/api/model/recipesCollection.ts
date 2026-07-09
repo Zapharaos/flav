@@ -12,9 +12,31 @@
 export interface RecipesCollection { 
     createdAt?: string;
     description?: string;
+    /**
+     * FamilyPrivate, when true, hides this collection from the owner\'s family group.
+     */
+    familyPrivate?: boolean;
     id?: string;
     name?: string;
+    /**
+     * Fields populated by the unified listing query.
+     */
+    ownerEmail?: string;
+    ownerName?: string;
+    permission?: string;
     recipeCount?: number;
+    /**
+     * ShareCount is the number of explicit (non-family) shares on this collection.
+     */
+    shareCount?: number;
+    /**
+     * SharedWithFamily is true when the owner is in a family group and familyPrivate is false (i.e. family members can see this collection).
+     */
+    sharedWithFamily?: boolean;
+    /**
+     * Source indicates the origin in a unified listing: \"mine\", \"family\", or \"shared\".
+     */
+    source?: string;
     updatedAt?: string;
     userId?: string;
 }

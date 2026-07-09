@@ -11,6 +11,7 @@
 
 export interface RecipesCollectionInput { 
     description?: string;
+    familyPrivate?: boolean;
     name?: string;
 }
 

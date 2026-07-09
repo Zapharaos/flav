@@ -141,7 +141,7 @@
       </div>
 
       <!-- Edit entry dialog (servings + scheduled date) -->
-      <p-dialog
+      <p-dialog [draggable]="false" [dismissableMask]="true"
         [visible]="!!editEntry()"
         (visibleChange)="!$event && editEntry.set(null)"
         [modal]="true"
@@ -195,7 +195,7 @@
         (select)="onPickRecipe($event)"
         (selectFreeText)="onPickFreeText($event)" />
 
-      <p-dialog [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.edit' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.edit' | translate">
         <form (ngSubmit)="savePlan()" class="flex flex-col gap-4 pt-2">
           <div class="flex flex-col gap-1.5">
             <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.name' | translate }}</label>
@@ -219,12 +219,12 @@
         </form>
       </p-dialog>
 
-      <p-dialog [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
         <app-share-panel [shares]="shareEntries()" [saving]="sharing()" (add)="doShare($event)" (remove)="doUnshare($event)" />
       </p-dialog>
 
       <!-- Create shopping list from this plan -->
-      <p-dialog [visible]="createListOpen()" (visibleChange)="createListOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.createShoppingList' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="createListOpen()" (visibleChange)="createListOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.createShoppingList' | translate">
         <div class="flex flex-col gap-4">
           <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'mealPlans.createListHint' | translate }}</p>
           <div class="flex flex-col gap-1.5">

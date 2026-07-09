@@ -1,5 +1,5 @@
 ﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -7,6 +7,8 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
+import { Textarea } from 'primeng/textarea';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import {
   RecipeCollectionsService,
@@ -17,6 +19,8 @@ import {
 import { ApiError } from '@core/auth';
 import { RecipeDensityService, RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { canEdit, isOwner } from '@shared/utils/permission';
+import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
 import {
   ShareEntry,
   SharePanelComponent,
@@ -34,7 +38,10 @@ import { RecipeCardSkeletonComponent } from '../recipes/recipe-card-skeleton.com
     ButtonModule,
     Dialog,
     InputText,
+    Textarea,
+    ToggleSwitch,
     SharePanelComponent,
+    SourceBadgeComponent,
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
   ],
@@ -60,8 +67,29 @@ export class CollectionDetailComponent implements OnInit {
   protected readonly shareOpen = signal(false);
   protected readonly sharing = signal(false);
   protected readonly shares = signal<RecipesCollectionShare[]>([]);
+  protected readonly editOpen = signal(false);
+  protected readonly saving = signal(false);
 
   protected readonly pickerSearch = new FormControl('', { nonNullable: true });
+
+  /** Edit dialog form (name / description / family-private). */
+  protected readonly form = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    description: new FormControl('', { nonNullable: true }),
+    familyPrivate: new FormControl(false, { nonNullable: true }),
+  });
+
+  /** Owner of the collection: mutations that require ownership (share/delete). An
+   * empty permission means the access-scoped get returned the owner's own copy. */
+  protected readonly owns = computed(() => {
+    const c = this.collection();
+    return !!c && (!c.permission || isOwner(c.permission)) && (c.source ?? 'mine') === 'mine';
+  });
+  /** May mutate the collection's recipe set (owner or an 'edit' grant). */
+  protected readonly mayEdit = computed(() => {
+    const c = this.collection();
+    return this.owns() || canEdit(c?.permission);
+  });
 
   protected readonly shareEntries = computed<ShareEntry[]>(() =>
     this.shares().map((s) => ({
@@ -146,6 +174,39 @@ export class CollectionDetailComponent implements OnInit {
       },
       error: (err: ApiError) => this.error(err),
     });
+  }
+
+  /** Open the edit dialog, seeded from the loaded collection. */
+  protected openEdit(): void {
+    const c = this.collection();
+    this.form.reset({
+      name: c?.name ?? '',
+      description: c?.description ?? '',
+      familyPrivate: !!c?.familyPrivate,
+    });
+    this.editOpen.set(true);
+  }
+
+  protected saveEdit(): void {
+    if (this.form.invalid || this.saving()) {
+      return;
+    }
+    this.saving.set(true);
+    const { name, description, familyPrivate } = this.form.getRawValue();
+    this.api
+      .updateCollection(this.id(), { name, description: description || undefined, familyPrivate })
+      .subscribe({
+        next: (c) => {
+          this.saving.set(false);
+          this.editOpen.set(false);
+          this.collection.set(c);
+          this.toast('collections.updated');
+        },
+        error: (err: ApiError) => {
+          this.saving.set(false);
+          this.error(err);
+        },
+      });
   }
 
   protected confirmDelete(): void {

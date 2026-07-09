@@ -298,7 +298,7 @@
       </div>
 
       <!-- Change servings for a recipe already in the list (full replace, resets checks) -->
-      <p-dialog
+      <p-dialog [draggable]="false" [dismissableMask]="true"
         [visible]="!!servingsGroup()"
         (visibleChange)="!$event && servingsGroup.set(null)"
         [modal]="true"
@@ -347,7 +347,7 @@
         (select)="generateFromRecipe($event)" />
 
       <!-- Meal plan picker: search + active/archived filter + per-plan summary -->
-      <p-dialog [visible]="mealPlanPickerOpen()" (visibleChange)="mealPlanPickerOpen.set($event)" [modal]="true" [dismissableMask]="true" [style]="{ width: '34rem' }" [header]="'shoppingLists.fromMealPlan' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="mealPlanPickerOpen()" (visibleChange)="mealPlanPickerOpen.set($event)" [modal]="true" [dismissableMask]="true" [style]="{ width: '34rem' }" [header]="'shoppingLists.fromMealPlan' | translate">
         <div class="flex flex-col gap-3">
           <span class="relative w-full">
             <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
@@ -392,7 +392,7 @@
       </p-dialog>
 
       <!-- Share -->
-      <p-dialog [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'shoppingLists.edit' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'shoppingLists.edit' | translate">
         <form (ngSubmit)="saveList()" class="flex flex-col gap-4 pt-2">
           <div class="flex flex-col gap-1.5">
             <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.name' | translate }}</label>
@@ -416,7 +416,7 @@
         </form>
       </p-dialog>
 
-      <p-dialog [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
         <p class="text-sm text-surface-500 dark:text-surface-400 mt-0 mb-4">{{ 'shoppingLists.shareHint' | translate }}</p>
         <app-share-panel [shares]="shareEntries()" [saving]="sharing()" (add)="doShare($event)" (remove)="doUnshare($event)" />
       </p-dialog>

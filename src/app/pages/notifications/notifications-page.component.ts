@@ -10,6 +10,7 @@ import { Skeleton } from 'primeng/skeleton';
 
 import { NotificationsNotification, NotificationsService } from '@core/api';
 import { FamilyFacade } from '@core/family';
+import { LanguageService } from '@core/i18n/language.service';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { notificationLink, notificationResource } from './notification-target';
 
@@ -27,6 +28,7 @@ export class NotificationsPageComponent implements OnInit {
   private readonly api = inject(NotificationsService);
   private readonly family = inject(FamilyFacade);
   private readonly router = inject(Router);
+  protected readonly language = inject(LanguageService);
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly items = signal<NotificationsNotification[]>([]);

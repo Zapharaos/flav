@@ -37,7 +37,7 @@
                   {{ 'notifications.type.' + n.type | translate }}
                   @if (resource(n); as res) { <em class="text-surface-500">{{ res }}</em> }
                 </span>
-                <span class="text-xs text-surface-400">{{ n.createdAt | date: 'medium' }}</span>
+                <span class="text-xs text-surface-400">{{ n.createdAt | date: 'medium' : undefined : language.current() }}</span>
               </button>
               @if (n.type === 'family_invited' && !n.readAt) {
                 <p-button size="small" severity="success" icon="pi pi-check" [label]="'family.accept' | translate" (onClick)="acceptInvite(n)" />

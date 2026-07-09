@@ -66,6 +66,7 @@
     "sharedWithCount": "Shared with {{ count }} people",
     "privateRecipe": "Recipe not shared in the family",
     "filter": {
+      "label": "Origin",
       "all": "All sources",
       "mine": "Mine",
       "family": "Family",
@@ -626,12 +627,13 @@
   "notebook": {
     "share": "Share notebook",
     "shareTitle": "Share my whole notebook",
-    "shareDesc": "Grants access to every recipe you have now and in the future."
+    "shareDesc": "Grants access to every recipe you created yourself, now and in the future. Recipes from your family or shared with you are not included."
   },
   "recipes": {
     "title": "My recipes",
     "subtitle": "Create, organize and cook your recipes.",
     "author": "Author",
+    "createdAt": "Date added",
     "create": "New recipe",
     "searchPlaceholder": "Search a recipe…",
     "empty": "No recipes yet.",
@@ -730,7 +732,16 @@
     "filters": {
       "title": "Filters",
       "sort": "Sort",
-      "clear": "Reset"
+      "clear": "Reset",
+      "totalTime": "Total time",
+      "calories": "Calories / serving",
+      "min": "Min",
+      "max": "Max",
+      "familyPrivate": {
+        "all": "All",
+        "onlyPrivate": "Private only",
+        "onlyShared": "Shared only"
+      }
     },
     "images": {
       "title": "Images",
@@ -859,6 +870,7 @@
     "create": "New collection",
     "empty": "No collections yet.",
     "created": "Collection created.",
+    "updated": "Collection updated.",
     "deleted": "Collection deleted.",
     "name": "Name",
     "description": "Description",

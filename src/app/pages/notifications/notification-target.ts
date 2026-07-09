@@ -4,11 +4,11 @@ import { NotificationsNotification } from '@core/api';
 export function notificationLink(n: NotificationsNotification): unknown[] | null {
   switch (n.type) {
     case 'recipe_shared':
-      return n.recipeId ? ['/app/shared/recipes', n.recipeId] : ['/app/shared/recipes'];
+      return n.recipeId ? ['/app/recipes', n.recipeId] : ['/app/recipes'];
     case 'notebook_shared':
-      return ['/app/shared/recipes'];
+      return ['/app/recipes'];
     case 'collection_shared':
-      return n.collectionId ? ['/app/shared/collections', n.collectionId] : ['/app/shared/collections'];
+      return n.collectionId ? ['/app/collections', n.collectionId] : ['/app/collections'];
     case 'meal_plan_shared':
       return n.mealPlanId ? ['/app/meal-plans', n.mealPlanId] : ['/app/meal-plans'];
     case 'shopping_list_shared':

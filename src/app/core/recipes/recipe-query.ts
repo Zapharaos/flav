@@ -10,12 +10,18 @@ export interface RecipeQuery {
   diet?: string[];
   nutriScore?: string[];
   greenScore?: string[];
-  categoryIds?: string[];
   tagIds?: string[];
   utensilIds?: string[];
   cuisineId?: string;
   maxPrepTime?: number;
   maxTotalTime?: number;
+  minTotalTime?: number;
+  minCalories?: number;
+  maxCalories?: number;
+  /** true = only family-private recipes, false = only non-private, undefined = both. */
+  familyPrivate?: boolean;
+  /** Origin filter for the unified accessible/random feeds: CSV of mine,family,shared. */
+  source?: string;
   q?: string;
   /** Recipe ids to leave out of the result (already added to the plan/list). */
   exclude?: string[];
@@ -31,8 +37,12 @@ export interface RecipeQuery {
 
 const csv = (a?: string[]): string | undefined => (a && a.length ? a.join(',') : undefined);
 
-/** The 14 filter arguments shared by list and stats endpoints. */
-function filterArgs(q: RecipeQuery) {
+/**
+ * The 16 filter arguments (status … familyPrivate) shared by every recipe list
+ * endpoint. The free-text `q` is appended separately because the unified feeds
+ * (`accessible`/`random`) slot a `source` argument between the filters and `q`.
+ */
+function baseFilters(q: RecipeQuery) {
   return [
     csv(q.status),
     csv(q.difficulty),
@@ -41,44 +51,56 @@ function filterArgs(q: RecipeQuery) {
     csv(q.diet),
     csv(q.nutriScore),
     csv(q.greenScore),
-    csv(q.categoryIds),
     csv(q.tagIds),
     csv(q.utensilIds),
     q.cuisineId,
     q.maxPrepTime,
     q.maxTotalTime,
-    q.q,
+    q.minTotalTime,
+    q.minCalories,
+    q.maxCalories,
+    q.familyPrivate,
   ] as const;
 }
 
-/** Full argument tuple for the list endpoints (filters + sort + pagination). */
+/** Full argument tuple for the list endpoints (filters + q + sort + pagination). */
 export function listArgs(q: RecipeQuery) {
-  return [...filterArgs(q), q.sortBy, q.sortDir, q.limit, q.offset] as const;
+  return [...baseFilters(q), q.q, q.sortBy, q.sortDir, q.limit, q.offset] as const;
 }
 
-/** Argument tuple for the stats endpoint (filters only). */
+/** Argument tuple for the stats endpoint (filters + q). */
 export function statsArgs(q: RecipeQuery) {
-  return filterArgs(q);
+  return [...baseFilters(q), q.q] as const;
 }
 
 /**
- * Argument tuple for `listAccessibleRecipes` (owned + shared): the shared filters,
- * then the CSV `exclude`, then sort + pagination. `sortBy` accepts the special
- * value "random" server-side.
+ * Argument tuple for `listAccessibleRecipes` (owned + family + shared): the shared
+ * filters, the `source` origin filter, `q`, the CSV `exclude`, then sort +
+ * pagination. `sortBy` accepts the special value "random" server-side.
  */
 export function accessibleArgs(q: RecipeQuery) {
-  return [...filterArgs(q), csv(q.exclude), q.sortBy, q.sortDir, q.limit, q.offset] as const;
+  return [
+    ...baseFilters(q),
+    q.source,
+    q.q,
+    csv(q.exclude),
+    q.sortBy,
+    q.sortDir,
+    q.limit,
+    q.offset,
+  ] as const;
 }
 
-/** Argument tuple for `randomRecipe`: the shared filters plus the CSV `exclude`. */
+/** Argument tuple for `randomRecipe`: the shared filters, `source`, `q`, `exclude`. */
 export function randomArgs(q: RecipeQuery) {
-  return [...filterArgs(q), csv(q.exclude)] as const;
+  return [...baseFilters(q), q.source, q.q, csv(q.exclude)] as const;
 }
 
 /**
- * Argument tuple for `suggestRecipes` (scored ranking): the shared filters, then
- * CSV `exclude`, the plan/list context ids, and the batch `limit`.
+ * Argument tuple for `suggestRecipes` (scored ranking): the shared filters, `q`,
+ * CSV `exclude`, the plan/list context ids, and the batch `limit`. Suggestions
+ * have no `source` filter (scoring needs the full accessible scope).
  */
 export function suggestArgs(q: RecipeQuery) {
-  return [...filterArgs(q), csv(q.exclude), q.mealPlanId, q.shoppingListId, q.limit] as const;
+  return [...baseFilters(q), q.q, csv(q.exclude), q.mealPlanId, q.shoppingListId, q.limit] as const;
 }

@@ -7,13 +7,10 @@ import {
   PlanningMealPlan,
   PlanningShoppingList,
   RecipeCollectionsService,
-  RecipeSharingService,
   RecipesListResult,
   RecipesService,
   ShoppingListsService,
-  HandlersSharedRecipeListResponse,
   RecipesCollection,
-  RecipesSharedCollection,
 } from '@core/api';
 
 import { scoreText } from './command-match';
@@ -78,7 +75,6 @@ const MIN_QUERY = 2;
 @Injectable({ providedIn: 'root' })
 export class CommandSearchService {
   private readonly recipes = inject(RecipesService);
-  private readonly sharing = inject(RecipeSharingService);
   private readonly collections = inject(RecipeCollectionsService);
   private readonly mealPlans = inject(MealPlansService);
   private readonly shoppingLists = inject(ShoppingListsService);
@@ -88,22 +84,16 @@ export class CommandSearchService {
     if (q.length < MIN_QUERY) {
       return of([]);
     }
-    // listRecipes / listSharedRecipes take 13 filter args before `q`; only `q`
-    // and `limit` matter here.
+    // The unified accessible feed (owned + family + shared) takes 16 filter args,
+    // then `source`, `q`, exclude/sort/limit; only `q` and `limit` matter here.
     const u = undefined;
     return forkJoin({
       recipes: this.recipes
-        .listRecipes(u, u, u, u, u, u, u, u, u, u, u, u, u, q, u, u, LIMIT)
+        .listAccessibleRecipes(u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, q, u, u, u, LIMIT)
         .pipe(catchError(() => of<RecipesListResult>({}))),
-      shared: this.sharing
-        .listSharedRecipes(u, u, u, u, u, u, u, u, u, u, u, u, u, q, u, u, LIMIT)
-        .pipe(catchError(() => of<HandlersSharedRecipeListResponse>({}))),
       collections: this.collections
         .listCollections()
         .pipe(catchError(() => of<RecipesCollection[]>([]))),
-      sharedCollections: this.collections
-        .listSharedCollections()
-        .pipe(catchError(() => of<RecipesSharedCollection[]>([]))),
       mealPlans: this.mealPlans
         .listMealPlans()
         .pipe(catchError(() => of<PlanningMealPlan[]>([]))),
@@ -111,47 +101,29 @@ export class CommandSearchService {
         .listShoppingLists()
         .pipe(catchError(() => of<PlanningShoppingList[]>([]))),
     }).pipe(
-      map(({ recipes, shared, collections, sharedCollections, mealPlans, shoppingLists }) => [
-        ...(recipes.items ?? []).map(
-          (r): RemoteResult => ({
+      map(({ recipes, collections, mealPlans, shoppingLists }) => [
+        ...(recipes.items ?? []).map((r): RemoteResult => {
+          const shared = r.source === 'family' || r.source === 'shared';
+          return {
             id: `recipe:${r.id}`,
-            kind: 'recipe',
-            icon: 'pi pi-book',
+            kind: shared ? 'shared-recipe' : 'recipe',
+            icon: shared ? 'pi pi-users' : 'pi pi-book',
             label: r.title ?? '',
             route: `/app/recipes/${r.id}`,
             authorId: r.userId,
-          }),
-        ),
-        ...(shared.items ?? []).map(
-          (r): RemoteResult => ({
-            id: `shared-recipe:${r.id}`,
-            kind: 'shared-recipe',
-            icon: 'pi pi-users',
-            label: r.title ?? '',
-            subtitle: r.ownerName || r.ownerEmail,
-            route: `/app/shared/recipes/${r.id}`,
-            authorId: r.userId,
-          }),
-        ),
-        ...topByName(collections, q).map(
-          (c): RemoteResult => ({
+          };
+        }),
+        ...topByName(collections, q).map((c): RemoteResult => {
+          const shared = c.source === 'family' || c.source === 'shared';
+          return {
             id: `collection:${c.id}`,
-            kind: 'collection',
+            kind: shared ? 'shared-collection' : 'collection',
             icon: 'pi pi-folder',
             label: c.name ?? '',
+            subtitle: shared ? c.ownerName || c.ownerEmail : undefined,
             route: `/app/collections/${c.id}`,
-          }),
-        ),
-        ...topByName(sharedCollections, q).map(
-          (c): RemoteResult => ({
-            id: `shared-collection:${c.id}`,
-            kind: 'shared-collection',
-            icon: 'pi pi-folder',
-            label: c.name ?? '',
-            subtitle: c.ownerName || c.ownerEmail,
-            route: `/app/shared/collections/${c.id}`,
-          }),
-        ),
+          };
+        }),
         ...topByName(mealPlans, q).map(
           (p): RemoteResult => ({
             id: `meal-plan:${p.id}`,

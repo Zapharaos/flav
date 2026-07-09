@@ -13,8 +13,9 @@ import { PlanningShoppingList, PlanningShoppingListShare, ShoppingListsService }
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
+import { Skeleton } from 'primeng/skeleton';
+
 import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
-import { CardSkeletonComponent } from '@shared/components/card-skeleton/card-skeleton.component';
 import { SharePanelComponent, ShareEntry, ShareRequest } from '@shared/components/share-panel/share-panel.component';
 import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
 import { SourceFilterComponent, SourceFilterValue } from '@shared/components/source-filter/source-filter.component';
@@ -22,12 +23,9 @@ import { SharingStatusComponent } from '@shared/components/sharing-status/sharin
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { canEdit, isOwner } from '@shared/utils/permission';
 
-type ListView = 'cards' | 'table';
-const VIEW_KEY = 'shoppingLists.view';
-
 @Component({
   selector: 'app-shopping-lists-list',
-  imports: [ReactiveFormsModule, TranslatePipe, ButtonModule, Dialog, InputText, Textarea, ToggleSwitch, CardMenuComponent, CardSkeletonComponent, SharePanelComponent, SourceBadgeComponent, SourceFilterComponent, SharingStatusComponent, UserAvatarComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, ButtonModule, Dialog, InputText, Textarea, ToggleSwitch, Skeleton, CardMenuComponent, SharePanelComponent, SourceBadgeComponent, SourceFilterComponent, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shopping-lists-list.component.html',
 })
@@ -62,8 +60,6 @@ export class ShoppingListsListComponent implements OnInit {
   protected readonly archived = signal(false);
   /** Origin filter (client-side): empty = all; the endpoint returns mine + family + shared unified. */
   protected readonly sourceFilter = signal<SourceFilterValue[]>([]);
-  /** Card vs table layout, persisted across sessions. */
-  protected readonly view = signal<ListView>(localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'cards');
 
   // ── Inline share dialog (opened from a card's quick actions) ──────────────
   protected readonly shareOpen = signal(false);
@@ -147,12 +143,7 @@ export class ShoppingListsListComponent implements OnInit {
     return (l.source ?? 'mine') === 'mine' || canEdit(l.permission);
   }
 
-  protected setView(v: ListView): void {
-    this.view.set(v);
-    localStorage.setItem(VIEW_KEY, v);
-  }
-
-  /** Per-card quick actions, gated on the viewer's permission. */
+  /** Per-row quick actions, gated on the viewer's permission. */
   protected menuItems(l: PlanningShoppingList): CardMenuItem[] {
     const items: CardMenuItem[] = [
       { label: this.translate.instant('common.open'), icon: 'pi pi-arrow-up-right', action: () => this.open(l) },

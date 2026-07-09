@@ -1,4 +1,7 @@
 import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localeFr from '@angular/common/locales/fr';
+import localeEn from '@angular/common/locales/en';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
@@ -14,6 +17,9 @@ import { DEFAULT_LANGUAGE } from '@core/i18n/language.service';
 import { environment } from '@environments/environment';
 
 import { routes } from './app.routes';
+
+registerLocaleData(localeFr);
+registerLocaleData(localeEn);
 
 export const appConfig: ApplicationConfig = {
   providers: [

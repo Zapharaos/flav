@@ -15,7 +15,6 @@ import { RecipesStepInput } from './recipesStepInput';
 export interface RecipesRecipeInput { 
     caloriesKcal?: number;
     carbsG?: number;
-    categories?: Array<string>;
     cookTimeMinutes?: number;
     course?: RecipesRecipeInput.CourseEnum;
     cuisine?: string;

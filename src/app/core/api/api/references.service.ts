@@ -47,10 +47,10 @@ export class ReferencesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public createReference(kind: 'cuisine' | 'category' | 'tag', request: RecipesReference, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesReference>;
-    public createReference(kind: 'cuisine' | 'category' | 'tag', request: RecipesReference, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesReference>>;
-    public createReference(kind: 'cuisine' | 'category' | 'tag', request: RecipesReference, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesReference>>;
-    public createReference(kind: 'cuisine' | 'category' | 'tag', request: RecipesReference, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public createReference(kind: 'cuisine' | 'tag', request: RecipesReference, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesReference>;
+    public createReference(kind: 'cuisine' | 'tag', request: RecipesReference, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesReference>>;
+    public createReference(kind: 'cuisine' | 'tag', request: RecipesReference, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesReference>>;
+    public createReference(kind: 'cuisine' | 'tag', request: RecipesReference, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (kind === null || kind === undefined) {
             throw new Error('Required parameter kind was null or undefined when calling createReference.');
         }
@@ -95,7 +95,7 @@ export class ReferencesService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/user/references/${this.configuration.encodeParam({name: "kind", value: kind, in: "path", style: "simple", explode: false, dataType: "'cuisine' | 'category' | 'tag'", dataFormat: undefined})}`;
+        let localVarPath = `/api/v1/user/references/${this.configuration.encodeParam({name: "kind", value: kind, in: "path", style: "simple", explode: false, dataType: "'cuisine' | 'tag'", dataFormat: undefined})}`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<RecipesReference>('post', `${basePath}${localVarPath}`,
             {
@@ -121,10 +121,10 @@ export class ReferencesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public deleteReference(kind: 'cuisine' | 'category' | 'tag', id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public deleteReference(kind: 'cuisine' | 'category' | 'tag', id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public deleteReference(kind: 'cuisine' | 'category' | 'tag', id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public deleteReference(kind: 'cuisine' | 'category' | 'tag', id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public deleteReference(kind: 'cuisine' | 'tag', id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public deleteReference(kind: 'cuisine' | 'tag', id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public deleteReference(kind: 'cuisine' | 'tag', id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public deleteReference(kind: 'cuisine' | 'tag', id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (kind === null || kind === undefined) {
             throw new Error('Required parameter kind was null or undefined when calling deleteReference.');
         }
@@ -160,7 +160,7 @@ export class ReferencesService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/user/references/${this.configuration.encodeParam({name: "kind", value: kind, in: "path", style: "simple", explode: false, dataType: "'cuisine' | 'category' | 'tag'", dataFormat: undefined})}/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        let localVarPath = `/api/v1/user/references/${this.configuration.encodeParam({name: "kind", value: kind, in: "path", style: "simple", explode: false, dataType: "'cuisine' | 'tag'", dataFormat: undefined})}/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<any>('delete', `${basePath}${localVarPath}`,
             {
@@ -177,20 +177,32 @@ export class ReferencesService extends BaseService {
 
     /**
      * List references of a kind
-     * Lists the authenticated user\&#39;s references (cuisine, category or tag).
+     * Lists references (cuisine or tag) of the given kind. By default returns the authenticated user\&#39;s own references (editable — rename/color/delete). With scope&#x3D;family it returns the family-wide set: the union of every group member\&#39;s references deduplicated by normalized name (the viewer\&#39;s own row wins), for populating recipe filter/autocomplete UIs so a relative\&#39;s tag is selectable. Falls back to the own set when the user is in no group.
      * @endpoint get /api/v1/user/references/{kind}
      * @param kind reference kind
+     * @param scope own (default) or family
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listReferences(kind: 'cuisine' | 'category' | 'tag', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<RecipesReference>>;
-    public listReferences(kind: 'cuisine' | 'category' | 'tag', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<RecipesReference>>>;
-    public listReferences(kind: 'cuisine' | 'category' | 'tag', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<RecipesReference>>>;
-    public listReferences(kind: 'cuisine' | 'category' | 'tag', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listReferences(kind: 'cuisine' | 'tag', scope?: 'own' | 'family', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<RecipesReference>>;
+    public listReferences(kind: 'cuisine' | 'tag', scope?: 'own' | 'family', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<RecipesReference>>>;
+    public listReferences(kind: 'cuisine' | 'tag', scope?: 'own' | 'family', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<RecipesReference>>>;
+    public listReferences(kind: 'cuisine' | 'tag', scope?: 'own' | 'family', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (kind === null || kind === undefined) {
             throw new Error('Required parameter kind was null or undefined when calling listReferences.');
         }
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'scope',
+            <any>scope,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -220,11 +232,12 @@ export class ReferencesService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/user/references/${this.configuration.encodeParam({name: "kind", value: kind, in: "path", style: "simple", explode: false, dataType: "'cuisine' | 'category' | 'tag'", dataFormat: undefined})}`;
+        let localVarPath = `/api/v1/user/references/${this.configuration.encodeParam({name: "kind", value: kind, in: "path", style: "simple", explode: false, dataType: "'cuisine' | 'tag'", dataFormat: undefined})}`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<Array<RecipesReference>>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -246,10 +259,10 @@ export class ReferencesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public updateReference(kind: 'cuisine' | 'category' | 'tag', id: string, request: RecipesReference, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesReference>;
-    public updateReference(kind: 'cuisine' | 'category' | 'tag', id: string, request: RecipesReference, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesReference>>;
-    public updateReference(kind: 'cuisine' | 'category' | 'tag', id: string, request: RecipesReference, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesReference>>;
-    public updateReference(kind: 'cuisine' | 'category' | 'tag', id: string, request: RecipesReference, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public updateReference(kind: 'cuisine' | 'tag', id: string, request: RecipesReference, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesReference>;
+    public updateReference(kind: 'cuisine' | 'tag', id: string, request: RecipesReference, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesReference>>;
+    public updateReference(kind: 'cuisine' | 'tag', id: string, request: RecipesReference, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesReference>>;
+    public updateReference(kind: 'cuisine' | 'tag', id: string, request: RecipesReference, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (kind === null || kind === undefined) {
             throw new Error('Required parameter kind was null or undefined when calling updateReference.');
         }
@@ -297,7 +310,7 @@ export class ReferencesService extends BaseService {
             }
         }
 
-        let localVarPath = `/api/v1/user/references/${this.configuration.encodeParam({name: "kind", value: kind, in: "path", style: "simple", explode: false, dataType: "'cuisine' | 'category' | 'tag'", dataFormat: undefined})}/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        let localVarPath = `/api/v1/user/references/${this.configuration.encodeParam({name: "kind", value: kind, in: "path", style: "simple", explode: false, dataType: "'cuisine' | 'tag'", dataFormat: undefined})}/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<RecipesReference>('put', `${basePath}${localVarPath}`,
             {

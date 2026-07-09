@@ -28,7 +28,6 @@ const MAIN_GROUPS: readonly NavGroup[] = [
       { path: '/app/recipes', icon: 'pi pi-book', labelKey: 'nav.recipes' },
       { path: '/app/favorites', icon: 'pi pi-star', labelKey: 'nav.favorites' },
       { path: '/app/collections', icon: 'pi pi-folder', labelKey: 'nav.collections' },
-      { path: '/app/shared/recipes', icon: 'pi pi-users', labelKey: 'nav.shared' },
       { path: '/app/references', icon: 'pi pi-tags', labelKey: 'nav.references' },
     ],
   },

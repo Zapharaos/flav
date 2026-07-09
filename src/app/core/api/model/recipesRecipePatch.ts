@@ -12,7 +12,6 @@
 export interface RecipesRecipePatch { 
     caloriesKcal?: number;
     carbsG?: number;
-    categories?: Array<string>;
     cookTimeMinutes?: number;
     course?: string;
     cuisine?: string;

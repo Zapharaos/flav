@@ -17,7 +17,6 @@ import { RecipesRecipeUtensil } from './recipesRecipeUtensil';
 export interface RecipesRecipeWithRelations { 
     caloriesKcal?: number;
     carbsG?: number;
-    categories?: Array<RecipesReference>;
     cookTimeMinutes?: number;
     course?: RecipesRecipeWithRelations.CourseEnum;
     createdAt?: string;

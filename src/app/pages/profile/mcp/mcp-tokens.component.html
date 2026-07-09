@@ -118,7 +118,7 @@
       }
     </section>
 
-    <p-dialog
+    <p-dialog [draggable]="false" [dismissableMask]="true"
       [visible]="dialogOpen()"
       (visibleChange)="dialogOpen.set($event)"
       [modal]="true"

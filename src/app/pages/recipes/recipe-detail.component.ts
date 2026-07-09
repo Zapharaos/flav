@@ -1,4 +1,5 @@
 ﻿import { ChangeDetectionStrategy, Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
@@ -17,6 +18,7 @@ import {
 import { ApiError, AuthService } from '@core/auth';
 import { RecipeFacade } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { canEdit } from '@shared/utils/permission';
 import { environment } from '@environments/environment';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
@@ -27,6 +29,7 @@ import {
   ShareRequest,
 } from '@shared/components/share-panel/share-panel.component';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { LanguageService } from '@core/i18n/language.service';
 import { RecipeDetailSkeletonComponent } from './recipe-detail-skeleton.component';
 import { RecipeCoverComponent } from './recipe-cover.component';
 import { CookIngredientLine, RecipeCookModeComponent } from './recipe-cook-mode.component';
@@ -56,6 +59,7 @@ interface TimeRow {
   selector: 'app-recipe-detail',
   imports: [
     RouterLink,
+    DatePipe,
     TranslatePipe,
     ButtonModule,
     Dialog,
@@ -80,13 +84,25 @@ export class RecipeDetailComponent implements OnInit {
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
   protected readonly vocab = inject(VocabService);
+  protected readonly language = inject(LanguageService);
   private readonly authService = inject(AuthService);
 
   readonly id = input.required<string>();
 
   protected readonly recipe = signal<RecipesRecipeWithRelations | null>(null);
+  /** Viewer's effective permission on this recipe ('owner' | 'edit' | 'read'). */
+  protected readonly permission = signal<string | undefined>(undefined);
   protected readonly loading = signal(false);
+  protected readonly copying = signal(false);
   protected readonly exporting = signal(false);
+
+  /** The viewer owns the recipe (empty permission = the owner's own read). */
+  protected readonly owns = computed(() => {
+    const p = this.permission();
+    return !p || p === 'owner';
+  });
+  /** The viewer may edit (owner or an 'edit' share grant). */
+  protected readonly mayEdit = computed(() => this.owns() || canEdit(this.permission()));
   protected readonly shareOpen = signal(false);
   protected readonly sharing = signal(false);
   protected readonly shares = signal<RecipesRecipeShare[]>([]);
@@ -430,11 +446,32 @@ export class RecipeDetailComponent implements OnInit {
     });
   }
 
+  /** Copy an accessible (shared/family) recipe into the viewer's own book. */
+  protected copy(): void {
+    const r = this.recipe();
+    if (!r?.id || this.copying()) {
+      return;
+    }
+    this.copying.set(true);
+    this.recipesApi.copyRecipe(r.id).subscribe({
+      next: (copy) => {
+        this.copying.set(false);
+        this.toast('shared.recipes.copied');
+        void this.router.navigate(['/app/recipes', copy.id]);
+      },
+      error: (err: ApiError) => {
+        this.copying.set(false);
+        this.error(err);
+      },
+    });
+  }
+
   private load(): void {
     this.loading.set(true);
     this.recipesApi.getRecipe(this.id()).subscribe({
       next: (r) => {
         this.recipe.set(r);
+        this.permission.set(r.permission);
         this.loading.set(false);
       },
       error: () => this.loading.set(false),

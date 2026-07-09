@@ -1,4 +1,4 @@
-<p-dialog
+<p-dialog [draggable]="false" [dismissableMask]="true"
   [visible]="palette.isOpen()"
   (visibleChange)="onVisibleChange($event)"
   [modal]="true"

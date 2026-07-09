@@ -239,3 +239,17 @@ html.dark body {
   -webkit-user-drag: none;
   user-drag: none;
 }
+
+/* Dialog/drawer close buttons: force a circular hover target. These are PrimeNG
+   icon buttons; the preset gives them a non-square box so a plain radius reads as
+   a pill. Pin an equal width/height and a full radius so the hover/active
+   background is a proper circle everywhere at once. */
+.p-dialog-close-button,
+.p-drawer-close-button {
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+  min-width: 2.25rem !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  flex: 0 0 auto;
+}

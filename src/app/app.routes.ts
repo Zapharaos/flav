@@ -104,38 +104,10 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'app/shared/recipes',
-        loadComponent: () =>
-          import('@pages/shared-recipes/shared-recipes-list.component').then(
-            (m) => m.SharedRecipesListComponent,
-          ),
-      },
-      {
-        path: 'app/shared/recipes/:id',
-        loadComponent: () =>
-          import('@pages/shared-recipes/shared-recipe-detail.component').then(
-            (m) => m.SharedRecipeDetailComponent,
-          ),
-      },
-      {
         path: 'app/collections',
         loadComponent: () =>
           import('@pages/collections/collections-list.component').then(
             (m) => m.CollectionsListComponent,
-          ),
-      },
-      {
-        path: 'app/shared/collections',
-        loadComponent: () =>
-          import('@pages/collections/shared-collections-list.component').then(
-            (m) => m.SharedCollectionsListComponent,
-          ),
-      },
-      {
-        path: 'app/shared/collections/:id',
-        loadComponent: () =>
-          import('@pages/collections/shared-collection-detail.component').then(
-            (m) => m.SharedCollectionDetailComponent,
           ),
       },
       {

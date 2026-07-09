@@ -69,10 +69,6 @@ export class CommandRegistryService {
       nav('shopping-lists', 'nav', 'pi pi-shopping-cart', '/app/shopping-lists'),
       nav('notifications', 'nav', 'pi pi-bell', '/app/notifications'),
 
-      // Shared with me
-      nav('shared-recipes', 'shared', 'pi pi-users', '/app/shared/recipes'),
-      nav('shared-collections', 'shared', 'pi pi-users', '/app/shared/collections'),
-
       // Account & settings
       nav('account', 'settings', 'pi pi-user', '/app/profile/account'),
       nav('security', 'settings', 'pi pi-lock', '/app/profile/security', 'password'),

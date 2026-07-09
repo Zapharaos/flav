@@ -2,11 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  HandlersSharedCollectionResponse,
-  HandlersSharedRecipeListResponse,
   RecipeCollectionsService,
   RecipesListResult,
-  RecipeSharingService,
   RecipesRecipeWithRelations,
   RecipesService,
   RecipesStats,
@@ -25,13 +22,12 @@ import {
 /**
  * Thin facade converting the object-form {@link RecipeQuery} into the positional
  * query arguments of the generated recipe list endpoints (owned recipes,
- * collection recipes and recipes shared with me all share the same filters).
+ * collection recipes and the unified accessible feed all share the same filters).
  */
 @Injectable({ providedIn: 'root' })
 export class RecipeFacade {
   private readonly recipes = inject(RecipesService);
   private readonly collections = inject(RecipeCollectionsService);
-  private readonly sharing = inject(RecipeSharingService);
 
   list(q: RecipeQuery): Observable<RecipesListResult> {
     return this.recipes.listRecipes(...listArgs(q));
@@ -78,13 +74,5 @@ export class RecipeFacade {
 
   collectionRecipes(id: string, q: RecipeQuery): Observable<RecipesListResult> {
     return this.collections.listCollectionRecipes(id, ...listArgs(q));
-  }
-
-  sharedRecipes(q: RecipeQuery): Observable<HandlersSharedRecipeListResponse> {
-    return this.sharing.listSharedRecipes(...listArgs(q));
-  }
-
-  sharedCollection(id: string, q: RecipeQuery): Observable<HandlersSharedCollectionResponse> {
-    return this.collections.getSharedCollection(id, ...listArgs(q));
   }
 }

@@ -22,22 +22,40 @@
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <p-button size="small" icon="pi pi-play" [label]="'recipes.cook' | translate" (onClick)="openCookMode()" />
-                <p-button size="small" severity="secondary" [text]="true" [rounded]="true" icon="pi pi-pencil" [title]="'common.edit' | translate" [routerLink]="['/app/recipes', r.id, 'edit']" />
-                <p-button size="small" severity="danger" [text]="true" [rounded]="true" icon="pi pi-trash" [title]="'common.delete' | translate" (onClick)="confirmDelete()" />
+                @if (!owns()) {
+                  <p-button size="small" severity="secondary" icon="pi pi-copy" [label]="'shared.recipes.copy' | translate" [loading]="copying()" (onClick)="copy()" />
+                }
+                @if (mayEdit()) {
+                  <p-button size="small" severity="secondary" [text]="true" [rounded]="true" icon="pi pi-pencil" [title]="'common.edit' | translate" [routerLink]="['/app/recipes', r.id, 'edit']" />
+                }
+                @if (owns()) {
+                  <p-button size="small" severity="danger" [text]="true" [rounded]="true" icon="pi pi-trash" [title]="'common.delete' | translate" (onClick)="confirmDelete()" />
+                }
               </div>
             </div>
 
-            @if (r.userId) {
-              <div class="flex items-center gap-2" [title]="'recipes.author' | translate">
-                <app-user-avatar [userId]="r.userId" sizeClass="w-6 h-6 text-[10px]" />
-                <span class="text-xs text-surface-500 dark:text-surface-400">{{ 'recipes.author' | translate }}</span>
+            @if (r.userId || r.createdAt || r.sourceLink) {
+              <div class="flex items-center gap-5 flex-wrap">
+                @if (r.userId) {
+                  <div class="flex items-center gap-2" [title]="'recipes.author' | translate">
+                    <app-user-avatar [userId]="r.userId" sizeClass="w-6 h-6 text-[10px]" />
+                    <span class="text-xs text-surface-500 dark:text-surface-400">{{ 'recipes.author' | translate }}</span>
+                  </div>
+                }
+                @if (r.createdAt) {
+                  <span class="text-xs text-surface-400" [title]="'recipes.createdAt' | translate">
+                    <i class="pi pi-clock text-[10px] mr-1"></i>{{ r.createdAt | date: 'medium' : undefined : language.current() }}
+                  </span>
+                }
+                @if (r.sourceLink) {
+                  <div class="inline-flex items-center gap-1 text-xs text-surface-400 hover:text-surface-600 dark:hover:text-surface-300">
+                    <i class="pi pi-link text-[10px]"></i>
+                    <a [href]="externalHref(r.sourceLink)" target="_blank" rel="noopener noreferrer" class="hover:underline w-fit">
+                      {{ 'recipes.field.sourceLink' | translate }}
+                    </a>
+                  </div>
+                }
               </div>
-            }
-
-            @if (r.sourceLink) {
-              <a [href]="externalHref(r.sourceLink)" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 hover:underline w-fit">
-                <i class="pi pi-external-link text-[10px]"></i>{{ 'recipes.field.sourceLink' | translate }}
-              </a>
             }
 
             <!-- illustrated badges: course · cuisine · difficulty · price -->
@@ -87,12 +105,9 @@
               </div>
             }
 
-            <!-- secondary: categories & tags (muted) -->
-            @if ((r.categories ?? []).length || (r.tags ?? []).length) {
+            <!-- secondary: tags (muted) -->
+            @if ((r.tags ?? []).length) {
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-surface-500 dark:text-surface-400 pt-1">
-                @for (c of r.categories ?? []; track c.id) {
-                  <span class="inline-flex items-center gap-1"><i class="pi pi-folder text-[10px]"></i>{{ c.name }}</span>
-                }
                 @for (tag of r.tags ?? []; track tag.id) {
                   <span>#{{ tag.name }}</span>
                 }
@@ -109,8 +124,10 @@
           </div>
           <div class="flex items-center gap-1">
             <p-button [text]="true" [rounded]="true" icon="pi pi-print !text-xl !text-surface-400 group-hover:!text-primary-500 transition-colors" styleClass="group !bg-transparent hover:!bg-transparent" [title]="'recipes.export' | translate" [loading]="exporting()" (onClick)="exportPdf()" />
-            <p-button [text]="true" [rounded]="true" icon="pi pi-upload !text-xl !text-surface-400 group-hover:!text-primary-500 transition-colors" styleClass="group !bg-transparent hover:!bg-transparent" [title]="'share.title' | translate" (onClick)="openShare()" />
-            <p-button [text]="true" [rounded]="true" [icon]="(r.isFavorite ? 'pi pi-star-fill' : 'pi pi-star') + ' !text-xl transition-colors ' + (r.isFavorite ? '!text-primary-500' : '!text-surface-400 group-hover:!text-primary-500')" styleClass="group !bg-transparent hover:!bg-transparent" [title]="(r.isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate" (onClick)="toggleFavorite()" />
+            @if (owns()) {
+              <p-button [text]="true" [rounded]="true" icon="pi pi-upload !text-xl !text-surface-400 group-hover:!text-primary-500 transition-colors" styleClass="group !bg-transparent hover:!bg-transparent" [title]="'share.title' | translate" (onClick)="openShare()" />
+              <p-button [text]="true" [rounded]="true" [icon]="(r.isFavorite ? 'pi pi-star-fill' : 'pi pi-star') + ' !text-xl transition-colors ' + (r.isFavorite ? '!text-primary-500' : '!text-surface-400 group-hover:!text-primary-500')" styleClass="group !bg-transparent hover:!bg-transparent" [title]="(r.isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate" (onClick)="toggleFavorite()" />
+            }
           </div>
         </div>
 
@@ -281,7 +298,7 @@
         }
       </div>
 
-      <p-dialog [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
         <app-share-panel
           [shares]="shareEntries()"
           [allowIncludeNote]="true"
