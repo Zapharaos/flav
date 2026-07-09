@@ -23,6 +23,10 @@ interface NavGroup {
 /** Primary app features, grouped by domain (top of the sidebar). */
 const MAIN_GROUPS: readonly NavGroup[] = [
   {
+    labelKey: 'nav.group.home',
+    items: [{ path: '/app/dashboard', icon: 'pi pi-home', labelKey: 'nav.dashboard' }],
+  },
+  {
     labelKey: 'nav.group.recipes',
     items: [
       { path: '/app/recipes', icon: 'pi pi-book', labelKey: 'nav.recipes' },
@@ -34,9 +38,9 @@ const MAIN_GROUPS: readonly NavGroup[] = [
   {
     labelKey: 'nav.group.planning',
     items: [
+      { path: '/app/wishes', icon: 'pi pi-heart', labelKey: 'nav.wishes' },
       { path: '/app/meal-plans', icon: 'pi pi-calendar', labelKey: 'nav.mealPlans' },
       { path: '/app/shopping-lists', icon: 'pi pi-shopping-cart', labelKey: 'nav.shoppingLists' },
-      { path: '/app/wish-lists', icon: 'pi pi-heart', labelKey: 'nav.wishLists' },
     ],
   },
 ];

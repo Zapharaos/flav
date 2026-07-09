@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
@@ -45,6 +46,8 @@ export class CollectionsListComponent implements OnInit {
   protected readonly dialogOpen = signal(false);
   /** Origin filter (client-side): empty = all; the endpoint returns mine + family + shared unified. */
   protected readonly sourceFilter = signal<SourceFilterValue[]>([]);
+  /** Free-text search, sent to the server (GET /collections?q=). */
+  protected readonly search = new FormControl('', { nonNullable: true });
 
   /** Collections matching the active origin filter ('mine' covers items with no explicit source). */
   protected readonly visibleCollections = computed(() => {
@@ -68,6 +71,9 @@ export class CollectionsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.search.valueChanges
+      .pipe(debounceTime(300), distinctUntilChanged())
+      .subscribe(() => this.load());
   }
 
   protected openCreate(): void {
@@ -103,7 +109,7 @@ export class CollectionsListComponent implements OnInit {
 
   private load(): void {
     this.loading.set(true);
-    this.api.listCollections().subscribe({
+    this.api.listCollections(undefined, this.search.value.trim() || undefined).subscribe({
       next: (c) => {
         this.collections.set(c);
         this.loading.set(false);

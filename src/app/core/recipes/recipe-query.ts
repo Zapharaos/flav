@@ -68,11 +68,6 @@ export function listArgs(q: RecipeQuery) {
   return [...baseFilters(q), q.q, q.sortBy, q.sortDir, q.limit, q.offset] as const;
 }
 
-/** Argument tuple for the stats endpoint (filters + q). */
-export function statsArgs(q: RecipeQuery) {
-  return [...baseFilters(q), q.q] as const;
-}
-
 /**
  * Argument tuple for `listAccessibleRecipes` (owned + family + shared): the shared
  * filters, the `source` origin filter, `q`, the CSV `exclude`, then sort +

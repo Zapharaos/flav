@@ -7,11 +7,11 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { WishesWish } from './wishesWish';
 
 
-export interface WishlistWishListInput { 
-    description?: string;
-    familyPrivate?: boolean;
-    name?: string;
+export interface HandlersWishListResult { 
+    total?: number;
+    wishes?: Array<WishesWish>;
 }
 

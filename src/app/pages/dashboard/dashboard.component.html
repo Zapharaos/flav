@@ -1,0 +1,327 @@
+    <div class="flex flex-col gap-6">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-col gap-1">
+          <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'dashboard.title' | translate }}</h1>
+          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">
+            {{ 'dashboard.subtitle' | translate }}
+          </p>
+        </div>
+        <p-button
+          icon="pi pi-refresh"
+          [label]="'dashboard.refresh' | translate"
+          (onClick)="refresh()"
+          [loading]="loading()"
+          size="small"
+          [outlined]="true" />
+      </header>
+
+      @if (loading()) {
+        <!-- Loading skeletons -->
+        <section class="flex flex-col gap-3">
+          <p-skeleton width="10rem" height="1.25rem" />
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            @for (i of skeletons; track i) {
+              <app-recipe-card-skeleton />
+            }
+          </div>
+        </section>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          @for (i of skeletons; track i) {
+            <div class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 flex flex-col gap-3">
+              <p-skeleton width="8rem" height="1rem" />
+              <p-skeleton width="100%" height="3rem" />
+            </div>
+          }
+        </div>
+      } @else if (isEmpty()) {
+        <!-- Global empty state (literally everything is empty) -->
+        <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 p-10 flex flex-col items-center gap-3 text-center">
+          <i class="pi pi-compass text-3xl text-surface-400"></i>
+          <p class="text-sm text-surface-500 dark:text-surface-400 m-0 max-w-md">
+            {{ 'dashboard.empty' | translate }}
+          </p>
+          <p-button
+            icon="pi pi-plus"
+            [label]="'recipes.create' | translate"
+            routerLink="/app/recipes/new"
+            size="small" />
+        </div>
+      } @else if (data(); as d) {
+        <!-- Recipe KPI tiles: accessible recipes by origin, each filters the list -->
+        @if (d.recipeCounts; as c) {
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <button
+              type="button"
+              (click)="openRecipesBySource('mine')"
+              class="text-left rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
+              <div class="text-2xl font-semibold">{{ c.mine ?? 0 }}</div>
+              <div class="text-xs text-surface-500">{{ 'dashboard.counts.mine' | translate }}</div>
+            </button>
+            <button
+              type="button"
+              (click)="openRecipesBySource('family')"
+              class="text-left rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
+              <div class="text-2xl font-semibold">{{ c.family ?? 0 }}</div>
+              <div class="text-xs text-surface-500">{{ 'dashboard.counts.family' | translate }}</div>
+            </button>
+            <button
+              type="button"
+              (click)="openRecipesBySource('shared')"
+              class="text-left rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
+              <div class="text-2xl font-semibold">{{ c.shared ?? 0 }}</div>
+              <div class="text-xs text-surface-500">{{ 'dashboard.counts.shared' | translate }}</div>
+            </button>
+            <button
+              type="button"
+              (click)="openRecipesBySource()"
+              class="text-left rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
+              <div class="text-2xl font-semibold">{{ c.total ?? 0 }}</div>
+              <div class="text-xs text-surface-500">{{ 'dashboard.counts.total' | translate }}</div>
+            </button>
+          </div>
+        }
+
+        <!-- New recipes (full width, horizontal scroll) — hidden entirely when empty -->
+        @if (d.newRecipes?.length) {
+          <section class="flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold tracking-tight m-0">{{ 'dashboard.newRecipes.title' | translate }}</h2>
+              <a routerLink="/app/recipes" class="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline shrink-0">
+                {{ 'dashboard.seeAll' | translate }}
+              </a>
+            </div>
+            <div class="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
+              @for (r of d.newRecipes; track r.id) {
+                <div class="w-44 shrink-0">
+                  <app-recipe-card [recipe]="r" (open)="openRecipe(r.id)" />
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Cooking soon -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 flex flex-col gap-3">
+            <h2 class="text-sm font-semibold tracking-tight m-0">{{ 'dashboard.cookingSoon.title' | translate }}</h2>
+            @if (d.cookingSoon?.length) {
+              <ul class="flex flex-col gap-2 m-0 p-0 list-none">
+                @for (e of d.cookingSoon; track e.entryId) {
+                  <li>
+                    <button
+                      type="button"
+                      (click)="openEntry(e)"
+                      class="w-full text-left flex items-center gap-3 rounded-lg border border-surface-200 dark:border-surface-800 p-2 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
+                      <div class="relative w-12 h-12 shrink-0 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800">
+                        <app-recipe-cover class="absolute inset-0" [recipe]="cover(e)" [alt]="e.recipeTitle ?? ''" iconClass="text-base" />
+                      </div>
+                      <div class="flex flex-col min-w-0 flex-1">
+                        <span class="text-sm font-medium truncate">
+                          @if (e.recipeAccessible && e.recipeTitle) {
+                            {{ e.recipeTitle }}
+                          } @else if (e.label) {
+                            {{ e.label }}
+                          } @else {
+                            {{ 'dashboard.cookingSoon.hiddenRecipe' | translate }}
+                          }
+                        </span>
+                        <span class="text-xs text-surface-500 truncate">
+                          {{ e.mealPlanName }}
+                          @if (e.servings) {
+                            · {{ 'dashboard.cookingSoon.servings' | translate: { count: e.servings } }}
+                          }
+                        </span>
+                      </div>
+                      <span class="text-xs text-surface-400 shrink-0">{{ formatDate(e.scheduledAt) }}</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="text-sm text-surface-400 m-0">{{ 'dashboard.cookingSoon.empty' | translate }}</p>
+            }
+          </section>
+
+          <!-- Quick access: latest meal plan + shopping list -->
+          <section class="flex flex-col gap-5">
+            <!-- Latest meal plan -->
+            <div class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-semibold tracking-tight m-0">{{ 'dashboard.latestMealPlan.title' | translate }}</h2>
+                <a routerLink="/app/meal-plans" class="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline shrink-0">
+                  {{ 'dashboard.seeAll' | translate }}
+                </a>
+              </div>
+              @if (d.latestMealPlan; as p) {
+                <button
+                  type="button"
+                  (click)="openMealPlan(p)"
+                  class="w-full text-left flex items-center gap-3 rounded-lg border border-surface-200 dark:border-surface-800 px-3 py-2 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
+                  <i class="pi pi-calendar text-surface-400"></i>
+                  <div class="flex flex-col min-w-0 flex-1">
+                    <span class="text-sm font-medium truncate">{{ p.name }}</span>
+                    <span class="text-xs text-surface-500">
+                      {{ 'dashboard.latestMealPlan.entries' | translate: { count: p.entryCount ?? 0 } }}
+                    </span>
+                  </div>
+                  <i class="pi pi-chevron-right text-[10px] text-surface-400 shrink-0"></i>
+                </button>
+              } @else {
+                <p class="text-sm text-surface-400 m-0">{{ 'dashboard.latestMealPlan.empty' | translate }}</p>
+              }
+            </div>
+
+            <!-- Latest shopping list -->
+            <div class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-semibold tracking-tight m-0">{{ 'dashboard.latestShoppingList.title' | translate }}</h2>
+                <a routerLink="/app/shopping-lists" class="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline shrink-0">
+                  {{ 'dashboard.seeAll' | translate }}
+                </a>
+              </div>
+              @if (d.latestShoppingList; as l) {
+                <button
+                  type="button"
+                  (click)="openShoppingList(l)"
+                  class="w-full text-left flex items-center gap-3 rounded-lg border border-surface-200 dark:border-surface-800 px-3 py-2 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
+                  <i class="pi pi-shopping-cart text-surface-400"></i>
+                  <div class="flex flex-col min-w-0 flex-1">
+                    <span class="text-sm font-medium truncate">{{ l.name }}</span>
+                    <span class="text-xs text-surface-500">
+                      {{ 'dashboard.latestShoppingList.items' | translate: { count: l.itemCount ?? 0 } }}
+                    </span>
+                  </div>
+                  <i class="pi pi-chevron-right text-[10px] text-surface-400 shrink-0"></i>
+                </button>
+              } @else {
+                <p class="text-sm text-surface-400 m-0">{{ 'dashboard.latestShoppingList.empty' | translate }}</p>
+              }
+            </div>
+          </section>
+        </div>
+
+        <!-- Suggestions (horizontal scroll) -->
+        <section class="flex flex-col gap-3">
+          <h2 class="text-sm font-semibold tracking-tight m-0">{{ 'dashboard.suggestions.title' | translate }}</h2>
+          @if (d.suggestions?.length) {
+            <div class="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
+              @for (s of d.suggestions; track s.id) {
+                <div class="relative w-44 shrink-0">
+                  <app-recipe-card [recipe]="s" (open)="openRecipe(s.id)" />
+                  @if (reasonLabel(s.reason); as label) {
+                    <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-500/90 text-white">
+                      {{ label }}
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="text-sm text-surface-400 m-0">{{ 'dashboard.suggestions.empty' | translate }}</p>
+          }
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Random recipe -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold tracking-tight m-0">{{ 'dashboard.random.title' | translate }}</h2>
+              @if (randomRecipe()) {
+                <p-button
+                  icon="pi pi-refresh"
+                  [label]="'dashboard.random.another' | translate"
+                  (onClick)="reroll()"
+                  [loading]="rerolling()"
+                  size="small"
+                  [text]="true" />
+              }
+            </div>
+            @if (randomRecipe(); as r) {
+              <button
+                type="button"
+                (click)="openRecipe(r.id)"
+                class="w-full text-left flex items-center gap-3 rounded-lg border border-surface-200 dark:border-surface-800 p-2 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
+                <div class="relative w-16 h-16 shrink-0 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800">
+                  <app-recipe-cover class="absolute inset-0" [recipe]="r" [alt]="r.title ?? ''" iconClass="text-lg" />
+                </div>
+                <div class="flex flex-col gap-1 min-w-0 flex-1">
+                  <span class="text-sm font-semibold truncate">{{ r.title }}</span>
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs text-surface-500">
+                    @if (r.course) {
+                      <span class="px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400">
+                        {{ 'vocab.course.' + r.course | translate }}
+                      </span>
+                    }
+                    @if (r.difficulty) {
+                      <span>{{ 'vocab.difficulty.' + r.difficulty | translate }}</span>
+                    }
+                    @if (r.totalTimeMinutes) {
+                      <span class="inline-flex items-center gap-1"><i class="pi pi-clock text-[10px]"></i>{{ r.totalTimeMinutes }}'</span>
+                    }
+                  </div>
+                </div>
+              </button>
+            } @else {
+              <p class="text-sm text-surface-400 m-0">{{ 'dashboard.random.empty' | translate }}</p>
+            }
+          </section>
+
+          <!-- Wishes -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold tracking-tight m-0">{{ 'dashboard.wishes.title' | translate }}</h2>
+              <a routerLink="/app/wishes" class="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline shrink-0">
+                {{ 'dashboard.seeAll' | translate }}
+              </a>
+            </div>
+            @if (d.wishes?.length) {
+              <ul class="flex flex-col gap-2 m-0 p-0 list-none">
+                @for (w of d.wishes; track w.id) {
+                  <li>
+                    <button
+                      type="button"
+                      (click)="openWish(w)"
+                      class="w-full text-left flex items-center gap-3 rounded-lg border border-surface-200 dark:border-surface-800 p-2 hover:border-primary-300 dark:hover:border-primary-500/40 transition-colors">
+                      @if (wishCover(w); as wc) {
+                        <div class="relative w-12 h-12 shrink-0 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800">
+                          <app-recipe-cover class="absolute inset-0" [recipe]="wc" [alt]="w.recipeTitle ?? ''" iconClass="text-base" />
+                        </div>
+                      } @else {
+                        <div class="w-12 h-12 shrink-0 rounded-md flex items-center justify-center bg-surface-100 dark:bg-surface-800">
+                          <i class="pi pi-heart text-surface-400"></i>
+                        </div>
+                      }
+                      <div class="flex flex-col min-w-0 flex-1">
+                        <span class="text-sm font-medium truncate">
+                          @if (w.recipeAccessible && w.recipeTitle) {
+                            {{ w.recipeTitle }}
+                          } @else if (w.label) {
+                            {{ w.label }}
+                          } @else {
+                            {{ 'dashboard.wishes.hiddenRecipe' | translate }}
+                          }
+                        </span>
+                        @if (w.ownerName) {
+                          <span class="inline-flex items-center gap-1.5 text-xs text-surface-500 min-w-0">
+                            <app-user-avatar
+                              [userId]="w.userId"
+                              [name]="w.ownerName"
+                              sizeClass="w-5 h-5 text-[9px]" />
+                            <span class="truncate">{{ w.ownerName }}</span>
+                          </span>
+                        }
+                      </div>
+                      @if (w.source === 'family') {
+                        <i class="pi pi-users text-[10px] text-surface-400 shrink-0" [title]="'source.family' | translate"></i>
+                      }
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="text-sm text-surface-400 m-0">{{ 'dashboard.wishes.empty' | translate }}</p>
+            }
+          </section>
+        </div>
+      }
+    </div>

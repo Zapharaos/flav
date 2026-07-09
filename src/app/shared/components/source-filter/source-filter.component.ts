@@ -29,7 +29,7 @@ export type SourceFilterValue = 'mine' | 'family' | 'shared';
       [placeholder]="allLabel()"
       [selectedItemsLabel]="selectedLabel()"
       [maxSelectedLabels]="2"
-      styleClass="text-sm"
+      [styleClass]="'text-sm ' + styleClass()"
       appendTo="body" />
   `,
 })
@@ -39,6 +39,8 @@ export class SourceFilterComponent {
 
   readonly value = input<SourceFilterValue[]>([]);
   readonly valueChange = output<SourceFilterValue[]>();
+  /** Extra classes for the underlying select (e.g. "w-full" inside a drawer). */
+  readonly styleClass = input('');
 
   /** Options rebuilt on language change so labels stay localized. */
   protected readonly options = computed(() => {

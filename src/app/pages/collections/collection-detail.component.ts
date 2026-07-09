@@ -1,8 +1,9 @@
-﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { Observable } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
@@ -14,10 +15,11 @@ import {
   RecipeCollectionsService,
   RecipesCollection,
   RecipesCollectionShare,
+  RecipesListResult,
   RecipesRecipeWithRelations,
 } from '@core/api';
 import { ApiError } from '@core/auth';
-import { RecipeDensityService, RecipeFacade } from '@core/recipes';
+import { RecipeFacade, RecipeQuery } from '@core/recipes';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { canEdit, isOwner } from '@shared/utils/permission';
 import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
@@ -26,8 +28,7 @@ import {
   SharePanelComponent,
   ShareRequest,
 } from '@shared/components/share-panel/share-panel.component';
-import { RecipeCardComponent } from '../recipes/recipe-card.component';
-import { RecipeCardSkeletonComponent } from '../recipes/recipe-card-skeleton.component';
+import { RecipeListingComponent } from '../recipes/recipe-listing.component';
 
 @Component({
   selector: 'app-collection-detail',
@@ -42,8 +43,7 @@ import { RecipeCardSkeletonComponent } from '../recipes/recipe-card-skeleton.com
     ToggleSwitch,
     SharePanelComponent,
     SourceBadgeComponent,
-    RecipeCardComponent,
-    RecipeCardSkeletonComponent,
+    RecipeListingComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './collection-detail.component.html',
@@ -55,15 +55,17 @@ export class CollectionDetailComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
-  protected readonly density = inject(RecipeDensityService);
 
   readonly id = input.required<string>();
 
+  /** Shared listing child, used to reload after a recipe is added/removed. */
+  private readonly listing = viewChild(RecipeListingComponent);
+
   protected readonly collection = signal<RecipesCollection | null>(null);
-  protected readonly recipes = signal<RecipesRecipeWithRelations[]>([]);
-  protected readonly loading = signal(false);
   protected readonly pickerOpen = signal(false);
   protected readonly pickerResults = signal<RecipesRecipeWithRelations[]>([]);
+  /** Ids of recipes currently in the collection, for the picker's "already added" mark. */
+  protected readonly collectionRecipeIds = signal<Set<string>>(new Set());
   protected readonly shareOpen = signal(false);
   protected readonly sharing = signal(false);
   protected readonly shares = signal<RecipesCollectionShare[]>([]);
@@ -71,6 +73,10 @@ export class CollectionDetailComponent implements OnInit {
   protected readonly saving = signal(false);
 
   protected readonly pickerSearch = new FormControl('', { nonNullable: true });
+
+  /** Fetcher passed to the shared listing (the collection's recipes). */
+  protected readonly fetchRecipes = (q: RecipeQuery): Observable<RecipesListResult> =>
+    this.facade.collectionRecipes(this.id(), q);
 
   /** Edit dialog form (name / description / family-private). */
   protected readonly form = new FormGroup({
@@ -103,14 +109,14 @@ export class CollectionDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.api.getCollection(this.id()).subscribe((c) => this.collection.set(c));
-    this.loadRecipes();
+    this.loadCollectionRecipeIds();
     this.pickerSearch.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged())
       .subscribe(() => this.searchRecipes());
   }
 
   protected inCollection(recipeId?: string): boolean {
-    return this.recipes().some((r) => r.id === recipeId);
+    return !!recipeId && this.collectionRecipeIds().has(recipeId);
   }
 
   protected openRecipe(r: RecipesRecipeWithRelations): void {
@@ -128,8 +134,12 @@ export class CollectionDetailComponent implements OnInit {
     if (!r.id) {
       return;
     }
-    this.api.addRecipeToCollection(this.id(), r.id).subscribe({
-      next: () => this.loadRecipes(),
+    const rid = r.id;
+    this.api.addRecipeToCollection(this.id(), rid).subscribe({
+      next: () => {
+        this.collectionRecipeIds.update((s) => new Set(s).add(rid));
+        this.listing()?.reload();
+      },
       error: (err: ApiError) => this.error(err),
     });
   }
@@ -138,8 +148,16 @@ export class CollectionDetailComponent implements OnInit {
     if (!r.id) {
       return;
     }
-    this.api.removeRecipeFromCollection(this.id(), r.id).subscribe({
-      next: () => this.loadRecipes(),
+    const rid = r.id;
+    this.api.removeRecipeFromCollection(this.id(), rid).subscribe({
+      next: () => {
+        this.collectionRecipeIds.update((s) => {
+          const next = new Set(s);
+          next.delete(rid);
+          return next;
+        });
+        this.listing()?.reload();
+      },
       error: (err: ApiError) => this.error(err),
     });
   }
@@ -231,14 +249,10 @@ export class CollectionDetailComponent implements OnInit {
     });
   }
 
-  private loadRecipes(): void {
-    this.loading.set(true);
-    this.facade.collectionRecipes(this.id(), { limit: 200 }).subscribe({
-      next: (res) => {
-        this.recipes.set(res.items ?? []);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
+  /** Load the collection's recipe ids (for the picker's "already added" indicator). */
+  private loadCollectionRecipeIds(): void {
+    this.facade.collectionRecipes(this.id(), { limit: 500 }).subscribe((res) => {
+      this.collectionRecipeIds.set(new Set((res.items ?? []).map((r) => r.id!).filter(Boolean)));
     });
   }
 

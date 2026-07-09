@@ -1,0 +1,153 @@
+    <div class="flex flex-col gap-6">
+      <!-- Search + count + sort + filters -->
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <span class="relative w-full sm:w-72">
+            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+            <input
+              pInputText
+              pSize="small"
+              [formControl]="search"
+              [placeholder]="searchPlaceholderKey() | translate"
+              class="w-full !pl-9" />
+          </span>
+          @if (!loading()) {
+            <span class="shrink-0 text-xs text-surface-500 whitespace-nowrap">{{ 'recipes.count' | translate: { count: total() } }}</span>
+          }
+        </div>
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.filters.sort' | translate }}</label>
+            <p-select
+              size="small"
+              [options]="sortOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [(ngModel)]="sort"
+              (ngModelChange)="applyFilters()"
+              styleClass="w-44" />
+          </div>
+          <p-button
+            [outlined]="true"
+            severity="secondary"
+            size="small"
+            icon="pi pi-filter"
+            [label]="'recipes.filters.title' | translate"
+            [badge]="activeFilterCount() > 0 ? (activeFilterCount() + '') : undefined"
+            (onClick)="showFilters.set(true)" />
+        </div>
+      </div>
+
+      <!-- Filters drawer -->
+      <p-drawer
+        [visible]="showFilters()"
+        (visibleChange)="showFilters.set($event)"
+        position="right"
+        [header]="'recipes.filters.title' | translate"
+        styleClass="!w-[24rem] !max-w-full">
+        <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'source.filter.label' | translate }}</label>
+            <app-source-filter [value]="sourceFilter()" (valueChange)="onSourceChange($event)" styleClass="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.status' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" [options]="vocab.statusOptions()" optionLabel="label" optionValue="value" [(ngModel)]="statusFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.status' | translate" styleClass="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.course' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" [options]="vocab.courseOptions()" optionLabel="label" optionValue="value" [(ngModel)]="courseFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.course' | translate" styleClass="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.diet' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" scrollHeight="15rem" [options]="vocab.dietOptions()" optionLabel="label" optionValue="value" [(ngModel)]="dietFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.diet' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(24rem-3rem)]" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.cuisine' | translate }}</label>
+            <p-select size="small" appendTo="body" scrollHeight="15rem" [filter]="true" [options]="cuisineOptions()" optionLabel="name" optionValue="id" [(ngModel)]="cuisineFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'recipes.field.cuisine' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(24rem-3rem)]" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.tags' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" scrollHeight="15rem" [filter]="true" [options]="tagOptions()" optionLabel="name" optionValue="id" [(ngModel)]="tagFilter" (ngModelChange)="applyFilters()" [placeholder]="'recipes.field.tags' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(24rem-3rem)]" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.difficulty' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" [options]="vocab.difficultyOptions()" optionLabel="label" optionValue="value" [(ngModel)]="difficultyFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.difficulty' | translate" styleClass="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.priceLevel' | translate }}</label>
+            <p-multiselect size="small" appendTo="body" scrollHeight="15rem" [options]="vocab.priceLevelOptions()" optionLabel="label" optionValue="value" [(ngModel)]="priceLevelFilter" (ngModelChange)="applyFilters()" [placeholder]="'recipes.field.priceLevel' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(24rem-3rem)]" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.nutriScore' | translate }}</label>
+              <p-multiselect size="small" appendTo="body" scrollHeight="15rem" [options]="vocab.scoreOptions()" optionLabel="label" optionValue="value" [(ngModel)]="nutriScoreFilter" (ngModelChange)="applyFilters()" [placeholder]="'recipes.field.nutriScore' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(12rem-1.5rem)]" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.greenScore' | translate }}</label>
+              <p-multiselect size="small" appendTo="body" scrollHeight="15rem" [options]="vocab.scoreOptions()" optionLabel="label" optionValue="value" [(ngModel)]="greenScoreFilter" (ngModelChange)="applyFilters()" [placeholder]="'recipes.field.greenScore' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(12rem-1.5rem)]" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.filters.totalTime' | translate }}</label>
+            <div class="grid grid-cols-2 gap-2">
+              <p-inputnumber size="small" [(ngModel)]="minTotalTime" (ngModelChange)="applyFilters()" [min]="0" [showButtons]="false" [placeholder]="'recipes.filters.min' | translate" suffix=" min" inputStyleClass="w-full" styleClass="w-full" />
+              <p-inputnumber size="small" [(ngModel)]="maxTotalTime" (ngModelChange)="applyFilters()" [min]="0" [showButtons]="false" [placeholder]="'recipes.filters.max' | translate" suffix=" min" inputStyleClass="w-full" styleClass="w-full" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.filters.calories' | translate }}</label>
+            <div class="grid grid-cols-2 gap-2">
+              <p-inputnumber size="small" [(ngModel)]="minCalories" (ngModelChange)="applyFilters()" [min]="0" [showButtons]="false" [placeholder]="'recipes.filters.min' | translate" suffix=" kcal" inputStyleClass="w-full" styleClass="w-full" />
+              <p-inputnumber size="small" [(ngModel)]="maxCalories" (ngModelChange)="applyFilters()" [min]="0" [showButtons]="false" [placeholder]="'recipes.filters.max' | translate" suffix=" kcal" inputStyleClass="w-full" styleClass="w-full" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.familyPrivate.label' | translate }}</label>
+            <p-select size="small" appendTo="body" scrollHeight="15rem" [options]="familyPrivateOptions()" optionLabel="label" optionValue="value" [(ngModel)]="familyPrivateFilter" (ngModelChange)="applyFilters()" [showClear]="true" [placeholder]="'recipes.filters.familyPrivate.all' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(24rem-3rem)]" />
+          </div>
+          <div class="flex items-center justify-between gap-2 border-t border-surface-200 dark:border-surface-800 pt-4 mt-2">
+            <p-button [text]="true" severity="secondary" size="small" icon="pi pi-times" [label]="'recipes.filters.clear' | translate" (onClick)="clearFilters()" />
+            <p-button size="small" icon="pi pi-check" [label]="'common.close' | translate" (onClick)="showFilters.set(false)" />
+          </div>
+        </div>
+      </p-drawer>
+
+      <!-- Results -->
+      @if (loading()) {
+        <div [class]="density.gridClass()">
+          @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+            <app-recipe-card-skeleton />
+          }
+        </div>
+      } @else if (displayedRecipes().length === 0) {
+        <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">
+          {{ emptyKey() | translate }}
+        </div>
+      } @else {
+        <div [class]="density.gridClass()">
+          @for (r of displayedRecipes(); track r.id) {
+            <div class="relative">
+              <app-recipe-card [recipe]="r" [showFavorite]="showFavorite()" (open)="openRecipe.emit(r)" (favoriteToggle)="toggleFavorite(r, $event)" />
+              @if (cardFooter(); as tpl) {
+                <div class="absolute top-2 left-2 z-10">
+                  <ng-container *ngTemplateOutlet="tpl; context: { $implicit: r }" />
+                </div>
+              }
+            </div>
+          }
+        </div>
+        @if (hasMore()) {
+          <div
+            appInfiniteScroll
+            [infiniteScrollDisabled]="loading() || loadingMore()"
+            (appInfiniteScroll)="loadMore()"
+            class="h-px"></div>
+        }
+        @if (loadingMore()) {
+          <div class="flex justify-center py-4 text-surface-400">
+            <i class="pi pi-spinner pi-spin text-lg"></i>
+          </div>
+        }
+      }
+    </div>

@@ -6,6 +6,7 @@ api/admin.service.ts
 api/api.ts
 api/audit.service.ts
 api/auth.service.ts
+api/dashboard.service.ts
 api/family.service.ts
 api/images.service.ts
 api/ingredients.service.ts
@@ -24,7 +25,7 @@ api/security.service.ts
 api/shoppingLists.service.ts
 api/users.service.ts
 api/utensils.service.ts
-api/wishLists.service.ts
+api/wishes.service.ts
 configuration.ts
 encoder.ts
 git_push.sh
@@ -44,6 +45,7 @@ model/familyFamilyMember.ts
 model/handlersChangePasswordRequest.ts
 model/handlersCreateMCPTokenRequest.ts
 model/handlersCreateMCPTokenResponse.ts
+model/handlersDashboardResponse.ts
 model/handlersFamilyInviteRequest.ts
 model/handlersFamilyNameRequest.ts
 model/handlersFamilyRoleRequest.ts
@@ -54,6 +56,7 @@ model/handlersSharedRecipeResponse.ts
 model/handlersShoppingListGenerationResult.ts
 model/handlersShoppingListRemovalResult.ts
 model/handlersShoppingListReplaceResult.ts
+model/handlersWishListResult.ts
 model/handlersWishToMealPlanResult.ts
 model/handlersWishToShoppingListResult.ts
 model/imagesvcLimitsInfo.ts
@@ -79,6 +82,7 @@ model/planningShoppingListItem.ts
 model/planningShoppingListItemInput.ts
 model/planningShoppingListItemPatch.ts
 model/planningShoppingListShare.ts
+model/planningUpcomingEntry.ts
 model/recipesCollection.ts
 model/recipesCollectionInput.ts
 model/recipesCollectionShare.ts
@@ -99,7 +103,7 @@ model/recipesRecipeStep.ts
 model/recipesRecipeUtensil.ts
 model/recipesRecipeWithRelations.ts
 model/recipesReference.ts
-model/recipesStats.ts
+model/recipesSourceCounts.ts
 model/recipesStepInput.ts
 model/recipesSuggestedRecipe.ts
 model/recipesUtensil.ts
@@ -117,11 +121,8 @@ model/usersUserFormSignIn.ts
 model/usersUserSession.ts
 model/usersUserUpdateSelf.ts
 model/usersUserWithRoles.ts
-model/wishlistWishList.ts
-model/wishlistWishListDetail.ts
-model/wishlistWishListInput.ts
-model/wishlistWishListItem.ts
-model/wishlistWishListItemInput.ts
+model/wishesWish.ts
+model/wishesWishInput.ts
 param.ts
 provide-api.ts
 query.params.ts

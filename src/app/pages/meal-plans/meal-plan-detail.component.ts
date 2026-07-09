@@ -1,4 +1,5 @@
-﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+﻿import { Location } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -66,6 +67,16 @@ export class MealPlanDetailComponent implements OnInit {
   private readonly shoppingListsApi = inject(ShoppingListsService);
   private readonly facade = inject(RecipeFacade);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+
+  /** Go back to the previous in-app page, falling back to the meal-plan list. */
+  protected goBack(): void {
+    if (history.length > 1) {
+      this.location.back();
+    } else {
+      void this.router.navigate(['/app/meal-plans']);
+    }
+  }
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -212,15 +223,41 @@ export class MealPlanDetailComponent implements OnInit {
       : '';
   }
 
+  /** Entry ids with an in-flight cooked toggle (checkbox shows the target, disabled). */
+  protected readonly pendingCooked = signal<ReadonlySet<string>>(new Set());
+  protected cookedPending(e: PlanningMealPlanEntry): boolean {
+    return !!e.id && this.pendingCooked().has(e.id);
+  }
+  /** Optimistic checkbox state: the toggled target while pending, else the real value. */
+  protected cookedChecked(e: PlanningMealPlanEntry): boolean {
+    return this.cookedPending(e) ? !e.cooked : !!e.cooked;
+  }
+  private setCookedPending(id: string, on: boolean): void {
+    const next = new Set(this.pendingCooked());
+    on ? next.add(id) : next.delete(id);
+    this.pendingCooked.set(next);
+  }
+
   /**
    * Toggle the shared "cooked" checkbox via the lightweight status patch
    * (cooked is not part of MealPlanEntryInput, so it survives structural edits).
    */
   protected toggleCooked(e: PlanningMealPlanEntry, cooked: boolean): void {
-    if (!e.id || !this.editable()) {
+    const id = e.id;
+    if (!id || !this.editable() || this.cookedPending(e)) {
       return;
     }
-    this.mutate(this.api.patchMealPlanEntry(this.id(), e.id, { cooked }));
+    this.setCookedPending(id, true);
+    this.api.patchMealPlanEntry(this.id(), id, { cooked }).subscribe({
+      next: (detail) => {
+        this.setCookedPending(id, false);
+        this.plan.set(detail);
+      },
+      error: (err: ApiError) => {
+        this.setCookedPending(id, false);
+        this.error(err);
+      },
+    });
   }
 
   protected openShare(): void {

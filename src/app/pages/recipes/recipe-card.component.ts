@@ -31,7 +31,7 @@ export class RecipeCardComponent {
   protected readonly vocab = inject(VocabService);
 
   readonly recipe = input.required<RecipeCardData>();
-  /** Show the favorite star overlay (owned recipes only; off for shared cards). */
+  /** Show the favorite star overlay; works for any accessible recipe. */
   readonly showFavorite = input(false);
   readonly open = output<void>();
   /** Emits the desired next favorite state when the star is clicked. */

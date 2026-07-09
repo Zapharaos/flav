@@ -18,6 +18,7 @@ import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Paginator, PaginatorState } from 'primeng/paginator';
 
 import { RecipesRecipeWithRelations, RecipesSuggestedRecipe } from '@core/api';
@@ -51,6 +52,7 @@ const SORT_SUGGESTIONS = 'suggestions';
     InputText,
     MultiSelect,
     Select,
+    ToggleSwitch,
     Paginator,
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
@@ -85,6 +87,10 @@ export class RecipePickerDialogComponent {
   readonly suggestionContext = input<{ mealPlanId?: string; shoppingListId?: string }>({});
   /** When opened, immediately draw a random recipe. */
   readonly autoDraw = input(false);
+  /** Show a small "private" toggle in the toolbar (wishes only). */
+  readonly showPrivateToggle = input(false);
+  /** Two-way private flag applied to wishes created from this picker. */
+  readonly privateValue = model(false);
 
   protected readonly addedSet = computed(() => new Set(this.addedIds()));
 

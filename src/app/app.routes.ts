@@ -27,6 +27,11 @@ export const routes: Routes = [
     loadComponent: () => import('@pages/shell/shell.component').then((m) => m.ShellComponent),
     children: [
       {
+        path: 'app/dashboard',
+        loadComponent: () =>
+          import('@pages/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+      },
+      {
         path: 'app/profile',
         loadComponent: () =>
           import('@pages/profile/profile-layout.component').then((m) => m.ProfileLayoutComponent),
@@ -142,18 +147,9 @@ export const routes: Routes = [
           ),
       },
       {
-        path: 'app/wish-lists',
+        path: 'app/wishes',
         loadComponent: () =>
-          import('@pages/wish-lists/wish-lists-list.component').then(
-            (m) => m.WishListsListComponent,
-          ),
-      },
-      {
-        path: 'app/wish-lists/:id',
-        loadComponent: () =>
-          import('@pages/wish-lists/wish-list-detail.component').then(
-            (m) => m.WishListDetailComponent,
-          ),
+          import('@pages/wishes/wishes-list.component').then((m) => m.WishesListComponent),
       },
       {
         path: 'app/notifications',
@@ -245,8 +241,8 @@ export const routes: Routes = [
           { path: '', pathMatch: 'full', redirectTo: 'users' },
         ],
       },
-      { path: '', pathMatch: 'full', redirectTo: 'app/profile' },
+      { path: '', pathMatch: 'full', redirectTo: 'app/dashboard' },
     ],
   },
-  { path: '**', redirectTo: 'app/profile' },
+  { path: '**', redirectTo: 'app/dashboard' },
 ];

@@ -39,6 +39,7 @@
     }
   },
   "nav": {
+    "dashboard": "Accueil",
     "profile": "Profil",
     "admin": "Administration",
     "settings": "Paramètres",
@@ -48,13 +49,66 @@
     "collections": "Collections",
     "mealPlans": "Menus",
     "shoppingLists": "Listes de courses",
-    "wishLists": "Listes de souhaits",
+    "wishes": "Souhaits",
     "references": "Références",
     "notifications": "Notifications",
     "family": "Famille",
     "group": {
+      "home": "Accueil",
       "recipes": "Recettes",
       "planning": "Planification"
+    }
+  },
+  "dashboard": {
+    "title": "Accueil",
+    "subtitle": "Un aperçu de votre cuisine : nouveautés, planning et idées.",
+    "empty": "Rien à afficher pour l'instant. Commencez par créer ou explorer des recettes.",
+    "seeAll": "Voir tout",
+    "refresh": "Rafraîchir",
+    "counts": {
+      "mine": "Mes recettes",
+      "family": "Famille",
+      "shared": "Partagées avec moi",
+      "total": "Total"
+    },
+    "newRecipes": {
+      "title": "Nouvelles recettes",
+      "empty": "Aucune nouvelle recette partagée avec vous."
+    },
+    "cookingSoon": {
+      "title": "À cuisiner bientôt",
+      "empty": "Aucune préparation planifiée à venir.",
+      "hiddenRecipe": "Recette non accessible",
+      "servings": "{{ count }} portion(s)"
+    },
+    "latestMealPlan": {
+      "title": "Dernier menu",
+      "empty": "Aucun menu actif.",
+      "entries": "{{ count }} recette(s)"
+    },
+    "latestShoppingList": {
+      "title": "Dernière liste de courses",
+      "empty": "Aucune liste de courses active.",
+      "items": "{{ count }} article(s)"
+    },
+    "suggestions": {
+      "title": "Suggestions",
+      "empty": "Aucune suggestion pour le moment.",
+      "reason": {
+        "neverCooked": "Jamais cuisinée",
+        "longAgo": "À redécouvrir",
+        "recent": "Récemment cuisinée"
+      }
+    },
+    "random": {
+      "title": "Recette au hasard",
+      "empty": "Aucune recette accessible.",
+      "another": "Une autre"
+    },
+    "wishes": {
+      "title": "Souhaits",
+      "empty": "Aucun souhait pour le moment.",
+      "hiddenRecipe": "Recette non accessible"
     }
   },
   "source": {
@@ -164,9 +218,7 @@
     "MIME_NOT_ALLOWED": "Ce type de fichier n'est pas accepté.",
     "COUNT_EXCEEDED": "Vous avez atteint le nombre maximum de médias pour cette recette.",
     "QUOTA_EXCEEDED": "Votre espace de stockage est plein.",
-    "wish-list-name-required": "Un nom est requis.",
-    "wish-list-name-conflict": "Vous avez déjà une liste de souhaits portant ce nom.",
-    "wish-list-item-invalid": "Indiquez soit une recette, soit un libellé en texte libre."
+    "wish-invalid": "Indiquez soit une recette, soit un libellé en texte libre."
   },
   "auth": {
     "login": {
@@ -636,6 +688,7 @@
   "recipes": {
     "title": "Mes recettes",
     "subtitle": "Créez, organisez et cuisinez vos recettes.",
+    "count": "{{ count }} recette(s)",
     "author": "Auteur",
     "createdAt": "Date d'ajout",
     "create": "Nouvelle recette",
@@ -871,6 +924,7 @@
   "collections": {
     "title": "Collections",
     "subtitle": "Regroupez des recettes dans des dossiers nommés.",
+    "searchPlaceholder": "Rechercher une collection…",
     "create": "Nouvelle collection",
     "empty": "Aucune collection.",
     "created": "Collection créée.",
@@ -985,59 +1039,39 @@
     "servingsResetWarning": "Les articles cochés de cette recette seront réinitialisés.",
     "servingsUpdated": "Portions mises à jour."
   },
-  "wishLists": {
-    "title": "Listes de souhaits",
-    "subtitle": "Notez vos envies de repas à cuisiner plus tard.",
-    "create": "Nouvelle liste",
-    "defaultName": "Souhaits – {{ date }}",
-    "empty": "Aucune liste de souhaits.",
-    "emptyArchived": "Aucune liste de souhaits archivée.",
-    "name": "Nom",
-    "description": "Description",
-    "edit": "Modifier la liste",
-    "updated": "Liste mise à jour.",
-    "deleted": "Liste supprimée.",
-    "deleteConfirm": "Supprimer cette liste de souhaits ?",
-    "deleteConfirmHeader": "Supprimer la liste",
-    "filterActive": "Actives",
-    "filterArchived": "Archivées",
-    "archive": "Archiver",
-    "restore": "Restaurer",
-    "archived": "Liste archivée.",
-    "restored": "Liste restaurée.",
-    "completed": "Archivée",
-    "wishes": "Souhaits",
-    "itemCount": "{{ count }} à réaliser",
-    "fulfilledCount": "{{ count }} fait(s)",
-    "privateRecipeCount": "{{ count }} recette(s) non partagée(s) dans la famille",
-    "tabActive": "À réaliser",
-    "tabDone": "Faits",
+  "wishes": {
+    "title": "Souhaits",
+    "subtitle": "Vos envies de repas à cuisiner plus tard, partagées en famille.",
+    "add": "Ajouter",
     "addWish": "Ajouter un souhait",
     "chooseRecipe": "Choisir une recette",
     "freeTextLabel": "Souhait texte libre",
     "labelPlaceholder": "ex. Refaire ce curry",
     "note": "Note",
     "notePlaceholder": "Note optionnelle",
-    "add": "Ajouter",
-    "emptyItems": "Aucun souhait. Ajoutez une recette ou une idée en texte libre.",
-    "emptyDone": "Rien de réalisé pour l'instant.",
-    "privateRecipe": "Recette privée",
+    "private": "Privé (visible de moi seul)",
     "recipeWish": "Recette",
+    "privateRecipe": "Recette privée",
+    "empty": "Aucun souhait. Ajoutez une recette ou une idée en texte libre.",
+    "emptyDone": "Rien de réalisé pour l'instant.",
+    "tabActive": "À réaliser",
+    "tabDone": "Faits",
     "markFulfilled": "Marquer comme réalisé",
     "reactivate": "Remettre à réaliser",
     "fulfilledOn": "Réalisé le {{ date }}",
+    "cookedBy": "Cuisiné par {{ name }}",
     "wishFulfilled": "Souhait marqué comme réalisé.",
     "wishReactivated": "Souhait remis à réaliser.",
     "added": "Souhait ajouté.",
     "removed": "Souhait retiré.",
-    "itemUpdated": "Souhait mis à jour.",
+    "updated": "Souhait mis à jour.",
     "editWish": "Modifier le souhait",
     "removeConfirm": "Retirer ce souhait ?",
     "removeConfirmHeader": "Retirer le souhait",
     "addToMealPlan": "Ajouter au menu",
-    "addToShoppingList": "Ajouter à une liste de courses",
+    "addToShoppingList": "Ajouter aux courses",
     "chooseMealPlan": "Ajouter au menu",
-    "chooseShoppingList": "Ajouter à une liste de courses",
+    "chooseShoppingList": "Ajouter aux courses",
     "servings": "Personnes",
     "markFulfilledOnAdd": "Marquer ce souhait comme réalisé",
     "addedToMealPlan": "Ajouté au menu.",
@@ -1045,7 +1079,19 @@
     "noMealPlans": "Aucun menu modifiable.",
     "noShoppingLists": "Aucune liste de courses modifiable.",
     "searchMealPlan": "Rechercher un menu…",
-    "searchShoppingList": "Rechercher une liste…"
+    "searchShoppingList": "Rechercher une liste…",
+    "filterStatus": "Statut",
+    "total": "{{ count }} souhait(s)",
+    "byMe": "Vous",
+    "filterSource": "Origine",
+    "statusPending": "En attente",
+    "statusDone": "Faits",
+    "colWish": "Souhait",
+    "colCreated": "Créé le",
+    "statusAll": "Tous",
+    "shareFamily": "Partager avec ma famille",
+    "shareHintOn": "Tout votre foyer verra ce souhait.",
+    "shareHintOff": "Gardé privé — vous seul verrez ce souhait."
   },
   "shared": {
     "recipes": {

@@ -9,9 +9,15 @@
  */
 
 
-export interface WishlistWishListItemInput { 
+export interface PlanningUpcomingEntry { 
+    entryId?: string;
     label?: string;
-    note?: string;
+    mealPlanId?: string;
+    mealPlanName?: string;
+    recipeAccessible?: boolean;
     recipeId?: string;
+    recipeTitle?: string;
+    scheduledAt?: string;
+    servings?: number;
 }
 

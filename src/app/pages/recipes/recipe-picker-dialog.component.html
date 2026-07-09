@@ -44,6 +44,19 @@
         }
       </div>
 
+      <!-- Family-sharing toggle (wishes only): framed positively (default shared),
+           with a hint spelling out who sees the wish. Bound to the inverse of the
+           `private` flag so "on" = shared. -->
+      @if (showPrivateToggle()) {
+        <div class="flex items-center justify-end gap-2.5 border-t border-surface-100 dark:border-surface-800 pt-2.5">
+          <span class="flex flex-col items-end leading-tight">
+            <span class="text-sm text-surface-600 dark:text-surface-300 inline-flex items-center gap-1"><i class="pi text-xs" [class.pi-users]="!privateValue()" [class.pi-lock]="privateValue()"></i>{{ 'wishes.shareFamily' | translate }}</span>
+            <span class="text-[11px] text-surface-400">{{ (privateValue() ? 'wishes.shareHintOff' : 'wishes.shareHintOn') | translate }}</span>
+          </span>
+          <p-toggleswitch [ngModel]="!privateValue()" (ngModelChange)="privateValue.set(!$event)" />
+        </div>
+      }
+
       <!-- Inline free-text entry (plans only) -->
       @if (freeTextOpen()) {
         <div class="flex flex-wrap items-center gap-2 rounded-lg border border-surface-200 dark:border-surface-800 p-3">

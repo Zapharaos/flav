@@ -1,5 +1,5 @@
 ﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -81,6 +81,16 @@ export class ShoppingListDetailComponent implements OnInit {
   private readonly libraryLookup = inject(LibraryLookupService);
   private readonly language = inject(LanguageService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+
+  /** Go back to the previous in-app page, falling back to the shopping-list list. */
+  protected goBack(): void {
+    if (history.length > 1) {
+      this.location.back();
+    } else {
+      void this.router.navigate(['/app/shopping-lists']);
+    }
+  }
   private readonly route = inject(ActivatedRoute);
   /** Set from `?share=1` (quick action from the list) to auto-open the share dialog once loaded. */
   private autoShare = false;
@@ -137,17 +147,31 @@ export class ShoppingListDetailComponent implements OnInit {
   protected readonly items = computed(() =>
     [...(this.list()?.items ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
   );
-  /** Backend-computed "by recipe" view; the manual bucket (no recipeId) sorts last. */
-  protected readonly byRecipe = computed<PlanningRecipeGroup[]>(() => this.list()?.byRecipe ?? []);
+  /** Stable reorder putting unchecked lines first, checked ones last. */
+  private uncheckedFirst<T>(items: T[], checked: (t: T) => boolean | undefined): T[] {
+    return [...items].sort((a, b) => Number(!!checked(a)) - Number(!!checked(b)));
+  }
+
+  /**
+   * Backend-computed "by recipe" view; the manual bucket (no recipeId) sorts last.
+   * Within each recipe, remaining (unchecked) ingredients are floated above the
+   * checked ones — matching the checkbox state the row actually shows (global).
+   */
+  protected readonly byRecipe = computed<PlanningRecipeGroup[]>(() =>
+    (this.list()?.byRecipe ?? []).map((g) => ({
+      ...g,
+      ingredients: this.uncheckedFirst(g.ingredients ?? [], (ing) => this.globalFor(ing).checked),
+    })),
+  );
   /** Recipe ids already contributing to this list — highlighted in the recipe picker. */
   protected readonly listRecipeIds = computed(() =>
     this.byRecipe()
       .map((g) => g.recipeId)
       .filter((id): id is string => !!id),
   );
-  /** Backend-computed "by ingredient" view, already sorted alphabetically. */
-  protected readonly byIngredient = computed<PlanningAggregatedIngredient[]>(
-    () => this.list()?.byIngredient ?? [],
+  /** Backend "by ingredient" view (alphabetical); unchecked lines floated above checked. */
+  protected readonly byIngredient = computed<PlanningAggregatedIngredient[]>(() =>
+    this.uncheckedFirst(this.list()?.byIngredient ?? [], (ing) => ing.checked),
   );
 
   /**
@@ -218,25 +242,46 @@ export class ShoppingListDetailComponent implements OnInit {
     this.expanded.set(next);
   }
 
+  /** Aggregated lines (by aggKey) with an in-flight check toggle: optimistic + disabled. */
+  protected readonly pendingChecks = signal<ReadonlySet<string>>(new Set());
+  protected checkPending(ing: PlanningAggregatedIngredient): boolean {
+    return this.pendingChecks().has(this.aggKey(ing));
+  }
+  /** Optimistic checkbox state: the toggled target while pending, else the real value. */
+  protected checkedView(ing: PlanningAggregatedIngredient): boolean {
+    return this.checkPending(ing) ? !ing.checked : !!ing.checked;
+  }
+  private setCheckPending(key: string, on: boolean): void {
+    const next = new Set(this.pendingChecks());
+    on ? next.add(key) : next.delete(key);
+    this.pendingChecks.set(next);
+  }
+
   /**
    * Check/uncheck an aggregated ingredient. There is no persisted entity for the
    * group, so we patch every underlying source item in parallel, then refetch the
    * detail to pick up the backend-recalculated views.
    */
   protected toggleAggregated(ing: PlanningAggregatedIngredient): void {
-    if (!this.editable()) {
+    if (!this.editable() || this.checkPending(ing)) {
       return;
     }
     const itemIds = (ing.sources ?? []).map((s) => s.itemId).filter((id): id is string => !!id);
     if (!itemIds.length) {
       return;
     }
+    const key = this.aggKey(ing);
     const checked = !ing.checked;
+    this.setCheckPending(key, true);
     forkJoin(
       itemIds.map((itemId) => this.api.updateShoppingListItem(this.id(), itemId, { checked })),
     ).subscribe({
-      next: () => this.refresh(),
+      next: () => {
+        this.setCheckPending(key, false);
+        this.refresh();
+      },
       error: (err: ApiError) => {
+        this.setCheckPending(key, false);
         this.error(err);
         this.refresh();
       },

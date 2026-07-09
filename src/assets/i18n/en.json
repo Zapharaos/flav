@@ -39,6 +39,7 @@
     }
   },
   "nav": {
+    "dashboard": "Home",
     "profile": "Profile",
     "admin": "Administration",
     "settings": "Settings",
@@ -48,13 +49,66 @@
     "collections": "Collections",
     "mealPlans": "Menus",
     "shoppingLists": "Shopping lists",
-    "wishLists": "Wish lists",
+    "wishes": "Wishes",
     "references": "References",
     "notifications": "Notifications",
     "family": "Family",
     "group": {
+      "home": "Home",
       "recipes": "Recipes",
       "planning": "Planning"
+    }
+  },
+  "dashboard": {
+    "title": "Home",
+    "subtitle": "A snapshot of your kitchen: what's new, what's planned, and ideas.",
+    "empty": "Nothing to show yet. Start by creating or exploring recipes.",
+    "seeAll": "See all",
+    "refresh": "Refresh",
+    "counts": {
+      "mine": "My recipes",
+      "family": "Family",
+      "shared": "Shared with me",
+      "total": "Total"
+    },
+    "newRecipes": {
+      "title": "New recipes",
+      "empty": "No new recipes shared with you."
+    },
+    "cookingSoon": {
+      "title": "Cooking soon",
+      "empty": "No upcoming planned meals.",
+      "hiddenRecipe": "Recipe not accessible",
+      "servings": "{{ count }} serving(s)"
+    },
+    "latestMealPlan": {
+      "title": "Latest menu",
+      "empty": "No active menu.",
+      "entries": "{{ count }} recipe(s)"
+    },
+    "latestShoppingList": {
+      "title": "Latest shopping list",
+      "empty": "No active shopping list.",
+      "items": "{{ count }} item(s)"
+    },
+    "suggestions": {
+      "title": "Suggestions",
+      "empty": "No suggestions right now.",
+      "reason": {
+        "neverCooked": "Never cooked",
+        "longAgo": "Rediscover",
+        "recent": "Recently cooked"
+      }
+    },
+    "random": {
+      "title": "Random recipe",
+      "empty": "No accessible recipe.",
+      "another": "Another one"
+    },
+    "wishes": {
+      "title": "Wishes",
+      "empty": "No wishes right now.",
+      "hiddenRecipe": "Recipe not accessible"
     }
   },
   "source": {
@@ -164,9 +218,7 @@
     "MIME_NOT_ALLOWED": "This file type is not accepted.",
     "COUNT_EXCEEDED": "You have reached the maximum number of media files for this recipe.",
     "QUOTA_EXCEEDED": "Your storage quota is full.",
-    "wish-list-name-required": "A name is required.",
-    "wish-list-name-conflict": "You already have a wish list with this name.",
-    "wish-list-item-invalid": "Provide either a recipe or a free-text label."
+    "wish-invalid": "Provide either a recipe or a free-text label."
   },
   "auth": {
     "login": {
@@ -636,6 +688,7 @@
   "recipes": {
     "title": "My recipes",
     "subtitle": "Create, organize and cook your recipes.",
+    "count": "{{ count }} recipe(s)",
     "author": "Author",
     "createdAt": "Date added",
     "create": "New recipe",
@@ -871,6 +924,7 @@
   "collections": {
     "title": "Collections",
     "subtitle": "Group recipes into named folders.",
+    "searchPlaceholder": "Search a collection…",
     "create": "New collection",
     "empty": "No collections yet.",
     "created": "Collection created.",
@@ -985,59 +1039,39 @@
     "servingsResetWarning": "The checked items from this recipe will be reset.",
     "servingsUpdated": "Servings updated."
   },
-  "wishLists": {
-    "title": "Wish lists",
-    "subtitle": "Jot down meal cravings to cook later.",
-    "create": "New list",
-    "defaultName": "Wishes – {{ date }}",
-    "empty": "No wish lists yet.",
-    "emptyArchived": "No archived wish lists.",
-    "name": "Name",
-    "description": "Description",
-    "edit": "Edit list",
-    "updated": "List updated.",
-    "deleted": "List deleted.",
-    "deleteConfirm": "Delete this wish list?",
-    "deleteConfirmHeader": "Delete list",
-    "filterActive": "Active",
-    "filterArchived": "Archived",
-    "archive": "Archive",
-    "restore": "Restore",
-    "archived": "List archived.",
-    "restored": "List restored.",
-    "completed": "Archived",
-    "wishes": "Wishes",
-    "itemCount": "{{ count }} to do",
-    "fulfilledCount": "{{ count }} done",
-    "privateRecipeCount": "{{ count }} recipe(s) not shared in the family",
-    "tabActive": "To do",
-    "tabDone": "Done",
+  "wishes": {
+    "title": "Wishes",
+    "subtitle": "Meal cravings to cook later, shared with your family.",
+    "add": "Add",
     "addWish": "Add a wish",
     "chooseRecipe": "Choose a recipe",
     "freeTextLabel": "Free-text wish",
     "labelPlaceholder": "e.g. Make that curry again",
     "note": "Note",
     "notePlaceholder": "Optional note",
-    "add": "Add",
-    "emptyItems": "No wishes yet. Add a recipe or a free-text idea.",
-    "emptyDone": "Nothing fulfilled yet.",
-    "privateRecipe": "Private recipe",
+    "private": "Private (only visible to me)",
     "recipeWish": "Recipe",
+    "privateRecipe": "Private recipe",
+    "empty": "No wishes yet. Add a recipe or a free-text idea.",
+    "emptyDone": "Nothing fulfilled yet.",
+    "tabActive": "To do",
+    "tabDone": "Done",
     "markFulfilled": "Mark as done",
     "reactivate": "Move back to to-do",
     "fulfilledOn": "Done on {{ date }}",
+    "cookedBy": "Cooked by {{ name }}",
     "wishFulfilled": "Wish marked as done.",
     "wishReactivated": "Wish moved back to to-do.",
     "added": "Wish added.",
     "removed": "Wish removed.",
-    "itemUpdated": "Wish updated.",
+    "updated": "Wish updated.",
     "editWish": "Edit wish",
     "removeConfirm": "Remove this wish?",
     "removeConfirmHeader": "Remove wish",
     "addToMealPlan": "Add to a menu",
-    "addToShoppingList": "Add to a shopping list",
+    "addToShoppingList": "Add to shopping list",
     "chooseMealPlan": "Add to a menu",
-    "chooseShoppingList": "Add to a shopping list",
+    "chooseShoppingList": "Add to shopping list",
     "servings": "Persons",
     "markFulfilledOnAdd": "Mark this wish as done",
     "addedToMealPlan": "Added to the menu.",
@@ -1045,7 +1079,19 @@
     "noMealPlans": "No editable menus.",
     "noShoppingLists": "No editable shopping lists.",
     "searchMealPlan": "Search a menu…",
-    "searchShoppingList": "Search a list…"
+    "searchShoppingList": "Search a list…",
+    "filterStatus": "Status",
+    "total": "{{ count }} wish(es)",
+    "byMe": "You",
+    "filterSource": "Origin",
+    "statusPending": "Pending",
+    "statusDone": "Done",
+    "colWish": "Wish",
+    "colCreated": "Created",
+    "statusAll": "All",
+    "shareFamily": "Share with my family",
+    "shareHintOn": "Everyone in your household will see this wish.",
+    "shareHintOff": "Kept private — only you will see this wish."
   },
   "shared": {
     "recipes": {
