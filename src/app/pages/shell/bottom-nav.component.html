@@ -1,11 +1,11 @@
 <nav
-  class="md:hidden fixed bottom-0 inset-x-0 z-40 flex items-stretch border-t border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 pb-[env(safe-area-inset-bottom)]">
+  class="md:hidden fixed bottom-0 inset-x-0 z-40 flex items-stretch h-[4.25rem] border-t border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 pb-[env(safe-area-inset-bottom)]">
   @for (item of primary; track item.path) {
     <a
       [routerLink]="item.path"
       routerLinkActive="!text-primary-500"
-      class="flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[3.25rem] py-1.5 text-surface-500 dark:text-surface-400 transition-colors">
-      <i [class]="item.icon" class="text-lg"></i>
+      class="flex-1 flex flex-col items-center justify-center gap-1 text-surface-500 dark:text-surface-400 transition-colors">
+      <i [class]="item.icon" class="text-2xl"></i>
       <span class="text-[10px] font-medium leading-none">
         {{ (item.shortLabelKey ?? item.labelKey) | translate }}
       </span>
@@ -14,30 +14,9 @@
 
   <button
     type="button"
-    (click)="moreOpen.set(true)"
-    class="flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[3.25rem] py-1.5 text-surface-500 dark:text-surface-400 transition-colors">
-    <i class="pi pi-bars text-lg"></i>
-    <span class="text-[10px] font-medium leading-none">{{ 'nav.more' | translate }}</span>
+    (click)="palette.open()"
+    class="flex-1 flex flex-col items-center justify-center gap-1 text-surface-500 dark:text-surface-400 transition-colors">
+    <i class="pi pi-search text-2xl"></i>
+    <span class="text-[10px] font-medium leading-none">{{ 'nav.short.search' | translate }}</span>
   </button>
 </nav>
-
-<p-drawer
-  [visible]="moreOpen()"
-  (visibleChange)="moreOpen.set($event)"
-  position="bottom"
-  styleClass="!h-auto !max-h-[80vh]"
-  [header]="'nav.more' | translate">
-  <nav class="flex flex-col gap-1 pb-[env(safe-area-inset-bottom)]">
-    <app-notification-nav />
-    @for (item of moreItems(); track item.path) {
-      <a
-        [routerLink]="item.path"
-        (click)="moreOpen.set(false)"
-        routerLinkActive="!bg-primary-500/10 !text-primary-500 font-medium"
-        class="flex items-center gap-3 h-11 px-3 rounded-lg text-sm text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800/50 transition-colors">
-        <i [class]="item.icon" class="text-base w-5 text-center"></i>
-        <span>{{ item.labelKey | translate }}</span>
-      </a>
-    }
-  </nav>
-</p-drawer>

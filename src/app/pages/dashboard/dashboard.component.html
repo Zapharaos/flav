@@ -246,19 +246,17 @@
                 </div>
                 <div class="flex flex-col gap-1 min-w-0 flex-1">
                   <span class="text-sm font-semibold truncate">{{ r.title }}</span>
-                  <div class="flex flex-wrap items-center gap-1.5 text-xs text-surface-500">
-                    @if (r.course) {
-                      <span class="px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-400">
-                        {{ 'vocab.course.' + r.course | translate }}
-                      </span>
-                    }
-                    @if (r.difficulty) {
-                      <span>{{ 'vocab.difficulty.' + r.difficulty | translate }}</span>
-                    }
-                    @if (r.totalTimeMinutes) {
-                      <span class="inline-flex items-center gap-1"><i class="pi pi-clock text-[10px]"></i>{{ r.totalTimeMinutes }}'</span>
-                    }
-                  </div>
+                  @if (r.userId) {
+                    <span class="inline-flex items-center gap-1.5 text-xs text-surface-500 min-w-0">
+                      <app-user-avatar
+                        [userId]="r.userId"
+                        [name]="r.ownerName ?? ''"
+                        sizeClass="w-5 h-5 text-[9px]" />
+                      @if (r.ownerName; as name) {
+                        <span class="truncate">{{ name }}</span>
+                      }
+                    </span>
+                  }
                 </div>
               </button>
             } @else {

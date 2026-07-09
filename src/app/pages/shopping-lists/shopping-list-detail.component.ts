@@ -1,4 +1,13 @@
-﻿import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+﻿import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  HostListener,
+  inject,
+  input,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -143,6 +152,57 @@ export class ShoppingListDetailComponent implements OnInit {
 
   protected readonly owner = computed(() => isOwner(this.list()?.permission));
   protected readonly editable = computed(() => canEdit(this.list()?.permission));
+
+  // ── Shopping mode (full-screen, checks-only) ──────────────────────────────
+  /** Distraction-free "I'm shopping" overlay: only checks + view switch remain. */
+  protected readonly shoppingMode = signal(false);
+  /** Add/edit/delete/servings actions are hidden while shopping (checks stay on). */
+  protected readonly canManage = computed(() => this.editable() && !this.shoppingMode());
+
+  private wakeLock: WakeLockSentinel | null = null;
+
+  protected enterShoppingMode(): void {
+    this.shoppingMode.set(true);
+    this.requestWakeLock();
+  }
+
+  protected exitShoppingMode(): void {
+    this.shoppingMode.set(false);
+    void this.wakeLock?.release().catch(() => undefined);
+    this.wakeLock = null;
+  }
+
+  /** Close the shopping overlay on Escape (no-op otherwise). */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.shoppingMode()) {
+      this.exitShoppingMode();
+    }
+  }
+
+  /** Re-acquire the screen wake lock when returning to the tab (locks drop on hide). */
+  @HostListener('document:visibilitychange')
+  protected onVisibilityChange(): void {
+    if (this.shoppingMode() && document.visibilityState === 'visible' && !this.wakeLock) {
+      this.requestWakeLock();
+    }
+  }
+
+  private requestWakeLock(): void {
+    if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) {
+      return;
+    }
+    // Best-effort: unsupported browsers or a denied request must not break shopping mode.
+    navigator.wakeLock
+      .request('screen')
+      .then((lock) => {
+        this.wakeLock = lock;
+        lock.addEventListener('release', () => (this.wakeLock = null));
+      })
+      .catch(() => {
+        this.wakeLock = null;
+      });
+  }
   protected readonly archived = computed(() => !!this.list()?.archivedAt);
   protected readonly items = computed(() =>
     [...(this.list()?.items ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),

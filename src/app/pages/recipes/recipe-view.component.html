@@ -14,7 +14,9 @@
             <p class="text-surface-500 dark:text-surface-400 m-0">{{ r.description }}</p>
           }
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <!-- desktop: cook + overflow menu live in the header; on mobile they move
+             down next to the quick actions (see the mobile actions block below) -->
+        <div class="hidden md:flex items-center gap-2 shrink-0">
           <!-- consumption action: always available, even in readonly preview -->
           <p-button size="small" icon="pi pi-play" [label]="'recipes.cook' | translate" (onClick)="openCookMode()" />
           <!-- management actions: collapsed into an overflow menu, hidden in readonly preview -->
@@ -106,8 +108,8 @@
     </div>
   </header>
 
-  <!-- secondary actions: primary CTAs left, minimal icon buttons right -->
-  <div class="flex flex-wrap items-center justify-between gap-2">
+  <!-- secondary actions (desktop): primary CTAs left, minimal icon buttons right -->
+  <div class="hidden md:flex flex-wrap items-center justify-between gap-2">
     <div class="flex flex-wrap items-center gap-2">
       <p-button size="small" [rounded]="true" icon="pi pi-plus" [label]="'recipes.addToPlan' | translate" (onClick)="openAdd('plan')" />
       <p-button size="small" [rounded]="true" [outlined]="true" severity="secondary" icon="pi pi-shopping-cart" [label]="'recipes.addToList' | translate" (onClick)="openAdd('list')" />
@@ -120,6 +122,32 @@
       @if (!readonly() && owns()) {
         <p-button [text]="true" [rounded]="true" icon="pi pi-upload !text-xl !text-surface-400 group-hover:!text-primary-500 transition-colors" styleClass="group !bg-transparent hover:!bg-transparent" [title]="'share.title' | translate" (onClick)="share.emit()" />
       }
+    </div>
+  </div>
+
+  <!-- secondary actions (mobile): add CTAs (secondary) + quick actions on one row;
+       cook (primary, full width) + overflow menu on the row below -->
+  <div class="flex flex-col gap-3 md:hidden">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <p-button size="small" [rounded]="true" [outlined]="true" severity="secondary" icon="pi pi-plus" [label]="'recipes.addToPlanShort' | translate" (onClick)="openAdd('plan')" />
+        <p-button size="small" [rounded]="true" [outlined]="true" severity="secondary" icon="pi pi-shopping-cart" [label]="'recipes.addToListShort' | translate" (onClick)="openAdd('list')" />
+      </div>
+      <div class="flex items-center gap-1">
+        <p-button [text]="true" [rounded]="true" icon="pi pi-print !text-xl !text-surface-400 group-hover:!text-primary-500 transition-colors" styleClass="group !bg-transparent hover:!bg-transparent" [title]="'recipes.export' | translate" [loading]="exporting()" (onClick)="exportPdf()" />
+        @if (owns()) {
+          <p-button [text]="true" [rounded]="true" [icon]="(r.isFavorite ? 'pi pi-star-fill' : 'pi pi-star') + ' !text-xl transition-colors ' + (r.isFavorite ? '!text-primary-500' : '!text-surface-400 group-hover:!text-primary-500')" styleClass="group !bg-transparent hover:!bg-transparent" [title]="(r.isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate" (onClick)="favorite.emit()" />
+        }
+        @if (!readonly() && owns()) {
+          <p-button [text]="true" [rounded]="true" icon="pi pi-upload !text-xl !text-surface-400 group-hover:!text-primary-500 transition-colors" styleClass="group !bg-transparent hover:!bg-transparent" [title]="'share.title' | translate" (onClick)="share.emit()" />
+        }
+        @if (!readonly() && menuItems().length) {
+          <app-card-menu [items]="menuItems()" />
+        }
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <p-button class="flex-1" styleClass="!w-full" size="small" icon="pi pi-play" [label]="'recipes.cook' | translate" (onClick)="openCookMode()" />
     </div>
   </div>
 

@@ -54,6 +54,7 @@
     "notifications": "Notifications",
     "family": "Family",
     "more": "More",
+    "menu": "Menu",
     "group": {
       "home": "Home",
       "recipes": "Recipes",
@@ -62,8 +63,10 @@
     "short": {
       "dashboard": "Home",
       "recipes": "Recipes",
+      "favorites": "Favorites",
       "wishes": "Wishes",
-      "shoppingLists": "Shopping"
+      "shoppingLists": "Shopping",
+      "search": "Search"
     }
   },
   "dashboard": {
@@ -719,6 +722,8 @@
     "gallery": "Gallery",
     "addToPlan": "Add to a menu",
     "addToList": "Add to a shopping list",
+    "addToPlanShort": "Menu",
+    "addToListShort": "Shopping",
     "addedToPlan": "Recipe added to the menu.",
     "addedToList": "Ingredients added to the shopping list.",
     "addDialog": {
@@ -800,6 +805,7 @@
       "title": "Filters",
       "sort": "Sort",
       "clear": "Reset",
+      "apply": "Apply",
       "totalTime": "Total time",
       "calories": "Calories / serving",
       "min": "Min",
@@ -1035,6 +1041,8 @@
     "emptyArchived": "No shopping lists in your history yet.",
     "archive": "Finish",
     "restore": "Reopen",
+    "shopMode": "Go shopping",
+    "shopModeTitle": "Shopping",
     "archived": "Shopping list completed.",
     "restored": "Shopping list reopened.",
     "completed": "Completed",

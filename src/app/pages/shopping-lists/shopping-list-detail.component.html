@@ -58,7 +58,10 @@
               <app-sharing-status [labels]="true" [sharedWithFamily]="l.sharedWithFamily" [shareCount]="l.shareCount" />
             }
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            @if (items().length) {
+              <p-button class="hidden md:block" size="small" icon="pi pi-shopping-cart" [label]="'shoppingLists.shopMode' | translate" (onClick)="enterShoppingMode()" />
+            }
             @if (owner()) {
               <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
               <p-button size="small" severity="secondary" [icon]="archived() ? 'pi pi-replay' : 'pi pi-check'" [label]="(archived() ? 'shoppingLists.restore' : 'shoppingLists.archive') | translate" (onClick)="toggleArchive()" />
@@ -71,6 +74,11 @@
             }
           </div>
         </header>
+
+        <!-- shop mode: prominent full-width button on mobile (desktop uses the header button) -->
+        @if (items().length) {
+          <p-button class="md:hidden" styleClass="!w-full" icon="pi pi-shopping-cart" [label]="'shoppingLists.shopMode' | translate" (onClick)="enterShoppingMode()" />
+        }
 
         <!-- add item -->
         @if (editable()) {
@@ -101,13 +109,6 @@
               <p-button size="small" [text]="true" severity="secondary" icon="pi pi-book" [label]="'shoppingLists.fromRecipe' | translate" (onClick)="openRecipeSuggestions()" />
               <p-button size="small" [text]="true" severity="secondary" icon="pi pi-calendar" [label]="'shoppingLists.fromMealPlan' | translate" (onClick)="openMealPlanPicker()" />
             </div>
-          </div>
-        }
-
-        <!-- view toggle -->
-        @if (items().length) {
-          <div class="flex justify-end">
-            <p-selectbutton [options]="viewOptions()" [ngModel]="viewMode()" (ngModelChange)="viewMode.set($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" />
           </div>
         }
 
@@ -142,7 +143,7 @@
                   <i class="pi" [class.pi-chevron-down]="!isExpanded(rowKey(ing, scope))" [class.pi-chevron-up]="isExpanded(rowKey(ing, scope))"></i>
                 </button>
               }
-              @if (editable()) {
+              @if (canManage()) {
                 <p-button size="small" [text]="true" severity="danger" icon="pi pi-times" (onClick)="removeAggregated(ing)" (click)="$event.stopPropagation()" />
               }
             </div>
@@ -153,7 +154,7 @@
                     <span class="truncate" [class.italic]="s.recipeId && !s.recipeTitle">{{ s.recipeTitle || (s.recipeId ? ('source.privateRecipe' | translate) : ('shoppingLists.manuallyAdded' | translate)) }}</span>
                     <span class="flex items-center gap-2 shrink-0">
                       <span>@if (s.quantity) { {{ s.quantity }} }{{ vocab.unitLabel(s.unit) }}</span>
-                      @if (editable()) {
+                      @if (canManage()) {
                         <button type="button" class="text-surface-300 hover:text-red-500" (click)="removeSource(s)" [title]="'common.delete' | translate"><i class="pi pi-times !text-[10px]"></i></button>
                       }
                     </span>
@@ -202,7 +203,7 @@
                   <i class="pi" [class.pi-chevron-down]="!isExpanded(rowKey(g, scope))" [class.pi-chevron-up]="isExpanded(rowKey(g, scope))"></i>
                 </button>
               }
-              @if (editable()) {
+              @if (canManage()) {
                 <p-button size="small" [text]="true" severity="danger" icon="pi pi-times" (onClick)="removeAggregated(groupIng)" (click)="$event.stopPropagation()" />
               }
             </div>
@@ -213,7 +214,7 @@
                     <span class="truncate" [class.italic]="s.recipeId && !s.recipeTitle">{{ s.recipeTitle || (s.recipeId ? ('source.privateRecipe' | translate) : ('shoppingLists.manuallyAdded' | translate)) }}</span>
                     <span class="flex items-center gap-2 shrink-0">
                       <span>@if (s.quantity) { {{ s.quantity }} }{{ vocab.unitLabel(s.unit) }}</span>
-                      @if (editable()) {
+                      @if (canManage()) {
                         <button type="button" class="text-surface-300 hover:text-red-500" (click)="removeSource(s)" [title]="'common.delete' | translate"><i class="pi pi-times !text-[10px]"></i></button>
                       }
                     </span>
@@ -223,6 +224,16 @@
             }
           </li>
         </ng-template>
+
+        <!-- Checklist body (view toggle + lists), reused by the normal page and the
+             full-screen shopping overlay -->
+        <ng-template #checklistBody>
+        <!-- view toggle -->
+        @if (items().length) {
+          <div class="flex justify-end">
+            <p-selectbutton [options]="viewOptions()" [ngModel]="viewMode()" (ngModelChange)="viewMode.set($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" />
+          </div>
+        }
 
         <!-- checklist -->
         @if (!items().length) {
@@ -268,7 +279,7 @@
                             {{ group.ingredients!.length }}&nbsp;{{ 'shoppingLists.ingredientCount' | translate }}
                           </span>
                         }
-                        @if (editable()) {
+                        @if (canManage()) {
                           <button type="button" class="inline-flex items-center gap-1 text-[11px] text-surface-500 hover:text-primary-500 transition-colors" (click)="openServingsEdit(group)" [title]="'shoppingLists.changeServings' | translate">
                             <i class="pi pi-users !text-[9px]"></i>{{ group.servings || '?' }}&nbsp;{{ 'shoppingLists.servingsShort' | translate }}<i class="pi pi-pencil !text-[9px] ml-0.5"></i>
                           </button>
@@ -280,7 +291,7 @@
                       </div>
                     }
                   </div>
-                  @if (editable() && group.recipeId) {
+                  @if (canManage() && group.recipeId) {
                     <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [label]="'shoppingLists.removeRecipe' | translate" (onClick)="removeRecipe(group)" />
                   }
                 </div>
@@ -295,7 +306,26 @@
             }
           </div>
         }
+        </ng-template>
+
+        <ng-container *ngTemplateOutlet="checklistBody" />
       </div>
+
+      <!-- Full-screen "I'm shopping" mode: checks + view switch only, no editing -->
+      @if (shoppingMode()) {
+        <div class="fixed inset-0 z-[100] bg-surface-0 dark:bg-surface-950 overflow-y-auto">
+          <div class="mx-auto max-w-3xl w-full px-4 py-6 sm:px-8 sm:py-8 flex flex-col gap-5 pb-24">
+            <header class="flex items-start justify-between gap-4">
+              <div class="flex flex-col gap-1 min-w-0">
+                <span class="text-xs uppercase tracking-wide text-primary-500 font-semibold">{{ 'shoppingLists.shopModeTitle' | translate }}</span>
+                <h1 class="text-2xl font-semibold tracking-tight m-0 truncate">{{ l.name }}</h1>
+              </div>
+              <p-button severity="secondary" icon="pi pi-times" [label]="'common.close' | translate" (onClick)="exitShoppingMode()" />
+            </header>
+            <ng-container *ngTemplateOutlet="checklistBody" />
+          </div>
+        </div>
+      }
 
       <!-- Change servings for a recipe already in the list (full replace, resets checks) -->
       <p-dialog [draggable]="false" [dismissableMask]="true"

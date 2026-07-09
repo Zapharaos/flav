@@ -112,6 +112,15 @@ html.dark body {
   padding-block: 0.4rem !important;
 }
 
+/* Vertically center the trigger text in selects/multiselects: the label is a
+   block whose height can exceed its line-height (theme min-height, chips row…),
+   which otherwise top-aligns the text. Flex-centering keeps it centered always. */
+.p-select-label,
+.p-multiselect-label {
+  display: flex !important;
+  align-items: center !important;
+}
+
 .p-button {
   font-size: 0.8125rem !important;
   padding-block: 0.4rem !important;
@@ -254,38 +263,30 @@ html.dark body {
   flex: 0 0 auto;
 }
 
-/* ── Mobile touch targets ────────────────────────────────────────────────────
-   The rules above tune every PrimeNG control to a dense desktop scale (~32px).
-   On touch screens that's below the ~40–44px comfortable tap target, so below
-   the `md` breakpoint we relax the interactive controls back up. Text size is
-   left compact; only the hit area grows. Desktop is untouched. */
+/* Filter drawer with a fixed footer: turn the PrimeNG content area into a
+   full-height flex column with no padding, so the filter list (flex-1,
+   overflow-y-auto) scrolls while the reset/apply footer stays pinned. */
+.filter-drawer .p-drawer-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 !important;
+}
+
+/* ── Mobile: denser & smaller ────────────────────────────────────────────────
+   Phones should feel more compact than desktop, not larger. Everything here is
+   rem-based, so shrinking the root font size scales the whole UI down together —
+   fonts, control heights, paddings and Tailwind gaps — in one lever. */
 @media (max-width: 767.98px) {
-  .p-button,
-  .p-inputtext,
-  .p-select-label,
-  .p-datepicker-input,
-  .p-multiselect-label,
-  .p-autocomplete-input,
-  .p-autocomplete-input-multiple,
-  .p-textarea {
-    min-height: 2.75rem !important;
-    padding-block: 0.5rem !important;
+  :root {
+    font-size: 13px;
   }
 
-  /* Icon-only buttons: square ~41px so the ratio stays balanced. */
-  .p-button.p-button-icon-only {
-    width: 2.75rem !important;
-    height: 2.75rem !important;
-  }
-
-  /* Roomier overlay options and table rows for fingers. */
-  .p-select-option,
-  .p-multiselect-option,
-  .p-autocomplete-option {
-    padding-block: 0.6rem !important;
-  }
-
-  .p-datatable-tbody > tr > td {
-    padding-block: 0.6rem !important;
+  /* Dialogs across the app pin a fixed rem width (22–68rem) without per-dialog
+     `[breakpoints]`. Cap every dialog to the viewport so none overflow
+     horizontally; content scrolls vertically instead. */
+  .p-dialog {
+    max-width: 96vw !important;
+    max-height: 90vh !important;
   }
 }

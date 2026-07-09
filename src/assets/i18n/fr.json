@@ -54,6 +54,7 @@
     "notifications": "Notifications",
     "family": "Famille",
     "more": "Plus",
+    "menu": "Menu",
     "group": {
       "home": "Accueil",
       "recipes": "Recettes",
@@ -62,8 +63,10 @@
     "short": {
       "dashboard": "Accueil",
       "recipes": "Recettes",
+      "favorites": "Favoris",
       "wishes": "Souhaits",
-      "shoppingLists": "Courses"
+      "shoppingLists": "Courses",
+      "search": "Recherche"
     }
   },
   "dashboard": {
@@ -719,6 +722,8 @@
     "gallery": "Galerie",
     "addToPlan": "Ajouter à un menu",
     "addToList": "Ajouter à une liste de courses",
+    "addToPlanShort": "Menu",
+    "addToListShort": "Courses",
     "addedToPlan": "Recette ajoutée au menu.",
     "addedToList": "Ingrédients ajoutés à la liste de courses.",
     "addDialog": {
@@ -800,6 +805,7 @@
       "title": "Filtres",
       "sort": "Tri",
       "clear": "Réinitialiser",
+      "apply": "Appliquer",
       "totalTime": "Temps total",
       "calories": "Calories / portion",
       "min": "Min",
@@ -958,7 +964,7 @@
     "name": "Nom",
     "description": "Description",
     "entryCount": "{{ count }} entrée(s)",
-    "deleted": "Plan supprimé.",
+    "deleted": "Menu supprimé.",
     "deleteConfirm": "Supprimer ce menu ?",
     "deleteConfirmHeader": "Supprimer le menu",
     "addRecipe": "Ajouter une recette",
@@ -1016,7 +1022,7 @@
     "add": "Ajouter",
     "emptyItems": "Aucun article.",
     "fromRecipe": "Depuis une recette",
-    "fromMealPlan": "Depuis un plan",
+    "fromMealPlan": "Depuis un menu",
     "generated": "Articles générés.",
     "addedCount": "{{count}} article(s) ajouté(s).",
     "viewByRecipe": "Par recette",
@@ -1035,6 +1041,8 @@
     "emptyArchived": "Aucune liste de courses dans l'historique.",
     "archive": "Terminer",
     "restore": "Rouvrir",
+    "shopMode": "Je fais mes courses",
+    "shopModeTitle": "Mes courses",
     "archived": "Liste de courses terminée.",
     "restored": "Liste de courses rouverte.",
     "completed": "Terminée",
@@ -1117,9 +1125,9 @@
       "empty": "Aucune collection partagée."
     },
     "mealPlans": {
-      "title": "Plans partagés",
-      "subtitle": "Plans que d'autres ont partagés avec vous.",
-      "empty": "Aucun plan partagé."
+      "title": "Menus partagés",
+      "subtitle": "Menus que d'autres ont partagés avec vous.",
+      "empty": "Aucun menu partagé."
     },
     "shoppingLists": {
       "title": "Listes partagées",
@@ -1213,7 +1221,7 @@
       "keywords": "partage partagé dossier reçu"
     },
     "shared-meal-plans": {
-      "label": "Plans partagés",
+      "label": "Menus partagés",
       "keywords": "partage partagé menu reçu"
     },
     "shared-shopping-lists": {
