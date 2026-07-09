@@ -12,9 +12,6 @@
               [placeholder]="searchPlaceholderKey() | translate"
               class="w-full !pl-9 !h-11 sm:!h-auto" />
           </span>
-          @if (!loading()) {
-            <span class="hidden sm:inline shrink-0 text-xs text-surface-500 whitespace-nowrap">{{ 'recipes.count' | translate: { count: total() } }}</span>
-          }
         </div>
 
         <!-- sort (fills width on mobile) + filters -->
@@ -118,9 +115,9 @@
         </div>
       </p-drawer>
 
-      <!-- Result count (mobile): a caption just above the grid -->
+      <!-- Result count: a caption just above the grid, left-aligned -->
       @if (!loading()) {
-        <span class="sm:hidden -mb-3 text-xs text-surface-500">{{ 'recipes.count' | translate: { count: total() } }}</span>
+        <span class="-mb-3 text-xs text-surface-500">{{ 'recipes.count' | translate: { count: total() } }}</span>
       }
 
       <!-- Results -->
