@@ -113,6 +113,7 @@ func recipeToInput(rec RecipeWithRelations) RecipeInput {
 	in := RecipeInput{
 		Title:           rec.Title,
 		Description:     rec.Description,
+		FamilyPrivate:   rec.FamilyPrivate,
 		Servings:        rec.Servings,
 		PrepTimeMinutes: rec.PrepTimeMinutes,
 		CookTimeMinutes: rec.CookTimeMinutes,

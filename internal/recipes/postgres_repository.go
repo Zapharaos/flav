@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 )
 
 const (
@@ -144,6 +145,9 @@ func (r *PostgresRepository) Get(userID, id uuid.UUID) (RecipeWithRelations, boo
 	if err := r.markFavorites(userID, wrapped); err != nil {
 		return RecipeWithRelations{}, false, err
 	}
+	if err := r.attachOwnerNames(wrapped); err != nil {
+		return RecipeWithRelations{}, false, err
+	}
 	return wrapped[0], true, nil
 }
 
@@ -210,7 +214,56 @@ func (r *PostgresRepository) pageRecipesWhere(where sq.Sqlizer, filter ListFilte
 	if err != nil {
 		return nil, 0, err
 	}
+	if err := r.attachOwnerNames(wrapped); err != nil {
+		return nil, 0, err
+	}
 	return wrapped, total, nil
+}
+
+// attachOwnerNames populates OwnerName (first + last name) for a page of recipes,
+// resolving each distinct owner id in a single query.
+func (r *PostgresRepository) attachOwnerNames(recs []RecipeWithRelations) error {
+	if len(recs) == 0 {
+		return nil
+	}
+	idSet := make(map[uuid.UUID]struct{}, len(recs))
+	for i := range recs {
+		idSet[recs[i].UserID] = struct{}{}
+	}
+	ids := make([]uuid.UUID, 0, len(idSet))
+	for id := range idSet {
+		ids = append(ids, id)
+	}
+
+	rows, err := r.conn.Query(
+		`SELECT id, (first_name || ' ' || last_name) AS owner_name
+		 FROM users WHERE id = ANY($1)`,
+		pq.Array(ids),
+	)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	names := make(map[uuid.UUID]string, len(ids))
+	for rows.Next() {
+		var (
+			id   uuid.UUID
+			name string
+		)
+		if err := rows.Scan(&id, &name); err != nil {
+			return err
+		}
+		names[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	for i := range recs {
+		recs[i].OwnerName = names[recs[i].UserID]
+	}
+	return nil
 }
 
 // Patch applies a partial update (and optional collection replacement) in a tx.

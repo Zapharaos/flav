@@ -358,6 +358,11 @@ definitions:
         type: string
       nutriScore:
         type: string
+      ownerName:
+        description: |-
+          OwnerName is the display name (first + last) of the recipe's owner (UserID),
+          populated on the paginated list paths so a listing can show who owns each recipe.
+        type: string
       permission:
         type: string
       prepTimeMinutes:
@@ -1522,6 +1527,11 @@ definitions:
         type: string
       nutriScore:
         type: string
+      ownerName:
+        description: |-
+          OwnerName is the display name (first + last) of the recipe's owner (UserID),
+          populated on the paginated list paths so a listing can show who owns each recipe.
+        type: string
       prepTimeMinutes:
         type: integer
       priceLevel:
@@ -1672,6 +1682,11 @@ definitions:
       note:
         type: string
       nutriScore:
+        type: string
+      ownerName:
+        description: |-
+          OwnerName is the display name (first + last) of the recipe's owner (UserID),
+          populated on the paginated list paths so a listing can show who owns each recipe.
         type: string
       prepTimeMinutes:
         type: integer

@@ -190,6 +190,9 @@ type RecipeWithRelations struct {
 	// Source indicates the origin of the recipe in a unified listing: "mine", "family",
 	// or "shared". Empty when the context makes the source implicit (e.g. single Get).
 	Source string `json:"source,omitempty" db:"-"`
+	// OwnerName is the display name (first + last) of the recipe's owner (UserID),
+	// populated on the paginated list paths so a listing can show who owns each recipe.
+	OwnerName string `json:"ownerName" db:"-"`
 }
 
 // RecipeInput is the create payload. Cuisine/tags/utensils/ingredients are all

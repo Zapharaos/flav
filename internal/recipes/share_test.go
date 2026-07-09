@@ -42,6 +42,7 @@ func TestRecipeToInput(t *testing.T) {
 		Recipe: Recipe{
 			Title:           "Tarte",
 			Description:     "desc",
+			FamilyPrivate:   true,
 			Servings:        4,
 			PrepTimeMinutes: 15,
 			CookTimeMinutes: 30,
@@ -61,7 +62,7 @@ func TestRecipeToInput(t *testing.T) {
 
 	in := recipeToInput(rec)
 
-	if in.Title != "Tarte" || in.Cuisine != "French" || in.Status != StatusPublished {
+	if in.Title != "Tarte" || in.Cuisine != "French" || in.Status != StatusPublished || !in.FamilyPrivate {
 		t.Errorf("scalars not copied: %+v", in)
 	}
 	if in.CaloriesKcal == nil || *in.CaloriesKcal != 250 {
