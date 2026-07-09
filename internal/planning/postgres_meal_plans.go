@@ -326,6 +326,59 @@ func (r *PostgresRepository) listMealPlanEntries(mealPlanID, viewerID uuid.UUID)
 	return dbutils.ScanAllStruct[MealPlanEntry](rows)
 }
 
+// UpcomingEntries returns the next `limit` dated, not-yet-cooked entries across all plans
+// accessible to viewerID (own, family, shared; archived plans excluded), nearest first.
+// The accessible-plan predicate mirrors ListMealPlans; recipe title/accessibility mirror
+// listMealPlanEntries.
+func (r *PostgresRepository) UpcomingEntries(viewerID uuid.UUID, limit int) ([]UpcomingEntry, error) {
+	if limit <= 0 {
+		return []UpcomingEntry{}, nil
+	}
+	rows, err := r.conn.Query(
+		`SELECT e.id AS entry_id, mp.id AS meal_plan_id, mp.name AS meal_plan_name,
+		        e.recipe_id, e.label, e.scheduled_at, e.servings,
+		        CASE
+		            WHEN e.recipe_id IS NULL OR rc.user_id = $1 OR NOT rc.family_private
+		            THEN COALESCE(rc.title, '')
+		            ELSE ''
+		        END AS recipe_title,
+		        CASE
+		            WHEN e.recipe_id IS NULL OR rc.user_id = $1 OR NOT rc.family_private
+		            THEN true
+		            ELSE false
+		        END AS recipe_accessible
+		 FROM `+mealPlanEntryTable+` e
+		 JOIN `+mealPlanTable+` mp ON mp.id = e.meal_plan_id
+		 LEFT JOIN `+mealPlanShareTable+` s ON s.meal_plan_id = mp.id AND s.shared_with_id = $1
+		 LEFT JOIN family_members fm_viewer ON fm_viewer.user_id = $1
+		 LEFT JOIN family_members fm_owner
+		        ON fm_owner.family_group_id = fm_viewer.family_group_id
+		       AND fm_owner.user_id = mp.user_id
+		       AND NOT mp.family_private
+		 LEFT JOIN `+recipeTable+` rc ON rc.id = e.recipe_id AND rc.deleted_at IS NULL
+		 WHERE (mp.user_id = $1 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)
+		   AND mp.archived_at IS NULL
+		   AND e.scheduled_at IS NOT NULL
+		   AND e.scheduled_at >= $2
+		   AND e.cooked = false
+		 ORDER BY e.scheduled_at ASC
+		 LIMIT $3`,
+		viewerID, utils.GetNowTZ(), limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	entries, err := dbutils.ScanAllStruct[UpcomingEntry](rows)
+	if err != nil {
+		return nil, err
+	}
+	if entries == nil {
+		entries = []UpcomingEntry{}
+	}
+	return entries, nil
+}
+
 // assertRecipeAccessible returns ErrMealPlanEntryNotFound unless recipeID is a live
 // recipe the plan owner can access — their own or one shared with them (single-recipe,
 // notebook or collection grant). It delegates to the recipes package's public API so the

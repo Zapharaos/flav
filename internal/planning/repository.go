@@ -54,6 +54,10 @@ type Repository interface {
 	// by scheduled_at when set else created_at). Recipes never cooked are absent from the
 	// map. Feeds the suggestion novelty scoring. An empty ids slice returns an empty map.
 	LastCookedByRecipe(userID uuid.UUID, recipeIDs []uuid.UUID) (map[uuid.UUID]time.Time, error)
+	// UpcomingEntries returns the next `limit` dated, not-yet-cooked entries across all
+	// plans accessible to viewerID (own, family, shared; archived plans excluded), ordered
+	// by the nearest scheduled_at. Feeds the dashboard "cooking soon" section.
+	UpcomingEntries(viewerID uuid.UUID, limit int) ([]UpcomingEntry, error)
 
 	// ShareMealPlan grants sharedWithID access to a meal plan owned by ownerID.
 	// created is true for a brand-new grant, false when an existing grant was updated.

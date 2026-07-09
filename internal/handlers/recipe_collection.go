@@ -77,11 +77,12 @@ func CreateCollection(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				ListCollections
 //	@Summary		List accessible collections
-//	@Description	Returns a unified list of collections accessible to the viewer (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared), ownerEmail, ownerName, permission and shareCount. Use source= (comma-separated: mine,family,shared) to filter by origin.
+//	@Description	Returns a unified list of collections accessible to the viewer (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared), ownerEmail, ownerName, permission and shareCount. Use source= (comma-separated: mine,family,shared) to filter by origin, and q= for a free-text search on name/description.
 //	@Tags			Recipe Collections
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			source	query		string	false	"comma-separated source filter: mine, family, shared"
+//	@Param			q		query		string	false	"free-text search (name, description)"
 //	@Success		200	{array}		recipes.Collection		"collections"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -95,6 +96,7 @@ func ListCollections(w http.ResponseWriter, r *http.Request) {
 
 	filter := recipes.CollectionListFilter{
 		Sources: querySources(r),
+		Search:  r.URL.Query().Get("q"),
 	}
 	list, err := recipes.R().ListCollections(userID, filter)
 	if err != nil {

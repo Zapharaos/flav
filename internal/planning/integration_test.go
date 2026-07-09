@@ -651,5 +651,67 @@ func TestRepoShoppingItemSourceAndAggregation(t *testing.T) {
 	}
 }
 
+func TestRepoUpcomingEntries(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+
+	planID, err := repo.CreateMealPlan(owner, MealPlanInput{Name: "Upcoming " + uuid.NewString()})
+	if err != nil {
+		t.Fatalf("CreateMealPlan: %v", err)
+	}
+	rid := insertRecipe(t, db, owner, "Soup "+uuid.NewString())
+
+	future := time.Now().Add(48 * time.Hour)
+	nearer := time.Now().Add(24 * time.Hour)
+	past := time.Now().Add(-24 * time.Hour)
+
+	// A near future entry, a farther future entry, a past entry, a future-but-cooked
+	// entry, and an undated entry. Only the two uncooked future ones should surface,
+	// nearest first.
+	nearID, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{RecipeID: &rid, ScheduledAt: &nearer})
+	if err != nil {
+		t.Fatalf("add near: %v", err)
+	}
+	if _, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{Label: "Later", ScheduledAt: &future}); err != nil {
+		t.Fatalf("add far: %v", err)
+	}
+	if _, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{Label: "Yesterday", ScheduledAt: &past}); err != nil {
+		t.Fatalf("add past: %v", err)
+	}
+	cookedID, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{Label: "Done", ScheduledAt: &future})
+	if err != nil {
+		t.Fatalf("add cooked: %v", err)
+	}
+	if err := repo.PatchMealPlanEntry(owner, planID, cookedID, MealPlanEntryPatch{Cooked: bp(true)}); err != nil {
+		t.Fatalf("mark cooked: %v", err)
+	}
+	if _, err := repo.AddMealPlanEntry(owner, planID, MealPlanEntryInput{Label: "Someday"}); err != nil {
+		t.Fatalf("add undated: %v", err)
+	}
+
+	entries, err := repo.UpcomingEntries(owner, 10)
+	if err != nil {
+		t.Fatalf("UpcomingEntries: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("UpcomingEntries = %d, want 2 (uncooked future only): %+v", len(entries), entries)
+	}
+	// Nearest first, and the recipe title/accessibility resolved.
+	if entries[0].EntryID != nearID {
+		t.Errorf("first entry = %v, want nearest %v", entries[0].EntryID, nearID)
+	}
+	if !entries[0].RecipeAccessible || entries[0].RecipeTitle == "" {
+		t.Errorf("first entry should carry an accessible recipe title, got %+v", entries[0])
+	}
+	if entries[1].ScheduledAt.Before(entries[0].ScheduledAt) {
+		t.Errorf("entries not ordered ascending: %v then %v", entries[0].ScheduledAt, entries[1].ScheduledAt)
+	}
+
+	// The limit is honored.
+	limited, err := repo.UpcomingEntries(owner, 1)
+	if err != nil || len(limited) != 1 || limited[0].EntryID != nearID {
+		t.Fatalf("UpcomingEntries limit=1 = %+v (err %v), want just the nearest", limited, err)
+	}
+}
+
 func fp(f float64) *float64 { return &f }
 func bp(b bool) *bool       { return &b }

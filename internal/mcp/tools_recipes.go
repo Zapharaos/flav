@@ -310,25 +310,6 @@ func toolRecipeDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeI
 	return nil, deleteOutput{Deleted: true}, nil
 }
 
-func toolRecipeStats(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeListInput) (*mcpsdk.CallToolResult, recipes.Stats, error) {
-	user, ok := userFromCtx(ctx)
-	if !ok {
-		return nil, recipes.Stats{}, errUnauthenticated
-	}
-	filter, matchable, err := in.toFilter(user.ID)
-	if err != nil {
-		return nil, recipes.Stats{}, err
-	}
-	if !matchable {
-		return nil, recipes.Stats{}, nil
-	}
-	stats, err := recipes.R().Stats(user.ID, filter)
-	if err != nil {
-		return nil, recipes.Stats{}, toolErr(err, "recipe_stats")
-	}
-	return nil, stats, nil
-}
-
 func toolRecipeVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) (*mcpsdk.CallToolResult, vocabularyOutput, error) {
 	v := recipes.BuildVocabulary()
 	return nil, vocabularyOutput{

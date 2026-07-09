@@ -178,6 +178,57 @@ definitions:
       userName:
         type: string
     type: object
+  handlers.DashboardResponse:
+    properties:
+      cookingSoon:
+        description: |-
+          CookingSoon are the nearest dated, not-yet-cooked meal-plan entries across all
+          accessible active plans.
+        items:
+          $ref: '#/definitions/planning.UpcomingEntry'
+        type: array
+      latestMealPlan:
+        allOf:
+        - $ref: '#/definitions/planning.MealPlan'
+        description: |-
+          LatestMealPlan / LatestShoppingList are the viewer's most recently updated active
+          entities (own or accessible), for quick access. Nil when none exist.
+      latestShoppingList:
+        $ref: '#/definitions/planning.ShoppingList'
+      newRecipes:
+        description: |-
+          NewRecipes are the most recently created recipes shared with the viewer (family or
+          explicit share), newest first — never the viewer's own.
+        items:
+          $ref: '#/definitions/recipes.RecipeWithRelations'
+        type: array
+      randomRecipe:
+        allOf:
+        - $ref: '#/definitions/recipes.RecipeWithRelations'
+        description: |-
+          RandomRecipe is one random accessible recipe (the "surprise me" pick). Nil when the
+          viewer has no accessible recipe.
+      recipeCounts:
+        allOf:
+        - $ref: '#/definitions/recipes.SourceCounts'
+        description: |-
+          RecipeCounts are the recipe KPIs: accessible recipes split by origin (mine /
+          family / shared) plus the total.
+      suggestions:
+        description: Suggestions is a short ranked discovery feed (novelty + diversity).
+        items:
+          $ref: '#/definitions/recipes.SuggestedRecipe'
+        type: array
+      unreadNotifications:
+        description: UnreadNotifications is the badge count for the notification bell.
+        type: integer
+      wishes:
+        description: Wishes are the viewer's active meal wishes (own + family), newest
+          first.
+        items:
+          $ref: '#/definitions/wishes.Wish'
+        type: array
+    type: object
   handlers.changePasswordRequest:
     properties:
       confirmation:
@@ -378,6 +429,15 @@ definitions:
         $ref: '#/definitions/planning.ShoppingListDetail'
       removedCount:
         type: integer
+    type: object
+  handlers.wishListResult:
+    properties:
+      total:
+        type: integer
+      wishes:
+        items:
+          $ref: '#/definitions/wishes.Wish'
+        type: array
     type: object
   handlers.wishToMealPlanResult:
     properties:
@@ -929,6 +989,27 @@ definitions:
         type: string
       updatedAt:
         type: string
+    type: object
+  planning.UpcomingEntry:
+    properties:
+      entryId:
+        type: string
+      label:
+        type: string
+      mealPlanId:
+        type: string
+      mealPlanName:
+        type: string
+      recipeAccessible:
+        type: boolean
+      recipeId:
+        type: string
+      recipeTitle:
+        type: string
+      scheduledAt:
+        type: string
+      servings:
+        type: integer
     type: object
   recipes.Collection:
     properties:
@@ -1505,17 +1586,15 @@ definitions:
       userId:
         type: string
     type: object
-  recipes.Stats:
+  recipes.SourceCounts:
     properties:
-      avgCaloriesKcal:
-        type: number
-      avgCookMinutes:
-        type: number
-      avgPrepMinutes:
-        type: number
-      avgTotalMinutes:
-        type: number
-      count:
+      family:
+        type: integer
+      mine:
+        type: integer
+      shared:
+        type: integer
+      total:
         type: integer
     type: object
   recipes.StepInput:
@@ -1880,115 +1959,17 @@ definitions:
       updatedAt:
         type: string
     type: object
-  wishlist.WishList:
-    properties:
-      archivedAt:
-        type: string
-      createdAt:
-        type: string
-      description:
-        type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this list from the owner's family
-          group.
-        type: boolean
-      fulfilledCount:
-        type: integer
-      id:
-        type: string
-      itemCount:
-        description: |-
-          ItemCount is the number of ACTIVE (not yet fulfilled) wishes — the outstanding
-          count. FulfilledCount is the number of wishes marked done.
-        type: integer
-      name:
-        type: string
-      ownerEmail:
-        type: string
-      ownerName:
-        type: string
-      permission:
-        type: string
-      privateRecipeCount:
-        type: integer
-      sharedWithFamily:
-        description: SharedWithFamily is true when the owner is in a family group
-          and familyPrivate is false.
-        type: boolean
-      source:
-        description: 'Source indicates the origin in a unified listing: "mine" or
-          "family".'
-        type: string
-      updatedAt:
-        type: string
-      userId:
-        type: string
-    type: object
-  wishlist.WishListDetail:
-    properties:
-      archivedAt:
-        type: string
-      createdAt:
-        type: string
-      description:
-        type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this list from the owner's family
-          group.
-        type: boolean
-      fulfilledCount:
-        type: integer
-      id:
-        type: string
-      itemCount:
-        description: |-
-          ItemCount is the number of ACTIVE (not yet fulfilled) wishes — the outstanding
-          count. FulfilledCount is the number of wishes marked done.
-        type: integer
-      items:
-        items:
-          $ref: '#/definitions/wishlist.WishListItem'
-        type: array
-      name:
-        type: string
-      ownerEmail:
-        type: string
-      ownerName:
-        type: string
-      permission:
-        type: string
-      privateRecipeCount:
-        type: integer
-      sharedWithFamily:
-        description: SharedWithFamily is true when the owner is in a family group
-          and familyPrivate is false.
-        type: boolean
-      source:
-        description: 'Source indicates the origin in a unified listing: "mine" or
-          "family".'
-        type: string
-      updatedAt:
-        type: string
-      userId:
-        type: string
-    type: object
-  wishlist.WishListInput:
-    properties:
-      description:
-        type: string
-      familyPrivate:
-        type: boolean
-      name:
-        type: string
-    type: object
-  wishlist.WishListItem:
+  wishes.Wish:
     properties:
       createdAt:
         type: string
       fulfilledAt:
-        description: |-
-          FulfilledAt is nil for an active wish and carries the completion time once a family
-          member ticks it off (made / no longer wanted).
+        type: string
+      fulfilledById:
+        type: string
+      fulfilledByName:
+        description: FulfilledByName is the display name of whoever ticked the wish
+          off (empty if none).
         type: string
       id:
         type: string
@@ -1996,27 +1977,42 @@ definitions:
         type: string
       note:
         type: string
+      ownerEmail:
+        description: OwnerEmail/OwnerName identify the wish's author (resolved by
+          JOIN).
+        type: string
+      ownerName:
+        type: string
+      private:
+        type: boolean
       recipeAccessible:
         description: |-
-          RecipeAccessible is true when the item has no recipe (free-text label) or when the
-          linked recipe is visible to the current viewer. False means the recipe is
-          family_private to another member — the UI should show a placeholder.
+          RecipeAccessible is true when the wish has no recipe or the linked recipe is visible
+          to the viewer. False means the recipe is family_private to another member.
         type: boolean
       recipeId:
         type: string
       recipeTitle:
+        description: |-
+          RecipeTitle is the linked recipe's title, blank when the wish is free-text or the
+          recipe is family_private to another member.
+        type: string
+      source:
+        description: 'Source indicates the origin in the unified pool: "mine" or "family".'
         type: string
       updatedAt:
         type: string
-      wishListId:
+      userId:
         type: string
     type: object
-  wishlist.WishListItemInput:
+  wishes.WishInput:
     properties:
       label:
         type: string
       note:
         type: string
+      private:
+        type: boolean
       recipeId:
         type: string
     type: object
@@ -4096,12 +4092,17 @@ paths:
       description: 'Returns a unified list of collections accessible to the viewer
         (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared),
         ownerEmail, ownerName, permission and shareCount. Use source= (comma-separated:
-        mine,family,shared) to filter by origin.'
+        mine,family,shared) to filter by origin, and q= for a free-text search on
+        name/description.'
       operationId: ListCollections
       parameters:
       - description: 'comma-separated source filter: mine, family, shared'
         in: query
         name: source
+        type: string
+      - description: free-text search (name, description)
+        in: query
+        name: q
         type: string
       produces:
       - application/json
@@ -4591,6 +4592,30 @@ paths:
       summary: Revoke a collection share
       tags:
       - Recipe Collections
+  /api/v1/user/dashboard:
+    get:
+      description: 'Aggregates the authenticated user''s home screen in a single call:
+        newly shared/family recipes, the most recently updated meal plan and shopping
+        list, the nearest not-yet-cooked scheduled entries ("cooking soon"), one random
+        accessible recipe, a short ranked suggestion feed, active meal wishes, and
+        the unread-notification count. Each section is best-effort and independent.'
+      operationId: GetDashboard
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: dashboard
+          schema:
+            $ref: '#/definitions/handlers.DashboardResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+      security:
+      - Bearer: []
+      summary: Home-screen dashboard
+      tags:
+      - Dashboard
   /api/v1/user/family:
     delete:
       description: Deletes the family group entirely (CASCADE removes members and
@@ -7699,107 +7724,6 @@ paths:
       summary: Draw a random accessible recipe
       tags:
       - Recipes
-  /api/v1/user/recipes/stats:
-    get:
-      description: Returns simple aggregates (count, average prep/cook/total time,
-        average calories) over the filtered set. Accepts the same filters as the list
-        endpoint (pagination/sort ignored).
-      operationId: GetRecipeStats
-      parameters:
-      - description: comma-separated statuses (draft, published, archived)
-        in: query
-        name: status
-        type: string
-      - description: comma-separated difficulties (easy, medium, hard)
-        in: query
-        name: difficulty
-        type: string
-      - description: comma-separated price levels (low, medium, high)
-        in: query
-        name: priceLevel
-        type: string
-      - description: comma-separated courses (aperitif, starter, main, dessert, side,
-          drink, breakfast, snack)
-        in: query
-        name: course
-        type: string
-      - description: comma-separated diets; a recipe must match ALL (vegan, vegetarian,
-          pescatarian, meat, fish, seafood, gluten_free, dairy_free)
-        in: query
-        name: diet
-        type: string
-      - description: comma-separated nutri-scores (A-E)
-        in: query
-        name: nutriScore
-        type: string
-      - description: comma-separated green-scores (A-E)
-        in: query
-        name: greenScore
-        type: string
-      - description: comma-separated tag reference ids
-        in: query
-        name: tagIds
-        type: string
-      - description: comma-separated utensil ids
-        in: query
-        name: utensilIds
-        type: string
-      - description: cuisine reference id
-        in: query
-        name: cuisineId
-        type: string
-      - description: maximum prep time in minutes
-        in: query
-        name: maxPrepTime
-        type: integer
-      - description: maximum total time (prep+cook+rest) in minutes
-        in: query
-        name: maxTotalTime
-        type: integer
-      - description: minimum total time (prep+cook+rest) in minutes
-        in: query
-        name: minTotalTime
-        type: integer
-      - description: minimum calories (kcal) per serving
-        in: query
-        name: minCalories
-        type: number
-      - description: maximum calories (kcal) per serving
-        in: query
-        name: maxCalories
-        type: number
-      - description: 'private flag: true = only private, false = only non-private'
-        in: query
-        name: familyPrivate
-        type: boolean
-      - description: free-text search (title, description, note)
-        in: query
-        name: q
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: aggregated stats
-          schema:
-            $ref: '#/definitions/recipes.Stats'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Aggregated recipe statistics
-      tags:
-      - Recipes
   /api/v1/user/recipes/suggestions:
     get:
       description: 'Ranks recipes the authenticated user can access (owned + shared)
@@ -9189,30 +9113,43 @@ paths:
       tags:
       - Utensils
       - Images
-  /api/v1/user/wish-lists:
+  /api/v1/user/wishes:
     get:
-      description: 'Lists wish lists accessible to the authenticated user (own and
-        family). By default all sources and active lists are returned; filter with
-        source (comma-separated: mine,family) and archived=true.'
-      operationId: ListWishLists
+      description: 'Lists the unified pool of meal wishes visible to the authenticated
+        user — their own plus their family''s (excluding other members'' private wishes).
+        The fulfilled param is a tri-state completion filter: omit it for ALL wishes,
+        fulfilled=false for active (not-yet-done) ones, fulfilled=true for the done
+        ones. Filter by source (comma-separated: mine,family). Paginated.'
+      operationId: ListWishes
       parameters:
-      - description: list archived lists instead of active ones
+      - description: 'completion filter: omit for all, false for active, true for
+          done'
         in: query
-        name: archived
+        name: fulfilled
         type: boolean
       - description: 'comma-separated source filter: mine,family'
         in: query
         name: source
         type: string
+      - description: page size (default 50)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
         "200":
-          description: wish lists
+          description: page of wishes + total
           schema:
-            items:
-              $ref: '#/definitions/wishlist.WishList'
-            type: array
+            $ref: '#/definitions/handlers.wishListResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -9223,32 +9160,32 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: List wish lists
+      summary: List meal wishes
       tags:
-      - Wish Lists
+      - Wishes
     post:
       consumes:
       - application/json
-      description: Creates a named wish list for the authenticated user. Names are
-        unique per user (case-insensitive). A wish list is a lightweight, unplanned
-        collection of meal wishes shared with your family (unless marked familyPrivate).
-      operationId: CreateWishList
+      description: 'Adds a wish to the family pool: EITHER a recipe accessible to
+        you (recipeId) OR free text (label), with an optional note. Set private=true
+        to keep it visible to you only. Provide exactly one of recipeId or label.'
+      operationId: CreateWish
       parameters:
-      - description: wish list payload
+      - description: wish payload
         in: body
         name: request
         required: true
         schema:
-          $ref: '#/definitions/wishlist.WishListInput'
+          $ref: '#/definitions/wishes.WishInput'
       produces:
       - application/json
       responses:
         "200":
-          description: created wish list
+          description: created wish
           schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
+            $ref: '#/definitions/wishes.Wish'
         "400":
-          description: Bad Request / wish-list-name-required / wish-list-name-conflict
+          description: Bad Request / wish-invalid
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "401":
@@ -9261,16 +9198,16 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: Create a wish list
+      summary: Add a meal wish
       tags:
-      - Wish Lists
-  /api/v1/user/wish-lists/{id}:
+      - Wishes
+  /api/v1/user/wishes/{id}:
     delete:
-      description: Deletes one of the authenticated user's wish lists (owner only).
-        Items are removed.
-      operationId: DeleteWishList
+      description: Removes a wish you can see. Any family member can remove a visible
+        wish.
+      operationId: DeleteWish
       parameters:
-      - description: wish list id
+      - description: wish id
         format: uuid
         in: path
         name: id
@@ -9293,184 +9230,17 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: Delete a wish list
+      summary: Delete a meal wish
       tags:
-      - Wish Lists
-    get:
-      description: Gets a wish list the authenticated user owns or can access through
-        their family, with its items, the owner and your effective permission. By
-        default only active (outstanding) wishes are returned; pass fulfilled=true
-        to list the ones already marked done.
-      operationId: GetWishList
-      parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: list fulfilled (done) wishes instead of active ones
-        in: query
-        name: fulfilled
-        type: boolean
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: wish list
-          schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Get a wish list
-      tags:
-      - Wish Lists
+      - Wishes
     put:
       consumes:
       - application/json
-      description: Updates the name, description and familyPrivate flag of one of
-        the authenticated user's wish lists (owner only).
-      operationId: UpdateWishList
+      description: Updates a wish you can see (its recipe/label/note/private flag).
+        Any family member can edit a visible wish. Returns the refreshed wish.
+      operationId: UpdateWish
       parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: wish list payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/wishlist.WishListInput'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: updated wish list
-          schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
-        "400":
-          description: Bad Request / wish-list-name-required / wish-list-name-conflict
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Rename / update a wish list
-      tags:
-      - Wish Lists
-  /api/v1/user/wish-lists/{id}/archive:
-    delete:
-      description: Restores one of the authenticated user's archived wish lists back
-        to active (owner only); idempotent. Fails with a name conflict if an active
-        list already uses the same name. Returns the refreshed list.
-      operationId: UnarchiveWishList
-      parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: restored wish list
-          schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
-        "400":
-          description: Bad Request / wish-list-name-conflict
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Restore an archived wish list
-      tags:
-      - Wish Lists
-    put:
-      description: Archives one of the authenticated user's wish lists (owner only).
-        Archived lists drop out of the default listing and out of family listings;
-        idempotent. Returns the refreshed list.
-      operationId: ArchiveWishList
-      parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: archived wish list
-          schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Archive a wish list
-      tags:
-      - Wish Lists
-  /api/v1/user/wish-lists/{id}/items:
-    post:
-      consumes:
-      - application/json
-      description: Appends a wish to a list you own or can access through your family.
-        A wish is EITHER a recipe accessible to the list owner (recipeId) OR free
-        text (label), with an optional note. Returns the refreshed list.
-      operationId: AddWishListItem
-      parameters:
-      - description: wish list id
+      - description: wish id
         format: uuid
         in: path
         name: id
@@ -9481,26 +9251,22 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/wishlist.WishListItemInput'
+          $ref: '#/definitions/wishes.WishInput'
       produces:
       - application/json
       responses:
         "200":
-          description: updated wish list
+          description: updated wish
           schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
+            $ref: '#/definitions/wishes.Wish'
         "400":
-          description: Bad Request / wish-list-item-invalid
+          description: Bad Request / wish-invalid
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
             type: string
-        "403":
-          description: Forbidden / wish-list-forbidden
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -9511,146 +9277,32 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: Add a wish to a wish list
+      summary: Update a meal wish
       tags:
-      - Wish Lists
-  /api/v1/user/wish-lists/{id}/items/{itemId}:
+      - Wishes
+  /api/v1/user/wishes/{id}/fulfill:
     delete:
-      description: Removes a wish from a list you own or can access through your family.
-        Returns the refreshed list.
-      operationId: RemoveWishListItem
+      description: Restores a fulfilled wish back to active. Idempotent. Returns the
+        refreshed wish.
+      operationId: UnfulfillWish
       parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
       - description: wish id
         format: uuid
         in: path
-        name: itemId
+        name: id
         required: true
         type: string
       produces:
       - application/json
       responses:
         "200":
-          description: updated wish list
+          description: updated wish
           schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
+            $ref: '#/definitions/wishes.Wish'
         "401":
           description: Unauthorized
           schema:
             type: string
-        "403":
-          description: Forbidden / wish-list-forbidden
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Remove a wish
-      tags:
-      - Wish Lists
-    put:
-      consumes:
-      - application/json
-      description: Updates a wish (its recipe/label/note) on a list you own or can
-        access through your family. Returns the refreshed list.
-      operationId: UpdateWishListItem
-      parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: wish id
-        format: uuid
-        in: path
-        name: itemId
-        required: true
-        type: string
-      - description: wish payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/wishlist.WishListItemInput'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: updated wish list
-          schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
-        "400":
-          description: Bad Request / wish-list-item-invalid
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "403":
-          description: Forbidden / wish-list-forbidden
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            type: string
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Update a wish
-      tags:
-      - Wish Lists
-  /api/v1/user/wish-lists/{id}/items/{itemId}/fulfill:
-    delete:
-      description: Restores a fulfilled wish back to active on a list you own or can
-        access through your family. Idempotent. Returns the refreshed active list
-        (the wish reappears).
-      operationId: UnfulfillWishListItem
-      parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: wish id
-        format: uuid
-        in: path
-        name: itemId
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: updated wish list
-          schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "403":
-          description: Forbidden / wish-list-forbidden
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -9663,41 +9315,31 @@ paths:
       - Bearer: []
       summary: Mark a done wish as active again
       tags:
-      - Wish Lists
+      - Wishes
     put:
-      description: Marks a wish as fulfilled (made / no longer wanted) on a list you
-        own or can access through your family. Any family member can tick a wish off,
-        so an idea does not linger once someone has cooked it. Idempotent. Returns
-        the refreshed active list (the wish drops out).
-      operationId: FulfillWishListItem
+      description: Marks a wish as fulfilled (made / no longer wanted). Any family
+        member can tick a wish off, so an idea does not linger once someone has cooked
+        it. Idempotent. Fulfilled wishes drop out of the default listing (see them
+        with ?fulfilled=true).
+      operationId: FulfillWish
       parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
       - description: wish id
         format: uuid
         in: path
-        name: itemId
+        name: id
         required: true
         type: string
       produces:
       - application/json
       responses:
         "200":
-          description: updated wish list
+          description: updated wish
           schema:
-            $ref: '#/definitions/wishlist.WishListDetail'
+            $ref: '#/definitions/wishes.Wish'
         "401":
           description: Unauthorized
           schema:
             type: string
-        "403":
-          description: Forbidden / wish-list-forbidden
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -9710,26 +9352,20 @@ paths:
       - Bearer: []
       summary: Mark a wish as done
       tags:
-      - Wish Lists
-  /api/v1/user/wish-lists/{id}/items/{itemId}/to-meal-plan/{mealPlanId}:
+      - Wishes
+  /api/v1/user/wishes/{id}/to-meal-plan/{mealPlanId}:
     post:
       description: Adds a wish (recipe or free text) as an entry to a meal plan you
         can edit, turning an idea into a plan in one call. Pass fulfill=true to also
-        mark the wish done on its list (it is being acted on) — the wish is kept as
-        history, not deleted. You need access to both the wish list and the target
-        meal plan. Returns whether the wish was fulfilled and the refreshed meal plan.
+        mark the wish done (it is being acted on) — kept as history, not deleted.
+        You need access to both the wish and the target meal plan. Returns whether
+        the wish was fulfilled and the refreshed meal plan.
       operationId: AddWishToMealPlan
       parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
       - description: wish id
         format: uuid
         in: path
-        name: itemId
+        name: id
         required: true
         type: string
       - description: meal plan id
@@ -9738,7 +9374,7 @@ paths:
         name: mealPlanId
         required: true
         type: string
-      - description: also mark the wish done on its list (default false)
+      - description: also mark the wish done (default false)
         in: query
         name: fulfill
         type: boolean
@@ -9754,7 +9390,7 @@ paths:
           schema:
             type: string
         "403":
-          description: Forbidden / planning-forbidden / wish-list-forbidden
+          description: Forbidden / planning-forbidden
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "404":
@@ -9769,27 +9405,21 @@ paths:
       - Bearer: []
       summary: Add a wish to a meal plan
       tags:
-      - Wish Lists
-  /api/v1/user/wish-lists/{id}/items/{itemId}/to-shopping-list/{shoppingListId}:
+      - Wishes
+  /api/v1/user/wishes/{id}/to-shopping-list/{shoppingListId}:
     post:
       description: Appends the ingredients of a recipe wish to a shopping list you
         can edit. Only recipe wishes are supported (a free-text wish has no ingredients
-        → 400). Pass servings to scale the quantities and fulfill=true to also mark
-        the wish done on its list (kept as history, not deleted). You need access
-        to both the wish list and the target shopping list. Returns the fulfilled
-        flag, the number of items added and the refreshed list.
+        → 400). Pass servings to scale and fulfill=true to also mark the wish done
+        (kept as history). You need access to both the wish and the target shopping
+        list. Returns the fulfilled flag, the number of items added and the refreshed
+        list.
       operationId: AddWishToShoppingList
       parameters:
-      - description: wish list id
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
       - description: wish id
         format: uuid
         in: path
-        name: itemId
+        name: id
         required: true
         type: string
       - description: shopping list id
@@ -9803,7 +9433,7 @@ paths:
         in: query
         name: servings
         type: integer
-      - description: also mark the wish done on its list (default false)
+      - description: also mark the wish done (default false)
         in: query
         name: fulfill
         type: boolean
@@ -9815,7 +9445,7 @@ paths:
           schema:
             $ref: '#/definitions/handlers.wishToShoppingListResult'
         "400":
-          description: Bad Request / wish-list-item-invalid
+          description: Bad Request / wish-invalid
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "401":
@@ -9823,7 +9453,7 @@ paths:
           schema:
             type: string
         "403":
-          description: Forbidden / planning-forbidden / wish-list-forbidden
+          description: Forbidden / planning-forbidden
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "404":
@@ -9838,7 +9468,7 @@ paths:
       - Bearer: []
       summary: Add a wish's recipe ingredients to a shopping list
       tags:
-      - Wish Lists
+      - Wishes
 securityDefinitions:
   Bearer:
     in: header

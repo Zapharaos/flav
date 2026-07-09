@@ -94,12 +94,6 @@ func TestMCPRecipeToolFlow(t *testing.T) {
 		t.Fatalf("list: total=%d err=%v", list.Total, err)
 	}
 
-	// stats
-	_, stats, err := toolRecipeStats(ctx, nil, recipeListInput{})
-	if err != nil || stats.Count < 1 {
-		t.Fatalf("stats: count=%d err=%v", stats.Count, err)
-	}
-
 	// shared ingredient library is idempotent via the MCP tool (unlike strict HTTP).
 	_, i1, err := toolIngredientCreate(ctx, nil, nameCreateInput{Name: "pasta"})
 	if err != nil {

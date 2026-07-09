@@ -522,57 +522,6 @@ func GetRecipeVocabulary(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, recipes.BuildVocabulary())
 }
 
-// GetRecipeStats godoc
-//
-//	@ID				GetRecipeStats
-//	@Summary		Aggregated recipe statistics
-//	@Description	Returns simple aggregates (count, average prep/cook/total time, average calories) over the filtered set. Accepts the same filters as the list endpoint (pagination/sort ignored).
-//	@Tags			Recipes
-//	@Produce		json
-//	@Security		Bearer
-//	@Param			status			query		string	false	"comma-separated statuses (draft, published, archived)"
-//	@Param			difficulty		query		string	false	"comma-separated difficulties (easy, medium, hard)"
-//	@Param			priceLevel		query		string	false	"comma-separated price levels (low, medium, high)"
-//	@Param			course			query		string	false	"comma-separated courses (aperitif, starter, main, dessert, side, drink, breakfast, snack)"
-//	@Param			diet			query		string	false	"comma-separated diets; a recipe must match ALL (vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free)"
-//	@Param			nutriScore		query		string	false	"comma-separated nutri-scores (A-E)"
-//	@Param			greenScore		query		string	false	"comma-separated green-scores (A-E)"
-//	@Param			tagIds			query		string	false	"comma-separated tag reference ids"
-//	@Param			utensilIds		query		string	false	"comma-separated utensil ids"
-//	@Param			cuisineId		query		string	false	"cuisine reference id"
-//	@Param			maxPrepTime		query		integer	false	"maximum prep time in minutes"
-//	@Param			maxTotalTime	query		integer	false	"maximum total time (prep+cook+rest) in minutes"
-//	@Param			minTotalTime	query		integer	false	"minimum total time (prep+cook+rest) in minutes"
-//	@Param			minCalories		query		number	false	"minimum calories (kcal) per serving"
-//	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
-//	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
-//	@Param			q				query		string	false	"free-text search (title, description, note)"
-//	@Success		200	{object}	recipes.Stats			"aggregated stats"
-//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
-//	@Failure		401	{string}	string					"Unauthorized"
-//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Router			/api/v1/user/recipes/stats [get]
-func GetRecipeStats(w http.ResponseWriter, r *http.Request) {
-	userID, ok := GetUserIDFromContext(r)
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-
-	filter, err := parseRecipeFilter(r)
-	if err != nil {
-		render.BadRequest(w, r, err)
-		return
-	}
-
-	stats, err := recipes.R().Stats(userID, filter)
-	if err != nil {
-		render.Error(w, r, err, "Recipe stats")
-		return
-	}
-	render.JSON(w, r, stats)
-}
-
 // parseRecipeFilter builds a ListFilter from the request query string.
 func parseRecipeFilter(r *http.Request) (recipes.ListFilter, error) {
 	q := r.URL.Query()

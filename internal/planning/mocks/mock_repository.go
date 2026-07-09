@@ -395,6 +395,21 @@ func (mr *MockRepositoryMockRecorder) UnshareShoppingList(ownerID, listID, share
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnshareShoppingList", reflect.TypeOf((*MockRepository)(nil).UnshareShoppingList), ownerID, listID, sharedWithID)
 }
 
+// UpcomingEntries mocks base method.
+func (m *MockRepository) UpcomingEntries(viewerID uuid.UUID, limit int) ([]planning.UpcomingEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpcomingEntries", viewerID, limit)
+	ret0, _ := ret[0].([]planning.UpcomingEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpcomingEntries indicates an expected call of UpcomingEntries.
+func (mr *MockRepositoryMockRecorder) UpcomingEntries(viewerID, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpcomingEntries", reflect.TypeOf((*MockRepository)(nil).UpcomingEntries), viewerID, limit)
+}
+
 // UpdateMealPlan mocks base method.
 func (m *MockRepository) UpdateMealPlan(ownerID, id uuid.UUID, input planning.MealPlanInput) error {
 	m.ctrl.T.Helper()

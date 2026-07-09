@@ -58,6 +58,9 @@ type CollectionInput struct {
 type CollectionListFilter struct {
 	// Sources filters by origin; nil/empty returns all (mine + family + shared).
 	Sources []string
+	// Search is an optional case-insensitive free-text filter on the collection name
+	// and description; empty means no text filter.
+	Search string
 }
 
 // Normalize trims surrounding whitespace before validation/persistence.

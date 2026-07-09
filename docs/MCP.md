@@ -140,7 +140,6 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 | `recipe_create` | Create a recipe | `title` (required), `description`, `cuisine`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `restTimeMinutes`, `difficulty`, `priceLevel`, `course`, `nutriScore`, `greenScore`, nutrition fields, `status`, `sourceLink`, `note`, `ingredients[]`, `utensils[]`, `steps[]`, `tags[]`, `diets[]` |
 | `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course; collections (incl. `diets`) replace the whole set |
 | `recipe_delete` | Soft-delete | `id` |
-| `recipe_stats` | Aggregates over the same filters as list | same filter args as `recipe_list` (pagination/sort ignored) |
 | `recipe_vocabulary` | List valid statuses / difficulties / price levels / courses / diets / units / scores / kinds / roles / sort fields | — |
 
 **Status workflow:** `draft → published → archived`.
@@ -172,34 +171,31 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 Editing and deleting library entries (and managing ingredient images) is admin-only
 via the HTTP API.
 
-### Wish lists
+### Wishes
 
-Lightweight, unplanned collections of meal wishes (a recipe reference or free text).
-Shared with the user's **family** by default (set `familyPrivate` to keep private);
-there is no individual sharing. Family co-members hold implicit **edit** access.
+A single flat, **family-shared pool** of meal wishes (a recipe reference or free text) —
+there is no list container. Reads mix the user's own wishes with their family's; a wish
+is family-visible unless `private`. Anyone who can **see** a wish can mutate it (edit,
+fulfill, delete).
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `wishlist_list` | List accessible wish lists (own + family) | `archived?` |
-| `wishlist_get` | Get a wish list with its items | `id`, `fulfilled?` |
-| `wishlist_create` | Create a wish list | `name`, `description?`, `familyPrivate?` |
-| `wishlist_update` | Rename / re-describe / toggle privacy | `id`, `name`, `description?`, `familyPrivate?` |
-| `wishlist_delete` | Delete a wish list (owner only) | `id` |
-| `wishlist_archive` | Archive / restore (owner only) | `id`, `archived` |
-| `wishlist_add_item` | Add a wish (recipe **or** free text) | `id`, `recipeId?`, `label?`, `note?` |
-| `wishlist_remove_item` | Remove a wish | `id`, `itemId` |
-| `wishlist_fulfill_item` | Mark a wish done / active again | `id`, `itemId`, `fulfilled` |
-| `wishlist_add_to_meal_plan` | Turn a wish into a meal-plan entry | `id`, `itemId`, `mealPlanId`, `remove?` |
+| `wish_list` | List the pool (own + family) | `source?`, `fulfilled?`, `limit?`, `offset?` |
+| `wish_create` | Add a wish (recipe **or** free text) | `recipeId?`, `label?`, `note?`, `private?` |
+| `wish_update` | Edit a visible wish | `id`, `recipeId?`, `label?`, `note?`, `private?` |
+| `wish_delete` | Remove a visible wish | `id` |
+| `wish_fulfill` | Mark a wish done / active again | `id`, `fulfilled` |
+| `wish_to_meal_plan` | Turn a wish into a meal-plan entry | `id`, `mealPlanId`, `fulfill?` |
 
-A wish carries **exactly one** of `recipeId` (must be accessible to the list owner) or
-`label` (free text). `wishlist_add_to_meal_plan` requires access to both the wish list
-and the target meal plan; `fulfill: true` also marks the wish done on its list (kept as
-history, not deleted — adding it to a plan means it is being acted on).
+A wish carries **exactly one** of `recipeId` (must be accessible to its author) or `label`
+(free text). `wish_to_meal_plan` requires access to both the wish and the target meal
+plan; `fulfill: true` also marks the wish done (kept as history, not deleted).
 
 A wish can be **fulfilled** (made / no longer wanted) by any family member via
-`wishlist_fulfill_item` — this is what keeps an idea from lingering when the person who
-cooks it is not the one who added it. Fulfilled wishes drop out of the default view;
-read them back with `wishlist_get` + `fulfilled: true`.
+`wish_fulfill` — this is what keeps an idea from lingering when the person who cooks it is
+not the one who added it. The `wish_list` `fulfilled` filter is tri-state: omit it for ALL
+wishes, `fulfilled: false` for active (not-yet-done) ones, `fulfilled: true` for the done
+ones.
 
 ### Recipe images
 
@@ -253,9 +249,6 @@ image_upload {
   "recipeId": "…", "role": "step", "stepId": "…",
   "fileName": "melt.jpg", "contentBase64": "/9j/4AAQ…"
 }
-
-// 4. See the totals
-recipe_stats { "statuses": ["published"] }
 ```
 
 ---

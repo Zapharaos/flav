@@ -22,7 +22,6 @@ type Repository interface {
 	// Delete soft-deletes a recipe (sets deleted_at). Returns ErrNotFound if the
 	// recipe does not exist, is already deleted, or belongs to another user.
 	Delete(userID, id uuid.UUID) error
-	Stats(userID uuid.UUID, filter ListFilter) (Stats, error)
 
 	// --- References (cuisine, tag) — user-scoped ---
 
@@ -156,6 +155,9 @@ type Repository interface {
 	// excludeIDs drops recipes already used; a SortRandom sort shuffles the rows (used by
 	// the randomizer). Non-owned rows have their private note blanked.
 	ListAccessibleRecipes(viewerID uuid.UUID, filter ListFilter, excludeIDs []uuid.UUID) ([]RecipeWithRelations, int64, error)
+	// CountAccessibleBySource counts the recipes the viewer can access, split by origin
+	// (owned / family / explicitly shared) plus the total, for the dashboard KPIs.
+	CountAccessibleBySource(viewerID uuid.UUID) (SourceCounts, error)
 	// PatchShared applies a partial update on behalf of an editor holding an 'edit'
 	// grant (or the owner). Returns ErrShareForbidden for a read-only recipient and
 	// ErrNotFound when there is no accessible recipe.
@@ -213,13 +215,13 @@ type Repository interface {
 	// ListCollectionShares lists the recipients a collection is shared with (owner-scoped).
 	ListCollectionShares(ownerID, collectionID uuid.UUID) ([]CollectionShare, error)
 
-	// --- Favorites — user-scoped ---
+	// --- Favorites ---
 	//
-	// A favorite is a personal marker on one of the user's own recipes. Reads of the
-	// user's own recipes (Get/List) carry the IsFavorite flag; there is no sharing.
+	// A favorite is a personal marker on any recipe accessible to the user (own,
+	// shared, or family). IsFavorite is set on all listing paths via markFavorites.
 
-	// AddFavorite marks one of the user's own recipes as a favorite (idempotent).
-	// Returns ErrNotFound if the recipe is missing, deleted or not owned.
+	// AddFavorite marks an accessible recipe as a favorite (idempotent).
+	// Returns ErrNotFound if the recipe is missing, deleted or not accessible.
 	AddFavorite(userID, recipeID uuid.UUID) error
 	// RemoveFavorite unmarks a recipe as a favorite (no-op if absent).
 	RemoveFavorite(userID, recipeID uuid.UUID) error

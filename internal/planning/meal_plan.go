@@ -93,6 +93,23 @@ type MealPlanEntry struct {
 	RecipeAccessible bool `json:"recipeAccessible" db:"recipe_accessible"`
 }
 
+// UpcomingEntry is a single dated meal-plan entry surfaced across all of a viewer's
+// accessible (own, family, shared) active plans, ordered by the nearest ScheduledAt. It
+// powers the dashboard "cooking soon" feed and only carries the fields that feed serves;
+// it is never persisted. RecipeAccessible mirrors MealPlanEntry: false means the linked
+// recipe is family_private to another member and RecipeTitle is blank.
+type UpcomingEntry struct {
+	EntryID          uuid.UUID  `json:"entryId" db:"entry_id"`
+	MealPlanID       uuid.UUID  `json:"mealPlanId" db:"meal_plan_id"`
+	MealPlanName     string     `json:"mealPlanName" db:"meal_plan_name"`
+	RecipeID         *uuid.UUID `json:"recipeId,omitempty" db:"recipe_id"`
+	RecipeTitle      string     `json:"recipeTitle,omitempty" db:"recipe_title"`
+	RecipeAccessible bool       `json:"recipeAccessible" db:"recipe_accessible"`
+	Label            string     `json:"label" db:"label"`
+	ScheduledAt      time.Time  `json:"scheduledAt" db:"scheduled_at"`
+	Servings         *int       `json:"servings,omitempty" db:"servings"`
+}
+
 // MealPlanInput is the create/update payload for a meal plan.
 type MealPlanInput struct {
 	Name          string `json:"name"`

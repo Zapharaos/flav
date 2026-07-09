@@ -3,6 +3,7 @@ package recipes
 import (
 	"database/sql"
 	"errors"
+	"strings"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/flav-backend/internal/utils"
@@ -70,6 +71,14 @@ func (r *PostgresRepository) ListCollections(viewerID uuid.UUID, filter Collecti
 		return nil, err
 	}
 
+	// Optional case-insensitive free-text filter on name/description ($2 when present).
+	args := []interface{}{viewerID}
+	searchClause := ""
+	if s := strings.TrimSpace(filter.Search); s != "" {
+		args = append(args, "%"+s+"%")
+		searchClause = " AND (c.name ILIKE $2 OR c.description ILIKE $2)"
+	}
+
 	rows, err := r.conn.Query(
 		`SELECT `+collectionUnifiedSelect+`
 		 FROM `+collectionTable+` c
@@ -80,9 +89,9 @@ func (r *PostgresRepository) ListCollections(viewerID uuid.UUID, filter Collecti
 		        ON fm_owner.family_group_id = fm_viewer.family_group_id
 		       AND fm_owner.user_id = c.user_id
 		       AND NOT c.family_private
-		 WHERE (c.user_id = $1 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)
+		 WHERE (c.user_id = $1 OR s.id IS NOT NULL OR fm_owner.user_id IS NOT NULL)`+searchClause+`
 		 ORDER BY lower(c.name)`,
-		viewerID,
+		args...,
 	)
 	if err != nil {
 		return nil, err
@@ -281,6 +290,9 @@ func (r *PostgresRepository) ListCollectionRecipes(viewerID, collectionID uuid.U
 		for i := range list {
 			list[i].Note = ""
 		}
+	}
+	if err := r.markFavorites(viewerID, list); err != nil {
+		return nil, 0, err
 	}
 	return list, total, nil
 }

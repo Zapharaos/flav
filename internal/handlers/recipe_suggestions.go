@@ -145,6 +145,19 @@ func SuggestRecipes(w http.ResponseWriter, r *http.Request) {
 	}
 	exclude = append(exclude, contextIDs...)
 
+	suggestions, err := computeSuggestions(userID, filter, exclude, contextRecs, limit)
+	if err != nil {
+		render.Error(w, r, err, "Compute suggestions")
+		return
+	}
+	render.JSON(w, r, suggestions)
+}
+
+// computeSuggestions runs the ranked-discovery pipeline shared by SuggestRecipes and the
+// dashboard: it draws a randomized candidate pool of accessible recipes matching filter
+// (minus exclude), resolves the novelty (last-cooked) signal from the user's own plans,
+// then scores and diversifies down to `limit`, diversifying away from contextRecs.
+func computeSuggestions(userID uuid.UUID, filter recipes.ListFilter, exclude []uuid.UUID, contextRecs []recipes.RecipeWithRelations, limit int) ([]recipes.SuggestedRecipe, error) {
 	// Candidate pool: accessible recipes matching the filters, randomized and capped so we
 	// score a broad but bounded set.
 	poolFilter := filter
@@ -153,8 +166,7 @@ func SuggestRecipes(w http.ResponseWriter, r *http.Request) {
 	poolFilter.SortBy = recipes.SortRandom
 	pool, _, err := recipes.R().ListAccessibleRecipes(userID, poolFilter, exclude)
 	if err != nil {
-		render.Error(w, r, err, "List candidate recipes for suggestions")
-		return
+		return nil, err
 	}
 
 	// Novelty signal: when each candidate was last cooked in the user's own plans.
@@ -164,12 +176,10 @@ func SuggestRecipes(w http.ResponseWriter, r *http.Request) {
 	}
 	lastCooked, err := planning.R().LastCookedByRecipe(userID, poolIDs)
 	if err != nil {
-		render.Error(w, r, err, "Resolve last-cooked for suggestions")
-		return
+		return nil, err
 	}
 
 	params := recipes.DefaultSuggestParams(time.Now())
 	params.Rand = rand.New(rand.NewSource(time.Now().UnixNano()))
-	suggestions := recipes.SuggestRecipes(pool, contextRecs, lastCooked, params, limit)
-	render.JSON(w, r, suggestions)
+	return recipes.SuggestRecipes(pool, contextRecs, lastCooked, params, limit), nil
 }

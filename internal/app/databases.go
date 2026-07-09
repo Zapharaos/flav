@@ -13,7 +13,7 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/notifications"
 	"github.com/Zapharaos/flav-backend/internal/planning"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
-	"github.com/Zapharaos/flav-backend/internal/wishlist"
+	"github.com/Zapharaos/flav-backend/internal/wishes"
 	"github.com/Zapharaos/flav-backend/migrations"
 	"github.com/Zapharaos/flav-backend/migrations/seeds"
 	"github.com/google/uuid"
@@ -98,8 +98,8 @@ func initPostgresRepositories() {
 	// Family groups
 	family.ReplaceGlobals(family.NewPostgresRepository(db))
 
-	// Wish lists (family-shared meal wishes)
-	wishlist.ReplaceGlobals(wishlist.NewPostgresRepository(db))
+	// Wishes (family-shared pool of meal wishes)
+	wishes.ReplaceGlobals(wishes.NewPostgresRepository(db))
 }
 
 func createSuperUser() {

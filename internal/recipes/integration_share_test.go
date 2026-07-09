@@ -6,6 +6,37 @@ import (
 	"github.com/google/uuid"
 )
 
+// TestRepoCountAccessibleBySource checks the dashboard KPI counts: owned recipes count
+// as mine, an explicitly shared one as shared, and Total is their sum (no family group).
+func TestRepoCountAccessibleBySource(t *testing.T) {
+	repo, owner := newTestRepo(t)
+	other := insertUser(t, repo.conn)
+
+	// Owner has two own recipes.
+	if _, err := repo.Create(owner, sampleInput()); err != nil {
+		t.Fatalf("Create own 1: %v", err)
+	}
+	if _, err := repo.Create(owner, sampleInput()); err != nil {
+		t.Fatalf("Create own 2: %v", err)
+	}
+	// Another user shares one recipe with the owner.
+	sharedID, err := repo.Create(other, sampleInput())
+	if err != nil {
+		t.Fatalf("Create other: %v", err)
+	}
+	if _, err := repo.ShareRecipe(other, sharedID, owner, SharePermRead, false); err != nil {
+		t.Fatalf("ShareRecipe: %v", err)
+	}
+
+	c, err := repo.CountAccessibleBySource(owner)
+	if err != nil {
+		t.Fatalf("CountAccessibleBySource: %v", err)
+	}
+	if c.Mine != 2 || c.Family != 0 || c.Shared != 1 || c.Total != 3 {
+		t.Errorf("counts = %+v, want mine=2 family=0 shared=1 total=3", c)
+	}
+}
+
 // TestRepoRecipeShareFlow exercises single-recipe sharing: read vs edit grants,
 // forbidden edits, effective-permission resolution, copy and revocation.
 func TestRepoRecipeShareFlow(t *testing.T) {

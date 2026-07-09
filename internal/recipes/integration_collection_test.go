@@ -6,6 +6,38 @@ import (
 	"github.com/google/uuid"
 )
 
+// TestRepoListCollectionsSearch checks the free-text search on the collection listing
+// (case-insensitive, over name and description).
+func TestRepoListCollectionsSearch(t *testing.T) {
+	repo, owner := newTestRepo(t)
+
+	if _, err := repo.CreateCollection(owner, CollectionInput{Name: "Weeknight dinners", Description: "quick"}); err != nil {
+		t.Fatalf("create 1: %v", err)
+	}
+	if _, err := repo.CreateCollection(owner, CollectionInput{Name: "Desserts", Description: "sweet treats"}); err != nil {
+		t.Fatalf("create 2: %v", err)
+	}
+
+	// Match on name, case-insensitively.
+	got, err := repo.ListCollections(owner, CollectionListFilter{Search: "weeknight"})
+	if err != nil || len(got) != 1 || got[0].Name != "Weeknight dinners" {
+		t.Fatalf("search name = %+v (err %v), want just 'Weeknight dinners'", got, err)
+	}
+	// Match on description.
+	got, err = repo.ListCollections(owner, CollectionListFilter{Search: "treats"})
+	if err != nil || len(got) != 1 || got[0].Name != "Desserts" {
+		t.Fatalf("search description = %+v (err %v), want just 'Desserts'", got, err)
+	}
+	// No match → empty.
+	if got, err := repo.ListCollections(owner, CollectionListFilter{Search: "zzz-nope"}); err != nil || len(got) != 0 {
+		t.Fatalf("search no-match = %+v (err %v), want empty", got, err)
+	}
+	// Empty search → all (both created here are present).
+	if got, err := repo.ListCollections(owner, CollectionListFilter{Search: "  "}); err != nil || len(got) < 2 {
+		t.Fatalf("blank search = %d (err %v), want all", len(got), err)
+	}
+}
+
 // TestRepoCollectionCRUD covers create/list/get/update/delete of named collections,
 // name-conflict handling and recipe count.
 func TestRepoCollectionCRUD(t *testing.T) {

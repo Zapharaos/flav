@@ -267,6 +267,45 @@ func accessScope(viewerID uuid.UUID, sources []string) sq.Sqlizer {
 	return parts
 }
 
+// CountAccessibleBySource counts the live recipes the viewer can access, split by origin
+// (owned / family / explicitly shared), reusing the same scope predicates as
+// ListAccessibleRecipes so the tallies stay consistent with the feed. The three scopes are
+// disjoint (a recipe is owned, or a co-member's, or explicitly shared), so Total is their sum.
+func (r *PostgresRepository) CountAccessibleBySource(viewerID uuid.UUID) (SourceCounts, error) {
+	count := func(scope sq.Sqlizer) (int64, error) {
+		rows, err := dbutils.NewStatement(r.conn).
+			Select("count(*)").
+			From(table).
+			Where(sq.And{sq.Eq{"deleted_at": nil}, scope}).
+			Query()
+		if err != nil {
+			return 0, err
+		}
+		defer rows.Close()
+		var n int64
+		if rows.Next() {
+			if err := rows.Scan(&n); err != nil {
+				return 0, err
+			}
+		}
+		return n, rows.Err()
+	}
+
+	var c SourceCounts
+	var err error
+	if c.Mine, err = count(sq.Eq{"user_id": viewerID}); err != nil {
+		return SourceCounts{}, err
+	}
+	if c.Family, err = count(familyScope(viewerID)); err != nil {
+		return SourceCounts{}, err
+	}
+	if c.Shared, err = count(explicitShareScope(viewerID)); err != nil {
+		return SourceCounts{}, err
+	}
+	c.Total = c.Mine + c.Family + c.Shared
+	return c, nil
+}
+
 // ListAccessibleRecipes returns a filtered, sorted, paginated page of every recipe the
 // viewer can access — the ones they own AND the ones shared with them (single-recipe,
 // whole-notebook or named-collection grant) — deduplicated (a recipe is a single row
@@ -313,8 +352,6 @@ func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter Li
 			recs[i].Note = "" // do not expose another owner's private note in the feed
 		}
 	}
-	// Flag the viewer's favorites (only their own recipes can be favorited; shared rows
-	// stay false).
 	if err := r.markFavorites(viewerID, recs); err != nil {
 		return nil, 0, err
 	}

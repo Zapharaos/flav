@@ -350,13 +350,14 @@ func (p RecipePatch) IsValid() (bool, error) {
 	return true, nil
 }
 
-// Stats aggregates simple indicators over a filtered set of recipes.
-type Stats struct {
-	Count           int64   `json:"count"`
-	AvgPrepMinutes  float64 `json:"avgPrepMinutes"`
-	AvgCookMinutes  float64 `json:"avgCookMinutes"`
-	AvgTotalMinutes float64 `json:"avgTotalMinutes"`
-	AvgCaloriesKcal float64 `json:"avgCaloriesKcal"`
+// SourceCounts is the number of recipes a viewer can access, split by origin. Mine are
+// owned, Family are family-shared (non-private) recipes of co-members, Shared are those
+// explicitly shared with the viewer; Total is their sum. Feeds the dashboard KPIs.
+type SourceCounts struct {
+	Mine   int64 `json:"mine"`
+	Family int64 `json:"family"`
+	Shared int64 `json:"shared"`
+	Total  int64 `json:"total"`
 }
 
 // ListResult is a page of recipes together with the total match count.

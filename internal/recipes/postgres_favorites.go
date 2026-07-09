@@ -1,9 +1,6 @@
 package recipes
 
 import (
-	"database/sql"
-	"errors"
-
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/flav-backend/internal/utils"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
@@ -18,20 +15,16 @@ func favoriteScope(userID uuid.UUID) sq.Sqlizer {
 	return sq.Expr("id IN (SELECT recipe_id FROM "+favoriteTable+" WHERE user_id = ?)", userID)
 }
 
-// AddFavorite marks one of the user's own recipes as a favorite. Idempotent
+// AddFavorite marks a recipe accessible to the user as a favorite. Idempotent
 // (re-favoriting is a no-op). Returns ErrNotFound when the recipe is missing,
-// deleted or not owned by the user.
+// deleted or not accessible (own, shared, or family).
 func (r *PostgresRepository) AddFavorite(userID, recipeID uuid.UUID) error {
-	var one int
-	err := r.conn.QueryRow(
-		`SELECT 1 FROM `+table+` WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-		recipeID, userID,
-	).Scan(&one)
+	_, _, _, found, err := r.recipeAccess(userID, recipeID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
 		return err
+	}
+	if !found {
+		return ErrNotFound
 	}
 	_, err = r.conn.Exec(
 		`INSERT INTO `+favoriteTable+` (user_id, recipe_id, created_at)
@@ -52,17 +45,38 @@ func (r *PostgresRepository) RemoveFavorite(userID, recipeID uuid.UUID) error {
 }
 
 // ListFavoriteRecipes returns a filtered, sorted, paginated page of the recipes the
-// user has favorited (with all their relations) and the total match count. Every
-// returned recipe has IsFavorite set to true.
+// user has favorited (own, shared, or family) and the total match count. Every
+// returned recipe has IsFavorite set to true; non-owned notes are blanked.
 func (r *PostgresRepository) ListFavoriteRecipes(userID uuid.UUID, filter ListFilter) ([]RecipeWithRelations, int64, error) {
 	filter.Normalize()
-	where := append(sq.And{sq.Eq{"deleted_at": nil, "user_id": userID}, favoriteScope(userID)}, filter.predicates()...)
+	where := sq.And{
+		sq.Eq{"deleted_at": nil},
+		accessScope(userID, filter.Sources),
+		favoriteScope(userID),
+	}
+	if err := r.expandFamilyReferenceFilter(userID, &filter); err != nil {
+		return nil, 0, err
+	}
+	where = append(where, filter.predicates()...)
 	list, total, err := r.pageRecipesWhere(where, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	familyMemberIDs, err := r.familyMemberUserIDsOf(userID)
 	if err != nil {
 		return nil, 0, err
 	}
 	for i := range list {
 		list[i].IsFavorite = true
+		if list[i].UserID == userID {
+			list[i].Source = SourceMine
+		} else if _, ok := familyMemberIDs[list[i].UserID]; ok {
+			list[i].Source = SourceFamily
+			list[i].Note = ""
+		} else {
+			list[i].Source = SourceShared
+			list[i].Note = ""
+		}
 	}
 	return list, total, nil
 }

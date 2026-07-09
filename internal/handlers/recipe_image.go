@@ -198,7 +198,17 @@ func ListRecipeImages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	images, err := recipes.R().ListRecipeImages(userID, recipeID)
+	rec, _, found, err := recipes.R().GetSharedRecipe(userID, recipeID)
+	if err != nil {
+		render.Error(w, r, err, "List recipe images")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	images, err := recipes.R().ListRecipeImages(rec.UserID, recipeID)
 	if err != nil {
 		render.Error(w, r, err, "List recipe images")
 		return
@@ -236,7 +246,17 @@ func DownloadRecipeImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	img, rc, err := imagesvc.OpenRecipeImage(userID, imageID)
+	rec, _, found, err := recipes.R().GetSharedRecipe(userID, recipeID)
+	if err != nil {
+		render.Error(w, r, err, "Download recipe image")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	img, rc, err := imagesvc.OpenRecipeImage(rec.UserID, imageID)
 	if err != nil {
 		if errors.Is(err, recipes.ErrRecipeImageNotFound) {
 			w.WriteHeader(http.StatusNotFound)

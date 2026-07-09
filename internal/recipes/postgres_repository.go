@@ -348,35 +348,6 @@ func (r *PostgresRepository) Delete(userID, id uuid.UUID) error {
 	return nil
 }
 
-// Stats returns simple aggregates over the filtered set.
-func (r *PostgresRepository) Stats(userID uuid.UUID, filter ListFilter) (Stats, error) {
-	conds := filter.conditions(userID)
-	rows, err := dbutils.NewStatement(r.conn).
-		Select(
-			"count(*)",
-			"COALESCE(AVG(prep_time_minutes), 0)",
-			"COALESCE(AVG(cook_time_minutes), 0)",
-			"COALESCE(AVG(prep_time_minutes + cook_time_minutes + rest_time_minutes), 0)",
-			"COALESCE(AVG(calories_kcal), 0)",
-		).
-		From(table).
-		Where(conds).
-		Query()
-	if err != nil {
-		return Stats{}, err
-	}
-	defer rows.Close()
-
-	var s Stats
-	if rows.Next() {
-		if err := rows.Scan(&s.Count, &s.AvgPrepMinutes, &s.AvgCookMinutes,
-			&s.AvgTotalMinutes, &s.AvgCaloriesKcal); err != nil {
-			return Stats{}, err
-		}
-	}
-	return s, nil
-}
-
 // --- Optional → UpdateBuilder helpers ----------------------------------------
 
 func setOptString(ub *sq.UpdateBuilder, col string, o utils.Optional[string]) {

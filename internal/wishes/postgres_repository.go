@@ -1,14 +1,15 @@
-package wishlist
+package wishes
 
 import (
 	"github.com/jmoiron/sqlx"
 )
 
 const (
-	wishListTable     = "wish_lists"
-	wishListItemTable = "wish_list_items"
-	recipeTable       = "recipes"
-	usersTable        = "users"
+	wishTable   = "wishes"
+	recipeTable = "recipes"
+	usersTable  = "users"
+
+	defaultLimit = 50
 )
 
 // PostgresRepository implements Repository against a PostgreSQL database.

@@ -57,10 +57,6 @@ func registerTools(s *mcpsdk.Server) {
 		Description: "Delete (soft-delete) a recipe by id.",
 	}, toolRecipeDelete)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "recipe_stats",
-		Description: "Aggregate simple indicators (count, average prep/cook/total time, average calories) over the recipes matching the same filters as recipe_list. Pagination and sorting are ignored.",
-	}, toolRecipeStats)
-	mcpsdk.AddTool(s, &mcpsdk.Tool{
 		Name:        "recipe_vocabulary",
 		Description: "Return the controlled vocabularies: valid statuses, difficulties, price levels, scores, reference kinds, image roles and sortable fields. Call this first if unsure which values are accepted.",
 	}, toolRecipeVocabulary)
@@ -101,47 +97,31 @@ func registerTools(s *mcpsdk.Server) {
 		Description: "Add a utensil to the shared library by name (idempotent). Editing/deleting is admin-only.",
 	}, toolUtensilCreate)
 
-	// Wish lists — lightweight, family-shared collections of meal wishes
+	// Wishes — a flat, family-shared pool of meal wishes
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_list",
-		Description: "List the wish lists accessible to the user (their own and their family's). A wish list is a lightweight, unplanned collection of meal wishes (a recipe or free text). Set archived=true to list archived lists instead of active ones.",
-	}, toolWishListList)
+		Name:        "wish_list",
+		Description: "List the family pool of meal wishes visible to the user (their own + their family's, minus other members' private ones). A wish is a recipe reference or free text. Filter by source (mine/family), fulfilled (done vs active), and paginate. Active wishes by default.",
+	}, toolWishList)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_get",
-		Description: "Get a single wish list by id with its items (each is either a recipe reference or a free-text wish).",
-	}, toolWishListGet)
+		Name:        "wish_create",
+		Description: "Add a meal wish: either a recipe (recipeId, must be accessible to the user) OR free text (label), with an optional note. Set private=true to keep it visible to the user only. Provide exactly one of recipeId or label.",
+	}, toolWishCreate)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_create",
-		Description: "Create a named wish list. Shared with the user's family by default; set familyPrivate=true to keep it private. Names are unique per user.",
-	}, toolWishListCreate)
+		Name:        "wish_update",
+		Description: "Update a wish the user can see (recipe/label/note/private). Any family member can edit a visible wish.",
+	}, toolWishUpdate)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_update",
-		Description: "Rename / re-describe a wish list or toggle its familyPrivate flag, by id (owner only).",
-	}, toolWishListUpdate)
+		Name:        "wish_delete",
+		Description: "Delete a wish the user can see (any family member can remove a visible wish).",
+	}, toolWishDelete)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_delete",
-		Description: "Delete a wish list by id (owner only); its items are removed.",
-	}, toolWishListDelete)
+		Name:        "wish_fulfill",
+		Description: "Mark a wish done (fulfilled=true) or active again (fulfilled=false). Any family member can tick a wish off, so an idea does not linger once someone has cooked it. Fulfilled wishes drop out of the default list (view them with wish_list fulfilled=true).",
+	}, toolWishFulfill)
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_archive",
-		Description: "Archive (archived=true) or restore (archived=false) a wish list by id (owner only). Archived lists drop out of the default listing; restoring fails if an active list already uses the same name.",
-	}, toolWishListArchive)
-	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_add_item",
-		Description: "Add a wish to a list: either a recipe (recipeId, must be accessible to the list owner) OR free text (label), with an optional note. Provide exactly one of recipeId or label.",
-	}, toolWishListAddItem)
-	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_remove_item",
-		Description: "Remove a wish from a list by list id + item id.",
-	}, toolWishListRemoveItem)
-	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_fulfill_item",
-		Description: "Mark a wish as done (fulfilled=true) or active again (fulfilled=false). Any family member can tick a wish off, so an idea does not linger once someone has cooked it. Fulfilled wishes drop out of the default list (view them with wishlist_get fulfilled=true).",
-	}, toolWishListFulfillItem)
-	mcpsdk.AddTool(s, &mcpsdk.Tool{
-		Name:        "wishlist_add_to_meal_plan",
-		Description: "Turn a wish into a meal-plan entry: add the wish (recipe or free text) to a meal plan the user can edit. Set fulfill=true to also mark the wish done on its list (kept as history, not deleted). Requires access to both the wish list and the meal plan.",
-	}, toolWishListToMealPlan)
+		Name:        "wish_to_meal_plan",
+		Description: "Turn a wish into a meal-plan entry: add the wish (recipe or free text) to a meal plan the user can edit. Set fulfill=true to also mark the wish done (kept as history, not deleted). Requires access to both the wish and the meal plan.",
+	}, toolWishToMealPlan)
 
 	// Recipe images
 	mcpsdk.AddTool(s, &mcpsdk.Tool{
