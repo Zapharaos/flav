@@ -128,7 +128,7 @@
         <div [class]="density.gridClass()">
           @for (r of displayedRecipes(); track r.id) {
             <div class="relative">
-              <app-recipe-card [recipe]="r" [showFavorite]="showFavorite()" (open)="openRecipe.emit(r)" (favoriteToggle)="toggleFavorite(r, $event)" />
+              <app-recipe-card [recipe]="r" [link]="['/app/recipes', r.id]" [showFavorite]="showFavorite()" (favoriteToggle)="toggleFavorite(r, $event)" />
               @if (cardFooter(); as tpl) {
                 <div class="absolute top-2 left-2 z-10">
                   <ng-container *ngTemplateOutlet="tpl; context: { $implicit: r }" />

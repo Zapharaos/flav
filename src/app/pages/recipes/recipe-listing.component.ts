@@ -7,7 +7,6 @@ import {
   inject,
   input,
   OnInit,
-  output,
   signal,
   TemplateRef,
 } from '@angular/core';
@@ -95,8 +94,6 @@ export class RecipeListingComponent implements OnInit {
   readonly searchPlaceholderKey = input('recipes.searchPlaceholder');
   /** Seed the origin filter (e.g. from a ?source= query param). */
   readonly initialSource = input<SourceFilterValue[]>([]);
-
-  readonly openRecipe = output<RecipesRecipeWithRelations>();
 
   /** Optional per-card footer, rendered under each card with the recipe as context. */
   readonly cardFooter = contentChild<TemplateRef<{ $implicit: RecipesRecipeWithRelations }>>('cardFooter');

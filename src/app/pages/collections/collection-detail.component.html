@@ -31,8 +31,7 @@
         <app-recipe-listing
           [fetch]="fetchRecipes"
           sourceMode="client"
-          emptyKey="collections.emptyRecipes"
-          (openRecipe)="openRecipe($event)">
+          emptyKey="collections.emptyRecipes">
           <ng-template #cardFooter let-r>
             @if (mayEdit()) {
               <button

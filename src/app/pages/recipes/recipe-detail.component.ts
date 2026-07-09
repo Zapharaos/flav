@@ -169,6 +169,14 @@ export class RecipeDetailComponent implements OnInit {
     });
   }
 
+  /** Navigate to the edit form for this recipe. */
+  protected edit(): void {
+    const id = this.recipe()?.id;
+    if (id) {
+      void this.router.navigate(['/app/recipes', id, 'edit']);
+    }
+  }
+
   /** Copy an accessible (shared/family) recipe into the viewer's own book. */
   protected copy(): void {
     const r = this.recipe();

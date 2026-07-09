@@ -17,17 +17,9 @@
         <div class="flex items-center gap-2 shrink-0">
           <!-- consumption action: always available, even in readonly preview -->
           <p-button size="small" icon="pi pi-play" [label]="'recipes.cook' | translate" (onClick)="openCookMode()" />
-          <!-- management actions: hidden in readonly preview -->
-          @if (!readonly()) {
-            @if (!owns()) {
-              <p-button size="small" severity="secondary" icon="pi pi-copy" [label]="'shared.recipes.copy' | translate" [loading]="copying()" (onClick)="copy.emit()" />
-            }
-            @if (mayEdit()) {
-              <p-button size="small" severity="secondary" [text]="true" [rounded]="true" icon="pi pi-pencil" [title]="'common.edit' | translate" [routerLink]="['/app/recipes', r.id, 'edit']" />
-            }
-            @if (owns()) {
-              <p-button size="small" severity="danger" [text]="true" [rounded]="true" icon="pi pi-trash" [title]="'common.delete' | translate" (onClick)="delete.emit()" />
-            }
+          <!-- management actions: collapsed into an overflow menu, hidden in readonly preview -->
+          @if (!readonly() && menuItems().length) {
+            <app-card-menu [items]="menuItems()" />
           }
         </div>
       </div>

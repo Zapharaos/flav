@@ -119,12 +119,6 @@ export class CollectionDetailComponent implements OnInit {
     return !!recipeId && this.collectionRecipeIds().has(recipeId);
   }
 
-  protected openRecipe(r: RecipesRecipeWithRelations): void {
-    if (r.id) {
-      void this.router.navigate(['/app/recipes', r.id]);
-    }
-  }
-
   protected openPicker(): void {
     this.pickerOpen.set(true);
     this.searchRecipes();

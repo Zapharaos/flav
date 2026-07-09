@@ -9,7 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -27,6 +26,7 @@ import { environment } from '@environments/environment';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
+import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { LanguageService } from '@core/i18n/language.service';
 import { RecipeCoverComponent } from './recipe-cover.component';
@@ -66,13 +66,13 @@ interface TimeRow {
 @Component({
   selector: 'app-recipe-view',
   imports: [
-    RouterLink,
     DatePipe,
     TranslatePipe,
     ButtonModule,
     AuthImageComponent,
     LibraryThumbComponent,
     UserAvatarComponent,
+    CardMenuComponent,
     RecipeCoverComponent,
     RecipeCookModeComponent,
     RecipeAddTargetDialogComponent,
@@ -102,6 +102,39 @@ export class RecipeViewComponent {
   readonly share = output<void>();
   readonly delete = output<void>();
   readonly copy = output<void>();
+  readonly edit = output<void>();
+
+  /**
+   * Overflow menu behind the ellipsis trigger: edit (when permitted), duplicate
+   * (always — copies any accessible recipe into the viewer's own book), delete
+   * (owner only). Depends on the active language so labels re-translate on switch.
+   */
+  protected readonly menuItems = computed<CardMenuItem[]>(() => {
+    this.language.current();
+    const items: CardMenuItem[] = [];
+    if (this.mayEdit()) {
+      items.push({
+        label: this.translate.instant('common.edit'),
+        icon: 'pi-pencil',
+        action: () => this.edit.emit(),
+      });
+    }
+    items.push({
+      label: this.translate.instant('recipes.duplicate'),
+      icon: 'pi-copy',
+      action: () => this.copy.emit(),
+    });
+    if (this.owns()) {
+      items.push({
+        label: this.translate.instant('common.delete'),
+        icon: 'pi-trash',
+        action: () => this.delete.emit(),
+        danger: true,
+        separatorBefore: true,
+      });
+    }
+    return items;
+  });
 
   /** Local loading state for the self-contained PDF export. */
   protected readonly exporting = signal(false);

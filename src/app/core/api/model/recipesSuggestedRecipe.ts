@@ -42,6 +42,10 @@ export interface RecipesSuggestedRecipe {
     lastCookedAt?: string;
     note?: string;
     nutriScore?: string;
+    /**
+     * OwnerName is the display name (first + last) of the recipe\'s owner (UserID), populated on the paginated list paths so a listing can show who owns each recipe.
+     */
+    ownerName?: string;
     prepTimeMinutes?: number;
     priceLevel?: string;
     proteinG?: number;
