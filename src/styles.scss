@@ -253,3 +253,39 @@ html.dark body {
   border-radius: 9999px !important;
   flex: 0 0 auto;
 }
+
+/* ── Mobile touch targets ────────────────────────────────────────────────────
+   The rules above tune every PrimeNG control to a dense desktop scale (~32px).
+   On touch screens that's below the ~40–44px comfortable tap target, so below
+   the `md` breakpoint we relax the interactive controls back up. Text size is
+   left compact; only the hit area grows. Desktop is untouched. */
+@media (max-width: 767.98px) {
+  .p-button,
+  .p-inputtext,
+  .p-select-label,
+  .p-datepicker-input,
+  .p-multiselect-label,
+  .p-autocomplete-input,
+  .p-autocomplete-input-multiple,
+  .p-textarea {
+    min-height: 2.75rem !important;
+    padding-block: 0.5rem !important;
+  }
+
+  /* Icon-only buttons: square ~41px so the ratio stays balanced. */
+  .p-button.p-button-icon-only {
+    width: 2.75rem !important;
+    height: 2.75rem !important;
+  }
+
+  /* Roomier overlay options and table rows for fingers. */
+  .p-select-option,
+  .p-multiselect-option,
+  .p-autocomplete-option {
+    padding-block: 0.6rem !important;
+  }
+
+  .p-datatable-tbody > tr > td {
+    padding-block: 0.6rem !important;
+  }
+}

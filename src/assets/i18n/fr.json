@@ -53,10 +53,17 @@
     "references": "Références",
     "notifications": "Notifications",
     "family": "Famille",
+    "more": "Plus",
     "group": {
       "home": "Accueil",
       "recipes": "Recettes",
       "planning": "Planification"
+    },
+    "short": {
+      "dashboard": "Accueil",
+      "recipes": "Recettes",
+      "wishes": "Souhaits",
+      "shoppingLists": "Courses"
     }
   },
   "dashboard": {
