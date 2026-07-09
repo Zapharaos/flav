@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -9,7 +10,9 @@ import (
 
 	"github.com/Zapharaos/flav-backend/internal/app"
 	"github.com/Zapharaos/flav-backend/internal/auth/users"
+	"github.com/Zapharaos/flav-backend/internal/family"
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
+	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/Zapharaos/flav-backend/internal/utils/httputils"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -175,6 +178,61 @@ func querySources(r *http.Request) []string {
 		}
 	}
 	return out
+}
+
+// queryFamilyID parses the optional `familyId` query parameter into a group id the
+// "family" source is restricted to. It enforces the cross-parameter rules:
+//   - absent → (nil, true);
+//   - present but the request did not ask for exactly source=family → 400;
+//   - malformed UUID → 400;
+//   - a group the viewer is not a member of → 400.
+//
+// On any violation it writes the error response and returns ok=false, so callers just
+// `return` on !ok (mirroring the Parse* helpers).
+func queryFamilyID(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID, sources []string) (*uuid.UUID, bool) {
+	raw := strings.TrimSpace(r.URL.Query().Get("familyId"))
+	if raw == "" {
+		return nil, true
+	}
+	// familyId only narrows the family source, so it requires source=family exclusively.
+	if len(sources) != 1 || sources[0] != recipes.SourceFamily {
+		render.BadRequest(w, r, errors.New("familyId requires source=family"))
+		return nil, false
+	}
+	return parseFamilyIDMember(w, r, viewerID, raw)
+}
+
+// dashboardFamilyID parses an optional `familyId` that is not gated on a source filter
+// (the dashboard has no source parameter). Absent → (nil, true); otherwise the value
+// must be a group the viewer belongs to.
+func dashboardFamilyID(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID) (*uuid.UUID, bool) {
+	raw := strings.TrimSpace(r.URL.Query().Get("familyId"))
+	if raw == "" {
+		return nil, true
+	}
+	return parseFamilyIDMember(w, r, viewerID, raw)
+}
+
+// parseFamilyIDMember parses raw as a UUID and verifies the viewer is a member of that
+// group, writing a 400 and returning ok=false otherwise.
+func parseFamilyIDMember(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID, raw string) (*uuid.UUID, bool) {
+	familyID, err := uuid.Parse(raw)
+	if err != nil {
+		render.BadRequest(w, r, errors.New("invalid familyId"))
+		return nil, false
+	}
+	contexts, err := family.R().ListMemberContexts(viewerID)
+	if err != nil {
+		render.Error(w, r, err, "parseFamilyIDMember")
+		return nil, false
+	}
+	for _, c := range contexts {
+		if c.GroupID == familyID {
+			return &familyID, true
+		}
+	}
+	render.BadRequest(w, r, errors.New("not a member of this family"))
+	return nil, false
 }
 
 // ParseTimeQueryParam reads a query parameter from the URL and parses it as time.Time (RFC3339)

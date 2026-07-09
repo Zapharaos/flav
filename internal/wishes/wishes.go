@@ -65,6 +65,9 @@ type Wish struct {
 type WishFilter struct {
 	// Sources filters by origin; nil/empty returns all (mine + family).
 	Sources []string
+	// FamilyID narrows the "family" source to a single group the viewer belongs to.
+	// Nil = every group. Only meaningful together with the "family" source.
+	FamilyID *uuid.UUID
 	// Fulfilled selects active (false) or done (true) wishes; nil returns both
 	// (no completion filter).
 	Fulfilled *bool

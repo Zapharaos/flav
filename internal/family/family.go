@@ -1,5 +1,6 @@
 // Package family manages family groups — sets of users whose content is
-// automatically shared with edit permission. A user belongs to at most one group.
+// automatically shared with edit permission. A user may belong to several groups
+// (multi-membership); within a single group a user appears at most once.
 package family
 
 import (
@@ -70,7 +71,7 @@ type FamilyInvitation struct {
 	GroupName        string `json:"groupName,omitempty" db:"group_name"`
 }
 
-// FamilyGroupDetail is the full view returned by GetMyFamily.
+// FamilyGroupDetail is the full view returned by GetFamily / ListMyFamilies.
 type FamilyGroupDetail struct {
 	FamilyGroup
 	Members            []FamilyMember     `json:"members"`

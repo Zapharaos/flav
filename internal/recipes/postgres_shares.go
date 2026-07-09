@@ -227,8 +227,18 @@ func explicitShareScope(viewerID uuid.UUID) sq.Sqlizer {
 }
 
 // familyScope restricts the unaliased `recipes` table to rows owned by members of
-// the viewer's family group, excluding recipes the owner has marked family_private.
-func familyScope(viewerID uuid.UUID) sq.Sqlizer {
+// the viewer's family group(s), excluding recipes the owner has marked family_private.
+// When familyID is the nil UUID the scope spans every group the viewer belongs to;
+// otherwise it is restricted to that single group (the viewer must be a member).
+func familyScope(viewerID uuid.UUID, familyID uuid.UUID) sq.Sqlizer {
+	if familyID != uuid.Nil {
+		return sq.Expr(`(user_id IN (
+			SELECT fm_owner.user_id
+			FROM family_members fm_viewer
+			JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
+			WHERE fm_viewer.user_id = ? AND fm_viewer.family_group_id = ? AND fm_owner.user_id <> ?
+		) AND NOT family_private)`, viewerID, familyID, viewerID)
+	}
 	return sq.Expr(`(user_id IN (
 		SELECT fm_owner.user_id
 		FROM family_members fm_viewer
@@ -238,14 +248,15 @@ func familyScope(viewerID uuid.UUID) sq.Sqlizer {
 }
 
 // sharedScope is the union of explicitShareScope and familyScope — every row the
-// viewer can access as a non-owner. Used by ListSharedWithMe.
+// viewer can access as a non-owner. Used by ListSharedWithMe (spans all groups).
 func sharedScope(viewerID uuid.UUID) sq.Sqlizer {
-	return sq.Or{explicitShareScope(viewerID), familyScope(viewerID)}
+	return sq.Or{explicitShareScope(viewerID), familyScope(viewerID, uuid.Nil)}
 }
 
 // accessScope builds the WHERE predicate for ListAccessibleRecipes based on which
 // sources the viewer wants. Empty sources means all (mine + family + shared).
-func accessScope(viewerID uuid.UUID, sources []string) sq.Sqlizer {
+// familyID (nil = all groups) narrows the family source to a single group.
+func accessScope(viewerID uuid.UUID, sources []string, familyID uuid.UUID) sq.Sqlizer {
 	wantAll := len(sources) == 0
 	wantMine := wantAll || containsSource(sources, SourceMine)
 	wantFamily := wantAll || containsSource(sources, SourceFamily)
@@ -256,7 +267,7 @@ func accessScope(viewerID uuid.UUID, sources []string) sq.Sqlizer {
 		parts = append(parts, sq.Eq{"user_id": viewerID})
 	}
 	if wantFamily {
-		parts = append(parts, familyScope(viewerID))
+		parts = append(parts, familyScope(viewerID, familyID))
 	}
 	if wantShared {
 		parts = append(parts, explicitShareScope(viewerID))
@@ -296,7 +307,7 @@ func (r *PostgresRepository) CountAccessibleBySource(viewerID uuid.UUID) (Source
 	if c.Mine, err = count(sq.Eq{"user_id": viewerID}); err != nil {
 		return SourceCounts{}, err
 	}
-	if c.Family, err = count(familyScope(viewerID)); err != nil {
+	if c.Family, err = count(familyScope(viewerID, uuid.Nil)); err != nil {
 		return SourceCounts{}, err
 	}
 	if c.Shared, err = count(explicitShareScope(viewerID)); err != nil {
@@ -318,7 +329,7 @@ func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter Li
 	filter.Normalize()
 	where := sq.And{
 		sq.Eq{"deleted_at": nil},
-		accessScope(viewerID, filter.Sources),
+		accessScope(viewerID, filter.Sources, derefUUID(filter.FamilyID)),
 	}
 	if len(excludeIDs) > 0 {
 		where = append(where, sq.Expr("id <> ALL(?)", pq.Array(excludeIDs)))

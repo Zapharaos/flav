@@ -51,7 +51,7 @@ func (r *PostgresRepository) ListFavoriteRecipes(userID uuid.UUID, filter ListFi
 	filter.Normalize()
 	where := sq.And{
 		sq.Eq{"deleted_at": nil},
-		accessScope(userID, filter.Sources),
+		accessScope(userID, filter.Sources, derefUUID(filter.FamilyID)),
 		favoriteScope(userID),
 	}
 	if err := r.expandFamilyReferenceFilter(userID, &filter); err != nil {

@@ -56,6 +56,7 @@ type DashboardResponse struct {
 //	@Tags			Dashboard
 //	@Produce		json
 //	@Security		Bearer
+//	@Param			familyId	query	string	false	"restrict the family-flavored sections to one of your family groups"
 //	@Success		200	{object}	handlers.DashboardResponse	"dashboard"
 //	@Failure		401	{string}	string	"Unauthorized"
 //	@Router			/api/v1/user/dashboard [get]
@@ -63,6 +64,13 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 	userID, ok := GetUserIDFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	// Optional ?familyId= scopes the family-flavored sections to a single group the
+	// viewer belongs to (nil = every group, current behavior).
+	familyID, ok := dashboardFamilyID(w, r, userID)
+	if !ok {
 		return
 	}
 
@@ -74,11 +82,16 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// New shared/family recipes: newest-created first, excluding the viewer's own.
+	// When a familyId is given, the section narrows to that family only (shared drops out).
 	newFilter := recipes.ListFilter{
 		Sources: []string{recipes.SourceFamily, recipes.SourceShared},
 		SortBy:  "createdAt",
 		SortDir: "desc",
 		Limit:   dashboardNewRecipes,
+	}
+	if familyID != nil {
+		newFilter.Sources = []string{recipes.SourceFamily}
+		newFilter.FamilyID = familyID
 	}
 	if items, _, err := recipes.R().ListAccessibleRecipes(userID, newFilter, nil); err != nil {
 		zap.L().Warn("Dashboard: list new recipes", zap.Error(err))
@@ -122,9 +135,15 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 		resp.Suggestions = suggestions
 	}
 
-	// Active meal wishes (own + family), newest first.
+	// Active meal wishes (own + family), newest first. A familyId narrows to that
+	// group's family wishes.
 	active := false
-	if list, _, err := wishes.R().ListWishes(userID, wishes.WishFilter{Fulfilled: &active, Limit: dashboardWishes}); err != nil {
+	wishFilter := wishes.WishFilter{Fulfilled: &active, Limit: dashboardWishes}
+	if familyID != nil {
+		wishFilter.Sources = []string{recipes.SourceFamily}
+		wishFilter.FamilyID = familyID
+	}
+	if list, _, err := wishes.R().ListWishes(userID, wishFilter); err != nil {
 		zap.L().Warn("Dashboard: wishes", zap.Error(err))
 	} else {
 		resp.Wishes = list

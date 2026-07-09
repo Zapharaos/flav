@@ -249,6 +249,7 @@ func ListRecipes(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
 //	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
 //	@Param			source			query		string	false	"comma-separated source filter: mine, family, shared (default: all)"
+//	@Param			familyId		query		string	false	"restrict the family source to one of your groups; requires source=family"
 //	@Param			q				query		string	false	"free-text search (title, description)"
 //	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (e.g. already added)"
 //	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course, random"
@@ -273,6 +274,11 @@ func ListAccessibleRecipes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter.Sources = querySources(r)
+	familyID, ok := queryFamilyID(w, r, userID, filter.Sources)
+	if !ok {
+		return
+	}
+	filter.FamilyID = familyID
 	exclude, err := parseUUIDCSV(r.URL.Query().Get("exclude"))
 	if err != nil {
 		render.BadRequest(w, r, err)
@@ -319,6 +325,7 @@ func ListAccessibleRecipes(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
 //	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
 //	@Param			source			query		string	false	"comma-separated source filter: mine, family, shared (default: all)"
+//	@Param			familyId		query		string	false	"restrict the family source to one of your groups; requires source=family"
 //	@Param			q				query		string	false	"free-text search (title, description)"
 //	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (e.g. already added)"
 //	@Success		200	{object}	recipes.RecipeWithRelations	"a random accessible recipe"
@@ -340,6 +347,11 @@ func RandomRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter.Sources = querySources(r)
+	familyID, ok := queryFamilyID(w, r, userID, filter.Sources)
+	if !ok {
+		return
+	}
+	filter.FamilyID = familyID
 	exclude, err := parseUUIDCSV(r.URL.Query().Get("exclude"))
 	if err != nil {
 		render.BadRequest(w, r, err)

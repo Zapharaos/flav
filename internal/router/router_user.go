@@ -80,8 +80,15 @@ func (router *Router) buildUser() func(r chi.Router) {
 
 		// ── Family ───────────────────────────────────────────────────────────────
 		// Family groups — automatic edit-permission sharing within a household.
-		r.Route("/family", func(r chi.Router) {
+		// A user may belong to several groups (multi-membership).
+		r.Route("/families", func(r chi.Router) {
 			r.Group(router.buildFamily())
+		})
+		// Invitation recipient actions (the caller is not yet a member, so these are
+		// user-scoped, not nested under a group).
+		r.Route("/invitations/{id}", func(r chi.Router) {
+			r.Post("/accept", handlers.AcceptInvitation)
+			r.Post("/decline", handlers.DeclineInvitation)
 		})
 
 		// ── Notifications ─────────────────────────────────────────────────────────
@@ -334,25 +341,24 @@ func (router *Router) buildWishes() func(r chi.Router) {
 
 func (router *Router) buildFamily() func(r chi.Router) {
 	return func(r chi.Router) {
-		r.Get("/", handlers.GetMyFamily)
+		r.Get("/", handlers.ListMyFamilies)
 		r.Post("/", handlers.CreateFamily)
-		r.Put("/", handlers.UpdateFamilyName)
-		r.Delete("/", handlers.DeleteFamily)
-		r.Post("/leave", handlers.LeaveFamily)
-		r.Route("/members", func(r chi.Router) {
-			r.Get("/", handlers.ListFamilyMembers)
-			r.Route("/{userId}", func(r chi.Router) {
-				r.Delete("/", handlers.RemoveFamilyMember)
-				r.Put("/role", handlers.PromoteFamilyMember)
+		r.Route("/{groupId}", func(r chi.Router) {
+			r.Get("/", handlers.GetFamily)
+			r.Put("/", handlers.UpdateFamilyName)
+			r.Delete("/", handlers.DeleteFamily)
+			r.Post("/leave", handlers.LeaveFamily)
+			r.Route("/members", func(r chi.Router) {
+				r.Get("/", handlers.ListFamilyMembers)
+				r.Route("/{userId}", func(r chi.Router) {
+					r.Delete("/", handlers.RemoveFamilyMember)
+					r.Put("/role", handlers.PromoteFamilyMember)
+				})
 			})
-		})
-		r.Route("/invitations", func(r chi.Router) {
-			r.Get("/", handlers.ListFamilyInvitations)
-			r.Post("/", handlers.InviteToFamily)
-			r.Route("/{id}", func(r chi.Router) {
-				r.Delete("/", handlers.CancelInvitation)
-				r.Post("/accept", handlers.AcceptInvitation)
-				r.Post("/decline", handlers.DeclineInvitation)
+			r.Route("/invitations", func(r chi.Router) {
+				r.Get("/", handlers.ListFamilyInvitations)
+				r.Post("/", handlers.InviteToFamily)
+				r.Delete("/{id}", handlers.CancelInvitation)
 			})
 		})
 	}

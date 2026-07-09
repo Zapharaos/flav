@@ -13,11 +13,18 @@ import (
 
 // wishVisibility is the WHERE predicate (using $1 = viewerID) that restricts the wishes
 // table (aliased "w") to rows the viewer may see: their own, plus their family
-// co-members' non-private wishes.
+// co-members' non-private wishes (across every group the viewer belongs to).
 const wishVisibility = `(w.user_id = $1 OR (NOT w.private AND w.user_id IN (
 	SELECT fm2.user_id FROM family_members fm1
 	JOIN family_members fm2 ON fm2.family_group_id = fm1.family_group_id
 	WHERE fm1.user_id = $1)))`
+
+// wishVisibilityIn is wishVisibility narrowed to a single family group ($2 =
+// familyID): the family branch only matches co-members of that group.
+const wishVisibilityIn = `(w.user_id = $1 OR (NOT w.private AND w.user_id IN (
+	SELECT fm2.user_id FROM family_members fm1
+	JOIN family_members fm2 ON fm2.family_group_id = fm1.family_group_id
+	WHERE fm1.user_id = $1 AND fm1.family_group_id = $2)))`
 
 // wishSelect is the SELECT list for a wish row with its resolved owner, fulfiller and
 // recipe title. $1 = viewerID (drives the family_private blanking of recipe titles).
@@ -65,10 +72,15 @@ func (r *PostgresRepository) CreateWish(authorID uuid.UUID, input WishInput) (uu
 
 // ListWishes returns the unified pool visible to viewerID, filtered and paginated.
 func (r *PostgresRepository) ListWishes(viewerID uuid.UUID, filter WishFilter) ([]Wish, int64, error) {
-	// $1 = viewer; the optional source filter reuses $1 (no new arg). The completion
+	// $1 = viewer; the optional source filter reuses $1 (no new arg). When a familyID
+	// is given it is $2 and narrows the family branch to that group. The completion
 	// filter is applied only when filter.Fulfilled is non-nil (nil returns both).
 	where := wishVisibility
 	args := []interface{}{viewerID}
+	if filter.FamilyID != nil {
+		where = wishVisibilityIn
+		args = append(args, *filter.FamilyID)
+	}
 	if len(filter.Sources) == 1 {
 		switch filter.Sources[0] {
 		case recipes.SourceMine:

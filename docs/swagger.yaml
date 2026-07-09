@@ -4615,6 +4615,11 @@ paths:
         accessible recipe, a short ranked suggestion feed, active meal wishes, and
         the unread-notification count. Each section is best-effort and independent.'
       operationId: GetDashboard
+      parameters:
+      - description: restrict the family-flavored sections to one of your family groups
+        in: query
+        name: familyId
+        type: string
       produces:
       - application/json
       responses:
@@ -4631,68 +4636,38 @@ paths:
       summary: Home-screen dashboard
       tags:
       - Dashboard
-  /api/v1/user/family:
-    delete:
-      description: Deletes the family group entirely (CASCADE removes members and
-        invitations). Requires admin role.
-      operationId: DeleteFamily
-      responses:
-        "204":
-          description: No Content
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Disband your family group
-      tags:
-      - Family
+  /api/v1/user/families:
     get:
-      description: Returns the authenticated user's family group with members and
-        pending invitations. 404 when the user does not belong to any group.
-      operationId: GetMyFamily
+      description: Returns every family group the authenticated user belongs to, each
+        with members and pending invitations.
+      operationId: ListMyFamilies
       produces:
       - application/json
       responses:
         "200":
-          description: family group detail
+          description: family group details
           schema:
-            $ref: '#/definitions/family.FamilyGroupDetail'
+            items:
+              $ref: '#/definitions/family.FamilyGroupDetail'
+            type: array
         "401":
           description: Unauthorized
           schema:
             type: string
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: Get your family group
+      summary: List your family groups
       tags:
       - Family
     post:
       consumes:
       - application/json
-      description: Creates a new family group with the authenticated user as admin.
-        Returns 409 when the user already belongs to a group.
+      description: Creates a new family group with the authenticated user as owner.
+        A user may belong to several groups.
       operationId: CreateFamily
       parameters:
       - description: group name
@@ -4718,10 +4693,6 @@ paths:
           description: Unauthorized
           schema:
             type: string
-        "409":
-          description: Conflict â€” already in a group
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -4731,12 +4702,86 @@ paths:
       summary: Create a family group
       tags:
       - Family
+  /api/v1/user/families/{groupId}:
+    delete:
+      description: Deletes the family group entirely (CASCADE removes members and
+        invitations). Requires admin role.
+      operationId: DeleteFamily
+      parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Disband your family group
+      tags:
+      - Family
+    get:
+      description: Returns a family group with members and pending invitations. 404
+        when the user does not belong to that group.
+      operationId: GetFamily
+      parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: family group detail
+          schema:
+            $ref: '#/definitions/family.FamilyGroupDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Get one of your family groups
+      tags:
+      - Family
     put:
       consumes:
       - application/json
       description: Renames the family group. Requires admin role.
       operationId: UpdateFamilyName
       parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
       - description: new group name
         in: body
         name: body
@@ -4771,11 +4816,17 @@ paths:
       summary: Rename your family group
       tags:
       - Family
-  /api/v1/user/family/invitations:
+  /api/v1/user/families/{groupId}/invitations:
     get:
       description: Returns all pending (not accepted, declined, or expired) invitations
         for the family group. Requires admin role.
       operationId: ListFamilyInvitations
+      parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -4812,9 +4863,14 @@ paths:
       description: Looks up the target user by email, creates an invitation (valid
         7 days), and sends a notification. Requires admin role. Returns 404 when the
         email is not registered, 409 when a pending invitation already exists or the
-        user is already in a group.
+        user is already in this group.
       operationId: InviteToFamily
       parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
       - description: target email
         in: body
         name: body
@@ -4859,12 +4915,17 @@ paths:
       summary: Invite a user to the family group
       tags:
       - Family
-  /api/v1/user/family/invitations/{id}:
+  /api/v1/user/families/{groupId}/invitations/{id}:
     delete:
       description: Deletes an invitation before it is accepted or declined. Requires
         admin role.
       operationId: CancelInvitation
       parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
       - description: invitation ID
         in: path
         name: id
@@ -4898,98 +4959,18 @@ paths:
       summary: Cancel a pending invitation
       tags:
       - Family
-  /api/v1/user/family/invitations/{id}/accept:
-    post:
-      description: Marks the invitation accepted and joins the family group. The caller
-        must be the invited user. Returns 410 when the invitation has expired, 409
-        when the user is already in a group.
-      operationId: AcceptInvitation
-      parameters:
-      - description: invitation ID
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "409":
-          description: Conflict â€” already in a group
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "410":
-          description: Gone â€” invitation expired
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Accept a family invitation
-      tags:
-      - Family
-  /api/v1/user/family/invitations/{id}/decline:
-    post:
-      description: Marks the invitation declined. The caller must be the invited user.
-      operationId: DeclineInvitation
-      parameters:
-      - description: invitation ID
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            type: string
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-      security:
-      - Bearer: []
-      summary: Decline a family invitation
-      tags:
-      - Family
-  /api/v1/user/family/leave:
+  /api/v1/user/families/{groupId}/leave:
     post:
       description: Removes the authenticated user from their family group. Returns
         400 when the user is the last admin and other members remain â€” promote someone
         else first. Deletes the group if the user was the last member.
       operationId: LeaveFamily
+      parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
       responses:
         "204":
           description: No Content
@@ -5014,10 +4995,16 @@ paths:
       summary: Leave your family group
       tags:
       - Family
-  /api/v1/user/family/members:
+  /api/v1/user/families/{groupId}/members:
     get:
       description: Returns all members of the authenticated user's family group.
       operationId: ListFamilyMembers
+      parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -5044,12 +5031,17 @@ paths:
       summary: List family members
       tags:
       - Family
-  /api/v1/user/family/members/{userId}:
+  /api/v1/user/families/{groupId}/members/{userId}:
     delete:
       description: Removes a member by user ID. Requires admin role. Use /leave to
         remove yourself.
       operationId: RemoveFamilyMember
       parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
       - description: target user ID
         in: path
         name: userId
@@ -5083,13 +5075,18 @@ paths:
       summary: Remove a member from the family group
       tags:
       - Family
-  /api/v1/user/family/members/{userId}/role:
+  /api/v1/user/families/{groupId}/members/{userId}/role:
     put:
       consumes:
       - application/json
       description: Sets a member's role to admin or member. Requires admin role.
       operationId: PromoteFamilyMember
       parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
       - description: target user ID
         in: path
         name: userId
@@ -5334,6 +5331,92 @@ paths:
       tags:
       - Ingredients
       - Images
+  /api/v1/user/invitations/{id}/accept:
+    post:
+      description: Marks the invitation accepted and joins the family group. The caller
+        must be the invited user. Returns 410 when the invitation has expired, 409
+        when the user is already in a group.
+      operationId: AcceptInvitation
+      parameters:
+      - description: invitation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "409":
+          description: Conflict â€” already in a group
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "410":
+          description: Gone â€” invitation expired
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Accept a family invitation
+      tags:
+      - Family
+  /api/v1/user/invitations/{id}/decline:
+    post:
+      description: Marks the invitation declined. The caller must be the invited user.
+      operationId: DeclineInvitation
+      parameters:
+      - description: invitation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Decline a family invitation
+      tags:
+      - Family
   /api/v1/user/mcp/tokens:
     get:
       description: Lists the authenticated user's MCP tokens (metadata only; the plaintext
@@ -7460,6 +7543,10 @@ paths:
         in: query
         name: source
         type: string
+      - description: restrict the family source to one of your groups; requires source=family
+        in: query
+        name: familyId
+        type: string
       - description: free-text search (title, description)
         in: query
         name: q
@@ -7703,6 +7790,10 @@ paths:
         in: query
         name: source
         type: string
+      - description: restrict the family source to one of your groups; requires source=family
+        in: query
+        name: familyId
+        type: string
       - description: free-text search (title, description)
         in: query
         name: q
@@ -7824,6 +7915,15 @@ paths:
           recipes)
         in: query
         name: exclude
+        type: string
+      - description: 'comma-separated source filter: mine, family, shared (default:
+          all)'
+        in: query
+        name: source
+        type: string
+      - description: restrict the family source to one of your groups; requires source=family
+        in: query
+        name: familyId
         type: string
       - description: meal plan to suggest for (its recipes are excluded and diversified
           against)
@@ -9145,6 +9245,10 @@ paths:
       - description: 'comma-separated source filter: mine,family'
         in: query
         name: source
+        type: string
+      - description: restrict the family source to one of your groups; requires source=family
+        in: query
+        name: familyId
         type: string
       - description: page size (default 50)
         in: query

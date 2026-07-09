@@ -59,12 +59,23 @@ type ListFilter struct {
 	// Sources restricts ListAccessibleRecipes to one or more origins: "mine", "family",
 	// "shared". Nil/empty means all. Ignored by other listing methods.
 	Sources []string
-	Search  string
+	// FamilyID narrows the "family" source to a single group the viewer belongs to.
+	// Nil = every group. Only meaningful together with the "family" source.
+	FamilyID *uuid.UUID
+	Search   string
 
 	Limit   uint64
 	Offset  uint64
 	SortBy  string // API field name (see sortableColumns)
 	SortDir string // "asc" or "desc"
+}
+
+// derefUUID returns the pointed-to UUID, or the nil UUID when the pointer is nil.
+func derefUUID(p *uuid.UUID) uuid.UUID {
+	if p == nil {
+		return uuid.Nil
+	}
+	return *p
 }
 
 // Normalize clamps pagination and resolves sort defaults.

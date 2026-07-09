@@ -121,12 +121,33 @@ func (r *PostgresRepository) DeleteGroup(groupID, adminID uuid.UUID) error {
 
 // --- Membership ---------------------------------------------------------------
 
-// GetMemberContext returns the group and role for a user.
-func (r *PostgresRepository) GetMemberContext(userID uuid.UUID) (MemberContext, bool, error) {
+// ListMemberContexts returns every group and role the user belongs to.
+func (r *PostgresRepository) ListMemberContexts(userID uuid.UUID) ([]MemberContext, error) {
+	rows, err := r.conn.Query(
+		`SELECT family_group_id, role FROM `+memberTable+` WHERE user_id = $1 ORDER BY joined_at`,
+		userID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []MemberContext
+	for rows.Next() {
+		var ctx MemberContext
+		if err := rows.Scan(&ctx.GroupID, &ctx.Role); err != nil {
+			return nil, err
+		}
+		out = append(out, ctx)
+	}
+	return out, rows.Err()
+}
+
+// GetMemberContextIn returns the role a user holds in a specific group.
+func (r *PostgresRepository) GetMemberContextIn(userID, groupID uuid.UUID) (MemberContext, bool, error) {
 	var ctx MemberContext
 	err := r.conn.QueryRow(
-		`SELECT family_group_id, role FROM `+memberTable+` WHERE user_id = $1`,
-		userID,
+		`SELECT family_group_id, role FROM `+memberTable+` WHERE user_id = $1 AND family_group_id = $2`,
+		userID, groupID,
 	).Scan(&ctx.GroupID, &ctx.Role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return MemberContext{}, false, nil
@@ -145,24 +166,19 @@ const memberSelect = `m.id, m.family_group_id, m.user_id, m.role, m.invited_by_i
 
 const memberJoin = ` FROM ` + memberTable + ` m LEFT JOIN ` + usersTable + ` u ON u.id = m.user_id`
 
-// GetMyFamily returns the full group detail for a user.
-func (r *PostgresRepository) GetMyFamily(userID uuid.UUID) (FamilyGroupDetail, bool, error) {
-	ctx, found, err := r.GetMemberContext(userID)
+// groupDetail loads the full detail (members + pending invitations) of a group.
+func (r *PostgresRepository) groupDetail(groupID uuid.UUID) (FamilyGroupDetail, bool, error) {
+	group, found, err := r.GetGroup(groupID)
 	if err != nil || !found {
 		return FamilyGroupDetail{}, false, err
 	}
 
-	group, found, err := r.GetGroup(ctx.GroupID)
-	if err != nil || !found {
-		return FamilyGroupDetail{}, false, err
-	}
-
-	members, err := r.ListMembers(ctx.GroupID)
+	members, err := r.ListMembers(groupID)
 	if err != nil {
 		return FamilyGroupDetail{}, false, err
 	}
 
-	invitations, err := r.ListPendingInvitations(ctx.GroupID)
+	invitations, err := r.ListPendingInvitations(groupID)
 	if err != nil {
 		return FamilyGroupDetail{}, false, err
 	}
@@ -172,6 +188,34 @@ func (r *PostgresRepository) GetMyFamily(userID uuid.UUID) (FamilyGroupDetail, b
 		Members:            members,
 		PendingInvitations: invitations,
 	}, true, nil
+}
+
+// GetFamily returns the full detail of a single group the user belongs to.
+func (r *PostgresRepository) GetFamily(userID, groupID uuid.UUID) (FamilyGroupDetail, bool, error) {
+	_, member, err := r.GetMemberContextIn(userID, groupID)
+	if err != nil || !member {
+		return FamilyGroupDetail{}, false, err
+	}
+	return r.groupDetail(groupID)
+}
+
+// ListMyFamilies returns the full detail of every group the user belongs to.
+func (r *PostgresRepository) ListMyFamilies(userID uuid.UUID) ([]FamilyGroupDetail, error) {
+	contexts, err := r.ListMemberContexts(userID)
+	if err != nil {
+		return nil, err
+	}
+	details := make([]FamilyGroupDetail, 0, len(contexts))
+	for _, ctx := range contexts {
+		detail, found, err := r.groupDetail(ctx.GroupID)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			details = append(details, detail)
+		}
+	}
+	return details, nil
 }
 
 // ListMembers returns all members of a group.
@@ -215,11 +259,11 @@ func (r *PostgresRepository) RemoveMember(groupID, actorID, targetUserID uuid.UU
 // LeaveGroup removes userID from the group. Returns ErrLastAdmin when the user is
 // the only admin and other members remain. Deletes the group when it becomes empty.
 func (r *PostgresRepository) LeaveGroup(groupID, userID uuid.UUID) error {
-	ctx, found, err := r.GetMemberContext(userID)
+	ctx, found, err := r.GetMemberContextIn(userID, groupID)
 	if err != nil {
 		return err
 	}
-	if !found || ctx.GroupID != groupID {
+	if !found {
 		return ErrNotMember
 	}
 
@@ -495,11 +539,11 @@ func (r *PostgresRepository) AreInSameGroup(userID1, userID2 uuid.UUID) (bool, e
 // requireAdmin returns ErrNotMember or ErrForbidden when actorID is not an admin or
 // owner of the given group.
 func (r *PostgresRepository) requireAdmin(groupID, actorID uuid.UUID) error {
-	ctx, found, err := r.GetMemberContext(actorID)
+	ctx, found, err := r.GetMemberContextIn(actorID, groupID)
 	if err != nil {
 		return err
 	}
-	if !found || ctx.GroupID != groupID {
+	if !found {
 		return ErrNotMember
 	}
 	if ctx.Role != RoleAdmin && ctx.Role != RoleOwner {

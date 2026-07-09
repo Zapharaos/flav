@@ -24,11 +24,19 @@ type Repository interface {
 
 	// --- Membership ---
 
-	// GetMemberContext returns the group and role for a user.
-	// found=false when the user does not belong to any group.
-	GetMemberContext(userID uuid.UUID) (MemberContext, bool, error)
-	// GetMyFamily returns the full group detail (members + pending invitations) for a user.
-	GetMyFamily(userID uuid.UUID) (FamilyGroupDetail, bool, error)
+	// ListMemberContexts returns every group and role the user belongs to.
+	// The slice is empty when the user is in no group. A user may belong to
+	// several family groups (multi-membership).
+	ListMemberContexts(userID uuid.UUID) ([]MemberContext, error)
+	// GetMemberContextIn returns the role a user holds in a specific group.
+	// found=false when the user is not a member of that group.
+	GetMemberContextIn(userID, groupID uuid.UUID) (MemberContext, bool, error)
+	// ListMyFamilies returns the full detail (members + pending invitations) of every
+	// group the user belongs to.
+	ListMyFamilies(userID uuid.UUID) ([]FamilyGroupDetail, error)
+	// GetFamily returns the full detail of a single group the user belongs to.
+	// found=false when the user is not a member of that group.
+	GetFamily(userID, groupID uuid.UUID) (FamilyGroupDetail, bool, error)
 	// ListMembers returns all members of a group.
 	ListMembers(groupID uuid.UUID) ([]FamilyMember, error)
 	// RemoveMember removes targetUserID from the group (actorID must be admin and not the target).
