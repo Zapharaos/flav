@@ -3,7 +3,6 @@ import { Location } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { Dialog } from 'primeng/dialog';
 
 import {
   RecipesRecipeShare,
@@ -11,15 +10,16 @@ import {
   RecipesService,
   RecipeSharingService,
 } from '@core/api';
+import { Observable } from 'rxjs';
+
 import { ApiError } from '@core/auth';
 import { RecipeFacade } from '@core/recipes';
+import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { absoluteUrl } from '@shared/utils/url';
 import { canEdit } from '@shared/utils/permission';
-import {
-  ShareEntry,
-  SharePanelComponent,
-  ShareRequest,
-} from '@shared/components/share-panel/share-panel.component';
+import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
+import { ShareEntry, ShareRequest } from '@shared/components/share-dialog/share-types';
 import { RecipeDetailSkeletonComponent } from './recipe-detail-skeleton.component';
 import { RecipeViewComponent } from './recipe-view.component';
 
@@ -27,9 +27,8 @@ import { RecipeViewComponent } from './recipe-view.component';
   selector: 'app-recipe-detail',
   imports: [
     TranslatePipe,
-    Dialog,
     RecipeDetailSkeletonComponent,
-    SharePanelComponent,
+    ShareDialogComponent,
     RecipeViewComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +46,9 @@ export class RecipeDetailComponent implements OnInit {
 
   readonly id = input.required<string>();
 
+  /** Absolute URL of this page, offered for copy / native share. */
+  protected readonly shareUrl = computed(() => absoluteUrl('/app/recipes/' + this.id()));
+
   protected readonly recipe = signal<RecipesRecipeWithRelations | null>(null);
   /** Viewer's effective permission on this recipe ('owner' | 'edit' | 'read'). */
   protected readonly permission = signal<string | undefined>(undefined);
@@ -58,6 +60,48 @@ export class RecipeDetailComponent implements OnInit {
     const p = this.permission();
     return !p || p === 'owner';
   });
+
+  private readonly families = inject(FamiliesStore);
+  /** Family grants are the owner's call — recipients get a 403. */
+  protected readonly canShareFamilies = computed(
+    () => this.owns() && this.families.families().length > 0,
+  );
+
+  // ── Family grants on the share dialog (per-group toggles) ─────────────────
+  protected readonly shareFamilyIds = signal<string[]>([]);
+  protected readonly familySharing = signal(false);
+
+  private reloadFamilyShares(): void {
+    this.sharingApi.listRecipeFamilyShares(this.id()).subscribe({
+      next: (ids) => this.shareFamilyIds.set(ids ?? []),
+      error: () => {},
+    });
+  }
+
+  /** Grant/revoke one group. Both endpoints are idempotent and return 204. */
+  protected onGrantFamily(familyId: string): void {
+    this.mutateFamilyShare(this.sharingApi.shareRecipeWithFamily(this.id(), familyId));
+  }
+
+  protected onRevokeFamily(familyId: string): void {
+    this.mutateFamilyShare(this.sharingApi.unshareRecipeFromFamily(this.id(), familyId));
+  }
+
+  private mutateFamilyShare(req: Observable<unknown>): void {
+    this.familySharing.set(true);
+    req.subscribe({
+      next: () => {
+        this.familySharing.set(false);
+        this.reloadFamilyShares();
+      },
+      error: (err: ApiError) => {
+        this.familySharing.set(false);
+        this.error(err);
+        this.reloadFamilyShares();
+      },
+    });
+  }
+
   /** The viewer may edit (owner or an 'edit' share grant). */
   protected readonly mayEdit = computed(() => this.owns() || canEdit(this.permission()));
   protected readonly shareOpen = signal(false);
@@ -70,7 +114,6 @@ export class RecipeDetailComponent implements OnInit {
       email: s.sharedWithEmail,
       name: s.sharedWithName,
       permission: s.permission,
-      includeNote: s.includeNote,
     })),
   );
 
@@ -105,7 +148,6 @@ export class RecipeDetailComponent implements OnInit {
 
   protected openShare(): void {
     this.shareOpen.set(true);
-    this.loadShares();
   }
 
   protected doShare(req: ShareRequest): void {
@@ -115,11 +157,14 @@ export class RecipeDetailComponent implements OnInit {
     }
     this.sharing.set(true);
     this.sharingApi
-      .shareRecipe(id, { email: req.email, permission: req.permission, includeNote: req.includeNote })
+      .shareRecipe(id, { email: req.email, permission: req.permission })
       .subscribe({
         next: () => {
           this.sharing.set(false);
-          this.toast('share.shared');
+          // A permission change is not a new share — stay quiet.
+          if (!req.update) {
+            this.toast('share.shared');
+          }
           this.loadShares();
         },
         error: (err: ApiError) => {
@@ -204,6 +249,13 @@ export class RecipeDetailComponent implements OnInit {
         this.recipe.set(r);
         this.permission.set(r.permission);
         this.loading.set(false);
+        // The header summarizes who has access, so the grants are page data now.
+        // Owner-only: a recipient must not learn who else the owner shared with.
+        if (this.owns()) {
+          this.families.ensureLoaded();
+          this.reloadFamilyShares();
+          this.loadShares();
+        }
       },
       error: () => this.loading.set(false),
     });

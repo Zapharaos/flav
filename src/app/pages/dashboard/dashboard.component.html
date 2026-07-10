@@ -6,13 +6,18 @@
             {{ 'dashboard.subtitle' | translate }}
           </p>
         </div>
-        <p-button
-          icon="pi pi-refresh"
-          [label]="'dashboard.refresh' | translate"
-          (onClick)="refresh()"
-          [loading]="loading()"
-          size="small"
-          [outlined]="true" />
+        <div class="flex items-center gap-2">
+          @if (showFamilyFilter()) {
+            <app-family-filter [value]="familyIds()" (valueChange)="onFamilyIdsChange($event)" styleClass="w-44" />
+          }
+          <p-button
+            icon="pi pi-refresh"
+            [label]="'dashboard.refresh' | translate"
+            (onClick)="refresh()"
+            [loading]="loading()"
+            size="small"
+            [outlined]="true" />
+        </div>
       </header>
 
       @if (loading()) {

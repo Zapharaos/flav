@@ -85,15 +85,15 @@ export class CommandSearchService {
       return of([]);
     }
     // The unified accessible feed (owned + family + shared) takes 16 filter args,
-    // then `source`, `q`, exclude/sort/limit; only `q` and `limit` matter here.
+    // then `source`, `familyId`, `q`, exclude/sort/limit; only `q` and `limit` matter here.
     const u = undefined;
     return forkJoin({
       recipes: this.recipes
-        .listAccessibleRecipes(u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, q, u, u, u, LIMIT)
+        .listAccessibleRecipes(u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, q, u, u, u, LIMIT)
         .pipe(catchError(() => of<RecipesListResult>({}))),
       collections: this.collections
         .listCollections()
-        .pipe(catchError(() => of<RecipesCollection[]>([]))),
+        .pipe(map((res) => res.collections ?? []), catchError(() => of<RecipesCollection[]>([]))),
       mealPlans: this.mealPlans
         .listMealPlans()
         .pipe(catchError(() => of<PlanningMealPlan[]>([]))),

@@ -1,4 +1,10 @@
 {
+  "author": {
+    "filter": {
+      "label": "Author",
+      "placeholder": "All authors"
+    }
+  },
   "common": {
     "appName": "Flav",
     "save": "Save",
@@ -123,6 +129,8 @@
   },
   "source": {
     "family": "Family",
+    "access": "Access",
+    "private": "Private",
     "shared": "Shared",
     "by": "by",
     "author": "Author",
@@ -140,10 +148,20 @@
     }
   },
   "family": {
-    "title": "Family",
-    "subtitle": "Share your recipes and planning with your household.",
+    "title": "My families",
+    "subtitle": "Share your recipes and planning with your households.",
     "emptyTitle": "You're not in a family yet",
     "emptyDescription": "Create a family group to share recipes, menus and shopping lists with the people you live with.",
+    "memberCount": "{{count}} members",
+    "createAnother": "Create another family",
+    "backToList": "All families",
+    "notFound": "This family group no longer exists, or you are not a member of it.",
+    "filter": {
+      "all": "All families",
+      "label": "Shared by family"
+    },
+    "avatarUpload": "Change the picture",
+    "avatarRemove": "Remove the picture",
     "namePlaceholder": "Family name",
     "create": "Create a family",
     "rename": "Rename",
@@ -162,6 +180,8 @@
     "invitations": "Pending invitations",
     "invite": "Invite",
     "invitePlaceholder": "Email address",
+    "inviteConflict": "This person is already a member, or already has a pending invitation.",
+    "inviteNotFound": "No account is registered with this email address.",
     "noInvitations": "No pending invitations.",
     "expiresOn": "Expires",
     "leave": "Leave family",
@@ -172,16 +192,21 @@
     "disbandConfirm": "This permanently deletes the family group for everyone. This cannot be undone. Continue?",
     "accept": "Accept",
     "decline": "Decline",
-    "familyPrivate": {
-      "label": "Private from family",
-      "hint": "When on, this item stays hidden from your family group."
+    "shares": {
+      "label": "Shared with",
+      "hint": "Set which family groups can see this. None means private.",
+      "private": "Private (no family)",
+      "selected": "{0} families",
+      "none": "You don't belong to any family group yet."
     },
     "toast": {
       "created": "Family created.",
       "renamed": "Family renamed.",
       "invited": "Invitation sent.",
       "left": "You left the family.",
-      "disbanded": "Family disbanded."
+      "disbanded": "Family disbanded.",
+      "avatarUpdated": "Family picture updated.",
+      "avatarRemoved": "Family picture removed."
     }
   },
   "toast": {
@@ -676,11 +701,27 @@
   },
   "share": {
     "title": "Sharing",
+      "summary": {
+        "with": "Shared with {{what}}",
+        "and": " and ",
+        "person": "1 person",
+        "people": "{{count}} people",
+        "empty": "Private — nobody else can see this",
+        "manage": "Manage sharing"
+      },
+    "linkLabel": "Link",
+    "recipients": "Recipients",
+    "addPerson": "Add a person",
+    "grant": "Share",
+    "revoke": "Stop sharing",
+    "copyLink": "Copy",
+    "copied": "Copied",
+    "sendLink": "Send",
+    "copyFailed": "Could not copy the link.",
+    "linkHint": "The link alone grants no access — the recipient still needs a share above.",
     "add": "Share",
     "empty": "Not shared with anyone yet.",
     "emailPlaceholder": "Recipient email",
-    "includeNote": "Include the private note",
-    "noteIncluded": "note included",
     "shared": "Shared.",
     "revoked": "Access revoked.",
     "permission": {
@@ -688,7 +729,6 @@
       "edit": "Edit",
       "owner": "Owner"
     },
-    "includeNoteHint": "Let the recipient see the recipe’s private note."
   },
   "notebook": {
     "share": "Share notebook",
@@ -811,6 +851,7 @@
       "min": "Min",
       "max": "Max",
       "familyPrivate": {
+        "label": "Family visibility",
         "all": "All",
         "onlyPrivate": "Private only",
         "onlyShared": "Shared only"
@@ -894,7 +935,6 @@
       "min": "min",
       "stepInstruction": "Instruction",
       "sourceLink": "Source link",
-      "notePrivate": "Private by default — only shared if you enable it when sharing.",
       "pickOrType": "Pick or type to create…",
       "createOption": "Create “{{name}}”",
       "typeToCreate": "Type a name to create it.",
@@ -907,8 +947,7 @@
       "nutriScore": "Nutritional rating from A (best) to E.",
       "greenScore": "Environmental impact rating from A (best) to E.",
       "diets": "Diets this recipe is compatible with. Filters require ALL selected diets to match.",
-      "note": "Private by default. Only shared if you enable “include note” when sharing.",
-      "cuisine": "The cuisine or origin of the dish (e.g. Italian, Thai). Created automatically if new.",
+      “cuisine”: "The cuisine or origin of the dish (e.g. Italian, Thai). Created automatically if new.",
       "servings": "Number of servings the ingredient quantities are for.",
       "prepTime": "Hands-on preparation time, in minutes.",
       "cookTime": "Cooking time, in minutes.",
@@ -953,7 +992,9 @@
     "remove": "Remove",
     "emptyRecipes": "No recipes in this collection.",
     "deleteConfirm": "Delete this collection? The recipes are kept.",
-    "deleteConfirmHeader": "Delete collection"
+    "deleteConfirmHeader": "Delete collection",
+    "edit": "Edit collection",
+    "recipesHeader": "Recipes"
   },
   "mealPlans": {
     "title": "Menus",

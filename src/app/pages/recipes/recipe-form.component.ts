@@ -17,7 +17,6 @@ import { InputNumber } from 'primeng/inputnumber';
 import { Textarea } from 'primeng/textarea';
 import { Select } from 'primeng/select';
 import { MultiSelect } from 'primeng/multiselect';
-import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import {
   ReferencesService,
@@ -29,10 +28,12 @@ import {
 import { ApiError, AuthService } from '@core/auth';
 import { LibraryImageService, LibraryLookupService, UploadLimitsService } from '@core/recipes';
 import { environment } from '@environments/environment';
+import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { InfoHintComponent } from '@shared/components/info-hint/info-hint.component';
+import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
@@ -40,6 +41,7 @@ import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
 @Component({
   selector: 'app-recipe-form',
   imports: [
+    FamilySharesSelectComponent,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -50,7 +52,6 @@ import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
     Textarea,
     Select,
     MultiSelect,
-    ToggleSwitch,
     ComboboxComponent,
     InfoHintComponent,
     AuthImageComponent,
@@ -76,6 +77,30 @@ export class RecipeFormComponent implements OnInit {
 
   /** Present in edit mode (`/app/recipes/:id/edit`), absent when creating. */
   readonly id = input<string>();
+
+  private readonly families = inject(FamiliesStore);
+  /**
+   * Explicit family grants, or `null` while the user hasn't touched the selector.
+   * On create, `null` omits `familyIds` so the server defaults to every group (the
+   * old `familyPrivate: false`); sending `[]` instead would silently make it private.
+   */
+  private readonly familyIdsSel = signal<string[] | null>(null);
+  /** What the selector shows: the explicit choice, else every group. */
+  protected readonly familyIdsValue = computed(
+    () => this.familyIdsSel() ?? this.families.families().map((f) => f.id).filter((i): i is string => !!i),
+  );
+  /** False when editing someone else's recipe via an 'edit' grant. */
+  private readonly ownsRecipe = signal(true);
+  /**
+   * Family grants are the owner's call — an edit-permission recipient gets a 403.
+   * Hide the selector and omit the field for everyone else.
+   */
+  protected readonly canShareFamilies = computed(
+    () => this.ownsRecipe() && this.families.families().length > 0,
+  );
+  protected onFamilyIdsChange(ids: string[]): void {
+    this.familyIdsSel.set(ids);
+  }
 
   protected readonly saving = signal(false);
   /** Edit mode fetches the recipe first; true until it arrives (always false when creating). */
@@ -150,7 +175,6 @@ export class RecipeFormComponent implements OnInit {
     caloriesKcal: new FormControl<number | null>(null),
     sourceLink: new FormControl('', { nonNullable: true }),
     note: new FormControl('', { nonNullable: true }),
-    familyPrivate: new FormControl(false, { nonNullable: true }),
     ingredients: new FormArray<FormGroup>([]),
     utensils: new FormArray<FormGroup>([]),
     steps: new FormArray<FormGroup>([]),
@@ -167,6 +191,7 @@ export class RecipeFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.families.ensureLoaded();
     this.uploadLimits.load();
     this.destroyRef.onDestroy(() => {
       for (const store of [this.stagedIngredientImages, this.stagedUtensilImages]) {
@@ -765,7 +790,10 @@ export class RecipeFormComponent implements OnInit {
       cuisine: this.cuisineValue().trim() || undefined,
       sourceLink: clean(v.sourceLink),
       note: clean(v.note),
-      familyPrivate: v.familyPrivate,
+      // Omitted for non-owners: the backend 403s, and [] would revoke every grant.
+      ...(this.canShareFamilies() && this.familyIdsSel() !== null
+        ? { familyIds: this.familyIdsSel()! }
+        : {}),
       diets: this.diets as RecipesRecipeInput.DietsEnum[],
       tags: this.tags(),
       utensils: this.utensils.getRawValue()
@@ -809,8 +837,9 @@ export class RecipeFormComponent implements OnInit {
       caloriesKcal: r.caloriesKcal ?? null,
       sourceLink: r.sourceLink ?? '',
       note: r.note ?? '',
-      familyPrivate: r.familyPrivate ?? false,
     });
+    this.ownsRecipe.set((r.source ?? 'mine') === 'mine');
+    this.familyIdsSel.set(r.familyIds ?? []);
     this.cuisineValue.set(r.cuisine?.name ?? '');
     this.formImages.set(r.images ?? []);
     this.diets = [...(r.diets ?? [])];

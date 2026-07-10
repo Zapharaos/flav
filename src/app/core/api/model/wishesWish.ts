@@ -7,10 +7,19 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { FamilyGroupRef } from './familyGroupRef';
 
 
 export interface WishesWish { 
     createdAt?: string;
+    /**
+     * FamilyIDs are the family groups this wish is shared with (empty = private). Populated by GetWish for every viewer who can see the wish (visibility implies mutability, so they may rewrite the set); left empty by the ListWishes payload — use FamilyShares there, which carries the names too and costs no extra query.
+     */
+    familyIds?: Array<string>;
+    /**
+     * FamilyShares names the family groups this wish is shared with, restricted to the groups the viewer belongs to. Populated by ListWishes (aggregated in the query, no N+1) so a listing can answer \"shared with which family?\".  There is deliberately no ShareCount here: unlike meal plans and shopping lists, a wish has no user-to-user share table — family grants are its only sharing mechanism, so the count would always be 0.
+     */
+    familyShares?: Array<FamilyGroupRef>;
     fulfilledAt?: string;
     fulfilledById?: string;
     /**
@@ -25,16 +34,19 @@ export interface WishesWish {
      */
     ownerEmail?: string;
     ownerName?: string;
-    'private'?: boolean;
     /**
-     * RecipeAccessible is true when the wish has no recipe or the linked recipe is visible to the viewer. False means the recipe is family_private to another member.
+     * RecipeAccessible is true when the wish has no recipe or the linked recipe is visible to the viewer (owned, or granted to one of their family groups).
      */
     recipeAccessible?: boolean;
     recipeId?: string;
     /**
-     * RecipeTitle is the linked recipe\'s title, blank when the wish is free-text or the recipe is family_private to another member.
+     * RecipeTitle is the linked recipe\'s title, blank when the wish is free-text or the recipe is not shared with any of the viewer\'s family groups.
      */
     recipeTitle?: string;
+    /**
+     * SharedWithFamily is true when the wish is granted to at least one family group the viewer belongs to — i.e. it is not author-private. Mirrors the meal-plan / shopping list flag, and is populated by ListWishes too (it is derived from FamilyShares).
+     */
+    sharedWithFamily?: boolean;
     /**
      * Source indicates the origin in the unified pool: \"mine\" or \"family\".
      */

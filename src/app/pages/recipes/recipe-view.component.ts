@@ -27,6 +27,8 @@ import { AuthImageComponent } from '@shared/components/auth-image/auth-image.com
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
+import { ShareEntry } from '@shared/components/share-dialog/share-types';
+import { ShareSummaryComponent } from '@shared/components/share-summary/share-summary.component';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { LanguageService } from '@core/i18n/language.service';
 import { RecipeCoverComponent } from './recipe-cover.component';
@@ -73,6 +75,7 @@ interface TimeRow {
     LibraryThumbComponent,
     UserAvatarComponent,
     CardMenuComponent,
+    ShareSummaryComponent,
     RecipeCoverComponent,
     RecipeCookModeComponent,
     RecipeAddTargetDialogComponent,
@@ -100,6 +103,10 @@ export class RecipeViewComponent {
 
   readonly favorite = output<void>();
   readonly share = output<void>();
+
+  /** Grants feeding the header's access summary. Owner reads only. */
+  readonly shareFamilyIds = input<string[]>([]);
+  readonly shareEntries = input<ShareEntry[]>([]);
   readonly delete = output<void>();
   readonly copy = output<void>();
   readonly edit = output<void>();
@@ -109,7 +116,16 @@ export class RecipeViewComponent {
    * (always — copies any accessible recipe into the viewer's own book), delete
    * (owner only). Depends on the active language so labels re-translate on switch.
    */
-  protected readonly menuItems = computed<CardMenuItem[]>(() => {
+  protected readonly menuItems = computed<CardMenuItem[]>(() => this.buildMenu(false));
+
+  /**
+   * Desktop variant: export and share also live here. On desktop they have no
+   * icon button of their own in the header, whereas the mobile row keeps them
+   * beside the ellipsis, so duplicating them there would be redundant.
+   */
+  protected readonly desktopMenuItems = computed<CardMenuItem[]>(() => this.buildMenu(true));
+
+  private buildMenu(withQuickActions: boolean): CardMenuItem[] {
     this.language.current();
     const items: CardMenuItem[] = [];
     if (this.mayEdit()) {
@@ -124,6 +140,20 @@ export class RecipeViewComponent {
       icon: 'pi-copy',
       action: () => this.copy.emit(),
     });
+    if (withQuickActions) {
+      items.push({
+        label: this.translate.instant('recipes.export'),
+        icon: 'pi-print',
+        action: () => this.exportPdf(),
+      });
+      if (this.owns()) {
+        items.push({
+          label: this.translate.instant('share.title'),
+          icon: 'pi-upload',
+          action: () => this.share.emit(),
+        });
+      }
+    }
     if (this.owns()) {
       items.push({
         label: this.translate.instant('common.delete'),
@@ -134,7 +164,7 @@ export class RecipeViewComponent {
       });
     }
     return items;
-  });
+  }
 
   /** Local loading state for the self-contained PDF export. */
   protected readonly exporting = signal(false);

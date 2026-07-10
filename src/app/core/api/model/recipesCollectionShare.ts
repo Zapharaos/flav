@@ -13,10 +13,6 @@ export interface RecipesCollectionShare {
     collectionId?: string;
     createdAt?: string;
     id?: string;
-    /**
-     * IncludeNote reports whether this grant exposes recipes\' private notes.
-     */
-    includeNote?: boolean;
     ownerId?: string;
     permission?: string;
     sharedWithEmail?: string;

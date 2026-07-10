@@ -22,9 +22,9 @@ export interface RecipesRecipeInput {
     diets?: Array<RecipesRecipeInput.DietsEnum>;
     difficulty?: string;
     /**
-     * FamilyPrivate, when true, hides this recipe from the owner\'s family group.
+     * FamilyIDs are the family groups this recipe is shared with. Omit (null) on create to default to every family the author belongs to; send [] to keep it private. On update, null leaves the current grants untouched — use [] to revoke them all. Every id must be a group the author belongs to (validated in the handler).
      */
-    familyPrivate?: boolean;
+    familyIds?: Array<string>;
     fatG?: number;
     fiberG?: number;
     greenScore?: string;

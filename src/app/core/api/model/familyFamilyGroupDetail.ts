@@ -12,6 +12,8 @@ import { FamilyFamilyMember } from './familyFamilyMember';
 
 
 export interface FamilyFamilyGroupDetail { 
+    avatarKey?: string;
+    avatarMime?: string;
     createdAt?: string;
     id?: string;
     members?: Array<FamilyFamilyMember>;

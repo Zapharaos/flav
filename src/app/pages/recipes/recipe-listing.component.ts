@@ -23,14 +23,19 @@ import { Observable } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 
 import {
+  DbutilsAuthor,
   RecipesListResult,
   RecipesRecipeWithRelations,
   RecipesReference,
+  RecipesService,
   ReferencesService,
 } from '@core/api';
 import { ApiError } from '@core/auth';
+import { FamiliesStore } from '@core/family';
 import { RecipeDensityService, RecipeFacade, RecipeQuery } from '@core/recipes';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { AuthorFilterComponent } from '@shared/components/author-filter/author-filter.component';
+import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
 import { SourceFilterComponent, SourceFilterValue } from '@shared/components/source-filter/source-filter.component';
 import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.directive';
 
@@ -62,7 +67,9 @@ const PAGE_SIZE = 24;
     MultiSelect,
     Select,
     Drawer,
+    AuthorFilterComponent,
     SourceFilterComponent,
+    FamilyFilterComponent,
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
     InfiniteScrollDirective,
@@ -72,11 +79,13 @@ const PAGE_SIZE = 24;
 })
 export class RecipeListingComponent implements OnInit {
   private readonly facade = inject(RecipeFacade);
+  private readonly recipesApi = inject(RecipesService);
   private readonly referencesApi = inject(ReferencesService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   protected readonly vocab = inject(VocabService);
   protected readonly density = inject(RecipeDensityService);
+  private readonly families = inject(FamiliesStore);
 
   /** Parent-supplied page fetcher (accessible feed, favorites, collection recipes…). */
   readonly fetch = input.required<(q: RecipeQuery) => Observable<RecipesListResult>>();
@@ -89,6 +98,8 @@ export class RecipeListingComponent implements OnInit {
   readonly showFavorite = input(true);
   /** Drop a recipe from the list when it is un-favorited (favorites view). */
   readonly dropOnUnfavorite = input(false);
+  /** Show the author multiselect filter, fed by /recipes/authors. Only meaningful for the accessible feed. */
+  readonly showAuthorFilter = input(false);
   /** i18n key for the empty-state message. */
   readonly emptyKey = input('recipes.empty');
   readonly searchPlaceholderKey = input('recipes.searchPlaceholder');
@@ -110,6 +121,18 @@ export class RecipeListingComponent implements OnInit {
   protected readonly showFilters = signal(false);
   /** Origin filter; server-side or client-side depending on {@link sourceMode}. */
   protected readonly sourceFilter = signal<SourceFilterValue[]>([]);
+  /** Filter by family group(s); independent of source — server excludes own entities when set. */
+  protected readonly familyIdsFilter = signal<string[]>([]);
+  /** Filter by author(s). */
+  protected readonly authorIdsFilter = signal<string[]>([]);
+  /** Author options loaded from /recipes/authors. */
+  protected readonly authorOptions = signal<DbutilsAuthor[]>([]);
+  /** Show family filter when server-side, user has families, and source filter isn't excluding family content. */
+  protected readonly showFamilyFilter = computed(() => {
+    if (this.sourceMode() !== 'server' || this.families.families().length < 2) return false;
+    const sf = this.sourceFilter();
+    return sf.length === 0 || sf.includes('family');
+  });
   protected statusFilter: string[] = [];
   protected courseFilter: string[] = [];
   protected difficultyFilter: string[] = [];
@@ -123,8 +146,6 @@ export class RecipeListingComponent implements OnInit {
   protected maxTotalTime: number | null = null;
   protected minCalories: number | null = null;
   protected maxCalories: number | null = null;
-  /** Tri-state family-private filter: null = both, true = only private, false = only non-private. */
-  protected familyPrivateFilter: boolean | null = null;
   protected sort = 'createdAt:desc';
 
   protected readonly tagOptions = signal<RecipesReference[]>([]);
@@ -153,16 +174,15 @@ export class RecipeListingComponent implements OnInit {
     ).map(([value, key]) => ({ value, label: this.vocab.label('', key) || key })),
   );
 
-  protected readonly familyPrivateOptions = computed(() => [
-    { value: true, label: this.vocab.label('', 'recipes.filters.familyPrivate.onlyPrivate') || 'recipes.filters.familyPrivate.onlyPrivate' },
-    { value: false, label: this.vocab.label('', 'recipes.filters.familyPrivate.onlyShared') || 'recipes.filters.familyPrivate.onlyShared' },
-  ]);
-
   ngOnInit(): void {
+    this.families.ensureLoaded();
     this.sourceFilter.set(this.initialSource());
     this.load(false);
     this.referencesApi.listReferences('tag').subscribe((refs) => this.tagOptions.set(refs));
     this.referencesApi.listReferences('cuisine').subscribe((refs) => this.cuisineOptions.set(refs));
+    if (this.showAuthorFilter()) {
+      this.recipesApi.listRecipeAuthors().subscribe((a) => this.authorOptions.set(a));
+    }
     this.search.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged())
       .subscribe(() => this.applyFilters());
@@ -174,6 +194,16 @@ export class RecipeListingComponent implements OnInit {
     if (this.sourceMode() === 'server') {
       this.applyFilters();
     }
+  }
+
+  protected onFamilyIdsChange(ids: string[]): void {
+    this.familyIdsFilter.set(ids);
+    this.applyFilters();
+  }
+
+  protected onAuthorIdsChange(ids: string[]): void {
+    this.authorIdsFilter.set(ids);
+    this.applyFilters();
   }
 
   /** Reset to the first page and reload — also callable by the parent after a mutation. */
@@ -212,11 +242,12 @@ export class RecipeListingComponent implements OnInit {
       maxTotalTime: this.maxTotalTime ?? undefined,
       minCalories: this.minCalories ?? undefined,
       maxCalories: this.maxCalories ?? undefined,
-      familyPrivate: this.familyPrivateFilter ?? undefined,
       source:
         this.sourceMode() === 'server' && this.sourceFilter().length
           ? this.sourceFilter().join(',')
           : undefined,
+      familyIds: this.familyIdsFilter().length ? this.familyIdsFilter() : undefined,
+      authorIds: this.authorIdsFilter().length ? this.authorIdsFilter() : undefined,
       sortBy,
       sortDir,
       limit: this.pageSize,
@@ -249,6 +280,8 @@ export class RecipeListingComponent implements OnInit {
   protected activeFilterCount(): number {
     return (
       this.sourceFilter().length +
+      this.familyIdsFilter().length +
+      this.authorIdsFilter().length +
       this.statusFilter.length +
       this.courseFilter.length +
       this.difficultyFilter.length +
@@ -261,13 +294,14 @@ export class RecipeListingComponent implements OnInit {
       (this.minTotalTime != null ? 1 : 0) +
       (this.maxTotalTime != null ? 1 : 0) +
       (this.minCalories != null ? 1 : 0) +
-      (this.maxCalories != null ? 1 : 0) +
-      (this.familyPrivateFilter != null ? 1 : 0)
+      (this.maxCalories != null ? 1 : 0)
     );
   }
 
   protected clearFilters(): void {
     this.sourceFilter.set([]);
+    this.familyIdsFilter.set([]);
+    this.authorIdsFilter.set([]);
     this.statusFilter = [];
     this.courseFilter = [];
     this.difficultyFilter = [];
@@ -281,7 +315,6 @@ export class RecipeListingComponent implements OnInit {
     this.maxTotalTime = null;
     this.minCalories = null;
     this.maxCalories = null;
-    this.familyPrivateFilter = null;
     this.applyFilters();
   }
 

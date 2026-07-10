@@ -9,28 +9,35 @@
         }
       </header>
 
-      <!-- Active / Archived tabs -->
-      <nav class="flex items-center gap-4 border-b border-surface-200 dark:border-surface-800 -mt-2">
-        <button type="button" (click)="onTabChange(false)"
-          class="relative -mb-px h-9 px-1 text-sm border-b-2 transition-colors"
-          [class.border-primary-500]="!archived()" [class.text-primary-600]="!archived()" [class.dark:text-primary-400]="!archived()" [class.font-semibold]="!archived()"
-          [class.border-transparent]="archived()" [class.text-surface-500]="archived()" [class.hover:text-surface-800]="archived()" [class.dark:hover:text-surface-200]="archived()">
-          {{ 'shoppingLists.filterActive' | translate }}
-        </button>
-        <button type="button" (click)="onTabChange(true)"
-          class="relative -mb-px h-9 px-1 text-sm border-b-2 transition-colors"
-          [class.border-primary-500]="archived()" [class.text-primary-600]="archived()" [class.dark:text-primary-400]="archived()" [class.font-semibold]="archived()"
-          [class.border-transparent]="!archived()" [class.text-surface-500]="!archived()" [class.hover:text-surface-800]="!archived()" [class.dark:hover:text-surface-200]="!archived()">
-          {{ 'shoppingLists.filterArchived' | translate }}
-        </button>
-      </nav>
+      <!-- Active / Archived tabs (left) + filters (right) -->
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-surface-200 dark:border-surface-800 -mt-2">
+        <nav class="flex items-center gap-4">
+          <button type="button" (click)="onTabChange(false)"
+            class="relative -mb-px h-9 px-1 text-sm border-b-2 transition-colors"
+            [class.border-primary-500]="!archived()" [class.text-primary-600]="!archived()" [class.dark:text-primary-400]="!archived()" [class.font-semibold]="!archived()"
+            [class.border-transparent]="archived()" [class.text-surface-500]="archived()" [class.hover:text-surface-800]="archived()" [class.dark:hover:text-surface-200]="archived()">
+            {{ 'shoppingLists.filterActive' | translate }}
+          </button>
+          <button type="button" (click)="onTabChange(true)"
+            class="relative -mb-px h-9 px-1 text-sm border-b-2 transition-colors"
+            [class.border-primary-500]="archived()" [class.text-primary-600]="archived()" [class.dark:text-primary-400]="archived()" [class.font-semibold]="archived()"
+            [class.border-transparent]="!archived()" [class.text-surface-500]="!archived()" [class.hover:text-surface-800]="!archived()" [class.dark:hover:text-surface-200]="!archived()">
+            {{ 'shoppingLists.filterArchived' | translate }}
+          </button>
+        </nav>
 
-      <!-- Filters toolbar -->
-      @if (hasSharedLists()) {
-        <div class="flex items-center gap-3 flex-wrap -mt-2">
-          <app-source-filter [value]="sourceFilter()" (valueChange)="sourceFilter.set($event)" />
-        </div>
-      }
+        @if (hasSharedLists() || hasFamilies()) {
+          <div class="flex items-center gap-2 flex-wrap pb-2 sm:justify-end">
+            <app-source-filter [value]="sourceFilter()" (valueChange)="onSourceChange($event)" />
+            @if (hasFamilies() && (sourceFilter().length === 0 || sourceFilter().includes('family'))) {
+              <app-family-filter [value]="familyIdsFilter()" (valueChange)="onFamilyIdsChange($event)" />
+            }
+            @if (authorOptions().length > 1) {
+              <app-author-filter [authors]="authorOptions()" [value]="authorIdsFilter()" (valueChange)="onAuthorIdsChange($event)" [placeholder]="'author.filter.placeholder' | translate" />
+            }
+          </div>
+        }
+      </div>
 
       @if (loading()) {
         <div class="overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
@@ -47,7 +54,7 @@
             </div>
           }
         </div>
-      } @else if (visibleLists().length === 0) {
+      } @else if (lists().length === 0) {
         <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ (archived() ? 'shoppingLists.emptyArchived' : 'shoppingLists.empty') | translate }}</div>
       } @else {
         <div class="hidden md:block overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
@@ -56,14 +63,14 @@
               <tr>
                 <th class="text-left font-medium px-4 py-2.5">{{ 'shoppingLists.name' | translate }}</th>
                 <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'shoppingLists.items' | translate }}</th>
-                <th class="text-left font-medium px-4 py-2.5">{{ 'common.type' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5">{{ 'source.access' | translate }}</th>
                 <th class="text-left font-medium px-4 py-2.5">{{ 'source.author' | translate }}</th>
                 <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'common.updated' | translate }}</th>
                 <th class="px-4 py-2.5 w-10"></th>
               </tr>
             </thead>
             <tbody>
-              @for (l of visibleLists(); track l.id) {
+              @for (l of lists(); track l.id) {
                 <tr class="border-b last:border-0 border-surface-100 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30 cursor-pointer" (click)="open(l)">
                   <td class="px-4 py-2.5">
                     <div class="flex items-center gap-2 min-w-0">
@@ -78,18 +85,7 @@
                     }
                   </td>
                   <td class="px-4 py-2.5">
-                    @if (l.source === 'family' || l.source === 'shared') {
-                      <app-source-badge [source]="l.source" />
-                    } @else if (l.sharedWithFamily || l.shareCount) {
-                      <span class="inline-flex items-center gap-1.5">
-                        @if (l.sharedWithFamily) { <app-source-badge source="family" /> }
-                        @if (l.shareCount) {
-                          <span [title]="'source.sharedWithCount' | translate: { count: l.shareCount }"><app-source-badge source="shared" /></span>
-                        }
-                      </span>
-                    } @else {
-                      <span class="text-surface-400">—</span>
-                    }
+                    <app-access-cell [source]="l.source" [familyShares]="l.familyShares" [sharedWith]="l.sharedWith" [shareCount]="l.shareCount" />
                   </td>
                   <td class="px-4 py-2.5">
                     @if (l.source === 'family' || l.source === 'shared') {
@@ -116,7 +112,7 @@
 
         <!-- Mobile: stacked cards (the table above is desktop-only) -->
         <div class="md:hidden flex flex-col gap-2">
-          @for (l of visibleLists(); track l.id) {
+          @for (l of lists(); track l.id) {
             <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-3 flex items-start gap-3 active:bg-surface-50 dark:active:bg-surface-800/30 transition-colors cursor-pointer" (click)="open(l)">
               <i class="pi pi-shopping-cart text-primary-500 mt-0.5 shrink-0"></i>
               <div class="flex-1 min-w-0 flex flex-col gap-1">
@@ -161,13 +157,15 @@
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.description' | translate }}</label>
           <textarea pTextarea formControlName="description" rows="2" class="w-full"></textarea>
         </div>
-        <label class="flex items-center justify-between gap-3">
-          <span class="flex flex-col gap-0.5">
-            <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.familyPrivate.label' | translate }}</span>
-            <small class="text-surface-500">{{ 'family.familyPrivate.hint' | translate }}</small>
-          </span>
-          <p-toggleswitch formControlName="familyPrivate" />
-        </label>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
+          @if (canShareFamilies()) {
+            <app-family-shares-select [value]="familyIdsValue()" (valueChange)="onFormFamilyIdsChange($event)" />
+            <span class="text-xs text-surface-400">{{ 'family.shares.hint' | translate }}</span>
+          } @else {
+            <span class="text-xs text-surface-400">{{ 'family.shares.none' | translate }}</span>
+          }
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="dialogOpen.set(false)" />
           <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving() || form.invalid" />
@@ -175,7 +173,17 @@
       </form>
     </p-dialog>
 
-    <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }"
-      [header]="('share.title' | translate) + (shareTarget()?.name ? ' · ' + shareTarget()?.name : '')">
-      <app-share-panel [shares]="shareEntries()" [saving]="sharing()" (add)="doShare($event)" (remove)="doUnshare($event)" />
-    </p-dialog>
+    <app-share-dialog
+      [visible]="shareOpen()"
+      (visibleChange)="shareOpen.set($event)"
+      [header]="('share.title' | translate) + (shareTarget()?.name ? ' · ' + shareTarget()?.name : '')"
+      [shares]="shareEntries()"
+      [saving]="sharing()"
+      (add)="doShare($event)"
+      (remove)="doUnshare($event)"
+      [showFamilies]="true"
+      [familyIds]="shareFamilyIds()"
+      [familySaving]="familySharing()"
+      (grantFamily)="onGrantFamily($event)"
+      [shareUrl]="shareUrl()"
+      (revokeFamily)="onRevokeFamily($event)" />

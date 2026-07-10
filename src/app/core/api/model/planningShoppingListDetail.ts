@@ -7,6 +7,8 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { FamilyGroupRef } from './familyGroupRef';
+import { DbutilsShareRecipient } from './dbutilsShareRecipient';
 import { PlanningShoppingListItem } from './planningShoppingListItem';
 import { PlanningAggregatedIngredient } from './planningAggregatedIngredient';
 import { PlanningRecipeGroup } from './planningRecipeGroup';
@@ -19,9 +21,13 @@ export interface PlanningShoppingListDetail {
     createdAt?: string;
     description?: string;
     /**
-     * FamilyPrivate, when true, hides this list from the owner\'s family group.
+     * FamilyIDs are the family groups this list is shared with. Populated on the owner\'s own reads only (GetShoppingList); empty for other viewers.
      */
-    familyPrivate?: boolean;
+    familyIds?: Array<string>;
+    /**
+     * FamilyShares / SharedWith mirror the meal-plan fields: the named family groups the viewer shares with this list, and an owner-only capped preview of the explicit recipients. See MealPlan for the full semantics.
+     */
+    familyShares?: Array<FamilyGroupRef>;
     id?: string;
     itemCount?: number;
     items?: Array<PlanningShoppingListItem>;
@@ -34,8 +40,9 @@ export interface PlanningShoppingListDetail {
      * ShareCount is the number of explicit (non-family) shares on this list.
      */
     shareCount?: number;
+    sharedWith?: Array<DbutilsShareRecipient>;
     /**
-     * SharedWithFamily is true when the owner is in a family group and familyPrivate is false.
+     * SharedWithFamily is true when the list is granted to at least one family group the viewer belongs to.
      */
     sharedWithFamily?: boolean;
     /**

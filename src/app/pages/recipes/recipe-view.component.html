@@ -20,8 +20,8 @@
           <!-- consumption action: always available, even in readonly preview -->
           <p-button size="small" icon="pi pi-play" [label]="'recipes.cook' | translate" (onClick)="openCookMode()" />
           <!-- management actions: collapsed into an overflow menu, hidden in readonly preview -->
-          @if (!readonly() && menuItems().length) {
-            <app-card-menu [items]="menuItems()" />
+          @if (!readonly() && desktopMenuItems().length) {
+            <app-card-menu [items]="desktopMenuItems()" />
           }
         </div>
       </div>
@@ -48,6 +48,11 @@
             </div>
           }
         </div>
+      }
+
+      <!-- Who has access, mirroring the meal-plan / shopping-list detail headers. -->
+      @if (owns() && !readonly()) {
+        <app-share-summary [familyIds]="shareFamilyIds()" [shares]="shareEntries()" (open)="share.emit()" />
       }
 
       <!-- illustrated badges: course · cuisine · difficulty · price -->

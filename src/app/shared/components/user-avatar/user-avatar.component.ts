@@ -22,6 +22,10 @@ import { UsersService } from '@core/api';
  */
 @Component({
   selector: 'app-user-avatar',
+  // The host must not be an inline box: its inline-flex child would sit on the
+  // baseline and add descender space, whose size depends on the content (an
+  // image vs. initials), knocking stacked avatars out of vertical alignment.
+  host: { class: 'inline-flex' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span

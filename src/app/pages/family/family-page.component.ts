@@ -1,74 +1,64 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Skeleton } from 'primeng/skeleton';
 
-import {
-  FamilyFamilyGroupDetail,
-  FamilyFamilyInvitation,
-  FamilyFamilyMember,
-} from '@core/api';
-import { FamilyFacade } from '@core/family';
+import { FamilyFamilyGroupDetail } from '@core/api';
+import { FamiliesStore, FamilyFacade } from '@core/family';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
-import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
+import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-avatar.component';
+import { FamilyRoleBadgeComponent } from '@shared/components/family-role-badge/family-role-badge.component';
 
 /**
- * Family group management. Shows a create-family prompt when the user belongs to no
- * group, otherwise the group name, members (with admin controls), pending invitations
- * and an invite-by-email form. Admin-only actions are gated on the caller's own role.
+ * Lists every family group the user belongs to, each linking to its own detail
+ * page. Creating a group is always available — a user may belong to several.
  */
 @Component({
   selector: 'app-family-page',
   imports: [
-    DatePipe,
     FormsModule,
     ReactiveFormsModule,
+    RouterLink,
     TranslatePipe,
     ButtonModule,
+    Dialog,
     InputText,
     Skeleton,
-    UserAvatarComponent,
+    FamilyAvatarComponent,
+    FamilyRoleBadgeComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './family-page.component.html',
 })
 export class FamilyPageComponent implements OnInit {
   private readonly facade = inject(FamilyFacade);
+  private readonly store = inject(FamiliesStore);
   private readonly auth = inject(AuthService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
-  private readonly confirmation = inject(ConfirmationService);
 
   protected readonly loading = signal(true);
-  /** Null once loaded when the user belongs to no family group (server 404). */
-  protected readonly family = signal<FamilyFamilyGroupDetail | null>(null);
+  protected readonly families = signal<FamilyFamilyGroupDetail[]>([]);
   protected readonly busy = signal(false);
 
   protected readonly createName = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required],
   });
-  protected readonly inviteEmail = new FormControl('', {
-    nonNullable: true,
-    validators: [Validators.required, Validators.email],
-  });
-  protected editingName = false;
-  protected renameValue = '';
+  protected readonly createOpen = signal(false);
+
+  protected openCreate(): void {
+    this.createName.reset();
+    this.createOpen.set(true);
+  }
 
   private readonly currentUserId = computed(() => this.auth.currentUser()?.id);
-
-  /** True when the current user administers the group (owner or admin). */
-  protected readonly isAdmin = computed(() => {
-    const uid = this.currentUserId();
-    return (this.family()?.members ?? []).some(
-      (m) => m.userId === uid && (m.role === 'admin' || m.role === 'owner'),
-    );
-  });
 
   ngOnInit(): void {
     this.load();
@@ -76,24 +66,27 @@ export class FamilyPageComponent implements OnInit {
 
   private load(): void {
     this.loading.set(true);
-    this.facade.getMyFamily().subscribe({
-      next: (f) => {
-        this.family.set(f);
+    this.facade.listMyFamilies().subscribe({
+      next: (list) => {
+        this.families.set(list ?? []);
         this.loading.set(false);
       },
       error: (err: ApiError) => {
-        // 404 simply means "not in a group" — show the create prompt, not an error.
-        if (err?.status !== 404) {
-          this.error(err);
-        }
-        this.family.set(null);
+        this.error(err);
+        this.families.set([]);
         this.loading.set(false);
       },
     });
   }
 
-  protected isSelf(m: FamilyFamilyMember): boolean {
-    return m.userId === this.currentUserId();
+  /** The caller's own role in a group, used for the badge on each card. */
+  protected myRole(f: FamilyFamilyGroupDetail): string {
+    const uid = this.currentUserId();
+    return (f.members ?? []).find((m) => m.userId === uid)?.role ?? 'member';
+  }
+
+  protected memberCount(f: FamilyFamilyGroupDetail): number {
+    return (f.members ?? []).length;
   }
 
   protected createFamily(): void {
@@ -105,151 +98,16 @@ export class FamilyPageComponent implements OnInit {
       next: () => {
         this.busy.set(false);
         this.createName.reset();
+        this.createOpen.set(false);
         this.toast('family.toast.created');
+        this.store.invalidate();
         this.load();
       },
-      error: (err: ApiError) => this.fail(err),
-    });
-  }
-
-  protected startRename(): void {
-    this.renameValue = this.family()?.name ?? '';
-    this.editingName = true;
-  }
-
-  protected cancelRename(): void {
-    this.editingName = false;
-  }
-
-  protected saveRename(): void {
-    const name = this.renameValue.trim();
-    if (!name || this.busy()) {
-      return;
-    }
-    this.busy.set(true);
-    this.facade.renameFamily(name).subscribe({
-      next: () => {
+      error: (err: ApiError) => {
         this.busy.set(false);
-        this.editingName = false;
-        this.family.update((f) => (f ? { ...f, name } : f));
-        this.toast('family.toast.renamed');
-      },
-      error: (err: ApiError) => this.fail(err),
-    });
-  }
-
-  protected invite(): void {
-    if (this.inviteEmail.invalid || this.busy()) {
-      return;
-    }
-    this.busy.set(true);
-    this.facade.invite(this.inviteEmail.value.trim()).subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.inviteEmail.reset();
-        this.toast('family.toast.invited');
-        this.load();
-      },
-      error: (err: ApiError) => this.fail(err),
-    });
-  }
-
-  protected cancelInvitation(inv: FamilyFamilyInvitation): void {
-    if (!inv.id) {
-      return;
-    }
-    this.facade.cancelInvitation(inv.id).subscribe({
-      next: () => this.load(),
-      error: (err: ApiError) => this.error(err),
-    });
-  }
-
-  protected promote(m: FamilyFamilyMember): void {
-    if (!m.userId) {
-      return;
-    }
-    this.facade.setMemberRole(m.userId, 'admin').subscribe({
-      next: () => this.load(),
-      error: (err: ApiError) => this.error(err),
-    });
-  }
-
-  protected demote(m: FamilyFamilyMember): void {
-    if (!m.userId) {
-      return;
-    }
-    this.facade.setMemberRole(m.userId, 'member').subscribe({
-      next: () => this.load(),
-      error: (err: ApiError) => this.error(err),
-    });
-  }
-
-  protected removeMember(m: FamilyFamilyMember): void {
-    if (!m.userId) {
-      return;
-    }
-    this.confirmation.confirm({
-      header: this.translate.instant('family.removeConfirmHeader'),
-      message: this.translate.instant('family.removeConfirm', {
-        name: m.userName || m.userEmail,
-      }),
-      acceptButtonStyleClass: 'p-button-danger',
-      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
-      acceptLabel: this.translate.instant('common.remove'),
-      rejectLabel: this.translate.instant('common.cancel'),
-      accept: () => {
-        this.facade.removeMember(m.userId!).subscribe({
-          next: () => this.load(),
-          error: (err: ApiError) => this.error(err),
-        });
+        this.error(err);
       },
     });
-  }
-
-  protected confirmLeave(): void {
-    this.confirmation.confirm({
-      header: this.translate.instant('family.leaveConfirmHeader'),
-      message: this.translate.instant('family.leaveConfirm'),
-      acceptButtonStyleClass: 'p-button-danger',
-      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
-      acceptLabel: this.translate.instant('family.leave'),
-      rejectLabel: this.translate.instant('common.cancel'),
-      accept: () => {
-        this.facade.leaveFamily().subscribe({
-          next: () => {
-            this.toast('family.toast.left');
-            this.family.set(null);
-          },
-          // 400 = last admin: surface the backend message so the user promotes someone first.
-          error: (err: ApiError) => this.error(err),
-        });
-      },
-    });
-  }
-
-  protected confirmDisband(): void {
-    this.confirmation.confirm({
-      header: this.translate.instant('family.disbandConfirmHeader'),
-      message: this.translate.instant('family.disbandConfirm'),
-      acceptButtonStyleClass: 'p-button-danger',
-      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
-      acceptLabel: this.translate.instant('family.disband'),
-      rejectLabel: this.translate.instant('common.cancel'),
-      accept: () => {
-        this.facade.disbandFamily().subscribe({
-          next: () => {
-            this.toast('family.toast.disbanded');
-            this.family.set(null);
-          },
-          error: (err: ApiError) => this.error(err),
-        });
-      },
-    });
-  }
-
-  private fail(err: ApiError): void {
-    this.busy.set(false);
-    this.error(err);
   }
 
   private toast(key: string): void {

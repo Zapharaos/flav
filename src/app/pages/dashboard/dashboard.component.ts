@@ -10,12 +10,15 @@ import {
   PlanningUpcomingEntry,
   WishesWish,
 } from '@core/api';
+import { FamiliesStore } from '@core/family';
 import { LanguageService } from '@core/i18n/language.service';
 
 import { RecipeCardComponent } from '@pages/recipes/recipe-card.component';
 import { RecipeCardSkeletonComponent } from '@pages/recipes/recipe-card-skeleton.component';
 import { RecipeCoverComponent, RecipeCoverData } from '@pages/recipes/recipe-cover.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
+
+import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
 
 import { DashboardStore } from './dashboard-store.service';
 
@@ -43,21 +46,30 @@ const REASON_KEYS: Record<string, string> = {
     RecipeCardSkeletonComponent,
     RecipeCoverComponent,
     UserAvatarComponent,
+    FamilyFilterComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent implements OnInit {
   private readonly store = inject(DashboardStore);
+  private readonly families = inject(FamiliesStore);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly language = inject(LanguageService);
+
+  protected readonly showFamilyFilter = computed(() => this.families.families().length > 1);
 
   protected readonly data = this.store.data;
   protected readonly randomRecipe = this.store.randomRecipe;
   protected readonly loading = this.store.loading;
   protected readonly rerolling = this.store.rerolling;
   protected readonly entryCovers = this.store.entryCovers;
+  protected readonly familyIds = this.store.familyIds;
+
+  protected onFamilyIdsChange(ids: string[]): void {
+    this.store.setFamilies(ids);
+  }
 
   /** Cover data for a cooking-soon entry, if its recipe image has been resolved. */
   protected cover(entry: PlanningUpcomingEntry): RecipeCoverData | null {
@@ -90,7 +102,7 @@ export class DashboardComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    // Fetches once; a cached snapshot is reused on subsequent visits.
+    this.families.ensureLoaded();
     this.store.ensureLoaded();
   }
 

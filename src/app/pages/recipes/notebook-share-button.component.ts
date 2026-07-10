@@ -2,16 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { Dialog } from 'primeng/dialog';
 
 import { RecipesNotebookShare, RecipeSharingService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
-import {
-  ShareEntry,
-  SharePanelComponent,
-  ShareRequest,
-} from '@shared/components/share-panel/share-panel.component';
+import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
+import { ShareEntry, ShareRequest } from '@shared/components/share-dialog/share-types';
 
 /**
  * Button + dialog to share the whole notebook (every current and future recipe).
@@ -19,7 +15,7 @@ import {
  */
 @Component({
   selector: 'app-notebook-share-button',
-  imports: [TranslatePipe, ButtonModule, Dialog, SharePanelComponent],
+  imports: [TranslatePipe, ButtonModule, ShareDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notebook-share-button.component.html',
 })
@@ -38,7 +34,6 @@ export class NotebookShareButtonComponent {
       email: s.sharedWithEmail,
       name: s.sharedWithName,
       permission: s.permission,
-      includeNote: s.includeNote,
     })),
   );
 
@@ -50,11 +45,14 @@ export class NotebookShareButtonComponent {
   protected doShare(req: ShareRequest): void {
     this.saving.set(true);
     this.api
-      .shareNotebook({ email: req.email, permission: req.permission, includeNote: req.includeNote })
+      .shareNotebook({ email: req.email, permission: req.permission })
       .subscribe({
         next: () => {
           this.saving.set(false);
-          this.toast('share.shared');
+          // A permission change is not a new share — stay quiet.
+          if (!req.update) {
+            this.toast('share.shared');
+          }
           this.load();
         },
         error: (err: ApiError) => {

@@ -17,6 +17,10 @@ import { Observable }                                        from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
+import { DbutilsAuthor } from '../model/dbutilsAuthor';
+// @ts-ignore
+import { HandlersCollectionListResult } from '../model/handlersCollectionListResult';
+// @ts-ignore
 import { HandlersShareRequest } from '../model/handlersShareRequest';
 // @ts-ignore
 import { RecipesCollection } from '../model/recipesCollection';
@@ -287,6 +291,62 @@ export class RecipeCollectionsService extends BaseService {
         let localVarPath = `/api/v1/user/collections/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<RecipesCollection>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * List the authors of the collections you can access
+     * Returns the distinct owners of the collections accessible to the authenticated user, each with the number of such collections. Feeds the \&quot;filter by author\&quot; multiselect of GET /collections.
+     * @endpoint get /api/v1/user/collections/authors
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public listCollectionAuthors(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<DbutilsAuthor>>;
+    public listCollectionAuthors(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<DbutilsAuthor>>>;
+    public listCollectionAuthors(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<DbutilsAuthor>>>;
+    public listCollectionAuthors(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/collections/authors`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<DbutilsAuthor>>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,
@@ -634,18 +694,22 @@ export class RecipeCollectionsService extends BaseService {
 
     /**
      * List accessible collections
-     * Returns a unified list of collections accessible to the viewer (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared), ownerEmail, ownerName, permission and shareCount. Use source&#x3D; (comma-separated: mine,family,shared) to filter by origin, and q&#x3D; for a free-text search on name/description.
+     * Returns a paginated, unified list of collections accessible to the viewer (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared), ownerEmail, ownerName, permission, shareCount, familyShares and sharedWith. Use source&#x3D; (comma-separated: mine,family,shared) to filter by origin, q&#x3D; for a free-text search on name/description, and limit/offset to paginate. The response carries the page and the total match count.
      * @endpoint get /api/v1/user/collections
      * @param source comma-separated source filter: mine, family, shared
      * @param q free-text search (name, description)
+     * @param familyIds comma-separated family group ids; implies source&#x3D;family
+     * @param authorIds comma-separated author (owner) ids
+     * @param limit page size (default 25, max 200)
+     * @param offset page offset
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listCollections(source?: string, q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<RecipesCollection>>;
-    public listCollections(source?: string, q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<RecipesCollection>>>;
-    public listCollections(source?: string, q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<RecipesCollection>>>;
-    public listCollections(source?: string, q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listCollections(source?: string, q?: string, familyIds?: string, authorIds?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersCollectionListResult>;
+    public listCollections(source?: string, q?: string, familyIds?: string, authorIds?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersCollectionListResult>>;
+    public listCollections(source?: string, q?: string, familyIds?: string, authorIds?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersCollectionListResult>>;
+    public listCollections(source?: string, q?: string, familyIds?: string, authorIds?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -662,6 +726,42 @@ export class RecipeCollectionsService extends BaseService {
             localVarQueryParameters,
             'q',
             <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'familyIds',
+            <any>familyIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'authorIds',
+            <any>authorIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'limit',
+            <any>limit,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'offset',
+            <any>offset,
             QueryParamStyle.Form,
             false,
         );
@@ -697,7 +797,7 @@ export class RecipeCollectionsService extends BaseService {
 
         let localVarPath = `/api/v1/user/collections`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<Array<RecipesCollection>>('get', `${basePath}${localVarPath}`,
+        return this.httpClient.request<HandlersCollectionListResult>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 params: localVarQueryParameters.toHttpParams(),

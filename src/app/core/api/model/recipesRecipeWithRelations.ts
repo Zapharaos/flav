@@ -26,9 +26,9 @@ export interface RecipesRecipeWithRelations {
     diets?: Array<string>;
     difficulty?: string;
     /**
-     * FamilyPrivate, when true, hides this recipe from the owner\'s family group.
+     * FamilyIDs are the family groups this recipe is shared with. Populated on the owner\'s own reads only; empty for other viewers (a recipient has no business knowing which other families the owner shared with).
      */
-    familyPrivate?: boolean;
+    familyIds?: Array<string>;
     fatG?: number;
     fiberG?: number;
     greenScore?: string;

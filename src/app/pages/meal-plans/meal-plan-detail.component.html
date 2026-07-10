@@ -33,37 +33,63 @@
           <i class="pi pi-arrow-left text-xs"></i>{{ 'common.back' | translate }}
         </button>
 
-        <header class="flex flex-wrap items-start justify-between gap-3">
-          <div class="flex flex-col gap-2">
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-2xl font-semibold tracking-tight m-0">{{ p.name }}</h1>
+        <header class="flex items-start justify-between gap-3">
+          <div class="flex flex-col gap-2 min-w-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <h1 class="text-2xl font-semibold tracking-tight m-0 truncate">{{ p.name }}</h1>
               @if (archived()) {
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300"><i class="pi pi-check !text-[10px]"></i>{{ 'mealPlans.completed' | translate }}</span>
+                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300"><i class="pi pi-check !text-[10px]"></i>{{ 'mealPlans.completed' | translate }}</span>
               }
             </div>
-            @if (p.description) { <p class="text-surface-500 dark:text-surface-400 m-0">{{ p.description }}</p> }
-            @if (!owner()) {
-              <app-owner-badge [ownerId]="p.userId" [ownerEmail]="p.ownerEmail" [ownerName]="p.ownerName" [permission]="p.permission" />
-            } @else {
-              <app-sharing-status [labels]="true" [sharedWithFamily]="p.sharedWithFamily" [shareCount]="p.shareCount" />
-            }
+            @if (p.description) { <p class="text-surface-500 dark:text-surface-400 m-0 truncate">{{ p.description }}</p> }
+            <!-- Author, last change and (for a recipient) the permission tag, on one line. -->
+            <div class="flex items-center gap-2 text-xs text-surface-500 min-w-0">
+              <span class="inline-flex items-center gap-1.5 shrink-0">
+                <app-user-avatar [userId]="p.userId" [name]="p.ownerName || p.ownerEmail || ''" sizeClass="w-5 h-5 text-[9px]" />
+                {{ owner() ? ('source.me' | translate) : (p.ownerName || p.ownerEmail) }}
+              </span>
+              @if (p.updatedAt) {
+                <span class="shrink-0 text-surface-300 dark:text-surface-700">·</span>
+                <span class="truncate">{{ 'common.updated' | translate }} {{ formatUpdated(p.updatedAt) }}</span>
+              }
+              @if (!owner() && p.permission) {
+                <span class="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-surface-100 dark:bg-surface-800 text-surface-500">
+                  {{ 'share.permission.' + p.permission | translate }}
+                </span>
+              }
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            @if (editable()) {
-              <p-button size="small" severity="secondary" icon="pi pi-shopping-cart" [label]="'mealPlans.createShoppingList' | translate" (onClick)="openCreateList()" />
+          <!-- Never wraps: the title truncates instead, so the actions stay on the header line. -->
+          <div class="flex items-center gap-2 shrink-0">
+            @if (archived()) {
+              <!-- A closed plan needs no shopping list: reopening is the only sensible primary action. -->
+              @if (owner()) {
+                <p-button size="small" icon="pi pi-replay" [label]="'mealPlans.restore' | translate" (onClick)="toggleArchive()" />
+              }
+            } @else {
+              @if (editable()) {
+                <p-button class="hidden md:block" size="small" icon="pi pi-shopping-cart" [label]="'mealPlans.createShoppingList' | translate" (onClick)="openCreateList()" />
+              }
+              @if (owner()) {
+                <p-button size="small" severity="secondary" icon="pi pi-check" [label]="'mealPlans.archive' | translate" (onClick)="toggleArchive()" />
+              }
             }
-            @if (owner()) {
-              <p-button size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
-              <p-button size="small" severity="secondary" [icon]="archived() ? 'pi pi-replay' : 'pi pi-check'" [label]="(archived() ? 'mealPlans.restore' : 'mealPlans.archive') | translate" (onClick)="toggleArchive()" />
-            }
-            @if (editable()) {
-              <p-button size="small" severity="secondary" icon="pi pi-pencil" [label]="'common.edit' | translate" (onClick)="openEditPlan()" />
-            }
-            @if (owner()) {
-              <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="confirmDelete()" />
+            @if (menuItems().length) {
+              <app-card-menu [items]="menuItems()" />
             }
           </div>
         </header>
+
+        <!-- Its own row: in the header column it competed with the action buttons for
+             width and truncated while space was still free further right. -->
+        @if (owner()) {
+          <app-share-summary [familyIds]="shareFamilyIds()" [shares]="shareEntries()" (open)="openShare()" />
+        }
+
+        <!-- create shopping list: full-width on mobile (desktop uses the header button) -->
+        @if (editable() && !archived()) {
+          <p-button class="md:hidden" styleClass="!w-full" severity="secondary" icon="pi pi-shopping-cart" [label]="'mealPlans.createShoppingList' | translate" (onClick)="openCreateList()" />
+        }
 
         <!-- Entries -->
         <div class="flex items-center justify-between gap-3">
@@ -250,13 +276,15 @@
             <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.description' | translate }}</label>
             <textarea pTextarea [(ngModel)]="editDescription" name="editDescription" rows="2" class="w-full"></textarea>
           </div>
-          <label class="flex items-center justify-between gap-3">
-            <span class="flex flex-col gap-0.5">
-              <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.familyPrivate.label' | translate }}</span>
-              <small class="text-surface-500">{{ 'family.familyPrivate.hint' | translate }}</small>
-            </span>
-            <p-toggleswitch [(ngModel)]="editFamilyPrivate" name="editFamilyPrivate" />
-          </label>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
+            @if (canShareFamilies()) {
+              <app-family-shares-select [value]="editFamilyIds()" (valueChange)="editFamilyIds.set($event)" />
+              <span class="text-xs text-surface-400">{{ 'family.shares.hint' | translate }}</span>
+            } @else {
+              <span class="text-xs text-surface-400">{{ 'family.shares.none' | translate }}</span>
+            }
+          </div>
           <div class="flex justify-end gap-2 pt-2">
             <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="editOpen.set(false)" />
             <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="savingMeta()" [disabled]="savingMeta() || !editName.trim()" />
@@ -264,9 +292,22 @@
         </form>
       </p-dialog>
 
-      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
-        <app-share-panel [shares]="shareEntries()" [saving]="sharing()" (add)="doShare($event)" (remove)="doUnshare($event)" />
-      </p-dialog>
+      <app-share-dialog
+        [visible]="shareOpen()"
+        (visibleChange)="shareOpen.set($event)"
+        [header]="'share.title' | translate"
+        [shares]="shareEntries()"
+        [saving]="sharing()"
+        (add)="doShare($event)"
+        (remove)="doUnshare($event)"
+        [linkOnly]="!owner()"
+        [canManage]="owner()"
+        [showFamilies]="canShareFamilies()"
+        [familyIds]="shareFamilyIds()"
+        [familySaving]="familySharing()"
+        (grantFamily)="onGrantFamily($event)"
+        [shareUrl]="shareUrl()"
+        (revokeFamily)="onRevokeFamily($event)" />
 
       <!-- Create shopping list from this plan -->
       <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="createListOpen()" (visibleChange)="createListOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.createShoppingList' | translate">

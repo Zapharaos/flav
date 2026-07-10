@@ -12,10 +12,6 @@
 export interface RecipesRecipeShare { 
     createdAt?: string;
     id?: string;
-    /**
-     * IncludeNote reports whether this grant exposes the recipe\'s private note.
-     */
-    includeNote?: boolean;
     ownerId?: string;
     permission?: string;
     recipeId?: string;

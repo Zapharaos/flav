@@ -11,7 +11,10 @@
 
 export interface PlanningMealPlanInput { 
     description?: string;
-    familyPrivate?: boolean;
+    /**
+     * FamilyIDs are the family groups this plan is shared with. Omit (null) on create to default to every family the owner belongs to; send [] to keep it private. On update, null leaves the current grants untouched.
+     */
+    familyIds?: Array<string>;
     name?: string;
 }
 

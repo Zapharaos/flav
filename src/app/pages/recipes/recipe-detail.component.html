@@ -11,6 +11,8 @@
           [owns]="owns()"
           [mayEdit]="mayEdit()"
           [copying]="copying()"
+          [shareFamilyIds]="shareFamilyIds()"
+          [shareEntries]="shareEntries()"
           (favorite)="toggleFavorite()"
           (share)="openShare()"
           (delete)="confirmDelete()"
@@ -18,12 +20,18 @@
           (copy)="copy()" />
       </div>
 
-      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="shareOpen()" (visibleChange)="shareOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'share.title' | translate">
-        <app-share-panel
-          [shares]="shareEntries()"
-          [allowIncludeNote]="true"
-          [saving]="sharing()"
-          (add)="doShare($event)"
-          (remove)="doUnshare($event)" />
-      </p-dialog>
+      <app-share-dialog
+        [visible]="shareOpen()"
+        (visibleChange)="shareOpen.set($event)"
+        [header]="'share.title' | translate"
+        [shares]="shareEntries()"
+        [saving]="sharing()"
+        (add)="doShare($event)"
+        (remove)="doUnshare($event)"
+        [showFamilies]="canShareFamilies()"
+        [familyIds]="shareFamilyIds()"
+        [familySaving]="familySharing()"
+        (grantFamily)="onGrantFamily($event)"
+        [shareUrl]="shareUrl()"
+        (revokeFamily)="onRevokeFamily($event)" />
     }

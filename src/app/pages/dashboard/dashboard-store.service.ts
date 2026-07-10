@@ -35,6 +35,9 @@ export class DashboardStore {
   readonly loading = signal(false);
   readonly rerolling = signal(false);
 
+  /** Restricts the family-flavored sections to selected groups; empty = all groups. */
+  readonly familyIds = signal<string[]>([]);
+
   /** True once a successful load has populated the cache. */
   private loaded = false;
 
@@ -46,10 +49,17 @@ export class DashboardStore {
     this.refresh();
   }
 
+  /** Switch the family scope and reload the aggregate under it. */
+  setFamilies(ids: string[]): void {
+    this.familyIds.set(ids);
+    this.refresh();
+  }
+
   /** Force a full reload of the dashboard aggregate. */
   refresh(): void {
     this.loading.set(true);
-    this.api.getDashboard().subscribe({
+    const familyIds = this.familyIds().length ? this.familyIds().join(',') : undefined;
+    this.api.getDashboard(familyIds).subscribe({
       next: (d) => {
         this.data.set(d);
         this.randomRecipe.set(d.randomRecipe ?? null);

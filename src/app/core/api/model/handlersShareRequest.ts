@@ -11,10 +11,6 @@
 
 export interface HandlersShareRequest { 
     email?: string;
-    /**
-     * IncludeNote opts into exposing the recipe\'s private note to the recipient. Defaults to false: the note stays private unless explicitly shared.
-     */
-    includeNote?: boolean;
     permission?: string;
 }
 

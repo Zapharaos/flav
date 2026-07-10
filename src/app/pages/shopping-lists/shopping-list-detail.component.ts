@@ -12,13 +12,12 @@ import { Location, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Observable } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
-import { ToggleSwitch } from 'primeng/toggleswitch';
 import { InputNumber } from 'primeng/inputnumber';
 import { Checkbox } from 'primeng/checkbox';
 import { Select } from 'primeng/select';
@@ -39,18 +38,19 @@ import {
 
 import { ApiError } from '@core/auth';
 import { LibraryLookupService } from '@core/recipes';
+import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { ComboboxComponent } from '@shared/components/combobox/combobox.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
-import { OwnerBadgeComponent } from '@shared/components/owner-badge/owner-badge.component';
-import { SharingStatusComponent } from '@shared/components/sharing-status/sharing-status.component';
-import {
-  ShareEntry,
-  SharePanelComponent,
-  ShareRequest,
-} from '@shared/components/share-panel/share-panel.component';
+import { ShareEntry, ShareRequest } from '@shared/components/share-dialog/share-types';
+import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
+import { ShareSummaryComponent } from '@shared/components/share-summary/share-summary.component';
+import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
+import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
+import { absoluteUrl } from '@shared/utils/url';
 import { canEdit, isOwner } from '@shared/utils/permission';
 import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.component';
@@ -58,6 +58,7 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
 @Component({
   selector: 'app-shopping-list-detail',
   imports: [
+    FamilySharesSelectComponent,
     FormsModule,
     RouterLink,
     TranslatePipe,
@@ -65,16 +66,16 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
     Dialog,
     InputText,
     Textarea,
-    ToggleSwitch,
     InputNumber,
     Checkbox,
     Skeleton,
     Select,
     SelectButton,
     NgTemplateOutlet,
-    OwnerBadgeComponent,
-    SharingStatusComponent,
-    SharePanelComponent,
+    CardMenuComponent,
+    ShareDialogComponent,
+    ShareSummaryComponent,
+    UserAvatarComponent,
     ComboboxComponent,
     LibraryThumbComponent,
     RecipeCoverComponent,
@@ -109,6 +110,9 @@ export class ShoppingListDetailComponent implements OnInit {
   protected readonly vocab = inject(VocabService);
 
   readonly id = input.required<string>();
+
+  /** Absolute URL of this page, offered for copy / native share. */
+  protected readonly shareUrl = computed(() => absoluteUrl('/app/shopping-lists/' + this.id()));
 
   /** Current grouping of the checklist: flat by-recipe or aggregated by-ingredient. */
   protected readonly viewMode = signal<'recipe' | 'ingredient'>('recipe');
@@ -152,6 +156,52 @@ export class ShoppingListDetailComponent implements OnInit {
 
   protected readonly owner = computed(() => isOwner(this.list()?.permission));
   protected readonly editable = computed(() => canEdit(this.list()?.permission));
+
+  private readonly families = inject(FamiliesStore);
+  /** Groups the list is shared with; empty = private. */
+  protected readonly editFamilyIds = signal<string[]>([]);
+  /**
+   * Family grants are the owner's call — an edit-permission recipient gets a 403.
+   * Hide the selector and omit the field for everyone else.
+   */
+  protected readonly canShareFamilies = computed(
+    () => this.owner() && this.families.families().length > 0,
+  );
+
+  // ── Family grants on the share dialog (per-group toggles) ─────────────────
+  protected readonly shareFamilyIds = signal<string[]>([]);
+  protected readonly familySharing = signal(false);
+
+  private reloadFamilyShares(): void {
+    this.api.listShoppingListFamilyShares(this.id()).subscribe({
+      next: (ids) => this.shareFamilyIds.set(ids ?? []),
+      error: () => {},
+    });
+  }
+
+  /** Grant/revoke one group. Both endpoints are idempotent and return 204. */
+  protected onGrantFamily(familyId: string): void {
+    this.mutateFamilyShare(this.api.shareShoppingListWithFamily(this.id(), familyId));
+  }
+
+  protected onRevokeFamily(familyId: string): void {
+    this.mutateFamilyShare(this.api.unshareShoppingListFromFamily(this.id(), familyId));
+  }
+
+  private mutateFamilyShare(req: Observable<unknown>): void {
+    this.familySharing.set(true);
+    req.subscribe({
+      next: () => {
+        this.familySharing.set(false);
+        this.reloadFamilyShares();
+      },
+      error: (err: ApiError) => {
+        this.familySharing.set(false);
+        this.error(err);
+        this.reloadFamilyShares();
+      },
+    });
+  }
 
   // ── Shopping mode (full-screen, checks-only) ──────────────────────────────
   /** Distraction-free "I'm shopping" overlay: only checks + view switch remain. */
@@ -267,6 +317,7 @@ export class ShoppingListDetailComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    this.families.ensureLoaded();
     this.autoShare = this.route.snapshot.queryParamMap.get('share') === '1';
     this.load();
     this.libraryLookup.refresh('ingredient').subscribe((list) => {
@@ -556,9 +607,60 @@ export class ShoppingListDetailComponent implements OnInit {
     });
   }
 
+  /**
+   * Secondary header actions. The primary CTA and the archive toggle stay visible;
+   * sharing is also reachable from the summary line under the title.
+   */
+  protected readonly menuItems = computed<CardMenuItem[]>(() => {
+    this.language.current(); // re-translate the labels on language change
+    const items: CardMenuItem[] = [];
+    // Recipients get the dialog too, but link-only: they may pass the page on,
+    // not see or change who has access.
+    items.push({
+      label: this.translate.instant('share.title'),
+      icon: 'pi pi-share-alt',
+      action: () => this.openShare(),
+    });
+    if (this.editable()) {
+      items.push({
+        label: this.translate.instant('common.edit'),
+        icon: 'pi pi-pencil',
+        action: () => this.openEditList(),
+      });
+    }
+    if (this.owner()) {
+      items.push({
+        label: this.translate.instant('common.delete'),
+        icon: 'pi pi-trash',
+        danger: true,
+        separatorBefore: true,
+        action: () => this.confirmDelete(),
+      });
+    }
+    return items;
+  });
+
+  /** "Updated" timestamp: date + time, since a list can change several times a day. */
+  protected formatUpdated(iso?: string): string {
+    return iso
+      ? new Date(iso).toLocaleString(this.language.current(), {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '';
+  }
+
+  /** User + family grants, loaded with the page and refreshed after each mutation. */
+  private loadShareState(): void {
+    this.reloadFamilyShares();
+    this.api.listShoppingListShares(this.id()).subscribe((s) => this.shares.set(s));
+  }
+
   protected openShare(): void {
     this.shareOpen.set(true);
-    this.api.listShoppingListShares(this.id()).subscribe((s) => this.shares.set(s));
   }
 
   protected doShare(req: ShareRequest): void {
@@ -566,7 +668,10 @@ export class ShoppingListDetailComponent implements OnInit {
     this.api.shareShoppingList(this.id(), { email: req.email, permission: req.permission }).subscribe({
       next: () => {
         this.sharing.set(false);
-        this.toast('share.shared');
+        // A permission change is not a new share — stay quiet.
+        if (!req.update) {
+          this.toast('share.shared');
+        }
         this.api.listShoppingListShares(this.id()).subscribe((s) => this.shares.set(s));
       },
       error: (err: ApiError) => {
@@ -591,7 +696,6 @@ export class ShoppingListDetailComponent implements OnInit {
   protected readonly savingMeta = signal(false);
   protected editName = '';
   protected editDescription = '';
-  protected editFamilyPrivate = false;
 
   protected openEditList(): void {
     const l = this.list();
@@ -600,7 +704,7 @@ export class ShoppingListDetailComponent implements OnInit {
     }
     this.editName = l.name ?? '';
     this.editDescription = l.description ?? '';
-    this.editFamilyPrivate = !!l.familyPrivate;
+    this.editFamilyIds.set(l.familyIds ?? []);
     this.editOpen.set(true);
   }
 
@@ -614,7 +718,8 @@ export class ShoppingListDetailComponent implements OnInit {
       .updateShoppingList(this.id(), {
         name,
         description: this.editDescription.trim() || undefined,
-        familyPrivate: this.editFamilyPrivate,
+        // Omitted for non-owners: the backend 403s, and [] would revoke every grant.
+        ...(this.canShareFamilies() ? { familyIds: this.editFamilyIds() } : {}),
       })
       .subscribe({
         next: (detail) => {
@@ -671,6 +776,12 @@ export class ShoppingListDetailComponent implements OnInit {
       next: (l) => {
         this.list.set(l);
         this.loading.set(false);
+        // The header summarizes who has access, so the grants are page data now —
+        // not something the share dialog fetches on open. Owner-only: recipients
+        // must not learn who else the owner shared with.
+        if (this.owner()) {
+          this.loadShareState();
+        }
         if (this.autoShare && this.owner()) {
           this.autoShare = false;
           this.openShare();

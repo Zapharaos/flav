@@ -11,7 +11,10 @@
 
 export interface PlanningShoppingListInput { 
     description?: string;
-    familyPrivate?: boolean;
+    /**
+     * FamilyIDs are the family groups this list is shared with. Omit (null) on create to default to every family the owner belongs to; send [] to keep it private. On update, null leaves the current grants untouched.
+     */
+    familyIds?: Array<string>;
     name?: string;
 }
 

@@ -7,7 +7,6 @@ import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
-import { ToggleSwitch } from 'primeng/toggleswitch';
 import { InputNumber } from 'primeng/inputnumber';
 import { Checkbox } from 'primeng/checkbox';
 import { Skeleton } from 'primeng/skeleton';
@@ -15,6 +14,7 @@ import { Select } from 'primeng/select';
 import { Paginator, PaginatorState } from 'primeng/paginator';
 
 import {
+  DbutilsAuthor,
   MealPlansService,
   PlanningMealPlan,
   PlanningShoppingList,
@@ -26,9 +26,14 @@ import {
   WishesWishInput,
 } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
+import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
+import { AccessCellComponent } from '@shared/components/access-cell/access-cell.component';
 import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
+import { AuthorFilterComponent } from '@shared/components/author-filter/author-filter.component';
+import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
+import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { canEdit } from '@shared/utils/permission';
@@ -37,7 +42,7 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
 
 type WishStatus = 'all' | 'pending' | 'done';
 type SourceValue = '' | 'mine' | 'family';
-type SortField = 'wish' | 'author' | 'type' | 'created';
+type SortField = 'wish' | 'author' | 'created';
 type SortDir = 'asc' | 'desc';
 
 const PAGE_SIZE = 24;
@@ -52,13 +57,16 @@ const PAGE_SIZE = 24;
     Dialog,
     InputText,
     Textarea,
-    ToggleSwitch,
     InputNumber,
     Checkbox,
     Skeleton,
     Select,
     Paginator,
+    AccessCellComponent,
+    AuthorFilterComponent,
     CardMenuComponent,
+    FamilyFilterComponent,
+    FamilySharesSelectComponent,
     SourceBadgeComponent,
     UserAvatarComponent,
     RecipeCoverComponent,
@@ -77,8 +85,26 @@ export class WishesListComponent implements OnInit {
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly auth = inject(AuthService);
+  private readonly families = inject(FamiliesStore);
 
   protected readonly myId = computed(() => this.auth.currentUser()?.id);
+
+  /** Every group the user belongs to — the universe the share selectors offer. */
+  protected readonly allFamilyIds = computed(() =>
+    this.families
+      .families()
+      .map((f) => f.id)
+      .filter((id): id is string => !!id),
+  );
+  /** Gates the family sharing controls: one group is enough to share with it. */
+  protected readonly hasFamilies = computed(() => this.allFamilyIds().length > 0);
+  /**
+   * Gates the family *filter*: a single group offers no choice, and the filter is
+   * meaningless once the origin filter excludes family content.
+   */
+  protected readonly showFamilyFilter = computed(
+    () => this.allFamilyIds().length > 1 && (this.source() === '' || this.source() === 'family'),
+  );
 
   protected readonly wishes = signal<WishesWish[]>([]);
   protected readonly total = signal(0);
@@ -98,8 +124,6 @@ export class WishesListComponent implements OnInit {
         return (w.recipeId ? w.recipeTitle || '' : w.label || '').toLowerCase();
       case 'author':
         return w.source === 'family' ? (w.ownerName || w.ownerEmail || '').toLowerCase() : '';
-      case 'type':
-        return w['private'] ? 'private' : 'family';
       case 'created':
         return w.createdAt ? new Date(w.createdAt).getTime() : 0;
     }
@@ -129,6 +153,12 @@ export class WishesListComponent implements OnInit {
   /** Status filter (pending "to do" is the default) and origin filter. */
   protected readonly status = signal<WishStatus>('pending');
   protected readonly source = signal<SourceValue>('');
+  /** Filter by family group(s). Independent of source. */
+  protected readonly familyIds = signal<string[]>([]);
+  /** Filter by author(s). */
+  protected readonly authorIds = signal<string[]>([]);
+  /** Author options loaded once at init. */
+  protected readonly authorOptions = signal<DbutilsAuthor[]>([]);
 
   protected readonly statusOptions = computed(() => {
     this.language.current();
@@ -158,7 +188,17 @@ export class WishesListComponent implements OnInit {
   }
 
   // ── Add wish (via the shared recipe picker: recipe, suggestions or free text) ─
-  protected newPrivate = false;
+  /**
+   * Family grants for wishes created from the picker. `null` = untouched, so the
+   * create call omits `familyIds` and the server defaults to every family the
+   * author belongs to (the old `private: false`). A concrete array overrides it;
+   * `[]` means private.
+   */
+  protected readonly newFamilyIds = signal<string[] | null>(null);
+  /** What the picker's selector shows: the explicit choice, else every family. */
+  protected readonly newFamilyIdsDisplay = computed(
+    () => this.newFamilyIds() ?? this.allFamilyIds(),
+  );
   protected readonly recipePickerOpen = signal(false);
   /** Recipe ids already in the current page — marked in the picker. */
   protected readonly listRecipeIds = computed(() =>
@@ -172,7 +212,7 @@ export class WishesListComponent implements OnInit {
   protected readonly editTarget = signal<WishesWish | null>(null);
   protected editLabel = '';
   protected editNote = '';
-  protected editPrivate = false;
+  protected readonly editFamilyIds = signal<string[]>([]);
   protected readonly savingItem = signal(false);
 
   // ── Gateways ──────────────────────────────────────────────────────────────
@@ -193,7 +233,24 @@ export class WishesListComponent implements OnInit {
   protected readonly filteredShoppingLists = computed(() => this.filterByName(this.shoppingListTargets()));
 
   ngOnInit(): void {
+    this.families.ensureLoaded();
     this.load();
+    this.api.listWishAuthors().subscribe((a) => this.authorOptions.set(a));
+  }
+
+  /**
+   * Create payload fragment for `familyIds`. Untouched (`null`) omits the field so
+   * the server shares with every family; sending `[]` instead would silently make
+   * the wish private.
+   */
+  private newFamilyIdsPayload(): { familyIds?: string[] } {
+    const ids = this.newFamilyIds();
+    return ids === null ? {} : { familyIds: ids };
+  }
+
+  /** Picker selector wrote a concrete set (possibly empty = private). */
+  protected onNewFamilyIdsChange(ids: string[]): void {
+    this.newFamilyIds.set(ids);
   }
 
   protected formatDate(iso?: string): string {
@@ -207,10 +264,16 @@ export class WishesListComponent implements OnInit {
   }
 
   // ── Loading & filters ─────────────────────────────────────────────────────
+  private fetch() {
+    const src = this.source() || undefined;
+    const fIds = this.familyIds().length ? this.familyIds().join(',') : undefined;
+    const aIds = this.authorIds().length ? this.authorIds().join(',') : undefined;
+    return this.api.listWishes(this.fulfilledParam(), src, fIds, aIds, this.pageSize, this.offset());
+  }
+
   private load(): void {
     this.loading.set(true);
-    const src = this.source() || undefined;
-    this.api.listWishes(this.fulfilledParam(), src, this.pageSize, this.offset()).subscribe({
+    this.fetch().subscribe({
       next: (res) => {
         this.wishes.set(res.wishes ?? []);
         this.total.set(res.total ?? 0);
@@ -223,8 +286,7 @@ export class WishesListComponent implements OnInit {
 
   /** Silent refetch of the current page after a mutation. */
   private refresh(): void {
-    const src = this.source() || undefined;
-    this.api.listWishes(this.fulfilledParam(), src, this.pageSize, this.offset()).subscribe({
+    this.fetch().subscribe({
       next: (res) => {
         this.wishes.set(res.wishes ?? []);
         this.total.set(res.total ?? 0);
@@ -261,6 +323,16 @@ export class WishesListComponent implements OnInit {
     this.offset.set(0);
     this.load();
   }
+  protected onFamilyIdsChange(ids: string[]): void {
+    this.familyIds.set(ids);
+    this.offset.set(0);
+    this.load();
+  }
+  protected onAuthorIdsChange(ids: string[]): void {
+    this.authorIds.set(ids);
+    this.offset.set(0);
+    this.load();
+  }
   protected onPage(e: PaginatorState): void {
     this.offset.set(e.first ?? 0);
     this.load();
@@ -276,7 +348,7 @@ export class WishesListComponent implements OnInit {
     if (!r.id) {
       return;
     }
-    this.api.createWish({ recipeId: r.id, 'private': this.newPrivate }).subscribe({
+    this.api.createWish({ recipeId: r.id, ...this.newFamilyIdsPayload() }).subscribe({
       next: () => this.refresh(),
       error: (err: ApiError) => this.error(err),
     });
@@ -288,7 +360,7 @@ export class WishesListComponent implements OnInit {
     if (!text) {
       return;
     }
-    this.api.createWish({ label: text, 'private': this.newPrivate }).subscribe({
+    this.api.createWish({ label: text, ...this.newFamilyIdsPayload() }).subscribe({
       next: () => this.refresh(),
       error: (err: ApiError) => this.error(err),
     });
@@ -337,8 +409,13 @@ export class WishesListComponent implements OnInit {
     this.editTarget.set(wish);
     this.editLabel = wish.label ?? '';
     this.editNote = wish.note ?? '';
-    this.editPrivate = !!wish['private'];
+    this.editFamilyIds.set([]);
     this.editOpen.set(true);
+    // familyIds is empty in the list payload — fetch the real grants for this wish.
+    this.api.listWishFamilyShares(wish.id!).subscribe({
+      next: (ids) => this.editFamilyIds.set(ids ?? []),
+      error: () => {},
+    });
   }
 
   protected saveEdit(): void {
@@ -348,8 +425,8 @@ export class WishesListComponent implements OnInit {
     }
     // Preserve the wish kind: recipe wishes keep recipeId, free-text keep the label.
     const input: WishesWishInput = wish.recipeId
-      ? { recipeId: wish.recipeId, note: this.editNote.trim() || undefined, 'private': this.editPrivate }
-      : { label: this.editLabel.trim(), note: this.editNote.trim() || undefined, 'private': this.editPrivate };
+      ? { recipeId: wish.recipeId, note: this.editNote.trim() || undefined, familyIds: this.editFamilyIds() }
+      : { label: this.editLabel.trim(), note: this.editNote.trim() || undefined, familyIds: this.editFamilyIds() };
     if (!wish.recipeId && !input.label) {
       return;
     }

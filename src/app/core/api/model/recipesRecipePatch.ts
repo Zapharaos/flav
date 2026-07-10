@@ -18,7 +18,10 @@ export interface RecipesRecipePatch {
     description?: string;
     diets?: Array<string>;
     difficulty?: string;
-    familyPrivate?: boolean;
+    /**
+     * FamilyIDs replaces the recipe\'s family grants when present ([] revokes them all).
+     */
+    familyIds?: Array<string>;
     fatG?: number;
     fiberG?: number;
     greenScore?: string;

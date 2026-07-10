@@ -1,0 +1,42 @@
+import { inject, Injectable, signal } from '@angular/core';
+
+import { FamilyFamilyGroupDetail } from '@core/api';
+
+import { FamilyFacade } from './family.service';
+
+/**
+ * Root-scoped cache of the groups the user belongs to. Several pages (dashboard,
+ * recipe and wish listings) show a family selector, so the list is fetched once
+ * and shared. Call {@link invalidate} after creating, leaving or disbanding a group.
+ */
+@Injectable({ providedIn: 'root' })
+export class FamiliesStore {
+  private readonly facade = inject(FamilyFacade);
+
+  readonly families = signal<FamilyFamilyGroupDetail[]>([]);
+  readonly loading = signal(false);
+
+  private loaded = false;
+
+  /** Fetch on first use only; later callers reuse the cached list. */
+  ensureLoaded(): void {
+    if (this.loaded || this.loading()) {
+      return;
+    }
+    this.loading.set(true);
+    this.facade.listMyFamilies().subscribe({
+      next: (list) => {
+        this.families.set(list ?? []);
+        this.loaded = true;
+        this.loading.set(false);
+      },
+      // Best-effort: a failure just leaves the selector empty.
+      error: () => this.loading.set(false),
+    });
+  }
+
+  invalidate(): void {
+    this.loaded = false;
+    this.ensureLoaded();
+  }
+}

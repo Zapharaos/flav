@@ -22,5 +22,6 @@
         [sourceMode]="favorites() ? 'client' : 'server'"
         [dropOnUnfavorite]="favorites()"
         [initialSource]="initialSource()"
+        [showAuthorFilter]="!favorites()"
         [emptyKey]="favorites() ? 'recipes.favorites.empty' : 'recipes.empty'" />
     </div>

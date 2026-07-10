@@ -15,6 +15,18 @@
             <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishes.filterSource' | translate }}</label>
             <p-select size="small" [options]="sourceOptions()" [ngModel]="source()" (ngModelChange)="onSourceChange($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="!w-full sm:w-40" />
           </div>
+          @if (showFamilyFilter()) {
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.filter.label' | translate }}</label>
+              <app-family-filter [value]="familyIds()" (valueChange)="onFamilyIdsChange($event)" styleClass="!w-full sm:w-40" />
+            </div>
+          }
+          @if (authorOptions().length > 1) {
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'author.filter.label' | translate }}</label>
+              <app-author-filter [authors]="authorOptions()" [value]="authorIds()" (valueChange)="onAuthorIdsChange($event)" [placeholder]="'author.filter.placeholder' | translate" styleClass="!w-full sm:w-40" />
+            </div>
+          }
         </div>
         <p-button class="w-full sm:w-auto" styleClass="!w-full sm:!w-auto" icon="pi pi-plus" [label]="'wishes.addWish' | translate" (onClick)="openRecipePicker()" />
       </div>
@@ -56,12 +68,7 @@
                     <i class="pi !text-[10px]" [class.pi-sort]="sortField() !== 'author'" [class.pi-sort-up]="sortField() === 'author' && sortDir() === 'asc'" [class.pi-sort-down]="sortField() === 'author' && sortDir() === 'desc'" [class.text-surface-300]="sortField() !== 'author'"></i>
                   </button>
                 </th>
-                <th class="text-left font-medium px-4 py-2.5">
-                  <button type="button" class="inline-flex items-center gap-1 hover:text-surface-800 dark:hover:text-surface-200 transition-colors" (click)="onSort('type')">
-                    {{ 'common.type' | translate }}
-                    <i class="pi !text-[10px]" [class.pi-sort]="sortField() !== 'type'" [class.pi-sort-up]="sortField() === 'type' && sortDir() === 'asc'" [class.pi-sort-down]="sortField() === 'type' && sortDir() === 'desc'" [class.text-surface-300]="sortField() !== 'type'"></i>
-                  </button>
-                </th>
+                <th class="text-left font-medium px-4 py-2.5">{{ 'source.access' | translate }}</th>
                 <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">
                   <button type="button" class="inline-flex items-center gap-1 hover:text-surface-800 dark:hover:text-surface-200 transition-colors" (click)="onSort('created')">
                     {{ 'wishes.colCreated' | translate }}
@@ -122,11 +129,8 @@
                     }
                   </td>
                   <td class="px-4 py-2.5">
-                    @if (w['private']) {
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-100 dark:bg-surface-800 text-surface-500"><i class="pi pi-lock !text-[9px]"></i>{{ 'wishes.private' | translate }}</span>
-                    } @else {
-                      <app-source-badge source="family" />
-                    }
+                    <!-- Wishes have family grants but no per-user shares. -->
+                    <app-access-cell [source]="w.source" [familyShares]="w.familyShares" />
                   </td>
                   <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">{{ formatDate(w.createdAt) }}</td>
                   <td class="px-4 py-2.5 text-right" (click)="$event.stopPropagation()">
@@ -176,9 +180,7 @@
                   } @else {
                     <span class="inline-flex items-center gap-1.5"><app-user-avatar [userId]="myId()" sizeClass="w-4 h-4 text-[8px]" />{{ 'source.me' | translate }}</span>
                   }
-                  @if (w['private']) {
-                    <span class="inline-flex items-center gap-1 text-surface-500"><i class="pi pi-lock !text-[9px]"></i>{{ 'wishes.private' | translate }}</span>
-                  } @else {
+                  @if (w.source === 'family') {
                     <app-source-badge source="family" />
                   }
                   <span>{{ formatDate(w.createdAt) }}</span>
@@ -211,8 +213,9 @@
       source="accessible"
       [enableRandom]="true"
       [enableSuggestions]="true"
-      [showPrivateToggle]="true"
-      [(privateValue)]="newPrivate"
+      [showFamilySelect]="hasFamilies()"
+      [familyIds]="newFamilyIdsDisplay()"
+      (familyIdsChange)="onNewFamilyIdsChange($event)"
       (select)="onPickRecipe($event)"
       (selectFreeText)="onPickFreeText($event)" />
 
@@ -220,9 +223,15 @@
     <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'wishes.editWish' | translate">
       @if (editTarget(); as wish) {
         <form (ngSubmit)="saveEdit()" class="flex flex-col gap-4 pt-2">
-          @if (wish.recipeId) {
-            <div class="flex items-center gap-2 text-sm font-medium text-surface-700 dark:text-surface-200">
-              <i class="pi pi-book text-primary-500"></i>
+          @if (wish.recipeId; as rid) {
+            <div class="flex items-center gap-3 text-sm font-medium text-surface-700 dark:text-surface-200 min-w-0">
+              <span class="w-12 h-12 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0 flex items-center justify-center">
+                @if (wish.recipeAccessible !== false) {
+                  <app-recipe-cover [recipe]="covers()[rid]" [alt]="wish.recipeTitle ?? ''" iconClass="text-base" />
+                } @else {
+                  <i class="pi pi-lock text-base text-surface-400"></i>
+                }
+              </span>
               <span class="truncate" [class.italic]="!wish.recipeTitle" [class.text-surface-400]="!wish.recipeTitle">{{ wish.recipeTitle || ('wishes.privateRecipe' | translate) }}</span>
             </div>
           } @else {
@@ -235,10 +244,15 @@
             <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishes.note' | translate }}</label>
             <textarea pTextarea [(ngModel)]="editNote" name="editNote" rows="2" class="w-full" [placeholder]="'wishes.notePlaceholder' | translate"></textarea>
           </div>
-          <label class="flex items-center justify-between gap-3">
-            <span class="text-sm text-surface-600 dark:text-surface-300 inline-flex items-center gap-1"><i class="pi pi-lock text-xs"></i>{{ 'wishes.private' | translate }}</span>
-            <p-toggleswitch [(ngModel)]="editPrivate" name="editPrivate" />
-          </label>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
+            @if (hasFamilies()) {
+              <app-family-shares-select [value]="editFamilyIds()" (valueChange)="editFamilyIds.set($event)" />
+              <span class="text-xs text-surface-500">{{ 'family.shares.hint' | translate }}</span>
+            } @else {
+              <span class="text-xs text-surface-500">{{ 'family.shares.none' | translate }}</span>
+            }
+          </div>
           <div class="flex justify-end gap-2 pt-2">
             <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="editOpen.set(false)" />
             <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="savingItem()" [disabled]="savingItem() || (!wish.recipeId && !editLabel.trim())" />

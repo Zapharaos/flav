@@ -22,6 +22,10 @@ export interface RecipeQuery {
   familyPrivate?: boolean;
   /** Origin filter for the unified accessible/random feeds: CSV of mine,family,shared. */
   source?: string;
+  /** Restricts results to entities shared with one or more family groups. Independent of source. */
+  familyIds?: string[];
+  /** Restricts results to entities authored by one or more users. */
+  authorIds?: string[];
   q?: string;
   /** Recipe ids to leave out of the result (already added to the plan/list). */
   exclude?: string[];
@@ -70,13 +74,16 @@ export function listArgs(q: RecipeQuery) {
 
 /**
  * Argument tuple for `listAccessibleRecipes` (owned + family + shared): the shared
- * filters, the `source` origin filter, `q`, the CSV `exclude`, then sort +
- * pagination. `sortBy` accepts the special value "random" server-side.
+ * filters, the `source` origin filter and its `familyId` narrowing, `q`, the CSV
+ * `exclude`, then sort + pagination. `sortBy` accepts the special value "random"
+ * server-side.
  */
 export function accessibleArgs(q: RecipeQuery) {
   return [
     ...baseFilters(q),
     q.source,
+    csv(q.familyIds),
+    csv(q.authorIds),
     q.q,
     csv(q.exclude),
     q.sortBy,
@@ -86,16 +93,26 @@ export function accessibleArgs(q: RecipeQuery) {
   ] as const;
 }
 
-/** Argument tuple for `randomRecipe`: the shared filters, `source`, `q`, `exclude`. */
+/** Argument tuple for `randomRecipe`: the shared filters, `source`, `familyIds`, `authorIds`, `q`, `exclude`. */
 export function randomArgs(q: RecipeQuery) {
-  return [...baseFilters(q), q.source, q.q, csv(q.exclude)] as const;
+  return [...baseFilters(q), q.source, csv(q.familyIds), csv(q.authorIds), q.q, csv(q.exclude)] as const;
 }
 
 /**
  * Argument tuple for `suggestRecipes` (scored ranking): the shared filters, `q`,
- * CSV `exclude`, the plan/list context ids, and the batch `limit`. Suggestions
- * have no `source` filter (scoring needs the full accessible scope).
+ * CSV `exclude`, the `source`/`familyIds`/`authorIds` origin filter, the plan/list context ids,
+ * and the batch `limit`.
  */
 export function suggestArgs(q: RecipeQuery) {
-  return [...baseFilters(q), q.q, csv(q.exclude), q.mealPlanId, q.shoppingListId, q.limit] as const;
+  return [
+    ...baseFilters(q),
+    q.q,
+    csv(q.exclude),
+    q.source,
+    csv(q.familyIds),
+    csv(q.authorIds),
+    q.mealPlanId,
+    q.shoppingListId,
+    q.limit,
+  ] as const;
 }

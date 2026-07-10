@@ -7,6 +7,8 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { FamilyGroupRef } from './familyGroupRef';
+import { DbutilsShareRecipient } from './dbutilsShareRecipient';
 
 
 export interface PlanningMealPlan { 
@@ -15,9 +17,13 @@ export interface PlanningMealPlan {
     description?: string;
     entryCount?: number;
     /**
-     * FamilyPrivate, when true, hides this meal plan from the owner\'s family group.
+     * FamilyIDs are the family groups this plan is shared with. Populated on the owner\'s own reads only (GetMealPlan); empty for other viewers.
      */
-    familyPrivate?: boolean;
+    familyIds?: Array<string>;
+    /**
+     * FamilyShares names the family groups this plan is shared with, restricted to the groups the viewer belongs to: for the owner that is every grant, for anyone else it is the groups through which they reach the plan. Lets a listing answer \"shared with which family?\" without a request per row.
+     */
+    familyShares?: Array<FamilyGroupRef>;
     firstScheduledAt?: string;
     id?: string;
     lastScheduledAt?: string;
@@ -31,7 +37,11 @@ export interface PlanningMealPlan {
      */
     shareCount?: number;
     /**
-     * SharedWithFamily is true when the owner is in a family group and familyPrivate is false (i.e. family members can see this plan).
+     * SharedWith previews the explicit recipients, owner-only and capped at dbutils.SharedWithPreviewLimit — pair it with ShareCount for the real total. Empty for a non-owner: a recipient does not get to enumerate the other recipients.
+     */
+    sharedWith?: Array<DbutilsShareRecipient>;
+    /**
+     * SharedWithFamily is true when the plan is granted to at least one family group the viewer belongs to.
      */
     sharedWithFamily?: boolean;
     /**

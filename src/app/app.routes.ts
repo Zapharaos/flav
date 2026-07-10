@@ -67,6 +67,11 @@ export const routes: Routes = [
             loadComponent: () =>
               import('@pages/family/family-page.component').then((m) => m.FamilyPageComponent),
           },
+          {
+            path: 'family/:groupId',
+            loadComponent: () =>
+              import('@pages/family/family-detail.component').then((m) => m.FamilyDetailComponent),
+          },
           { path: '', pathMatch: 'full', redirectTo: 'account' },
         ],
       },

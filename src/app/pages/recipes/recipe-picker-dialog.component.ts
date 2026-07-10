@@ -18,12 +18,12 @@ import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
-import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Paginator, PaginatorState } from 'primeng/paginator';
 
 import { RecipesRecipeWithRelations, RecipesSuggestedRecipe } from '@core/api';
 import { RecipeDensityService, RecipeFacade, RecipeQuery } from '@core/recipes';
 import { LanguageService } from '@core/i18n/language.service';
+import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { RecipeCardComponent } from './recipe-card.component';
 import { RecipeCardSkeletonComponent } from './recipe-card-skeleton.component';
@@ -52,7 +52,7 @@ const SORT_SUGGESTIONS = 'suggestions';
     InputText,
     MultiSelect,
     Select,
-    ToggleSwitch,
+    FamilySharesSelectComponent,
     Paginator,
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
@@ -87,10 +87,10 @@ export class RecipePickerDialogComponent {
   readonly suggestionContext = input<{ mealPlanId?: string; shoppingListId?: string }>({});
   /** When opened, immediately draw a random recipe. */
   readonly autoDraw = input(false);
-  /** Show a small "private" toggle in the toolbar (wishes only). */
-  readonly showPrivateToggle = input(false);
-  /** Two-way private flag applied to wishes created from this picker. */
-  readonly privateValue = model(false);
+  /** Show the family-sharing selector in the toolbar (wishes only). */
+  readonly showFamilySelect = input(false);
+  /** Two-way family grants applied to wishes created from this picker. Empty = private. */
+  readonly familyIds = model<string[]>([]);
 
   protected readonly addedSet = computed(() => new Set(this.addedIds()));
 

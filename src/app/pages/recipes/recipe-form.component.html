@@ -487,23 +487,27 @@
               <input pInputText pSize="small" formControlName="sourceLink" class="w-full" />
             </div>
             <div class="flex flex-col gap-1.5">
-              <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.note' | translate }}<app-info-hint [text]="'recipes.hint.note' | translate" /></label>
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.note' | translate }}</label>
               <textarea pTextarea pSize="small" formControlName="note" rows="2" class="w-full"></textarea>
-              <small class="text-surface-500">{{ 'recipes.field.notePrivate' | translate }}</small>
             </div>
-            <label class="flex items-center justify-between gap-3">
-              <span class="flex flex-col gap-0.5">
-                <span class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.familyPrivate.label' | translate }}</span>
-                <small class="text-surface-500">{{ 'family.familyPrivate.hint' | translate }}</small>
-              </span>
-              <p-toggleswitch formControlName="familyPrivate" />
-            </label>
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
+              @if (canShareFamilies()) {
+                <app-family-shares-select [value]="familyIdsValue()" (valueChange)="onFamilyIdsChange($event)" />
+                <small class="text-surface-500">{{ 'family.shares.hint' | translate }}</small>
+              } @else {
+                <small class="text-surface-500">{{ 'family.shares.none' | translate }}</small>
+              }
+            </div>
           </section>
         </aside>
       </div>
 
       <!-- Sticky action bar -->
-      <div class="sticky bottom-0 -mx-5 sm:-mx-10 -mb-10 px-5 sm:px-10 py-4 flex justify-end gap-2 border-t border-surface-200 dark:border-surface-800 bg-surface-50/90 dark:bg-surface-950/90 backdrop-blur">
+      <!-- The bar bleeds to the page edges, so its negative margins must equal the
+           shell's own padding (px-4 sm:px-10). -mx-5 overran it by 3px a side and
+           made the whole page scroll sideways. -->
+      <div class="sticky bottom-0 -mx-4 sm:-mx-10 -mb-10 px-4 sm:px-10 py-4 flex justify-end gap-2 border-t border-surface-200 dark:border-surface-800 bg-surface-50/90 dark:bg-surface-950/90 backdrop-blur">
         <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" [routerLink]="['/app/recipes']" />
         <p-button type="submit" [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving() || form.invalid" />
       </div>

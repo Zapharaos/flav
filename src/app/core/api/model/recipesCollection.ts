@@ -7,15 +7,21 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { FamilyGroupRef } from './familyGroupRef';
+import { DbutilsShareRecipient } from './dbutilsShareRecipient';
 
 
 export interface RecipesCollection { 
     createdAt?: string;
     description?: string;
     /**
-     * FamilyPrivate, when true, hides this collection from the owner\'s family group.
+     * FamilyIDs are the family groups this collection is shared with. Populated on the owner\'s own reads only (GetCollection); empty for other viewers.
      */
-    familyPrivate?: boolean;
+    familyIds?: Array<string>;
+    /**
+     * FamilyShares names the family groups this collection is shared with, restricted to the groups the viewer belongs to: for the owner that is every grant, for anyone else it is the groups through which they reach the collection. Lets a listing answer \"shared with which family?\" without a request per row.
+     */
+    familyShares?: Array<FamilyGroupRef>;
     id?: string;
     name?: string;
     /**
@@ -30,11 +36,15 @@ export interface RecipesCollection {
      */
     shareCount?: number;
     /**
-     * SharedWithFamily is true when the owner is in a family group and familyPrivate is false (i.e. family members can see this collection).
+     * SharedWith previews the explicit recipients, owner-only and capped at dbutils.SharedWithPreviewLimit — pair it with ShareCount for the real total. Empty for a non-owner: a recipient does not get to enumerate the other recipients.
+     */
+    sharedWith?: Array<DbutilsShareRecipient>;
+    /**
+     * SharedWithFamily is true when the collection is granted to at least one family group the viewer belongs to.
      */
     sharedWithFamily?: boolean;
     /**
-     * Source indicates the origin in a unified listing: \"mine\", \"family\", or \"shared\".
+     * Source indicates the origin in a unified listing: \"mine\", \"family\", or \"shared\". Resolved in SQL (collectionSourceExpr) so the listing can filter and paginate on it.
      */
     source?: string;
     updatedAt?: string;
