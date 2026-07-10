@@ -70,7 +70,8 @@ type wishListResult struct {
 //	@Security		Bearer
 //	@Param			fulfilled	query		bool	false	"completion filter: omit for all, false for active, true for done"
 //	@Param			source		query		string	false	"comma-separated source filter: mine,family"
-//	@Param			familyId	query		string	false	"restrict the family source to one of your groups; requires source=family"
+//	@Param			familyIds	query		string	false	"comma-separated family group ids; implies source=family"
+//	@Param			authorIds	query		string	false	"comma-separated author ids"
 //	@Param			limit		query		integer	false	"page size (default 50)"
 //	@Param			offset		query		integer	false	"page offset"
 //	@Success		200	{object}	wishListResult	"page of wishes + total"
@@ -90,14 +91,18 @@ func ListWishes(w http.ResponseWriter, r *http.Request) {
 		render.BadRequest(w, r, err)
 		return
 	}
-	sources := querySources(r)
-	familyID, ok := queryFamilyID(w, r, userID, sources)
+	familyIDs, ok := queryFamilyIDs(w, r, userID)
+	if !ok {
+		return
+	}
+	authorIDs, ok := queryAuthorIDs(w, r)
 	if !ok {
 		return
 	}
 	filter := wishes.WishFilter{
-		Sources:   sources,
-		FamilyID:  familyID,
+		Sources:   querySources(r),
+		FamilyIDs: familyIDs,
+		AuthorIDs: authorIDs,
 		Fulfilled: fulfilled,
 	}
 	if v := q.Get("limit"); v != "" {

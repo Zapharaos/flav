@@ -3,6 +3,7 @@ package wishes
 //go:generate go tool mockgen -source=repository.go -destination=mocks/mock_repository.go -package=mocks
 
 import (
+	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
 
@@ -20,11 +21,25 @@ type Repository interface {
 	ListWishes(viewerID uuid.UUID, filter WishFilter) ([]Wish, int64, error)
 	// GetWish returns a wish visible to viewerID. found is false without access.
 	GetWish(viewerID, id uuid.UUID) (Wish, bool, error)
-	// UpdateWish edits a wish the viewer can see (recipe/label/note/private). A non-nil
+	// ListWishAuthors lists the distinct authors of the wishes visible to the viewer,
+	// each with a count. Powers the "filter by author" multiselect.
+	ListWishAuthors(viewerID uuid.UUID) ([]dbutils.Author, error)
+	// UpdateWish edits a wish the viewer can see (recipe/label/note/familyIds). A non-nil
 	// RecipeID is re-validated against the author's access.
 	UpdateWish(viewerID, id uuid.UUID, input WishInput) error
 	// DeleteWish removes a wish the viewer can see.
 	DeleteWish(viewerID, id uuid.UUID) error
+
+	// --- Wish family grants ---
+	//
+	// A wish with no grant is private (author-only). Because a wish is mutable by anyone
+	// who can see it, grants are filtered against the AUTHOR's memberships, not the
+	// caller's: groups the author does not belong to are silently ignored.
+
+	// ListWishFamilyShares lists the family groups a wish is shared with.
+	ListWishFamilyShares(viewerID, wishID uuid.UUID) ([]uuid.UUID, error)
+	// SetWishFamilyShares replaces a wish's family grants with exactly familyIDs.
+	SetWishFamilyShares(viewerID, wishID uuid.UUID, familyIDs []uuid.UUID) error
 	// SetWishFulfilled marks a wish done (fulfilled=true, recording viewerID as
 	// fulfilled_by) or active again (fulfilled=false). Idempotent. Visible-to-viewer
 	// required.

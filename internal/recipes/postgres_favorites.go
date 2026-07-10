@@ -19,7 +19,7 @@ func favoriteScope(userID uuid.UUID) sq.Sqlizer {
 // (re-favoriting is a no-op). Returns ErrNotFound when the recipe is missing,
 // deleted or not accessible (own, shared, or family).
 func (r *PostgresRepository) AddFavorite(userID, recipeID uuid.UUID) error {
-	_, _, _, found, err := r.recipeAccess(userID, recipeID)
+	_, _, found, err := r.recipeAccess(userID, recipeID)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func (r *PostgresRepository) ListFavoriteRecipes(userID uuid.UUID, filter ListFi
 	filter.Normalize()
 	where := sq.And{
 		sq.Eq{"deleted_at": nil},
-		accessScope(userID, filter.Sources, derefUUID(filter.FamilyID)),
+		accessScope(userID, filter.Sources, filter.FamilyIDs),
 		favoriteScope(userID),
 	}
 	if err := r.expandFamilyReferenceFilter(userID, &filter); err != nil {
@@ -72,10 +72,8 @@ func (r *PostgresRepository) ListFavoriteRecipes(userID uuid.UUID, filter ListFi
 			list[i].Source = SourceMine
 		} else if _, ok := familyMemberIDs[list[i].UserID]; ok {
 			list[i].Source = SourceFamily
-			list[i].Note = ""
 		} else {
 			list[i].Source = SourceShared
-			list[i].Note = ""
 		}
 	}
 	return list, total, nil

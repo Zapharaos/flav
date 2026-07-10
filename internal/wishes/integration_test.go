@@ -42,17 +42,21 @@ func insertUser(t *testing.T, db *sqlx.DB) uuid.UUID {
 	return id
 }
 
+// insertRecipe creates a recipe owned by userID. familyPrivate=true means it is granted
+// to no family group; false lets Create apply its default (every group the owner is in).
+// NB: the recipe must be created AFTER the owner joined their family for the default to
+// pick that group up.
 func insertRecipe(t *testing.T, db *sqlx.DB, userID uuid.UUID, title string, familyPrivate bool) uuid.UUID {
 	t.Helper()
 	rr := recipes.NewPostgresRepository(db)
 	in := recipes.RecipeInput{Title: title, Status: recipes.StatusPublished}
+	if familyPrivate {
+		in.FamilyIDs = &[]uuid.UUID{}
+	}
 	in.Normalize()
 	id, err := rr.Create(userID, in)
 	if err != nil {
 		t.Fatalf("create recipe: %v", err)
-	}
-	if familyPrivate {
-		db.MustExec(`UPDATE recipes SET family_private = true WHERE id = $1`, id)
 	}
 	return id
 }
@@ -131,7 +135,7 @@ func TestRepoWishFamilyPoolAndPrivacy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateWish shared: %v", err)
 	}
-	privID, err := repo.CreateWish(owner, WishInput{Label: "gâteau surprise", Private: true})
+	privID, err := repo.CreateWish(owner, WishInput{Label: "gâteau surprise", FamilyIDs: &[]uuid.UUID{}})
 	if err != nil {
 		t.Fatalf("CreateWish private: %v", err)
 	}
@@ -222,3 +226,141 @@ func TestRepoWishFamilyPrivateRecipeBlanking(t *testing.T) {
 }
 
 func boolPtr(b bool) *bool { return &b }
+
+// TestListWishesCarriesFamilyShares pins that ListWishes resolves the named family groups
+// in the listing query itself (no N+1), and that SharedWithFamily is derived from them.
+// An author-private wish must expose neither.
+func TestListWishesCarriesFamilyShares(t *testing.T) {
+	repo, db, author := newTestRepo(t)
+	sibling := insertUser(t, db)
+	makeFamily(t, db, author, sibling)
+
+	sharedID, err := repo.CreateWish(author, WishInput{Label: "couscous " + uuid.NewString()[:6]})
+	if err != nil {
+		t.Fatalf("CreateWish shared: %v", err)
+	}
+	privID, err := repo.CreateWish(author, WishInput{Label: "secret " + uuid.NewString()[:6], FamilyIDs: &[]uuid.UUID{}})
+	if err != nil {
+		t.Fatalf("CreateWish private: %v", err)
+	}
+
+	byID := func(viewer uuid.UUID) map[uuid.UUID]Wish {
+		t.Helper()
+		list, _, err := repo.ListWishes(viewer, WishFilter{})
+		if err != nil {
+			t.Fatalf("ListWishes: %v", err)
+		}
+		m := map[uuid.UUID]Wish{}
+		for _, w := range list {
+			m[w.ID] = w
+		}
+		return m
+	}
+
+	// Author's own listing: the shared wish names its family, the private one has none.
+	mine := byID(author)
+	shared, ok := mine[sharedID]
+	if !ok {
+		t.Fatal("author cannot see their own shared wish")
+	}
+	if len(shared.FamilyShares) != 1 || shared.FamilyShares[0].Name == "" {
+		t.Errorf("shared wish familyShares = %+v, want one named group", shared.FamilyShares)
+	}
+	if !shared.SharedWithFamily {
+		t.Error("shared wish: sharedWithFamily = false, want true")
+	}
+	if shared.FamilySharesRaw != nil {
+		t.Error("raw json column must be cleared after decoding")
+	}
+
+	priv, ok := mine[privID]
+	if !ok {
+		t.Fatal("author cannot see their own private wish")
+	}
+	if len(priv.FamilyShares) != 0 || priv.SharedWithFamily {
+		t.Errorf("private wish leaked sharing: familyShares=%+v sharedWithFamily=%v", priv.FamilyShares, priv.SharedWithFamily)
+	}
+
+	// The sibling sees the shared wish (with the group naming it) and not the private one.
+	theirs := byID(sibling)
+	sw, ok := theirs[sharedID]
+	if !ok {
+		t.Fatal("sibling cannot see the family-shared wish")
+	}
+	if len(sw.FamilyShares) != 1 {
+		t.Errorf("sibling familyShares = %+v, want the group they belong to", sw.FamilyShares)
+	}
+	if _, leaked := theirs[privID]; leaked {
+		t.Error("sibling must not see the author-private wish")
+	}
+}
+
+// TestWishAuthorsAndFilters exercises the wishes authors query and the familyIds /
+// authorIds narrowing, including that familyIds implies the family source (the viewer's
+// own wishes drop out).
+func TestWishAuthorsAndFilters(t *testing.T) {
+	repo, db, viewer := newTestRepo(t)
+	relative := insertUser(t, db)
+	makeFamily(t, db, viewer, relative)
+
+	var groupID uuid.UUID
+	if err := db.Get(&groupID,
+		`SELECT family_group_id FROM family_members WHERE user_id = $1 LIMIT 1`, viewer); err != nil {
+		t.Fatalf("resolve group: %v", err)
+	}
+
+	mine, err := repo.CreateWish(viewer, WishInput{Label: "mine " + uuid.NewString()[:6]})
+	if err != nil {
+		t.Fatalf("CreateWish mine: %v", err)
+	}
+	theirs, err := repo.CreateWish(relative, WishInput{Label: "theirs " + uuid.NewString()[:6]})
+	if err != nil {
+		t.Fatalf("CreateWish theirs: %v", err)
+	}
+
+	// Authors: both, with counts.
+	authors, err := repo.ListWishAuthors(viewer)
+	if err != nil {
+		t.Fatalf("ListWishAuthors: %v", err)
+	}
+	seen := map[uuid.UUID]int64{}
+	for _, a := range authors {
+		seen[a.UserID] = a.Count
+		if a.Name == "" || a.Email == "" {
+			t.Errorf("author has no display fields: %+v", a)
+		}
+	}
+	if seen[viewer] < 1 || seen[relative] < 1 {
+		t.Errorf("wish authors = %+v, want both users", authors)
+	}
+
+	// familyIds implies the family source: the viewer's own wish drops out.
+	list, _, err := repo.ListWishes(viewer, WishFilter{FamilyIDs: []uuid.UUID{groupID}})
+	if err != nil {
+		t.Fatalf("ListWishes familyIds: %v", err)
+	}
+	if _, ok := find(list, mine); ok {
+		t.Error("familyIds must exclude the viewer's own wishes")
+	}
+	if _, ok := find(list, theirs); !ok {
+		t.Error("familyIds dropped the relative's family-shared wish")
+	}
+
+	// authorIds narrows to one author.
+	list, _, err = repo.ListWishes(viewer, WishFilter{AuthorIDs: []uuid.UUID{relative}})
+	if err != nil {
+		t.Fatalf("ListWishes authorIds: %v", err)
+	}
+	if _, ok := find(list, mine); ok {
+		t.Error("authorIds leaked the viewer's wish")
+	}
+	if _, ok := find(list, theirs); !ok {
+		t.Error("authorIds dropped the requested author's wish")
+	}
+
+	// An author the viewer cannot see yields an empty page, not an error.
+	list, total, err := repo.ListWishes(viewer, WishFilter{AuthorIDs: []uuid.UUID{uuid.New()}})
+	if err != nil || total != 0 || len(list) != 0 {
+		t.Errorf("unknown author: total=%d n=%d err=%v, want 0/0/nil", total, len(list), err)
+	}
+}

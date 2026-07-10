@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Zapharaos/flav-backend/internal/family"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
@@ -35,8 +36,9 @@ type ShoppingList struct {
 	Name        string     `json:"name" db:"name"`
 	Description string     `json:"description" db:"description"`
 	ArchivedAt  *time.Time `json:"archivedAt,omitempty" db:"archived_at"`
-	// FamilyPrivate, when true, hides this list from the owner's family group.
-	FamilyPrivate bool `json:"familyPrivate" db:"family_private"`
+	// FamilyIDs are the family groups this list is shared with. Populated on the owner's
+	// own reads only (GetShoppingList); empty for other viewers.
+	FamilyIDs []uuid.UUID `json:"familyIds" db:"-"`
 	// Source indicates the origin in a unified listing: "mine", "family", or "shared".
 	Source string `json:"source" db:"-"`
 	dbutils.ModelTimes
@@ -46,10 +48,20 @@ type ShoppingList struct {
 	OwnerName          string `json:"ownerName" db:"owner_name"`
 	Permission         string `json:"permission" db:"permission"`
 	PrivateRecipeCount int    `json:"privateRecipeCount" db:"private_recipe_count"`
-	// SharedWithFamily is true when the owner is in a family group and familyPrivate is false.
+	// SharedWithFamily is true when the list is granted to at least one family group the
+	// viewer belongs to.
 	SharedWithFamily bool `json:"sharedWithFamily" db:"shared_with_family"`
 	// ShareCount is the number of explicit (non-family) shares on this list.
 	ShareCount int `json:"shareCount" db:"share_count"`
+	// FamilyShares / SharedWith mirror the meal-plan fields: the named family groups the
+	// viewer shares with this list, and an owner-only capped preview of the explicit
+	// recipients. See MealPlan for the full semantics.
+	FamilyShares []family.GroupRef        `json:"familyShares" db:"-"`
+	SharedWith   []dbutils.ShareRecipient `json:"sharedWith" db:"-"`
+
+	// Raw json_agg columns backing the two fields above; decoded by decodeShareSummary.
+	FamilySharesRaw []byte `json:"-" db:"family_shares"`
+	SharedWithRaw   []byte `json:"-" db:"shared_with"`
 }
 
 // ShoppingListListFilter holds the filters for the unified ListShoppingLists query.
@@ -58,6 +70,11 @@ type ShoppingListListFilter struct {
 	Archived bool
 	// Sources filters by origin; nil/empty returns all (mine + family + shared).
 	Sources []string
+	// FamilyIDs narrows the result to lists granted to these family groups (the viewer
+	// must belong to each). A non-empty value IMPLIES the family source.
+	FamilyIDs []uuid.UUID
+	// AuthorIDs narrows the result to lists owned by these users.
+	AuthorIDs []uuid.UUID
 }
 
 // ShoppingListItem is one line of a shopping list. When the item was generated from a
@@ -85,9 +102,12 @@ type ShoppingListItem struct {
 
 // ShoppingListInput is the create/update payload for a shopping list.
 type ShoppingListInput struct {
-	Name          string `json:"name"`
-	Description   string `json:"description"`
-	FamilyPrivate bool   `json:"familyPrivate"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// FamilyIDs are the family groups this list is shared with. Omit (null) on create to
+	// default to every family the owner belongs to; send [] to keep it private. On
+	// update, null leaves the current grants untouched.
+	FamilyIDs *[]uuid.UUID `json:"familyIds" swaggertype:"array,string"`
 }
 
 // Normalize trims surrounding whitespace before validation/persistence.

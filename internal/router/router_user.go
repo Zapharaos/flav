@@ -151,6 +151,7 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 
 		// Discovery: unified accessible feed (own + family + shared, ?source=),
 		// ranked suggestions, and the random picker used by planning UIs.
+		r.Get("/authors", handlers.ListRecipeAuthors)
 		r.Get("/accessible", handlers.ListAccessibleRecipes)
 		r.Get("/suggestions", handlers.SuggestRecipes)
 		r.Get("/random", handlers.RandomRecipe)
@@ -200,6 +201,14 @@ func (router *Router) buildRecipeDetails() func(r chi.Router) {
 			r.Post("/", handlers.ShareRecipe)
 			r.Delete("/{userId}", handlers.UnshareRecipe)
 		})
+		// Family sharing (owner only): one grant per family group. The same set is
+		// also settable via the recipe's create/update `familyIds`.
+		r.Route("/family-shares", func(r chi.Router) {
+			r.Get("/", handlers.ListRecipeFamilyShares)
+			r.Put("/", handlers.SetRecipeFamilyShares)
+			r.Put("/{familyId}", handlers.ShareRecipeWithFamily)
+			r.Delete("/{familyId}", handlers.UnshareRecipeFromFamily)
+		})
 	}
 }
 
@@ -211,6 +220,9 @@ func (router *Router) buildCollections() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", handlers.ListCollections)
 		r.Post("/", handlers.CreateCollection)
+
+		// Static route — registered before "/{id}" to avoid param capture.
+		r.Get("/authors", handlers.ListCollectionAuthors)
 
 		r.Route("/{id}", func(r chi.Router) {
 			// Per-collection CRUD (owner only).
@@ -231,6 +243,12 @@ func (router *Router) buildCollections() func(r chi.Router) {
 				r.Post("/", handlers.ShareCollection)
 				r.Delete("/{userId}", handlers.UnshareCollection)
 			})
+			r.Route("/family-shares", func(r chi.Router) {
+				r.Get("/", handlers.ListCollectionFamilyShares)
+				r.Put("/", handlers.SetCollectionFamilyShares)
+				r.Put("/{familyId}", handlers.ShareCollectionWithFamily)
+				r.Delete("/{familyId}", handlers.UnshareCollectionFromFamily)
+			})
 		})
 	}
 }
@@ -242,6 +260,9 @@ func (router *Router) buildMealPlans() func(r chi.Router) {
 	return func(r chi.Router) {
 		r.Get("/", handlers.ListMealPlans)
 		r.Post("/", handlers.CreateMealPlan)
+
+		// Static route — registered before "/{id}" to avoid param capture.
+		r.Get("/authors", handlers.ListMealPlanAuthors)
 
 		r.Route("/{id}", func(r chi.Router) {
 			// Per-plan CRUD (owner only for mutations).
@@ -269,6 +290,12 @@ func (router *Router) buildMealPlans() func(r chi.Router) {
 				r.Post("/", handlers.ShareMealPlan)
 				r.Delete("/{userId}", handlers.UnshareMealPlan)
 			})
+			r.Route("/family-shares", func(r chi.Router) {
+				r.Get("/", handlers.ListMealPlanFamilyShares)
+				r.Put("/", handlers.SetMealPlanFamilyShares)
+				r.Put("/{familyId}", handlers.ShareMealPlanWithFamily)
+				r.Delete("/{familyId}", handlers.UnshareMealPlanFromFamily)
+			})
 		})
 	}
 }
@@ -282,6 +309,7 @@ func (router *Router) buildShoppingLists() func(r chi.Router) {
 		r.Post("/", handlers.CreateShoppingList)
 		// One-shot creation from a meal plan (static, registered before "/{id}").
 		r.Post("/from-meal-plan/{mealPlanId}", handlers.CreateShoppingListFromMealPlan)
+		r.Get("/authors", handlers.ListShoppingListAuthors)
 
 		r.Route("/{id}", func(r chi.Router) {
 			// Per-list CRUD (owner only for mutations).
@@ -313,6 +341,12 @@ func (router *Router) buildShoppingLists() func(r chi.Router) {
 				r.Post("/", handlers.ShareShoppingList)
 				r.Delete("/{userId}", handlers.UnshareShoppingList)
 			})
+			r.Route("/family-shares", func(r chi.Router) {
+				r.Get("/", handlers.ListShoppingListFamilyShares)
+				r.Put("/", handlers.SetShoppingListFamilyShares)
+				r.Put("/{familyId}", handlers.ShareShoppingListWithFamily)
+				r.Delete("/{familyId}", handlers.UnshareShoppingListFromFamily)
+			})
 		})
 	}
 }
@@ -326,12 +360,21 @@ func (router *Router) buildWishes() func(r chi.Router) {
 		r.Get("/", handlers.ListWishes)
 		r.Post("/", handlers.CreateWish)
 
+		// Static route — registered before "/{id}" to avoid param capture.
+		r.Get("/authors", handlers.ListWishAuthors)
+
 		r.Route("/{id}", func(r chi.Router) {
 			r.Put("/", handlers.UpdateWish)
 			r.Delete("/", handlers.DeleteWish)
 			// Mark done / active again (any family member can tick it off).
 			r.Put("/fulfill", handlers.FulfillWish)
 			r.Delete("/fulfill", handlers.UnfulfillWish)
+			// Family sharing (visible to the viewer; grants are filtered against the
+			// wish author's own family groups).
+			r.Route("/family-shares", func(r chi.Router) {
+				r.Get("/", handlers.ListWishFamilyShares)
+				r.Put("/", handlers.SetWishFamilyShares)
+			})
 			// Gateways to planning entities.
 			r.Post("/to-meal-plan/{mealPlanId}", handlers.AddWishToMealPlan)
 			r.Post("/to-shopping-list/{shoppingListId}", handlers.AddWishToShoppingList)
@@ -348,6 +391,12 @@ func (router *Router) buildFamily() func(r chi.Router) {
 			r.Put("/", handlers.UpdateFamilyName)
 			r.Delete("/", handlers.DeleteFamily)
 			r.Post("/leave", handlers.LeaveFamily)
+			// Group avatar (single-image; upload/delete require admin, download is member-open).
+			r.Route("/avatar", func(r chi.Router) {
+				r.Get("/", handlers.DownloadFamilyAvatar)
+				r.Post("/", handlers.UploadFamilyAvatar)
+				r.Delete("/", handlers.DeleteFamilyAvatar)
+			})
 			r.Route("/members", func(r chi.Router) {
 				r.Get("/", handlers.ListFamilyMembers)
 				r.Route("/{userId}", func(r chi.Router) {

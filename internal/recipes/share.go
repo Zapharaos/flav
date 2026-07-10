@@ -71,8 +71,6 @@ type RecipeShare struct {
 	OwnerID      uuid.UUID `json:"ownerId" db:"owner_id"`
 	SharedWithID uuid.UUID `json:"sharedWithId" db:"shared_with_id"`
 	Permission   string    `json:"permission" db:"permission"`
-	// IncludeNote reports whether this grant exposes the recipe's private note.
-	IncludeNote bool `json:"includeNote" db:"include_note"`
 	dbutils.ModelTimes
 
 	SharedWithEmail string `json:"sharedWithEmail" db:"shared_with_email"`
@@ -88,8 +86,6 @@ type NotebookShare struct {
 	OwnerID      uuid.UUID `json:"ownerId" db:"owner_id"`
 	SharedWithID uuid.UUID `json:"sharedWithId" db:"shared_with_id"`
 	Permission   string    `json:"permission" db:"permission"`
-	// IncludeNote reports whether this grant exposes recipes' private notes.
-	IncludeNote bool `json:"includeNote" db:"include_note"`
 	dbutils.ModelTimes
 
 	SharedWithEmail string `json:"sharedWithEmail" db:"shared_with_email"`
@@ -110,10 +106,12 @@ type SharedRecipe struct {
 // every by-name reference/library entry under the new owner). Images are not
 // carried over (their blobs belong to the original owner's storage).
 func recipeToInput(rec RecipeWithRelations) RecipeInput {
+	// FamilyIDs is deliberately left nil: the source's grants belong to its original
+	// owner's families and mean nothing to the copier, so the copy takes the create
+	// default (shared with every family the new owner belongs to).
 	in := RecipeInput{
 		Title:           rec.Title,
 		Description:     rec.Description,
-		FamilyPrivate:   rec.FamilyPrivate,
 		Servings:        rec.Servings,
 		PrepTimeMinutes: rec.PrepTimeMinutes,
 		CookTimeMinutes: rec.CookTimeMinutes,

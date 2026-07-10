@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
 
@@ -66,6 +67,24 @@ type Repository interface {
 	UnshareMealPlan(ownerID, mealPlanID, sharedWithID uuid.UUID) error
 	// ListMealPlanShares lists the recipients a meal plan is shared with (owner-scoped).
 	ListMealPlanShares(ownerID, mealPlanID uuid.UUID) ([]MealPlanShare, error)
+	// ListMealPlanAuthors lists the distinct owners of the plans the viewer can access,
+	// each with a count. Powers the "filter by author" multiselect.
+	ListMealPlanAuthors(viewerID uuid.UUID) ([]dbutils.Author, error)
+
+	// --- Meal-plan family grants ---
+	//
+	// A family grant is always edit-strength, so unlike the user-facing shares it
+	// carries no permission column.
+
+	// ListMealPlanFamilyShares lists the family groups a plan is shared with (owner-scoped).
+	ListMealPlanFamilyShares(ownerID, mealPlanID uuid.UUID) ([]uuid.UUID, error)
+	// ShareMealPlanWithFamily grants one family group access to a plan (idempotent).
+	// The caller must have verified ownerID belongs to familyGroupID.
+	ShareMealPlanWithFamily(ownerID, mealPlanID, familyGroupID uuid.UUID) (created bool, err error)
+	// UnshareMealPlanFromFamily revokes a family grant (no-op if absent).
+	UnshareMealPlanFromFamily(ownerID, mealPlanID, familyGroupID uuid.UUID) error
+	// SetMealPlanFamilyShares replaces a plan's family grants with exactly familyIDs.
+	SetMealPlanFamilyShares(ownerID, mealPlanID uuid.UUID, familyIDs []uuid.UUID) error
 
 	// --- Shopping lists ---
 
@@ -101,6 +120,19 @@ type Repository interface {
 	ShareShoppingList(ownerID, listID, sharedWithID uuid.UUID, permission string) (created bool, err error)
 	UnshareShoppingList(ownerID, listID, sharedWithID uuid.UUID) error
 	ListShoppingListShares(ownerID, listID uuid.UUID) ([]ShoppingListShare, error)
+	// ListShoppingListAuthors is the shopping-list mirror of ListMealPlanAuthors.
+	ListShoppingListAuthors(viewerID uuid.UUID) ([]dbutils.Author, error)
+
+	// --- Shopping-list family grants (mirror of the meal-plan family grants) ---
+
+	// ListShoppingListFamilyShares lists the family groups a list is shared with.
+	ListShoppingListFamilyShares(ownerID, listID uuid.UUID) ([]uuid.UUID, error)
+	// ShareShoppingListWithFamily grants one family group access to a list (idempotent).
+	ShareShoppingListWithFamily(ownerID, listID, familyGroupID uuid.UUID) (created bool, err error)
+	// UnshareShoppingListFromFamily revokes a family grant (no-op if absent).
+	UnshareShoppingListFromFamily(ownerID, listID, familyGroupID uuid.UUID) error
+	// SetShoppingListFamilyShares replaces a list's family grants with exactly familyIDs.
+	SetShoppingListFamilyShares(ownerID, listID uuid.UUID, familyIDs []uuid.UUID) error
 }
 
 var (

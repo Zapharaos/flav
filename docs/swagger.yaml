@@ -14,6 +14,28 @@ definitions:
       token:
         type: string
     type: object
+  dbutils.Author:
+    properties:
+      count:
+        type: integer
+      email:
+        type: string
+      name:
+        type: string
+      userId:
+        type: string
+    type: object
+  dbutils.ShareRecipient:
+    properties:
+      email:
+        type: string
+      name:
+        type: string
+      permission:
+        type: string
+      userId:
+        type: string
+    type: object
   events.AuthEvent:
     properties:
       countryCode:
@@ -111,8 +133,27 @@ definitions:
       userLastName:
         type: string
     type: object
+  family.FamilyGroup:
+    properties:
+      avatarKey:
+        type: string
+      avatarMime:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      updatedAt:
+        type: string
+    type: object
   family.FamilyGroupDetail:
     properties:
+      avatarKey:
+        type: string
+      avatarMime:
+        type: string
       createdAt:
         type: string
       id:
@@ -178,6 +219,13 @@ definitions:
       userName:
         type: string
     type: object
+  family.GroupRef:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    type: object
   handlers.DashboardResponse:
     properties:
       cookingSoon:
@@ -238,6 +286,15 @@ definitions:
       password:
         type: string
     type: object
+  handlers.collectionListResult:
+    properties:
+      collections:
+        items:
+          $ref: '#/definitions/recipes.Collection'
+        type: array
+      total:
+        type: integer
+    type: object
   handlers.createMCPTokenRequest:
     properties:
       expiresDays:
@@ -273,6 +330,13 @@ definitions:
       role:
         type: string
     type: object
+  handlers.familySharesRequest:
+    properties:
+      familyIds:
+        items:
+          type: string
+        type: array
+    type: object
   handlers.mergeInput:
     properties:
       targetId:
@@ -287,11 +351,6 @@ definitions:
     properties:
       email:
         type: string
-      includeNote:
-        description: |-
-          IncludeNote opts into exposing the recipe's private note to the recipient.
-          Defaults to false: the note stays private unless explicitly shared.
-        type: boolean
       permission:
         type: string
     type: object
@@ -328,10 +387,14 @@ definitions:
         type: array
       difficulty:
         type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this recipe from the owner's
-          family group.
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this recipe is shared with. Populated on the
+          owner's own reads only; empty for other viewers (a recipient has no business
+          knowing which other families the owner shared with).
+        items:
+          type: string
+        type: array
       fatG:
         type: number
       fiberG:
@@ -618,10 +681,22 @@ definitions:
         type: string
       entryCount:
         type: integer
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this meal plan from the owner's
-          family group.
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this plan is shared with. Populated on the
+          owner's own reads only (GetMealPlan); empty for other viewers.
+        items:
+          type: string
+        type: array
+      familyShares:
+        description: |-
+          FamilyShares names the family groups this plan is shared with, restricted to the
+          groups the viewer belongs to: for the owner that is every grant, for anyone else it
+          is the groups through which they reach the plan. Lets a listing answer "shared with
+          which family?" without a request per row.
+        items:
+          $ref: '#/definitions/family.GroupRef'
+        type: array
       firstScheduledAt:
         type: string
       id:
@@ -642,10 +717,18 @@ definitions:
         description: ShareCount is the number of explicit (non-family) shares on this
           plan.
         type: integer
+      sharedWith:
+        description: |-
+          SharedWith previews the explicit recipients, owner-only and capped at
+          dbutils.SharedWithPreviewLimit — pair it with ShareCount for the real total. Empty
+          for a non-owner: a recipient does not get to enumerate the other recipients.
+        items:
+          $ref: '#/definitions/dbutils.ShareRecipient'
+        type: array
       sharedWithFamily:
         description: |-
-          SharedWithFamily is true when the owner is in a family group and familyPrivate is false
-          (i.e. family members can see this plan).
+          SharedWithFamily is true when the plan is granted to at least one family group the
+          viewer belongs to.
         type: boolean
       source:
         description: 'Source indicates the origin in a unified listing: "mine", "family",
@@ -670,10 +753,22 @@ definitions:
         type: array
       entryCount:
         type: integer
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this meal plan from the owner's
-          family group.
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this plan is shared with. Populated on the
+          owner's own reads only (GetMealPlan); empty for other viewers.
+        items:
+          type: string
+        type: array
+      familyShares:
+        description: |-
+          FamilyShares names the family groups this plan is shared with, restricted to the
+          groups the viewer belongs to: for the owner that is every grant, for anyone else it
+          is the groups through which they reach the plan. Lets a listing answer "shared with
+          which family?" without a request per row.
+        items:
+          $ref: '#/definitions/family.GroupRef'
+        type: array
       firstScheduledAt:
         type: string
       id:
@@ -694,10 +789,18 @@ definitions:
         description: ShareCount is the number of explicit (non-family) shares on this
           plan.
         type: integer
+      sharedWith:
+        description: |-
+          SharedWith previews the explicit recipients, owner-only and capped at
+          dbutils.SharedWithPreviewLimit — pair it with ShareCount for the real total. Empty
+          for a non-owner: a recipient does not get to enumerate the other recipients.
+        items:
+          $ref: '#/definitions/dbutils.ShareRecipient'
+        type: array
       sharedWithFamily:
         description: |-
-          SharedWithFamily is true when the owner is in a family group and familyPrivate is false
-          (i.e. family members can see this plan).
+          SharedWithFamily is true when the plan is granted to at least one family group the
+          viewer belongs to.
         type: boolean
       source:
         description: 'Source indicates the origin in a unified listing: "mine", "family",
@@ -759,8 +862,14 @@ definitions:
     properties:
       description:
         type: string
-      familyPrivate:
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this plan is shared with. Omit (null) on create to
+          default to every family the owner belongs to; send [] to keep it private. On
+          update, null leaves the current grants untouched.
+        items:
+          type: string
+        type: array
       name:
         type: string
     type: object
@@ -808,10 +917,21 @@ definitions:
         type: string
       description:
         type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this list from the owner's family
-          group.
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this list is shared with. Populated on the owner's
+          own reads only (GetShoppingList); empty for other viewers.
+        items:
+          type: string
+        type: array
+      familyShares:
+        description: |-
+          FamilyShares / SharedWith mirror the meal-plan fields: the named family groups the
+          viewer shares with this list, and an owner-only capped preview of the explicit
+          recipients. See MealPlan for the full semantics.
+        items:
+          $ref: '#/definitions/family.GroupRef'
+        type: array
       id:
         type: string
       itemCount:
@@ -830,9 +950,14 @@ definitions:
         description: ShareCount is the number of explicit (non-family) shares on this
           list.
         type: integer
+      sharedWith:
+        items:
+          $ref: '#/definitions/dbutils.ShareRecipient'
+        type: array
       sharedWithFamily:
-        description: SharedWithFamily is true when the owner is in a family group
-          and familyPrivate is false.
+        description: |-
+          SharedWithFamily is true when the list is granted to at least one family group the
+          viewer belongs to.
         type: boolean
       source:
         description: 'Source indicates the origin in a unified listing: "mine", "family",
@@ -859,10 +984,21 @@ definitions:
         type: string
       description:
         type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this list from the owner's family
-          group.
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this list is shared with. Populated on the owner's
+          own reads only (GetShoppingList); empty for other viewers.
+        items:
+          type: string
+        type: array
+      familyShares:
+        description: |-
+          FamilyShares / SharedWith mirror the meal-plan fields: the named family groups the
+          viewer shares with this list, and an owner-only capped preview of the explicit
+          recipients. See MealPlan for the full semantics.
+        items:
+          $ref: '#/definitions/family.GroupRef'
+        type: array
       id:
         type: string
       itemCount:
@@ -885,9 +1021,14 @@ definitions:
         description: ShareCount is the number of explicit (non-family) shares on this
           list.
         type: integer
+      sharedWith:
+        items:
+          $ref: '#/definitions/dbutils.ShareRecipient'
+        type: array
       sharedWithFamily:
-        description: SharedWithFamily is true when the owner is in a family group
-          and familyPrivate is false.
+        description: |-
+          SharedWithFamily is true when the list is granted to at least one family group the
+          viewer belongs to.
         type: boolean
       source:
         description: 'Source indicates the origin in a unified listing: "mine", "family",
@@ -902,8 +1043,14 @@ definitions:
     properties:
       description:
         type: string
-      familyPrivate:
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this list is shared with. Omit (null) on create to
+          default to every family the owner belongs to; send [] to keep it private. On
+          update, null leaves the current grants untouched.
+        items:
+          type: string
+        type: array
       name:
         type: string
     type: object
@@ -1022,10 +1169,22 @@ definitions:
         type: string
       description:
         type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this collection from the owner's
-          family group.
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this collection is shared with. Populated on the
+          owner's own reads only (GetCollection); empty for other viewers.
+        items:
+          type: string
+        type: array
+      familyShares:
+        description: |-
+          FamilyShares names the family groups this collection is shared with, restricted to
+          the groups the viewer belongs to: for the owner that is every grant, for anyone else
+          it is the groups through which they reach the collection. Lets a listing answer
+          "shared with which family?" without a request per row.
+        items:
+          $ref: '#/definitions/family.GroupRef'
+        type: array
       id:
         type: string
       name:
@@ -1043,14 +1202,23 @@ definitions:
         description: ShareCount is the number of explicit (non-family) shares on this
           collection.
         type: integer
+      sharedWith:
+        description: |-
+          SharedWith previews the explicit recipients, owner-only and capped at
+          dbutils.SharedWithPreviewLimit — pair it with ShareCount for the real total. Empty
+          for a non-owner: a recipient does not get to enumerate the other recipients.
+        items:
+          $ref: '#/definitions/dbutils.ShareRecipient'
+        type: array
       sharedWithFamily:
         description: |-
-          SharedWithFamily is true when the owner is in a family group and familyPrivate
-          is false (i.e. family members can see this collection).
+          SharedWithFamily is true when the collection is granted to at least one family
+          group the viewer belongs to.
         type: boolean
       source:
-        description: 'Source indicates the origin in a unified listing: "mine", "family",
-          or "shared".'
+        description: |-
+          Source indicates the origin in a unified listing: "mine", "family", or "shared".
+          Resolved in SQL (collectionSourceExpr) so the listing can filter and paginate on it.
         type: string
       updatedAt:
         type: string
@@ -1061,8 +1229,14 @@ definitions:
     properties:
       description:
         type: string
-      familyPrivate:
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this collection is shared with. Omit (null) on
+          create to default to every family the owner belongs to; send [] to keep it
+          private. On update, null leaves the current grants untouched.
+        items:
+          type: string
+        type: array
       name:
         type: string
     type: object
@@ -1074,10 +1248,6 @@ definitions:
         type: string
       id:
         type: string
-      includeNote:
-        description: IncludeNote reports whether this grant exposes recipes' private
-          notes.
-        type: boolean
       ownerId:
         type: string
       permission:
@@ -1181,10 +1351,6 @@ definitions:
         type: string
       id:
         type: string
-      includeNote:
-        description: IncludeNote reports whether this grant exposes recipes' private
-          notes.
-        type: boolean
       ownerId:
         type: string
       permission:
@@ -1287,10 +1453,15 @@ definitions:
         type: array
       difficulty:
         type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this recipe from the owner's
-          family group.
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this recipe is shared with. Omit (null) on create
+          to default to every family the author belongs to; send [] to keep it private. On
+          update, null leaves the current grants untouched — use [] to revoke them all.
+          Every id must be a group the author belongs to (validated in the handler).
+        items:
+          type: string
+        type: array
       fatG:
         type: number
       fiberG:
@@ -1360,8 +1531,12 @@ definitions:
         type: array
       difficulty:
         type: string
-      familyPrivate:
-        type: boolean
+      familyIds:
+        description: FamilyIDs replaces the recipe's family grants when present ([]
+          revokes them all).
+        items:
+          type: string
+        type: array
       fatG:
         type: number
       fiberG:
@@ -1417,10 +1592,6 @@ definitions:
         type: string
       id:
         type: string
-      includeNote:
-        description: IncludeNote reports whether this grant exposes the recipe's private
-          note.
-        type: boolean
       ownerId:
         type: string
       permission:
@@ -1497,10 +1668,14 @@ definitions:
         type: array
       difficulty:
         type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this recipe from the owner's
-          family group.
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this recipe is shared with. Populated on the
+          owner's own reads only; empty for other viewers (a recipient has no business
+          knowing which other families the owner shared with).
+        items:
+          type: string
+        type: array
       fatG:
         type: number
       fiberG:
@@ -1651,10 +1826,14 @@ definitions:
         type: array
       difficulty:
         type: string
-      familyPrivate:
-        description: FamilyPrivate, when true, hides this recipe from the owner's
-          family group.
-        type: boolean
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this recipe is shared with. Populated on the
+          owner's own reads only; empty for other viewers (a recipient has no business
+          knowing which other families the owner shared with).
+        items:
+          type: string
+        type: array
       fatG:
         type: number
       fiberG:
@@ -1978,6 +2157,27 @@ definitions:
     properties:
       createdAt:
         type: string
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this wish is shared with (empty = private).
+          Populated by GetWish for every viewer who can see the wish (visibility implies
+          mutability, so they may rewrite the set); left empty by the ListWishes payload —
+          use FamilyShares there, which carries the names too and costs no extra query.
+        items:
+          type: string
+        type: array
+      familyShares:
+        description: |-
+          FamilyShares names the family groups this wish is shared with, restricted to the
+          groups the viewer belongs to. Populated by ListWishes (aggregated in the query, no
+          N+1) so a listing can answer "shared with which family?".
+
+          There is deliberately no ShareCount here: unlike meal plans and shopping lists, a
+          wish has no user-to-user share table — family grants are its only sharing mechanism,
+          so the count would always be 0.
+        items:
+          $ref: '#/definitions/family.GroupRef'
+        type: array
       fulfilledAt:
         type: string
       fulfilledById:
@@ -1998,20 +2198,24 @@ definitions:
         type: string
       ownerName:
         type: string
-      private:
-        type: boolean
       recipeAccessible:
         description: |-
           RecipeAccessible is true when the wish has no recipe or the linked recipe is visible
-          to the viewer. False means the recipe is family_private to another member.
+          to the viewer (owned, or granted to one of their family groups).
         type: boolean
       recipeId:
         type: string
       recipeTitle:
         description: |-
           RecipeTitle is the linked recipe's title, blank when the wish is free-text or the
-          recipe is family_private to another member.
+          recipe is not shared with any of the viewer's family groups.
         type: string
+      sharedWithFamily:
+        description: |-
+          SharedWithFamily is true when the wish is granted to at least one family group the
+          viewer belongs to — i.e. it is not author-private. Mirrors the meal-plan / shopping
+          list flag, and is populated by ListWishes too (it is derived from FamilyShares).
+        type: boolean
       source:
         description: 'Source indicates the origin in the unified pool: "mine" or "family".'
         type: string
@@ -2022,12 +2226,19 @@ definitions:
     type: object
   wishes.WishInput:
     properties:
+      familyIds:
+        description: |-
+          FamilyIDs are the family groups this wish is shared with. Omit (null) on create to
+          default to every family the author belongs to; send [] to keep it private (the old
+          `private: true`). On update, null leaves the current grants untouched. Groups the
+          author does not belong to are ignored.
+        items:
+          type: string
+        type: array
       label:
         type: string
       note:
         type: string
-      private:
-        type: boolean
       recipeId:
         type: string
     type: object
@@ -4104,11 +4315,12 @@ paths:
       - Limits
   /api/v1/user/collections:
     get:
-      description: 'Returns a unified list of collections accessible to the viewer
-        (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared),
-        ownerEmail, ownerName, permission and shareCount. Use source= (comma-separated:
-        mine,family,shared) to filter by origin, and q= for a free-text search on
-        name/description.'
+      description: 'Returns a paginated, unified list of collections accessible to
+        the viewer (own, family-shared, explicitly shared). Each collection carries
+        source (mine/family/shared), ownerEmail, ownerName, permission, shareCount,
+        familyShares and sharedWith. Use source= (comma-separated: mine,family,shared)
+        to filter by origin, q= for a free-text search on name/description, and limit/offset
+        to paginate. The response carries the page and the total match count.'
       operationId: ListCollections
       parameters:
       - description: 'comma-separated source filter: mine, family, shared'
@@ -4119,15 +4331,33 @@ paths:
         in: query
         name: q
         type: string
+      - description: comma-separated family group ids; implies source=family
+        in: query
+        name: familyIds
+        type: string
+      - description: comma-separated author (owner) ids
+        in: query
+        name: authorIds
+        type: string
+      - description: page size (default 25, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
         "200":
-          description: collections
+          description: collections page
           schema:
-            items:
-              $ref: '#/definitions/recipes.Collection'
-            type: array
+            $ref: '#/definitions/handlers.collectionListResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -4294,6 +4524,161 @@ paths:
       summary: Rename / update a collection
       tags:
       - Recipe Collections
+  /api/v1/user/collections/{id}/family-shares:
+    get:
+      description: Returns the ids of the family groups this collection is shared
+        with (owner-scoped).
+      operationId: ListCollectionFamilyShares
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: family group ids
+          schema:
+            items:
+              type: string
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a collection's family shares
+      tags:
+      - Collections
+    put:
+      consumes:
+      - application/json
+      description: Replaces the set of family groups this collection is shared with.
+        An empty list makes it family-private.
+      operationId: SetCollectionFamilyShares
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group ids
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.familySharesRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Replace a collection's family shares
+      tags:
+      - Collections
+  /api/v1/user/collections/{id}/family-shares/{familyId}:
+    delete:
+      description: Revokes a single family group's access to the collection. No-op
+        when absent.
+      operationId: UnshareCollectionFromFamily
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group id
+        format: uuid
+        in: path
+        name: familyId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a collection's family share
+      tags:
+      - Collections
+    put:
+      description: Grants a single family group access to the collection. Idempotent.
+      operationId: ShareCollectionWithFamily
+      parameters:
+      - description: collection id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group id
+        format: uuid
+        in: path
+        name: familyId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share a collection with one family group
+      tags:
+      - Collections
   /api/v1/user/collections/{id}/recipes:
     get:
       description: Lists the recipes belonging to one of the authenticated user's
@@ -4607,6 +4992,34 @@ paths:
       summary: Revoke a collection share
       tags:
       - Recipe Collections
+  /api/v1/user/collections/authors:
+    get:
+      description: Returns the distinct owners of the collections accessible to the
+        authenticated user, each with the number of such collections. Feeds the "filter
+        by author" multiselect of GET /collections.
+      operationId: ListCollectionAuthors
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: authors
+          schema:
+            items:
+              $ref: '#/definitions/dbutils.Author'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List the authors of the collections you can access
+      tags:
+      - Recipe Collections
   /api/v1/user/dashboard:
     get:
       description: 'Aggregates the authenticated user''s home screen in a single call:
@@ -4616,9 +5029,10 @@ paths:
         the unread-notification count. Each section is best-effort and independent.'
       operationId: GetDashboard
       parameters:
-      - description: restrict the family-flavored sections to one of your family groups
+      - description: comma-separated family group ids restricting the family-flavored
+          sections
         in: query
-        name: familyId
+        name: familyIds
         type: string
       produces:
       - application/json
@@ -4816,6 +5230,138 @@ paths:
       summary: Rename your family group
       tags:
       - Family
+  /api/v1/user/families/{groupId}/avatar:
+    delete:
+      description: Removes the family group's profile picture. Idempotent. Requires
+        admin role.
+      operationId: DeleteFamilyAvatar
+      parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Remove the family group's avatar
+      tags:
+      - Family
+      - Images
+    get:
+      description: Streams the bytes of the family group's profile picture. Any group
+        member may download it.
+      operationId: DownloadFamilyAvatar
+      parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: file
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Download the family group's avatar
+      tags:
+      - Family
+      - Images
+    post:
+      consumes:
+      - multipart/form-data
+      description: 'Uploads (or replaces) the family group''s profile picture. Single-image
+        model: a new upload replaces any previous avatar. Requires admin role. Multipart
+        form: "file".'
+      operationId: UploadFamilyAvatar
+      parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
+      - description: image to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: updated group
+          schema:
+            $ref: '#/definitions/family.FamilyGroup'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "413":
+          description: Payload Too Large
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Upload the family group's avatar
+      tags:
+      - Family
+      - Images
   /api/v1/user/families/{groupId}/invitations:
     get:
       description: Returns all pending (not accepted, declined, or expired) invitations
@@ -5838,6 +6384,14 @@ paths:
         in: query
         name: source
         type: string
+      - description: comma-separated family group ids; implies source=family
+        in: query
+        name: familyIds
+        type: string
+      - description: comma-separated author (owner) ids
+        in: query
+        name: authorIds
+        type: string
       produces:
       - application/json
       responses:
@@ -6304,6 +6858,161 @@ paths:
       summary: Update a meal-plan entry's status
       tags:
       - Meal Plans
+  /api/v1/user/meal-plans/{id}/family-shares:
+    get:
+      description: Returns the ids of the family groups this meal plan is shared with
+        (owner-scoped).
+      operationId: ListMealPlanFamilyShares
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: family group ids
+          schema:
+            items:
+              type: string
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a meal plan's family shares
+      tags:
+      - Meal Plans
+    put:
+      consumes:
+      - application/json
+      description: Replaces the set of family groups this meal plan is shared with.
+        An empty list makes it family-private.
+      operationId: SetMealPlanFamilyShares
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group ids
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.familySharesRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Replace a meal plan's family shares
+      tags:
+      - Meal Plans
+  /api/v1/user/meal-plans/{id}/family-shares/{familyId}:
+    delete:
+      description: Revokes a single family group's access to the meal plan. No-op
+        when absent.
+      operationId: UnshareMealPlanFromFamily
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group id
+        format: uuid
+        in: path
+        name: familyId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a meal plan's family share
+      tags:
+      - Meal Plans
+    put:
+      description: Grants a single family group access to the meal plan. Idempotent.
+      operationId: ShareMealPlanWithFamily
+      parameters:
+      - description: meal plan id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group id
+        format: uuid
+        in: path
+        name: familyId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share a meal plan with one family group
+      tags:
+      - Meal Plans
   /api/v1/user/meal-plans/{id}/shares:
     get:
       description: Lists the users one of the authenticated user's meal plans is shared
@@ -6415,6 +7124,34 @@ paths:
       security:
       - Bearer: []
       summary: Revoke a meal plan share
+      tags:
+      - Meal Plans
+  /api/v1/user/meal-plans/authors:
+    get:
+      description: Returns the distinct owners of the active meal plans accessible
+        to the authenticated user, each with the number of such plans. Feeds the "filter
+        by author" multiselect of GET /meal-plans.
+      operationId: ListMealPlanAuthors
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: authors
+          schema:
+            items:
+              $ref: '#/definitions/dbutils.Author'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List the authors of the meal plans you can access
       tags:
       - Meal Plans
   /api/v1/user/notebook/shares:
@@ -7011,6 +7748,162 @@ paths:
       summary: Export a recipe as PDF
       tags:
       - Recipes
+  /api/v1/user/recipes/{id}/family-shares:
+    get:
+      description: 'Returns the ids of the family groups this recipe is shared with.
+        Owner-scoped: a non-owner gets an empty list.'
+      operationId: ListRecipeFamilyShares
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: family group ids
+          schema:
+            items:
+              type: string
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a recipe's family shares
+      tags:
+      - Recipe Sharing
+    put:
+      consumes:
+      - application/json
+      description: Replaces the set of family groups this recipe is shared with. An
+        empty list makes the recipe family-private. Every id must be a group the owner
+        belongs to.
+      operationId: SetRecipeFamilyShares
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group ids
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.familySharesRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request — not a member of one of the groups
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Replace a recipe's family shares
+      tags:
+      - Recipe Sharing
+  /api/v1/user/recipes/{id}/family-shares/{familyId}:
+    delete:
+      description: Revokes a single family group's access to the recipe. No-op when
+        no grant exists.
+      operationId: UnshareRecipeFromFamily
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group id
+        format: uuid
+        in: path
+        name: familyId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a recipe's family share
+      tags:
+      - Recipe Sharing
+    put:
+      description: Grants a single family group access to the recipe. Idempotent.
+      operationId: ShareRecipeWithFamily
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group id
+        format: uuid
+        in: path
+        name: familyId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request — not a member of the group
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share a recipe with one family group
+      tags:
+      - Recipe Sharing
   /api/v1/user/recipes/{id}/favorite:
     delete:
       description: Removes one of the authenticated user's recipes from their favorites.
@@ -7543,9 +8436,13 @@ paths:
         in: query
         name: source
         type: string
-      - description: restrict the family source to one of your groups; requires source=family
+      - description: comma-separated family group ids; implies source=family
         in: query
-        name: familyId
+        name: familyIds
+        type: string
+      - description: comma-separated author (owner) ids
+        in: query
+        name: authorIds
         type: string
       - description: free-text search (title, description)
         in: query
@@ -7594,6 +8491,49 @@ paths:
       security:
       - Bearer: []
       summary: List all accessible recipes (owned + shared)
+      tags:
+      - Recipes
+  /api/v1/user/recipes/authors:
+    get:
+      description: Returns the distinct owners of the recipes accessible to the authenticated
+        user, each with the number of such recipes. Feeds the "filter by author" multiselect
+        of GET /recipes/accessible. The source and familyIds filters narrow the set
+        exactly as they do on the listing, so the author list stays consistent with
+        the current view.
+      operationId: ListRecipeAuthors
+      parameters:
+      - description: 'comma-separated source filter: mine, family, shared'
+        in: query
+        name: source
+        type: string
+      - description: comma-separated family group ids; implies source=family
+        in: query
+        name: familyIds
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: authors
+          schema:
+            items:
+              $ref: '#/definitions/dbutils.Author'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List the authors of the recipes you can access
       tags:
       - Recipes
   /api/v1/user/recipes/favorites:
@@ -7790,9 +8730,13 @@ paths:
         in: query
         name: source
         type: string
-      - description: restrict the family source to one of your groups; requires source=family
+      - description: comma-separated family group ids; implies source=family
         in: query
-        name: familyId
+        name: familyIds
+        type: string
+      - description: comma-separated author (owner) ids
+        in: query
+        name: authorIds
         type: string
       - description: free-text search (title, description)
         in: query
@@ -7921,9 +8865,13 @@ paths:
         in: query
         name: source
         type: string
-      - description: restrict the family source to one of your groups; requires source=family
+      - description: comma-separated family group ids; implies source=family
         in: query
-        name: familyId
+        name: familyIds
+        type: string
+      - description: comma-separated author (owner) ids
+        in: query
+        name: authorIds
         type: string
       - description: meal plan to suggest for (its recipes are excluded and diversified
           against)
@@ -8457,6 +9405,161 @@ paths:
       summary: Archive a shopping list
       tags:
       - Shopping Lists
+  /api/v1/user/shopping-lists/{id}/family-shares:
+    get:
+      description: Returns the ids of the family groups this shopping list is shared
+        with (owner-scoped).
+      operationId: ListShoppingListFamilyShares
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: family group ids
+          schema:
+            items:
+              type: string
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a shopping list's family shares
+      tags:
+      - Shopping Lists
+    put:
+      consumes:
+      - application/json
+      description: Replaces the set of family groups this shopping list is shared
+        with. An empty list makes it family-private.
+      operationId: SetShoppingListFamilyShares
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group ids
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.familySharesRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Replace a shopping list's family shares
+      tags:
+      - Shopping Lists
+  /api/v1/user/shopping-lists/{id}/family-shares/{familyId}:
+    delete:
+      description: Revokes a single family group's access to the shopping list. No-op
+        when absent.
+      operationId: UnshareShoppingListFromFamily
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group id
+        format: uuid
+        in: path
+        name: familyId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke a shopping list's family share
+      tags:
+      - Shopping Lists
+    put:
+      description: Grants a single family group access to the shopping list. Idempotent.
+      operationId: ShareShoppingListWithFamily
+      parameters:
+      - description: shopping list id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group id
+        format: uuid
+        in: path
+        name: familyId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share a shopping list with one family group
+      tags:
+      - Shopping Lists
   /api/v1/user/shopping-lists/{id}/items:
     post:
       consumes:
@@ -8935,6 +10038,34 @@ paths:
       summary: Revoke a shopping list share
       tags:
       - Shopping Lists
+  /api/v1/user/shopping-lists/authors:
+    get:
+      description: Returns the distinct owners of the active shopping lists accessible
+        to the authenticated user, each with the number of such lists. Feeds the "filter
+        by author" multiselect of GET /shopping-lists.
+      operationId: ListShoppingListAuthors
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: authors
+          schema:
+            items:
+              $ref: '#/definitions/dbutils.Author'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List the authors of the shopping lists you can access
+      tags:
+      - Shopping Lists
   /api/v1/user/shopping-lists/from-meal-plan/{mealPlanId}:
     post:
       consumes:
@@ -9246,9 +10377,13 @@ paths:
         in: query
         name: source
         type: string
-      - description: restrict the family source to one of your groups; requires source=family
+      - description: comma-separated family group ids; implies source=family
         in: query
-        name: familyId
+        name: familyIds
+        type: string
+      - description: comma-separated author ids
+        in: query
+        name: authorIds
         type: string
       - description: page size (default 50)
         in: query
@@ -9397,6 +10532,88 @@ paths:
       security:
       - Bearer: []
       summary: Update a meal wish
+      tags:
+      - Wishes
+  /api/v1/user/wishes/{id}/family-shares:
+    get:
+      description: Returns the ids of the family groups this wish is shared with.
+        An empty list means the wish is private to its author.
+      operationId: ListWishFamilyShares
+      parameters:
+      - description: wish id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: family group ids
+          schema:
+            items:
+              type: string
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List a wish's family shares
+      tags:
+      - Wishes
+    put:
+      consumes:
+      - application/json
+      description: Replaces the set of family groups this wish is shared with. An
+        empty list makes it private to its author. Groups the author does not belong
+        to are ignored.
+      operationId: SetWishFamilyShares
+      parameters:
+      - description: wish id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: family group ids
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.familySharesRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Replace a wish's family shares
       tags:
       - Wishes
   /api/v1/user/wishes/{id}/fulfill:
@@ -9586,6 +10803,35 @@ paths:
       security:
       - Bearer: []
       summary: Add a wish's recipe ingredients to a shopping list
+      tags:
+      - Wishes
+  /api/v1/user/wishes/authors:
+    get:
+      description: Returns the distinct authors of the wishes visible to the authenticated
+        user (their own plus those granted to one of their family groups), each with
+        the number of such wishes. Feeds the "filter by author" multiselect of GET
+        /wishes.
+      operationId: ListWishAuthors
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: authors
+          schema:
+            items:
+              $ref: '#/definitions/dbutils.Author'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List the authors of the wishes you can see
       tags:
       - Wishes
 securityDefinitions:

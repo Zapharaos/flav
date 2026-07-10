@@ -1,6 +1,7 @@
 package recipes
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
@@ -19,21 +20,21 @@ func TestRepoListCollectionsSearch(t *testing.T) {
 	}
 
 	// Match on name, case-insensitively.
-	got, err := repo.ListCollections(owner, CollectionListFilter{Search: "weeknight"})
+	got, _, err := repo.ListCollections(owner, CollectionListFilter{Search: "weeknight"})
 	if err != nil || len(got) != 1 || got[0].Name != "Weeknight dinners" {
 		t.Fatalf("search name = %+v (err %v), want just 'Weeknight dinners'", got, err)
 	}
 	// Match on description.
-	got, err = repo.ListCollections(owner, CollectionListFilter{Search: "treats"})
+	got, _, err = repo.ListCollections(owner, CollectionListFilter{Search: "treats"})
 	if err != nil || len(got) != 1 || got[0].Name != "Desserts" {
 		t.Fatalf("search description = %+v (err %v), want just 'Desserts'", got, err)
 	}
 	// No match → empty.
-	if got, err := repo.ListCollections(owner, CollectionListFilter{Search: "zzz-nope"}); err != nil || len(got) != 0 {
+	if got, _, err := repo.ListCollections(owner, CollectionListFilter{Search: "zzz-nope"}); err != nil || len(got) != 0 {
 		t.Fatalf("search no-match = %+v (err %v), want empty", got, err)
 	}
 	// Empty search → all (both created here are present).
-	if got, err := repo.ListCollections(owner, CollectionListFilter{Search: "  "}); err != nil || len(got) < 2 {
+	if got, _, err := repo.ListCollections(owner, CollectionListFilter{Search: "  "}); err != nil || len(got) < 2 {
 		t.Fatalf("blank search = %d (err %v), want all", len(got), err)
 	}
 }
@@ -167,14 +168,16 @@ func TestRepoCollectionRecipeFiltering(t *testing.T) {
 	}
 }
 
-// TestRepoCollectionNotePrivacy verifies a collection share hides recipes' notes
-// unless include_note is set, and that the flag is surfaced in the owner's share
-// listing.
-func TestRepoCollectionNotePrivacy(t *testing.T) {
+// TestRepoCollectionNoteFollowsAccess pins the rule that replaced the per-grant
+// include_note opt-in (dropped 2026-07-10): whoever can read a recipe reads its note.
+// A recipient of a collection share sees the notes of the recipes in it; someone with no
+// grant reaches nothing at all.
+func TestRepoCollectionNoteFollowsAccess(t *testing.T) {
 	repo, owner := newTestRepo(t)
 	viewer := insertUser(t, repo.conn)
+	stranger := insertUser(t, repo.conn)
 
-	colID, _ := repo.CreateCollection(owner, CollectionInput{Name: "Secret"})
+	colID, _ := repo.CreateCollection(owner, CollectionInput{Name: "Secret " + uuid.NewString()[:8]})
 	in := sampleInput()
 	in.Note = "add extra butter"
 	rid, _ := repo.Create(owner, in)
@@ -182,34 +185,27 @@ func TestRepoCollectionNotePrivacy(t *testing.T) {
 		t.Fatalf("AddRecipeToCollection: %v", err)
 	}
 
-	// Shared without notes → blanked in the collection recipes view.
-	if _, err := repo.ShareCollection(owner, colID, viewer, SharePermRead, false); err != nil {
+	// A plain read share is enough: no note opt-in exists any more.
+	if _, err := repo.ShareCollection(owner, colID, viewer, SharePermRead); err != nil {
 		t.Fatalf("ShareCollection: %v", err)
 	}
 	recs, _, err := repo.ListCollectionRecipes(viewer, colID, ListFilter{})
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("ListCollectionRecipes: recs=%d err=%v", len(recs), err)
 	}
-	if recs[0].Note != "" {
-		t.Errorf("collection note leaked: %q", recs[0].Note)
+	if recs[0].Note != "add extra butter" {
+		t.Errorf("recipient must see the note, got %q", recs[0].Note)
 	}
 
-	// The owner's share listing reflects include_note = false.
-	shares, err := repo.ListCollectionShares(owner, colID)
-	if err != nil || len(shares) != 1 || shares[0].IncludeNote {
-		t.Fatalf("ListCollectionShares: shares=%+v err=%v", shares, err)
+	// The owner still sees it, obviously.
+	own, _, err := repo.ListCollectionRecipes(owner, colID, ListFilter{})
+	if err != nil || len(own) != 1 || own[0].Note != "add extra butter" {
+		t.Errorf("owner note = %q err=%v", own[0].Note, err)
 	}
 
-	// Re-share with notes → visible and flag flips.
-	if _, err := repo.ShareCollection(owner, colID, viewer, SharePermRead, true); err != nil {
-		t.Fatalf("ShareCollection include-note: %v", err)
-	}
-	recs, _, _ = repo.ListCollectionRecipes(viewer, colID, ListFilter{})
-	if len(recs) != 1 || recs[0].Note != "add extra butter" {
-		t.Errorf("note not exposed after opt-in: %q", recs[0].Note)
-	}
-	if shares, _ := repo.ListCollectionShares(owner, colID); len(shares) != 1 || !shares[0].IncludeNote {
-		t.Errorf("share listing did not reflect include_note: %+v", shares)
+	// Someone with no grant reaches nothing — access is the only gate.
+	if _, _, err := repo.ListCollectionRecipes(stranger, colID, ListFilter{}); err != ErrCollectionNotFound {
+		t.Errorf("stranger access = %v, want ErrCollectionNotFound", err)
 	}
 }
 
@@ -236,7 +232,7 @@ func TestRepoCollectionShare(t *testing.T) {
 	}
 
 	// Share the collection read-only (without exposing private notes) → created.
-	if created, err := repo.ShareCollection(owner, colID, viewer, SharePermRead, false); err != nil || !created {
+	if created, err := repo.ShareCollection(owner, colID, viewer, SharePermRead); err != nil || !created {
 		t.Fatalf("ShareCollection: created=%v err=%v", created, err)
 	}
 
@@ -249,7 +245,7 @@ func TestRepoCollectionShare(t *testing.T) {
 	}
 
 	// The unified collection listing shows it with owner + permission + count.
-	sharedList, err := repo.ListCollections(viewer, CollectionListFilter{Sources: []string{SourceShared}})
+	sharedList, _, err := repo.ListCollections(viewer, CollectionListFilter{Sources: []string{SourceShared}})
 	if err != nil || len(sharedList) != 1 {
 		t.Fatalf("ListCollections(source=shared): n=%d err=%v", len(sharedList), err)
 	}
@@ -268,7 +264,7 @@ func TestRepoCollectionShare(t *testing.T) {
 
 	// Upgrade to edit → effective permission on the member recipe follows.
 	// Re-share (upgrade to edit) updates the existing grant → created == false.
-	if created, err := repo.ShareCollection(owner, colID, viewer, SharePermEdit, false); err != nil || created {
+	if created, err := repo.ShareCollection(owner, colID, viewer, SharePermEdit); err != nil || created {
 		t.Fatalf("ShareCollection edit (re-share): created=%v err=%v", created, err)
 	}
 	if _, perm, _, _ := repo.GetSharedRecipe(viewer, inID); perm != SharePermEdit {
@@ -276,7 +272,7 @@ func TestRepoCollectionShare(t *testing.T) {
 	}
 
 	// Sharing guards: a non-owner cannot share the collection.
-	if _, err := repo.ShareCollection(viewer, colID, owner, SharePermRead, false); err != ErrCollectionNotFound {
+	if _, err := repo.ShareCollection(viewer, colID, owner, SharePermRead); err != ErrCollectionNotFound {
 		t.Errorf("non-owner share = %v, want ErrCollectionNotFound", err)
 	}
 
@@ -289,5 +285,226 @@ func TestRepoCollectionShare(t *testing.T) {
 	}
 	if _, found, _ := repo.GetCollection(viewer, colID); found {
 		t.Error("shared collection accessible after revoke")
+	}
+}
+
+// makeCollectionFamily puts owner and member in a fresh family group and grants the
+// collection to it. Returns the group id.
+func makeCollectionFamily(t *testing.T, r *PostgresRepository, owner, member, collectionID uuid.UUID) uuid.UUID {
+	t.Helper()
+	groupID := uuid.New()
+	if _, err := r.conn.Exec(`INSERT INTO family_groups (id, name, updated_at, created_at)
+	                          VALUES ($1, $2, now(), now())`, groupID, "fam-"+groupID.String()[:8]); err != nil {
+		t.Fatalf("insert family group: %v", err)
+	}
+	for _, u := range []uuid.UUID{owner, member} {
+		if _, err := r.conn.Exec(`INSERT INTO family_members (id, family_group_id, user_id, role, joined_at, created_at)
+		                          VALUES ($1, $2, $3, 'member', now(), now())`, uuid.New(), groupID, u); err != nil {
+			t.Fatalf("insert family member: %v", err)
+		}
+	}
+	if _, err := r.conn.Exec(`INSERT INTO collection_family_shares (id, collection_id, family_group_id, created_at)
+	                          VALUES ($1, $2, $3, now())`, uuid.New(), collectionID, groupID); err != nil {
+		t.Fatalf("insert collection family share: %v", err)
+	}
+	return groupID
+}
+
+// TestListCollectionsShareSummary pins the two readings of the aggregated share summary
+// embedded in the collection listing: the owner sees every family the collection is
+// granted to plus a bounded preview of the explicit recipients; a family member sees only
+// the group through which they reach it, and never the other recipients. An explicit
+// recipient with no family tie sees neither.
+func TestListCollectionsShareSummary(t *testing.T) {
+	repo, owner := newTestRepo(t)
+	member := insertUser(t, repo.conn)
+	outsider := insertUser(t, repo.conn)
+
+	// [] keeps the collection out of the owner's other families, so the grant added by
+	// makeCollectionFamily below is the only one and the assertions stay deterministic.
+	colID, err := repo.CreateCollection(owner, CollectionInput{
+		Name:      "Summary collection " + uuid.NewString()[:8],
+		FamilyIDs: &[]uuid.UUID{},
+	})
+	if err != nil {
+		t.Fatalf("CreateCollection: %v", err)
+	}
+	groupID := makeCollectionFamily(t, repo, owner, member, colID)
+
+	// An explicit recipient, unrelated to the family.
+	if _, err := repo.ShareCollection(owner, colID, outsider, SharePermRead); err != nil {
+		t.Fatalf("ShareCollection: %v", err)
+	}
+
+	find := func(viewer uuid.UUID) Collection {
+		t.Helper()
+		cols, _, err := repo.ListCollections(viewer, CollectionListFilter{})
+		if err != nil {
+			t.Fatalf("ListCollections: %v", err)
+		}
+		for _, c := range cols {
+			if c.ID == colID {
+				return c
+			}
+		}
+		t.Fatalf("collection %s not visible to %s", colID, viewer)
+		return Collection{}
+	}
+
+	// Owner: names the family, previews the recipient, counts them all.
+	got := find(owner)
+	if len(got.FamilyShares) != 1 || got.FamilyShares[0].ID != groupID {
+		t.Errorf("owner familyShares = %+v, want the one granted group", got.FamilyShares)
+	}
+	if len(got.FamilyShares) == 1 && got.FamilyShares[0].Name == "" {
+		t.Error("owner familyShares carries no group name")
+	}
+	if len(got.SharedWith) != 1 || got.SharedWith[0].UserID != outsider.String() {
+		t.Errorf("owner sharedWith = %+v, want the one explicit recipient", got.SharedWith)
+	}
+	if len(got.SharedWith) == 1 && got.SharedWith[0].Permission != SharePermRead {
+		t.Errorf("owner sharedWith permission = %q, want read", got.SharedWith[0].Permission)
+	}
+	if got.ShareCount != 1 {
+		t.Errorf("owner shareCount = %d, want 1", got.ShareCount)
+	}
+	if !got.SharedWithFamily {
+		t.Error("owner sharedWithFamily = false, want true")
+	}
+	if got.FamilySharesRaw != nil || got.SharedWithRaw != nil {
+		t.Error("raw json columns must be cleared after decoding")
+	}
+
+	// Family member: sees the group giving them access, never the other recipients.
+	got = find(member)
+	if len(got.FamilyShares) != 1 || got.FamilyShares[0].ID != groupID {
+		t.Errorf("member familyShares = %+v, want the group they belong to", got.FamilyShares)
+	}
+	if len(got.SharedWith) != 0 {
+		t.Errorf("member must not enumerate other recipients, got %+v", got.SharedWith)
+	}
+	if got.Source != SourceFamily {
+		t.Errorf("member source = %q, want family", got.Source)
+	}
+
+	// Explicit recipient with no family tie: no family names, no recipient list.
+	got = find(outsider)
+	if len(got.FamilyShares) != 0 {
+		t.Errorf("outsider must not see family groups they are not in, got %+v", got.FamilyShares)
+	}
+	if len(got.SharedWith) != 0 {
+		t.Errorf("outsider must not enumerate recipients, got %+v", got.SharedWith)
+	}
+	if got.SharedWithFamily {
+		t.Error("outsider sharedWithFamily = true, want false")
+	}
+	if got.Source != SourceShared {
+		t.Errorf("outsider source = %q, want shared (the UI's 'partagé' tag)", got.Source)
+	}
+
+	// GetCollection must agree with the listing for the owner.
+	detail, found, err := repo.GetCollection(owner, colID)
+	if err != nil || !found {
+		t.Fatalf("GetCollection: found=%v err=%v", found, err)
+	}
+	if len(detail.FamilyShares) != 1 || len(detail.SharedWith) != 1 {
+		t.Errorf("GetCollection summary = fams:%+v recips:%+v, want 1 and 1", detail.FamilyShares, detail.SharedWith)
+	}
+	if len(detail.FamilyIDs) != 1 || detail.FamilyIDs[0] != groupID {
+		t.Errorf("GetCollection familyIds = %+v, want the granted group (parity with the other entities)", detail.FamilyIDs)
+	}
+}
+
+// TestListCollectionsPagination pins that the Sources filter and the pagination compose
+// correctly. They must BOTH be applied in SQL: a LIMIT applied before a Go-side source
+// filter would return short pages, and a total computed after it would be wrong.
+func TestListCollectionsPagination(t *testing.T) {
+	repo, owner := newTestRepo(t)
+	other := insertUser(t, repo.conn)
+
+	tag := uuid.NewString()[:8]
+	// Three of the viewer's own collections...
+	for i := 0; i < 3; i++ {
+		if _, err := repo.CreateCollection(owner, CollectionInput{
+			Name:      fmt.Sprintf("pg-%s-mine-%d", tag, i),
+			FamilyIDs: &[]uuid.UUID{},
+		}); err != nil {
+			t.Fatalf("CreateCollection mine: %v", err)
+		}
+	}
+	// ...plus two shared with them by a stranger, interleaved by name so a naive
+	// "paginate then filter" would drop rows from the mine-only page.
+	for i := 0; i < 2; i++ {
+		id, err := repo.CreateCollection(other, CollectionInput{
+			Name:      fmt.Sprintf("pg-%s-alien-%d", tag, i),
+			FamilyIDs: &[]uuid.UUID{},
+		})
+		if err != nil {
+			t.Fatalf("CreateCollection other: %v", err)
+		}
+		if _, err := repo.ShareCollection(other, id, owner, SharePermRead); err != nil {
+			t.Fatalf("ShareCollection: %v", err)
+		}
+	}
+
+	// No source filter: 5 accessible, total reflects the whole match set.
+	all, total, err := repo.ListCollections(owner, CollectionListFilter{Search: "pg-" + tag})
+	if err != nil || total != 5 || len(all) != 5 {
+		t.Fatalf("unfiltered: total=%d n=%d err=%v, want 5/5", total, len(all), err)
+	}
+
+	// source=mine narrows both the page AND the total.
+	mine, total, err := repo.ListCollections(owner, CollectionListFilter{
+		Search:  "pg-" + tag,
+		Sources: []string{SourceMine},
+	})
+	if err != nil || total != 3 || len(mine) != 3 {
+		t.Fatalf("source=mine: total=%d n=%d err=%v, want 3/3", total, len(mine), err)
+	}
+	for _, c := range mine {
+		if c.Source != SourceMine {
+			t.Errorf("source=mine returned a %q collection", c.Source)
+		}
+	}
+
+	// A limit yields a short page but the untruncated total — and the page must be full,
+	// which is only true if the source filter ran in SQL before the LIMIT.
+	page, total, err := repo.ListCollections(owner, CollectionListFilter{
+		Search:  "pg-" + tag,
+		Sources: []string{SourceMine},
+		Limit:   2,
+	})
+	if err != nil || total != 3 || len(page) != 2 {
+		t.Fatalf("limit=2: total=%d n=%d err=%v, want total 3 and a full page of 2", total, len(page), err)
+	}
+
+	// The offset walks the same ordering (lower(name)) without overlap.
+	next, _, err := repo.ListCollections(owner, CollectionListFilter{
+		Search:  "pg-" + tag,
+		Sources: []string{SourceMine},
+		Limit:   2,
+		Offset:  2,
+	})
+	if err != nil || len(next) != 1 {
+		t.Fatalf("offset=2: n=%d err=%v, want the last 1", len(next), err)
+	}
+	if next[0].ID == page[0].ID || next[0].ID == page[1].ID {
+		t.Error("offset page overlaps the first page")
+	}
+
+	// source=shared sees only the stranger's two.
+	shared, total, err := repo.ListCollections(owner, CollectionListFilter{
+		Search:  "pg-" + tag,
+		Sources: []string{SourceShared},
+	})
+	if err != nil || total != 2 || len(shared) != 2 {
+		t.Fatalf("source=shared: total=%d n=%d err=%v, want 2/2", total, len(shared), err)
+	}
+
+	// Limit is clamped, not honoured blindly.
+	f := CollectionListFilter{Limit: MaxLimit + 100}
+	f.Normalize()
+	if f.Limit != MaxLimit {
+		t.Errorf("Normalize did not clamp limit: %d", f.Limit)
 	}
 }

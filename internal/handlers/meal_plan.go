@@ -69,6 +69,9 @@ func CreateMealPlan(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !validateFamilyIDs(w, r, userID, input.FamilyIDs) {
+		return
+	}
 
 	id, err := planning.R().CreateMealPlan(userID, input)
 	if err != nil {
@@ -99,6 +102,8 @@ func CreateMealPlan(w http.ResponseWriter, r *http.Request) {
 //	@Security		Bearer
 //	@Param			archived	query		bool	false	"list archived plans instead of active ones"
 //	@Param			source		query		string	false	"comma-separated source filter: mine, family, shared"
+//	@Param			familyIds	query		string	false	"comma-separated family group ids; implies source=family"
+//	@Param			authorIds	query		string	false	"comma-separated author (owner) ids"
 //	@Success		200	{array}		planning.MealPlan		"meal plans"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -109,9 +114,19 @@ func ListMealPlans(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+	familyIDs, ok := queryFamilyIDs(w, r, userID)
+	if !ok {
+		return
+	}
+	authorIDs, ok := queryAuthorIDs(w, r)
+	if !ok {
+		return
+	}
 	filter := planning.MealPlanListFilter{
-		Archived: queryArchived(r),
-		Sources:  querySources(r),
+		Archived:  queryArchived(r),
+		Sources:   querySources(r),
+		FamilyIDs: familyIDs,
+		AuthorIDs: authorIDs,
 	}
 	list, err := planning.R().ListMealPlans(userID, filter)
 	if err != nil {
@@ -187,6 +202,9 @@ func UpdateMealPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	input, ok := decodeMealPlanInput(w, r)
 	if !ok {
+		return
+	}
+	if !validateFamilyIDs(w, r, userID, input.FamilyIDs) {
 		return
 	}
 
@@ -540,7 +558,7 @@ func ShareMealPlan(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	targetID, permission, _, ok := resolveShareTarget(w, r, ownerID)
+	targetID, permission, ok := resolveShareTarget(w, r, ownerID)
 	if !ok {
 		return
 	}

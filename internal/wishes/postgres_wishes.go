@@ -5,51 +5,159 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Zapharaos/flav-backend/internal/family"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/Zapharaos/flav-backend/internal/utils"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
-// wishVisibility is the WHERE predicate (using $1 = viewerID) that restricts the wishes
-// table (aliased "w") to rows the viewer may see: their own, plus their family
-// co-members' non-private wishes (across every group the viewer belongs to).
-const wishVisibility = `(w.user_id = $1 OR (NOT w.private AND w.user_id IN (
-	SELECT fm2.user_id FROM family_members fm1
-	JOIN family_members fm2 ON fm2.family_group_id = fm1.family_group_id
-	WHERE fm1.user_id = $1)))`
+// wishFamilyShareTable holds wish → family-group grants. A wish with no grant is
+// private (author-only); this replaces the old `private` boolean column.
+const wishFamilyShareTable = "wish_family_shares"
 
-// wishVisibilityIn is wishVisibility narrowed to a single family group ($2 =
-// familyID): the family branch only matches co-members of that group.
-const wishVisibilityIn = `(w.user_id = $1 OR (NOT w.private AND w.user_id IN (
-	SELECT fm2.user_id FROM family_members fm1
-	JOIN family_members fm2 ON fm2.family_group_id = fm1.family_group_id
-	WHERE fm1.user_id = $1 AND fm1.family_group_id = $2)))`
+// wishVisibility is the WHERE predicate (using $1 = viewerID) that restricts the wishes
+// table (aliased "w") to rows the viewer may see: their own, plus any wish granted to a
+// family group the viewer belongs to. A grant only exists between a wish and one of its
+// author's groups, so the viewer's membership in that group is the whole test.
+const wishVisibility = `(w.user_id = $1 OR EXISTS (
+	SELECT 1 FROM ` + wishFamilyShareTable + ` wfs
+	JOIN family_members fm ON fm.family_group_id = wfs.family_group_id
+	WHERE wfs.wish_id = w.id AND fm.user_id = $1))`
+
+// wishVisibilityIn is wishVisibility narrowed to a set of family groups ($2 = uuid[]):
+// the family branch only matches wishes granted to one of those groups.
+const wishVisibilityIn = `(w.user_id = $1 OR EXISTS (
+	SELECT 1 FROM ` + wishFamilyShareTable + ` wfs
+	JOIN family_members fm ON fm.family_group_id = wfs.family_group_id
+	WHERE wfs.wish_id = w.id AND fm.user_id = $1 AND wfs.family_group_id = ANY($2)))`
+
+// wishRecipeVisible is true when the viewer ($1) may see the wish's linked recipe: there
+// is none, or the recipe is reachable (owned, family-granted, or explicitly shared).
+var wishRecipeVisible = `(w.recipe_id IS NULL OR ` +
+	recipes.RecipeAccessibleSQL("rc.id", "rc.user_id", "$1") + `)`
 
 // wishSelect is the SELECT list for a wish row with its resolved owner, fulfiller and
-// recipe title. $1 = viewerID (drives the family_private blanking of recipe titles).
-const wishSelect = `w.id, w.user_id, w.recipe_id, w.label, w.note, w.private,
+// recipe title. $1 = viewerID (drives the blanking of inaccessible recipe titles).
+var wishSelect = `w.id, w.user_id, w.recipe_id, w.label, w.note,
 	w.fulfilled_at, w.fulfilled_by_id, w.updated_at, w.created_at,
 	ou.email AS owner_email,
 	(ou.first_name || ' ' || ou.last_name) AS owner_name,
 	COALESCE(fu.first_name || ' ' || fu.last_name, '') AS fulfilled_by_name,
-	CASE
-	    WHEN w.recipe_id IS NULL OR rc.user_id = $1 OR NOT rc.family_private
-	    THEN COALESCE(rc.title, '')
-	    ELSE ''
-	END AS recipe_title,
-	CASE
-	    WHEN w.recipe_id IS NULL OR rc.user_id = $1 OR NOT rc.family_private
-	    THEN true
-	    ELSE false
-	END AS recipe_accessible`
+	CASE WHEN ` + wishRecipeVisible + ` THEN COALESCE(rc.title, '') ELSE '' END AS recipe_title,
+	` + wishRecipeVisible + ` AS recipe_accessible,
+	famshare.family_shares`
 
-const wishJoins = ` FROM ` + wishTable + ` w
+// wishJoins carries the family_shares lateral, so both ListWishes and GetWish resolve the
+// named family groups in the same round trip ($1 = viewerID in both).
+var wishJoins = ` FROM ` + wishTable + ` w
 	JOIN ` + usersTable + ` ou ON ou.id = w.user_id
 	LEFT JOIN ` + usersTable + ` fu ON fu.id = w.fulfilled_by_id
-	LEFT JOIN ` + recipeTable + ` rc ON rc.id = w.recipe_id AND rc.deleted_at IS NULL`
+	LEFT JOIN ` + recipeTable + ` rc ON rc.id = w.recipe_id AND rc.deleted_at IS NULL` +
+	dbutils.FamilySharesLateral(wishFamilyShareTable, "wish_id", "w.id", "$1")
 
-// CreateWish adds a wish authored by authorID.
+// decodeWishFamilyShares turns the aggregated family_shares column into typed refs and
+// derives SharedWithFamily from it, then clears the raw buffer.
+func decodeWishFamilyShares(list []Wish) error {
+	for i := range list {
+		fams := []family.GroupRef{}
+		if err := dbutils.DecodeJSONColumn(list[i].FamilySharesRaw, &fams); err != nil {
+			return err
+		}
+		list[i].FamilyShares = fams
+		list[i].SharedWithFamily = len(fams) > 0
+		list[i].FamilySharesRaw = nil
+	}
+	return nil
+}
+
+// setWishFamilyGrantsTx replaces a wish's family grants inside an open transaction.
+// nil familyIDs = grant to every group the AUTHOR belongs to (the historical
+// `private = false` default); a non-nil slice grants exactly those groups, silently
+// dropping any the author does not belong to.
+//
+// Unlike the other entities the actor may not be the author (a wish is mutable by
+// anyone who can see it), so membership is filtered here against authorID rather than
+// validated in the handler against the caller.
+func setWishFamilyGrantsTx(tx *sql.Tx, wishID, authorID uuid.UUID, familyIDs *[]uuid.UUID) error {
+	if _, err := tx.Exec(`DELETE FROM `+wishFamilyShareTable+` WHERE wish_id = $1`, wishID); err != nil {
+		return err
+	}
+	now := utils.GetNowTZ()
+	if familyIDs == nil {
+		_, err := tx.Exec(
+			`INSERT INTO `+wishFamilyShareTable+` (id, wish_id, family_group_id, created_at)
+			 SELECT gen_random_uuid(), $1, fm.family_group_id, $2
+			 FROM family_members fm WHERE fm.user_id = $3
+			 ON CONFLICT DO NOTHING`,
+			wishID, now, authorID,
+		)
+		return err
+	}
+	if len(*familyIDs) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(
+		`INSERT INTO `+wishFamilyShareTable+` (id, wish_id, family_group_id, created_at)
+		 SELECT gen_random_uuid(), $1, fm.family_group_id, $2
+		 FROM family_members fm
+		 WHERE fm.user_id = $3 AND fm.family_group_id = ANY($4)
+		 ON CONFLICT DO NOTHING`,
+		wishID, now, authorID, pq.Array(*familyIDs),
+	)
+	return err
+}
+
+// ListWishFamilyShares lists the family groups a wish is shared with. Scoped to a viewer
+// who can see the wish.
+func (r *PostgresRepository) ListWishFamilyShares(viewerID, wishID uuid.UUID) ([]uuid.UUID, error) {
+	if _, found, err := r.visibleWishAuthor(viewerID, wishID); err != nil || !found {
+		if err != nil {
+			return nil, err
+		}
+		return nil, ErrWishNotFound
+	}
+	return r.listWishFamilyShareIDs(wishID)
+}
+
+// listWishFamilyShareIDs reads a wish's grants with no access check. Callers must have
+// already established that the viewer can see the wish.
+func (r *PostgresRepository) listWishFamilyShareIDs(wishID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := r.conn.Query(
+		`SELECT family_group_id FROM `+wishFamilyShareTable+` WHERE wish_id = $1 ORDER BY created_at`,
+		wishID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanUUIDs(rows)
+}
+
+// SetWishFamilyShares replaces a wish's family grants with exactly familyIDs, dropping
+// any group the author does not belong to. The viewer must be able to see the wish.
+func (r *PostgresRepository) SetWishFamilyShares(viewerID, wishID uuid.UUID, familyIDs []uuid.UUID) error {
+	authorID, found, err := r.visibleWishAuthor(viewerID, wishID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrWishNotFound
+	}
+	tx, err := r.conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if err := setWishFamilyGrantsTx(tx, wishID, authorID, &familyIDs); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// CreateWish adds a wish authored by authorID. A nil input.FamilyIDs shares it with
+// every family the author belongs to; an empty slice keeps it private.
 func (r *PostgresRepository) CreateWish(authorID uuid.UUID, input WishInput) (uuid.UUID, error) {
 	if input.RecipeID != nil {
 		if err := r.assertRecipeAccessible(authorID, *input.RecipeID); err != nil {
@@ -58,36 +166,73 @@ func (r *PostgresRepository) CreateWish(authorID uuid.UUID, input WishInput) (uu
 	}
 	id := uuid.New()
 	now := utils.GetNowTZ()
-	_, err := r.conn.Exec(
-		`INSERT INTO `+wishTable+`
-		 (id, user_id, recipe_id, label, note, private, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
-		id, authorID, input.RecipeID, input.Label, input.Note, input.Private, now,
-	)
+
+	tx, err := r.conn.Begin()
 	if err != nil {
+		return uuid.Nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if _, err := tx.Exec(
+		`INSERT INTO `+wishTable+`
+		 (id, user_id, recipe_id, label, note, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+		id, authorID, input.RecipeID, input.Label, input.Note, now,
+	); err != nil {
+		return uuid.Nil, err
+	}
+	if err := setWishFamilyGrantsTx(tx, id, authorID, input.FamilyIDs); err != nil {
+		return uuid.Nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return uuid.Nil, err
 	}
 	return id, nil
 }
 
+// ListWishAuthors returns the distinct authors of the wishes visible to the viewer, each
+// with a count — the source of the wishes "filter by author" multiselect. The accessible
+// set mirrors wishVisibility, so a count here matches what selecting that author returns
+// (with no other filter applied).
+func (r *PostgresRepository) ListWishAuthors(viewerID uuid.UUID) ([]dbutils.Author, error) {
+	rows, err := r.conn.Query(
+		`SELECT `+dbutils.AuthorSelect("w.user_id")+`
+		 FROM `+wishTable+` w
+		 JOIN `+usersTable+` au ON au.id = w.user_id
+		 WHERE `+wishVisibility+
+			dbutils.AuthorGroupOrder,
+		viewerID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAuthors(rows)
+}
+
 // ListWishes returns the unified pool visible to viewerID, filtered and paginated.
 func (r *PostgresRepository) ListWishes(viewerID uuid.UUID, filter WishFilter) ([]Wish, int64, error) {
-	// $1 = viewer; the optional source filter reuses $1 (no new arg). When a familyID
-	// is given it is $2 and narrows the family branch to that group. The completion
-	// filter is applied only when filter.Fulfilled is non-nil (nil returns both).
+	// $1 = viewer; the optional source filter reuses $1 (no new arg). Naming family groups
+	// already says "only what those families share with me", so familyIds implies the
+	// family source: it narrows the visibility to those groups AND excludes the viewer's
+	// own wishes, superseding Sources. The completion filter applies only when
+	// filter.Fulfilled is non-nil (nil returns both).
 	where := wishVisibility
 	args := []interface{}{viewerID}
-	if filter.FamilyID != nil {
-		where = wishVisibilityIn
-		args = append(args, *filter.FamilyID)
-	}
-	if len(filter.Sources) == 1 {
+	if len(filter.FamilyIDs) > 0 {
+		where = wishVisibilityIn + ` AND w.user_id <> $1`
+		args = append(args, pq.Array(filter.FamilyIDs))
+	} else if len(filter.Sources) == 1 {
 		switch filter.Sources[0] {
 		case recipes.SourceMine:
 			where += ` AND w.user_id = $1`
 		case recipes.SourceFamily:
 			where += ` AND w.user_id <> $1`
 		}
+	}
+	if len(filter.AuthorIDs) > 0 {
+		args = append(args, pq.Array(filter.AuthorIDs))
+		where += fmt.Sprintf(` AND w.user_id = ANY($%d)`, len(args))
 	}
 	if filter.Fulfilled != nil {
 		args = append(args, *filter.Fulfilled)
@@ -121,6 +266,9 @@ func (r *PostgresRepository) ListWishes(viewerID uuid.UUID, filter WishFilter) (
 	if err != nil {
 		return nil, 0, err
 	}
+	if err := decodeWishFamilyShares(list); err != nil {
+		return nil, 0, err
+	}
 	for i := range list {
 		list[i].Source = sourceFor(viewerID, list[i].UserID)
 	}
@@ -146,6 +294,20 @@ func (r *PostgresRepository) GetWish(viewerID, id uuid.UUID) (Wish, bool, error)
 		return Wish{}, ok, err
 	}
 	wish.Source = sourceFor(viewerID, wish.UserID)
+
+	// family_shares came back with the row (wishJoins); derive FamilyShares + the flag.
+	one := []Wish{wish}
+	if err := decodeWishFamilyShares(one); err != nil {
+		return Wish{}, false, err
+	}
+	wish = one[0]
+
+	// Unlike the other entities, a wish's grants are visible to every viewer who can see
+	// it: visibility implies mutability here, so the same viewer may rewrite them through
+	// SetWishFamilyShares and needs to know the current set.
+	if wish.FamilyIDs, err = r.listWishFamilyShareIDs(id); err != nil {
+		return Wish{}, false, err
+	}
 	return wish, true, nil
 }
 
@@ -163,11 +325,17 @@ func (r *PostgresRepository) UpdateWish(viewerID, id uuid.UUID, input WishInput)
 			return err
 		}
 	}
+	// nil FamilyIDs leaves the grants untouched; a non-nil slice replaces them.
+	if input.FamilyIDs != nil {
+		if err := r.SetWishFamilyShares(viewerID, id, *input.FamilyIDs); err != nil {
+			return err
+		}
+	}
 	result, err := r.conn.Exec(
 		`UPDATE `+wishTable+`
-		 SET recipe_id = $1, label = $2, note = $3, private = $4, updated_at = $5
-		 WHERE id = $6`,
-		input.RecipeID, input.Label, input.Note, input.Private, utils.GetNowTZ(), id,
+		 SET recipe_id = $1, label = $2, note = $3, updated_at = $4
+		 WHERE id = $5`,
+		input.RecipeID, input.Label, input.Note, utils.GetNowTZ(), id,
 	)
 	if err != nil {
 		return err

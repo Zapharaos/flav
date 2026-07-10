@@ -14,6 +14,7 @@ import (
 	time "time"
 
 	planning "github.com/Zapharaos/flav-backend/internal/planning"
+	dbutils "github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	uuid "github.com/google/uuid"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -192,6 +193,36 @@ func (mr *MockRepositoryMockRecorder) LastCookedByRecipe(userID, recipeIDs any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LastCookedByRecipe", reflect.TypeOf((*MockRepository)(nil).LastCookedByRecipe), userID, recipeIDs)
 }
 
+// ListMealPlanAuthors mocks base method.
+func (m *MockRepository) ListMealPlanAuthors(viewerID uuid.UUID) ([]dbutils.Author, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListMealPlanAuthors", viewerID)
+	ret0, _ := ret[0].([]dbutils.Author)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListMealPlanAuthors indicates an expected call of ListMealPlanAuthors.
+func (mr *MockRepositoryMockRecorder) ListMealPlanAuthors(viewerID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListMealPlanAuthors", reflect.TypeOf((*MockRepository)(nil).ListMealPlanAuthors), viewerID)
+}
+
+// ListMealPlanFamilyShares mocks base method.
+func (m *MockRepository) ListMealPlanFamilyShares(ownerID, mealPlanID uuid.UUID) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListMealPlanFamilyShares", ownerID, mealPlanID)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListMealPlanFamilyShares indicates an expected call of ListMealPlanFamilyShares.
+func (mr *MockRepositoryMockRecorder) ListMealPlanFamilyShares(ownerID, mealPlanID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListMealPlanFamilyShares", reflect.TypeOf((*MockRepository)(nil).ListMealPlanFamilyShares), ownerID, mealPlanID)
+}
+
 // ListMealPlanShares mocks base method.
 func (m *MockRepository) ListMealPlanShares(ownerID, mealPlanID uuid.UUID) ([]planning.MealPlanShare, error) {
 	m.ctrl.T.Helper()
@@ -220,6 +251,36 @@ func (m *MockRepository) ListMealPlans(viewerID uuid.UUID, filter planning.MealP
 func (mr *MockRepositoryMockRecorder) ListMealPlans(viewerID, filter any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListMealPlans", reflect.TypeOf((*MockRepository)(nil).ListMealPlans), viewerID, filter)
+}
+
+// ListShoppingListAuthors mocks base method.
+func (m *MockRepository) ListShoppingListAuthors(viewerID uuid.UUID) ([]dbutils.Author, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListShoppingListAuthors", viewerID)
+	ret0, _ := ret[0].([]dbutils.Author)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListShoppingListAuthors indicates an expected call of ListShoppingListAuthors.
+func (mr *MockRepositoryMockRecorder) ListShoppingListAuthors(viewerID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListShoppingListAuthors", reflect.TypeOf((*MockRepository)(nil).ListShoppingListAuthors), viewerID)
+}
+
+// ListShoppingListFamilyShares mocks base method.
+func (m *MockRepository) ListShoppingListFamilyShares(ownerID, listID uuid.UUID) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListShoppingListFamilyShares", ownerID, listID)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListShoppingListFamilyShares indicates an expected call of ListShoppingListFamilyShares.
+func (mr *MockRepositoryMockRecorder) ListShoppingListFamilyShares(ownerID, listID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListShoppingListFamilyShares", reflect.TypeOf((*MockRepository)(nil).ListShoppingListFamilyShares), ownerID, listID)
 }
 
 // ListShoppingListShares mocks base method.
@@ -323,6 +384,20 @@ func (mr *MockRepositoryMockRecorder) SetMealPlanArchived(ownerID, id, archived 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetMealPlanArchived", reflect.TypeOf((*MockRepository)(nil).SetMealPlanArchived), ownerID, id, archived)
 }
 
+// SetMealPlanFamilyShares mocks base method.
+func (m *MockRepository) SetMealPlanFamilyShares(ownerID, mealPlanID uuid.UUID, familyIDs []uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetMealPlanFamilyShares", ownerID, mealPlanID, familyIDs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetMealPlanFamilyShares indicates an expected call of SetMealPlanFamilyShares.
+func (mr *MockRepositoryMockRecorder) SetMealPlanFamilyShares(ownerID, mealPlanID, familyIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetMealPlanFamilyShares", reflect.TypeOf((*MockRepository)(nil).SetMealPlanFamilyShares), ownerID, mealPlanID, familyIDs)
+}
+
 // SetShoppingListArchived mocks base method.
 func (m *MockRepository) SetShoppingListArchived(ownerID, id uuid.UUID, archived bool) error {
 	m.ctrl.T.Helper()
@@ -335,6 +410,20 @@ func (m *MockRepository) SetShoppingListArchived(ownerID, id uuid.UUID, archived
 func (mr *MockRepositoryMockRecorder) SetShoppingListArchived(ownerID, id, archived any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetShoppingListArchived", reflect.TypeOf((*MockRepository)(nil).SetShoppingListArchived), ownerID, id, archived)
+}
+
+// SetShoppingListFamilyShares mocks base method.
+func (m *MockRepository) SetShoppingListFamilyShares(ownerID, listID uuid.UUID, familyIDs []uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetShoppingListFamilyShares", ownerID, listID, familyIDs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetShoppingListFamilyShares indicates an expected call of SetShoppingListFamilyShares.
+func (mr *MockRepositoryMockRecorder) SetShoppingListFamilyShares(ownerID, listID, familyIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetShoppingListFamilyShares", reflect.TypeOf((*MockRepository)(nil).SetShoppingListFamilyShares), ownerID, listID, familyIDs)
 }
 
 // ShareMealPlan mocks base method.
@@ -352,6 +441,21 @@ func (mr *MockRepositoryMockRecorder) ShareMealPlan(ownerID, mealPlanID, sharedW
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareMealPlan", reflect.TypeOf((*MockRepository)(nil).ShareMealPlan), ownerID, mealPlanID, sharedWithID, permission)
 }
 
+// ShareMealPlanWithFamily mocks base method.
+func (m *MockRepository) ShareMealPlanWithFamily(ownerID, mealPlanID, familyGroupID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ShareMealPlanWithFamily", ownerID, mealPlanID, familyGroupID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ShareMealPlanWithFamily indicates an expected call of ShareMealPlanWithFamily.
+func (mr *MockRepositoryMockRecorder) ShareMealPlanWithFamily(ownerID, mealPlanID, familyGroupID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareMealPlanWithFamily", reflect.TypeOf((*MockRepository)(nil).ShareMealPlanWithFamily), ownerID, mealPlanID, familyGroupID)
+}
+
 // ShareShoppingList mocks base method.
 func (m *MockRepository) ShareShoppingList(ownerID, listID, sharedWithID uuid.UUID, permission string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -365,6 +469,21 @@ func (m *MockRepository) ShareShoppingList(ownerID, listID, sharedWithID uuid.UU
 func (mr *MockRepositoryMockRecorder) ShareShoppingList(ownerID, listID, sharedWithID, permission any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareShoppingList", reflect.TypeOf((*MockRepository)(nil).ShareShoppingList), ownerID, listID, sharedWithID, permission)
+}
+
+// ShareShoppingListWithFamily mocks base method.
+func (m *MockRepository) ShareShoppingListWithFamily(ownerID, listID, familyGroupID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ShareShoppingListWithFamily", ownerID, listID, familyGroupID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ShareShoppingListWithFamily indicates an expected call of ShareShoppingListWithFamily.
+func (mr *MockRepositoryMockRecorder) ShareShoppingListWithFamily(ownerID, listID, familyGroupID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareShoppingListWithFamily", reflect.TypeOf((*MockRepository)(nil).ShareShoppingListWithFamily), ownerID, listID, familyGroupID)
 }
 
 // UnshareMealPlan mocks base method.
@@ -381,6 +500,20 @@ func (mr *MockRepositoryMockRecorder) UnshareMealPlan(ownerID, mealPlanID, share
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnshareMealPlan", reflect.TypeOf((*MockRepository)(nil).UnshareMealPlan), ownerID, mealPlanID, sharedWithID)
 }
 
+// UnshareMealPlanFromFamily mocks base method.
+func (m *MockRepository) UnshareMealPlanFromFamily(ownerID, mealPlanID, familyGroupID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UnshareMealPlanFromFamily", ownerID, mealPlanID, familyGroupID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UnshareMealPlanFromFamily indicates an expected call of UnshareMealPlanFromFamily.
+func (mr *MockRepositoryMockRecorder) UnshareMealPlanFromFamily(ownerID, mealPlanID, familyGroupID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnshareMealPlanFromFamily", reflect.TypeOf((*MockRepository)(nil).UnshareMealPlanFromFamily), ownerID, mealPlanID, familyGroupID)
+}
+
 // UnshareShoppingList mocks base method.
 func (m *MockRepository) UnshareShoppingList(ownerID, listID, sharedWithID uuid.UUID) error {
 	m.ctrl.T.Helper()
@@ -393,6 +526,20 @@ func (m *MockRepository) UnshareShoppingList(ownerID, listID, sharedWithID uuid.
 func (mr *MockRepositoryMockRecorder) UnshareShoppingList(ownerID, listID, sharedWithID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnshareShoppingList", reflect.TypeOf((*MockRepository)(nil).UnshareShoppingList), ownerID, listID, sharedWithID)
+}
+
+// UnshareShoppingListFromFamily mocks base method.
+func (m *MockRepository) UnshareShoppingListFromFamily(ownerID, listID, familyGroupID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UnshareShoppingListFromFamily", ownerID, listID, familyGroupID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UnshareShoppingListFromFamily indicates an expected call of UnshareShoppingListFromFamily.
+func (mr *MockRepositoryMockRecorder) UnshareShoppingListFromFamily(ownerID, listID, familyGroupID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnshareShoppingListFromFamily", reflect.TypeOf((*MockRepository)(nil).UnshareShoppingListFromFamily), ownerID, listID, familyGroupID)
 }
 
 // UpcomingEntries mocks base method.

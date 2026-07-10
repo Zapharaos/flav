@@ -69,6 +69,13 @@ type Repository interface {
 	// CancelInvitation deletes a pending invitation (actorID must be admin of the group).
 	CancelInvitation(groupID, adminID, invitationID uuid.UUID) error
 
+	// --- Avatar ---
+
+	// SetAvatar stores the avatar storage key and MIME type on the group row.
+	SetAvatar(groupID uuid.UUID, key, mime string) error
+	// ClearAvatar removes the avatar reference from the group row.
+	ClearAvatar(groupID uuid.UUID) error
+
 	// --- Access helpers for other packages ---
 
 	// AreInSameGroup reports whether two users share a family group.

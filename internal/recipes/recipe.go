@@ -151,8 +151,6 @@ type Recipe struct {
 	Status     string `json:"status" db:"status"`
 	SourceLink string `json:"sourceLink" db:"source_link"`
 	Note       string `json:"note" db:"note"`
-	// FamilyPrivate, when true, hides this recipe from the owner's family group.
-	FamilyPrivate bool `json:"familyPrivate" db:"family_private"`
 
 	dbutils.ModelTimes
 
@@ -193,6 +191,10 @@ type RecipeWithRelations struct {
 	// OwnerName is the display name (first + last) of the recipe's owner (UserID),
 	// populated on the paginated list paths so a listing can show who owns each recipe.
 	OwnerName string `json:"ownerName" db:"-"`
+	// FamilyIDs are the family groups this recipe is shared with. Populated on the
+	// owner's own reads only; empty for other viewers (a recipient has no business
+	// knowing which other families the owner shared with).
+	FamilyIDs []uuid.UUID `json:"familyIds" db:"-"`
 }
 
 // RecipeInput is the create payload. Cuisine/tags/utensils/ingredients are all
@@ -202,8 +204,11 @@ type RecipeInput struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Cuisine     string `json:"cuisine"`
-	// FamilyPrivate, when true, hides this recipe from the owner's family group.
-	FamilyPrivate bool `json:"familyPrivate"`
+	// FamilyIDs are the family groups this recipe is shared with. Omit (null) on create
+	// to default to every family the author belongs to; send [] to keep it private. On
+	// update, null leaves the current grants untouched — use [] to revoke them all.
+	// Every id must be a group the author belongs to (validated in the handler).
+	FamilyIDs *[]uuid.UUID `json:"familyIds" swaggertype:"array,string"`
 
 	Servings        int `json:"servings"`
 	PrepTimeMinutes int `json:"prepTimeMinutes"`
@@ -309,10 +314,11 @@ type RecipePatch struct {
 	FiberG        utils.Optional[*float64] `json:"fiberG" swaggertype:"number"`
 	SaltG         utils.Optional[*float64] `json:"saltG" swaggertype:"number"`
 
-	Status        utils.Optional[string] `json:"status" swaggertype:"string"`
-	SourceLink    utils.Optional[string] `json:"sourceLink" swaggertype:"string"`
-	Note          utils.Optional[string] `json:"note" swaggertype:"string"`
-	FamilyPrivate utils.Optional[bool]   `json:"familyPrivate" swaggertype:"boolean"`
+	Status     utils.Optional[string] `json:"status" swaggertype:"string"`
+	SourceLink utils.Optional[string] `json:"sourceLink" swaggertype:"string"`
+	Note       utils.Optional[string] `json:"note" swaggertype:"string"`
+	// FamilyIDs replaces the recipe's family grants when present ([] revokes them all).
+	FamilyIDs utils.Optional[[]uuid.UUID] `json:"familyIds" swaggertype:"array,string"`
 
 	Ingredients utils.Optional[[]IngredientInput] `json:"ingredients" swaggertype:"array,object"`
 	Utensils    utils.Optional[[]UtensilInput]    `json:"utensils" swaggertype:"array,object"`

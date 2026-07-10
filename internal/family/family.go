@@ -33,8 +33,10 @@ var (
 
 // FamilyGroup is a named household whose members share content automatically.
 type FamilyGroup struct {
-	ID   uuid.UUID `json:"id" db:"id"`
-	Name string    `json:"name" db:"name"`
+	ID         uuid.UUID `json:"id" db:"id"`
+	Name       string    `json:"name" db:"name"`
+	AvatarKey  *string   `json:"avatarKey,omitempty" db:"avatar_key"`
+	AvatarMIME *string   `json:"avatarMime,omitempty" db:"avatar_mime"`
 	dbutils.ModelTimes
 }
 
@@ -76,6 +78,20 @@ type FamilyGroupDetail struct {
 	FamilyGroup
 	Members            []FamilyMember     `json:"members"`
 	PendingInvitations []FamilyInvitation `json:"pendingInvitations"`
+}
+
+// GroupRef is a family group reduced to what a UI needs to name it. It is embedded in
+// the other domains' list payloads (meal plans, shopping lists, wishes) so a listing can
+// answer "shared with which family?" without a follow-up request per row — the value is
+// aggregated in the listing query itself.
+//
+// The domains that expose it only ever list the groups the VIEWER belongs to. For the
+// owner that is every group the entity is granted to (a grant only ever targets one of
+// the owner's own groups); for anyone else it is exactly the groups through which they
+// reach the entity. One predicate, two useful readings.
+type GroupRef struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 // MemberContext is the minimal context needed by access-check helpers; loaded by a

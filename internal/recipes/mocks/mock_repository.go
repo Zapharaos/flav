@@ -13,6 +13,7 @@ import (
 	reflect "reflect"
 
 	recipes "github.com/Zapharaos/flav-backend/internal/recipes"
+	dbutils "github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	uuid "github.com/google/uuid"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -568,6 +569,21 @@ func (mr *MockRepositoryMockRecorder) List(userID, filter any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockRepository)(nil).List), userID, filter)
 }
 
+// ListAccessibleRecipeAuthors mocks base method.
+func (m *MockRepository) ListAccessibleRecipeAuthors(viewerID uuid.UUID, sources []string, familyIDs []uuid.UUID) ([]dbutils.Author, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAccessibleRecipeAuthors", viewerID, sources, familyIDs)
+	ret0, _ := ret[0].([]dbutils.Author)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAccessibleRecipeAuthors indicates an expected call of ListAccessibleRecipeAuthors.
+func (mr *MockRepositoryMockRecorder) ListAccessibleRecipeAuthors(viewerID, sources, familyIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAccessibleRecipeAuthors", reflect.TypeOf((*MockRepository)(nil).ListAccessibleRecipeAuthors), viewerID, sources, familyIDs)
+}
+
 // ListAccessibleRecipes mocks base method.
 func (m *MockRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter recipes.ListFilter, excludeIDs []uuid.UUID) ([]recipes.RecipeWithRelations, int64, error) {
 	m.ctrl.T.Helper()
@@ -597,6 +613,36 @@ func (m *MockRepository) ListAccessibleReferences(userID uuid.UUID, kind string)
 func (mr *MockRepositoryMockRecorder) ListAccessibleReferences(userID, kind any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAccessibleReferences", reflect.TypeOf((*MockRepository)(nil).ListAccessibleReferences), userID, kind)
+}
+
+// ListCollectionAuthors mocks base method.
+func (m *MockRepository) ListCollectionAuthors(viewerID uuid.UUID) ([]dbutils.Author, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListCollectionAuthors", viewerID)
+	ret0, _ := ret[0].([]dbutils.Author)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListCollectionAuthors indicates an expected call of ListCollectionAuthors.
+func (mr *MockRepositoryMockRecorder) ListCollectionAuthors(viewerID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListCollectionAuthors", reflect.TypeOf((*MockRepository)(nil).ListCollectionAuthors), viewerID)
+}
+
+// ListCollectionFamilyShares mocks base method.
+func (m *MockRepository) ListCollectionFamilyShares(ownerID, collectionID uuid.UUID) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListCollectionFamilyShares", ownerID, collectionID)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListCollectionFamilyShares indicates an expected call of ListCollectionFamilyShares.
+func (mr *MockRepositoryMockRecorder) ListCollectionFamilyShares(ownerID, collectionID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListCollectionFamilyShares", reflect.TypeOf((*MockRepository)(nil).ListCollectionFamilyShares), ownerID, collectionID)
 }
 
 // ListCollectionRecipes mocks base method.
@@ -631,12 +677,13 @@ func (mr *MockRepositoryMockRecorder) ListCollectionShares(ownerID, collectionID
 }
 
 // ListCollections mocks base method.
-func (m *MockRepository) ListCollections(viewerID uuid.UUID, filter recipes.CollectionListFilter) ([]recipes.Collection, error) {
+func (m *MockRepository) ListCollections(viewerID uuid.UUID, filter recipes.CollectionListFilter) ([]recipes.Collection, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListCollections", viewerID, filter)
 	ret0, _ := ret[0].([]recipes.Collection)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(int64)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // ListCollections indicates an expected call of ListCollections.
@@ -720,6 +767,21 @@ func (m *MockRepository) ListNotebookShares(ownerID uuid.UUID) ([]recipes.Notebo
 func (mr *MockRepositoryMockRecorder) ListNotebookShares(ownerID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListNotebookShares", reflect.TypeOf((*MockRepository)(nil).ListNotebookShares), ownerID)
+}
+
+// ListRecipeFamilyShares mocks base method.
+func (m *MockRepository) ListRecipeFamilyShares(ownerID, recipeID uuid.UUID) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRecipeFamilyShares", ownerID, recipeID)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRecipeFamilyShares indicates an expected call of ListRecipeFamilyShares.
+func (mr *MockRepositoryMockRecorder) ListRecipeFamilyShares(ownerID, recipeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecipeFamilyShares", reflect.TypeOf((*MockRepository)(nil).ListRecipeFamilyShares), ownerID, recipeID)
 }
 
 // ListRecipeImages mocks base method.
@@ -973,49 +1035,107 @@ func (mr *MockRepositoryMockRecorder) ResolveUtensil(createdBy, name any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveUtensil", reflect.TypeOf((*MockRepository)(nil).ResolveUtensil), createdBy, name)
 }
 
-// ShareCollection mocks base method.
-func (m *MockRepository) ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string, includeNote bool) (bool, error) {
+// SetCollectionFamilyShares mocks base method.
+func (m *MockRepository) SetCollectionFamilyShares(ownerID, collectionID uuid.UUID, familyIDs []uuid.UUID) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ShareCollection", ownerID, collectionID, sharedWithID, permission, includeNote)
+	ret := m.ctrl.Call(m, "SetCollectionFamilyShares", ownerID, collectionID, familyIDs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetCollectionFamilyShares indicates an expected call of SetCollectionFamilyShares.
+func (mr *MockRepositoryMockRecorder) SetCollectionFamilyShares(ownerID, collectionID, familyIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetCollectionFamilyShares", reflect.TypeOf((*MockRepository)(nil).SetCollectionFamilyShares), ownerID, collectionID, familyIDs)
+}
+
+// SetRecipeFamilyShares mocks base method.
+func (m *MockRepository) SetRecipeFamilyShares(ownerID, recipeID uuid.UUID, familyIDs []uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetRecipeFamilyShares", ownerID, recipeID, familyIDs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetRecipeFamilyShares indicates an expected call of SetRecipeFamilyShares.
+func (mr *MockRepositoryMockRecorder) SetRecipeFamilyShares(ownerID, recipeID, familyIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetRecipeFamilyShares", reflect.TypeOf((*MockRepository)(nil).SetRecipeFamilyShares), ownerID, recipeID, familyIDs)
+}
+
+// ShareCollection mocks base method.
+func (m *MockRepository) ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ShareCollection", ownerID, collectionID, sharedWithID, permission)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ShareCollection indicates an expected call of ShareCollection.
-func (mr *MockRepositoryMockRecorder) ShareCollection(ownerID, collectionID, sharedWithID, permission, includeNote any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) ShareCollection(ownerID, collectionID, sharedWithID, permission any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareCollection", reflect.TypeOf((*MockRepository)(nil).ShareCollection), ownerID, collectionID, sharedWithID, permission, includeNote)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareCollection", reflect.TypeOf((*MockRepository)(nil).ShareCollection), ownerID, collectionID, sharedWithID, permission)
+}
+
+// ShareCollectionWithFamily mocks base method.
+func (m *MockRepository) ShareCollectionWithFamily(ownerID, collectionID, familyGroupID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ShareCollectionWithFamily", ownerID, collectionID, familyGroupID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ShareCollectionWithFamily indicates an expected call of ShareCollectionWithFamily.
+func (mr *MockRepositoryMockRecorder) ShareCollectionWithFamily(ownerID, collectionID, familyGroupID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareCollectionWithFamily", reflect.TypeOf((*MockRepository)(nil).ShareCollectionWithFamily), ownerID, collectionID, familyGroupID)
 }
 
 // ShareNotebook mocks base method.
-func (m *MockRepository) ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string, includeNote bool) (bool, error) {
+func (m *MockRepository) ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ShareNotebook", ownerID, sharedWithID, permission, includeNote)
+	ret := m.ctrl.Call(m, "ShareNotebook", ownerID, sharedWithID, permission)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ShareNotebook indicates an expected call of ShareNotebook.
-func (mr *MockRepositoryMockRecorder) ShareNotebook(ownerID, sharedWithID, permission, includeNote any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) ShareNotebook(ownerID, sharedWithID, permission any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareNotebook", reflect.TypeOf((*MockRepository)(nil).ShareNotebook), ownerID, sharedWithID, permission, includeNote)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareNotebook", reflect.TypeOf((*MockRepository)(nil).ShareNotebook), ownerID, sharedWithID, permission)
 }
 
 // ShareRecipe mocks base method.
-func (m *MockRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string, includeNote bool) (bool, error) {
+func (m *MockRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ShareRecipe", ownerID, recipeID, sharedWithID, permission, includeNote)
+	ret := m.ctrl.Call(m, "ShareRecipe", ownerID, recipeID, sharedWithID, permission)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ShareRecipe indicates an expected call of ShareRecipe.
-func (mr *MockRepositoryMockRecorder) ShareRecipe(ownerID, recipeID, sharedWithID, permission, includeNote any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) ShareRecipe(ownerID, recipeID, sharedWithID, permission any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareRecipe", reflect.TypeOf((*MockRepository)(nil).ShareRecipe), ownerID, recipeID, sharedWithID, permission, includeNote)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareRecipe", reflect.TypeOf((*MockRepository)(nil).ShareRecipe), ownerID, recipeID, sharedWithID, permission)
+}
+
+// ShareRecipeWithFamily mocks base method.
+func (m *MockRepository) ShareRecipeWithFamily(ownerID, recipeID, familyGroupID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ShareRecipeWithFamily", ownerID, recipeID, familyGroupID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ShareRecipeWithFamily indicates an expected call of ShareRecipeWithFamily.
+func (mr *MockRepositoryMockRecorder) ShareRecipeWithFamily(ownerID, recipeID, familyGroupID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareRecipeWithFamily", reflect.TypeOf((*MockRepository)(nil).ShareRecipeWithFamily), ownerID, recipeID, familyGroupID)
 }
 
 // TotalUserStorageBytes mocks base method.
@@ -1047,6 +1167,20 @@ func (mr *MockRepositoryMockRecorder) UnshareCollection(ownerID, collectionID, s
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnshareCollection", reflect.TypeOf((*MockRepository)(nil).UnshareCollection), ownerID, collectionID, sharedWithID)
 }
 
+// UnshareCollectionFromFamily mocks base method.
+func (m *MockRepository) UnshareCollectionFromFamily(ownerID, collectionID, familyGroupID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UnshareCollectionFromFamily", ownerID, collectionID, familyGroupID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UnshareCollectionFromFamily indicates an expected call of UnshareCollectionFromFamily.
+func (mr *MockRepositoryMockRecorder) UnshareCollectionFromFamily(ownerID, collectionID, familyGroupID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnshareCollectionFromFamily", reflect.TypeOf((*MockRepository)(nil).UnshareCollectionFromFamily), ownerID, collectionID, familyGroupID)
+}
+
 // UnshareNotebook mocks base method.
 func (m *MockRepository) UnshareNotebook(ownerID, sharedWithID uuid.UUID) error {
 	m.ctrl.T.Helper()
@@ -1073,6 +1207,20 @@ func (m *MockRepository) UnshareRecipe(ownerID, recipeID, sharedWithID uuid.UUID
 func (mr *MockRepositoryMockRecorder) UnshareRecipe(ownerID, recipeID, sharedWithID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnshareRecipe", reflect.TypeOf((*MockRepository)(nil).UnshareRecipe), ownerID, recipeID, sharedWithID)
+}
+
+// UnshareRecipeFromFamily mocks base method.
+func (m *MockRepository) UnshareRecipeFromFamily(ownerID, recipeID, familyGroupID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UnshareRecipeFromFamily", ownerID, recipeID, familyGroupID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UnshareRecipeFromFamily indicates an expected call of UnshareRecipeFromFamily.
+func (mr *MockRepositoryMockRecorder) UnshareRecipeFromFamily(ownerID, recipeID, familyGroupID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnshareRecipeFromFamily", reflect.TypeOf((*MockRepository)(nil).UnshareRecipeFromFamily), ownerID, recipeID, familyGroupID)
 }
 
 // UpdateCollection mocks base method.

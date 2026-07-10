@@ -4,12 +4,20 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
 	"github.com/Zapharaos/flav-backend/internal/notifications"
 	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"go.uber.org/zap"
 )
+
+// collectionListResult is the paginated ListCollections payload: the page plus the
+// total number of matches (mirrors wishListResult).
+type collectionListResult struct {
+	Collections []recipes.Collection `json:"collections"`
+	Total       int64                `json:"total"`
+}
 
 // decodeCollectionInput decodes and validates a collection payload, writing the
 // HTTP error and returning ok=false on any problem.
@@ -53,6 +61,9 @@ func CreateCollection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !validateFamilyIDs(w, r, userID, input.FamilyIDs) {
+		return
+	}
 
 	id, err := recipes.R().CreateCollection(userID, input)
 	if err != nil {
@@ -77,13 +88,18 @@ func CreateCollection(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				ListCollections
 //	@Summary		List accessible collections
-//	@Description	Returns a unified list of collections accessible to the viewer (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared), ownerEmail, ownerName, permission and shareCount. Use source= (comma-separated: mine,family,shared) to filter by origin, and q= for a free-text search on name/description.
+//	@Description	Returns a paginated, unified list of collections accessible to the viewer (own, family-shared, explicitly shared). Each collection carries source (mine/family/shared), ownerEmail, ownerName, permission, shareCount, familyShares and sharedWith. Use source= (comma-separated: mine,family,shared) to filter by origin, q= for a free-text search on name/description, and limit/offset to paginate. The response carries the page and the total match count.
 //	@Tags			Recipe Collections
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			source	query		string	false	"comma-separated source filter: mine, family, shared"
 //	@Param			q		query		string	false	"free-text search (name, description)"
-//	@Success		200	{array}		recipes.Collection		"collections"
+//	@Param			familyIds	query		string	false	"comma-separated family group ids; implies source=family"
+//	@Param			authorIds	query		string	false	"comma-separated author (owner) ids"
+//	@Param			limit	query		integer	false	"page size (default 25, max 200)"
+//	@Param			offset	query		integer	false	"page offset"
+//	@Success		200	{object}	collectionListResult	"collections page"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/collections [get]
@@ -94,16 +110,44 @@ func ListCollections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filter := recipes.CollectionListFilter{
-		Sources: querySources(r),
-		Search:  r.URL.Query().Get("q"),
+	familyIDs, ok := queryFamilyIDs(w, r, userID)
+	if !ok {
+		return
 	}
-	list, err := recipes.R().ListCollections(userID, filter)
+	authorIDs, ok := queryAuthorIDs(w, r)
+	if !ok {
+		return
+	}
+	filter := recipes.CollectionListFilter{
+		Sources:   querySources(r),
+		Search:    r.URL.Query().Get("q"),
+		FamilyIDs: familyIDs,
+		AuthorIDs: authorIDs,
+	}
+	q := r.URL.Query()
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.ParseUint(v, 10, 64)
+		if err != nil {
+			render.BadRequest(w, r, errors.New("invalid limit"))
+			return
+		}
+		filter.Limit = n
+	}
+	if v := q.Get("offset"); v != "" {
+		n, err := strconv.ParseUint(v, 10, 64)
+		if err != nil {
+			render.BadRequest(w, r, errors.New("invalid offset"))
+			return
+		}
+		filter.Offset = n
+	}
+
+	list, total, err := recipes.R().ListCollections(userID, filter)
 	if err != nil {
 		render.Error(w, r, err, "List collections")
 		return
 	}
-	render.JSON(w, r, list)
+	render.JSON(w, r, collectionListResult{Collections: list, Total: total})
 }
 
 // GetCollection godoc
@@ -172,6 +216,9 @@ func UpdateCollection(w http.ResponseWriter, r *http.Request) {
 	}
 	input, ok := decodeCollectionInput(w, r)
 	if !ok {
+		return
+	}
+	if !validateFamilyIDs(w, r, userID, input.FamilyIDs) {
 		return
 	}
 
@@ -407,12 +454,12 @@ func ShareCollection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	targetID, permission, includeNote, ok := resolveShareTarget(w, r, ownerID)
+	targetID, permission, ok := resolveShareTarget(w, r, ownerID)
 	if !ok {
 		return
 	}
 
-	created, err := recipes.R().ShareCollection(ownerID, collectionID, targetID, permission, includeNote)
+	created, err := recipes.R().ShareCollection(ownerID, collectionID, targetID, permission)
 	if err != nil {
 		if errors.Is(err, recipes.ErrCollectionNotFound) {
 			w.WriteHeader(http.StatusNotFound)

@@ -67,7 +67,7 @@ func (r *PostgresRepository) CreateGroup(creatorID uuid.UUID, name string) (uuid
 // GetGroup returns the group by id.
 func (r *PostgresRepository) GetGroup(id uuid.UUID) (FamilyGroup, bool, error) {
 	rows, err := r.conn.Query(
-		`SELECT id, name, updated_at, created_at FROM `+groupTable+` WHERE id = $1`,
+		`SELECT id, name, avatar_key, avatar_mime, updated_at, created_at FROM `+groupTable+` WHERE id = $1`,
 		id,
 	)
 	if err != nil {
@@ -373,19 +373,44 @@ const invitationJoin = ` FROM ` + invitationTable + ` i
 	LEFT JOIN ` + groupTable + ` fg ON fg.id = i.family_group_id`
 
 // CreateInvitation creates an invitation for invitedUserID. Returns
-// ErrInvitationAlreadyPending on UNIQUE violation.
+// ErrInvitationAlreadyPending when a live pending invitation already exists for that
+// user in that group (uq_family_invitations_pending).
+//
+// Accepted and declined invitations do not block a new one — the uniqueness index is
+// partial — so a user who joined and later left can be re-invited. Expired pending rows
+// cannot be excluded by the index predicate (NOW() is not immutable), so they are
+// deleted here first: an expired invitation is dead and must not block a fresh one.
 func (r *PostgresRepository) CreateInvitation(groupID, inviterID, invitedUserID uuid.UUID, expiresAt time.Time) (uuid.UUID, error) {
 	id := uuid.New()
-	_, err := r.conn.Exec(
+
+	tx, err := r.conn.Begin()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if _, err := tx.Exec(
+		`DELETE FROM `+invitationTable+`
+		 WHERE family_group_id = $1 AND invited_user_id = $2
+		   AND accepted_at IS NULL AND declined_at IS NULL AND expires_at <= $3`,
+		groupID, invitedUserID, utils.GetNowTZ(),
+	); err != nil {
+		return uuid.Nil, err
+	}
+
+	if _, err := tx.Exec(
 		`INSERT INTO `+invitationTable+`
 		 (id, family_group_id, invited_by_id, invited_user_id, expires_at, created_at)
 		 VALUES ($1, $2, $3, $4, $5, $6)`,
 		id, groupID, inviterID, invitedUserID, expiresAt, utils.GetNowTZ(),
-	)
-	if err != nil {
+	); err != nil {
 		if utils.UniqueViolation(err) != nil {
 			return uuid.Nil, ErrInvitationAlreadyPending
 		}
+		return uuid.Nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
 		return uuid.Nil, err
 	}
 	return id, nil
@@ -516,6 +541,26 @@ func (r *PostgresRepository) CancelInvitation(groupID, adminID, invitationID uui
 		return ErrInvitationNotFound
 	}
 	return nil
+}
+
+// --- Avatar -------------------------------------------------------------------
+
+// SetAvatar stores the avatar storage key and MIME type on the group row.
+func (r *PostgresRepository) SetAvatar(groupID uuid.UUID, key, mime string) error {
+	_, err := r.conn.Exec(
+		`UPDATE `+groupTable+` SET avatar_key = $1, avatar_mime = $2, updated_at = $3 WHERE id = $4`,
+		key, mime, utils.GetNowTZ(), groupID,
+	)
+	return err
+}
+
+// ClearAvatar removes the avatar reference from the group row.
+func (r *PostgresRepository) ClearAvatar(groupID uuid.UUID) error {
+	_, err := r.conn.Exec(
+		`UPDATE `+groupTable+` SET avatar_key = NULL, avatar_mime = NULL, updated_at = $1 WHERE id = $2`,
+		utils.GetNowTZ(), groupID,
+	)
+	return err
 }
 
 // --- Access helpers -----------------------------------------------------------

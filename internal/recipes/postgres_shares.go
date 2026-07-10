@@ -2,6 +2,8 @@ package recipes
 
 import (
 	"database/sql"
+	"fmt"
+	"strconv"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/flav-backend/internal/utils"
@@ -11,8 +13,9 @@ import (
 )
 
 const (
-	shareTable         = "recipe_shares"
-	notebookShareTable = "recipe_notebook_shares"
+	shareTable             = "recipe_shares"
+	notebookShareTable     = "recipe_notebook_shares"
+	recipeFamilyShareTable = "recipe_family_shares"
 )
 
 // --- Owner-side share management ---------------------------------------------
@@ -20,7 +23,7 @@ const (
 // ShareRecipe grants sharedWithID access to a single recipe at the given
 // permission. The recipe must belong to ownerID and not be deleted, otherwise
 // ErrNotFound is returned. Re-sharing an already-shared recipe updates the level.
-func (r *PostgresRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string, includeNote bool) (created bool, err error) {
+func (r *PostgresRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string) (created bool, err error) {
 	now := utils.GetNowTZ()
 	// INSERT ... SELECT guards ownership: the row is only produced when the recipe
 	// exists, is owned by ownerID and is not deleted. No row returned → not found.
@@ -28,15 +31,14 @@ func (r *PostgresRepository) ShareRecipe(ownerID, recipeID, sharedWithID uuid.UU
 	// so callers can notify only on a genuinely new share.
 	err = r.conn.QueryRow(
 		`INSERT INTO `+shareTable+`
-		 (id, recipe_id, owner_id, shared_with_id, permission, include_note, updated_at, created_at)
-		 SELECT $1, id, user_id, $2, $3, $4, $5, $5
-		 FROM `+table+` WHERE id = $6 AND user_id = $7 AND deleted_at IS NULL
+		 (id, recipe_id, owner_id, shared_with_id, permission, updated_at, created_at)
+		 SELECT $1, id, user_id, $2, $3, $4, $4
+		 FROM `+table+` WHERE id = $5 AND user_id = $6 AND deleted_at IS NULL
 		 ON CONFLICT (recipe_id, shared_with_id)
 		 DO UPDATE SET permission = EXCLUDED.permission,
-		               include_note = EXCLUDED.include_note,
 		               updated_at = EXCLUDED.updated_at
 		 RETURNING (xmax = 0)`,
-		uuid.New(), sharedWithID, permission, includeNote, now, recipeID, ownerID,
+		uuid.New(), sharedWithID, permission, now, recipeID, ownerID,
 	).Scan(&created)
 	if err == sql.ErrNoRows {
 		return false, ErrNotFound
@@ -62,7 +64,7 @@ func (r *PostgresRepository) UnshareRecipe(ownerID, recipeID, sharedWithID uuid.
 // owner (a non-owner gets an empty list).
 func (r *PostgresRepository) ListRecipeShares(ownerID, recipeID uuid.UUID) ([]RecipeShare, error) {
 	rows, err := r.conn.Query(
-		`SELECT s.id, s.recipe_id, s.owner_id, s.shared_with_id, s.permission, s.include_note,
+		`SELECT s.id, s.recipe_id, s.owner_id, s.shared_with_id, s.permission,
 		        s.updated_at, s.created_at,
 		        u.email AS shared_with_email,
 		        (u.first_name || ' ' || u.last_name) AS shared_with_name
@@ -81,19 +83,18 @@ func (r *PostgresRepository) ListRecipeShares(ownerID, recipeID uuid.UUID) ([]Re
 
 // ShareNotebook grants sharedWithID access to every recipe of ownerID (current
 // and future) at the given permission. Re-sharing updates the level.
-func (r *PostgresRepository) ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string, includeNote bool) (created bool, err error) {
+func (r *PostgresRepository) ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string) (created bool, err error) {
 	now := utils.GetNowTZ()
 	// RETURNING (xmax = 0): true for a fresh insert, false for a conflict update.
 	err = r.conn.QueryRow(
 		`INSERT INTO `+notebookShareTable+`
-		 (id, owner_id, shared_with_id, permission, include_note, updated_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $6)
+		 (id, owner_id, shared_with_id, permission, updated_at, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $5)
 		 ON CONFLICT (owner_id, shared_with_id)
 		 DO UPDATE SET permission = EXCLUDED.permission,
-		               include_note = EXCLUDED.include_note,
 		               updated_at = EXCLUDED.updated_at
 		 RETURNING (xmax = 0)`,
-		uuid.New(), ownerID, sharedWithID, permission, includeNote, now,
+		uuid.New(), ownerID, sharedWithID, permission, now,
 	).Scan(&created)
 	return created, err
 }
@@ -111,7 +112,7 @@ func (r *PostgresRepository) UnshareNotebook(ownerID, sharedWithID uuid.UUID) er
 // shared with.
 func (r *PostgresRepository) ListNotebookShares(ownerID uuid.UUID) ([]NotebookShare, error) {
 	rows, err := r.conn.Query(
-		`SELECT s.id, s.owner_id, s.shared_with_id, s.permission, s.include_note,
+		`SELECT s.id, s.owner_id, s.shared_with_id, s.permission,
 		        s.updated_at, s.created_at,
 		        u.email AS shared_with_email,
 		        (u.first_name || ' ' || u.last_name) AS shared_with_name
@@ -128,79 +129,152 @@ func (r *PostgresRepository) ListNotebookShares(ownerID uuid.UUID) ([]NotebookSh
 	return dbutils.ScanAllStruct[NotebookShare](rows)
 }
 
-// --- Recipient-side access ----------------------------------------------------
+// --- Owner-side family grants -------------------------------------------------
 
-// recipeAccess resolves the owner, the viewer's effective permission and whether the
-// viewer may see the recipe's private note on a non-deleted recipe. found is false
-// when the recipe does not exist or the viewer has no access to it. The owner always
-// gets permOwner and sees the note; a recipient sees the note only if at least one of
-// their grants was shared with include_note = true.
-func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID uuid.UUID, perm string, noteVisible, found bool, err error) {
-	var familyPrivate bool
+// setRecipeFamilyGrantsTx writes a recipe's family grants inside an open transaction.
+// See dbutils.SetFamilyGrantsTx for the nil-vs-empty familyIDs semantics.
+func setRecipeFamilyGrantsTx(tx *sql.Tx, recipeID, ownerID uuid.UUID, familyIDs *[]uuid.UUID) error {
+	return dbutils.SetFamilyGrantsTx(tx, recipeFamilyShareTable, "recipe_id", recipeID, ownerID, familyIDs)
+}
+
+// ListRecipeFamilyShares returns the family groups a recipe is shared with, scoped to
+// the owner (a non-owner gets an empty list).
+func (r *PostgresRepository) ListRecipeFamilyShares(ownerID, recipeID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := r.conn.Query(
+		`SELECT rfs.family_group_id
+		 FROM `+recipeFamilyShareTable+` rfs
+		 JOIN `+table+` rc ON rc.id = rfs.recipe_id
+		 WHERE rfs.recipe_id = $1 AND rc.user_id = $2
+		 ORDER BY rfs.created_at`,
+		recipeID, ownerID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanUUIDs(rows)
+}
+
+// ShareRecipeWithFamily grants a family group access to a recipe owned by ownerID.
+// Idempotent: re-granting is a no-op. Returns ErrNotFound when the recipe does not
+// exist or is not owned by ownerID. The caller must have checked that ownerID belongs
+// to familyGroupID.
+func (r *PostgresRepository) ShareRecipeWithFamily(ownerID, recipeID, familyGroupID uuid.UUID) (created bool, err error) {
 	err = r.conn.QueryRow(
-		`SELECT user_id, family_private FROM `+table+` WHERE id = $1 AND deleted_at IS NULL`, recipeID,
-	).Scan(&ownerID, &familyPrivate)
+		`INSERT INTO `+recipeFamilyShareTable+` (id, recipe_id, family_group_id, created_at)
+		 SELECT $1, id, $2, $3 FROM `+table+`
+		 WHERE id = $4 AND user_id = $5 AND deleted_at IS NULL
+		 ON CONFLICT (recipe_id, family_group_id) DO UPDATE SET family_group_id = EXCLUDED.family_group_id
+		 RETURNING (xmax = 0)`,
+		uuid.New(), familyGroupID, utils.GetNowTZ(), recipeID, ownerID,
+	).Scan(&created)
 	if err == sql.ErrNoRows {
-		return uuid.Nil, "", false, false, nil
+		return false, ErrNotFound
 	}
 	if err != nil {
-		return uuid.Nil, "", false, false, err
+		return false, err
+	}
+	return created, nil
+}
+
+// UnshareRecipeFromFamily revokes a family grant. No-op when none exists.
+func (r *PostgresRepository) UnshareRecipeFromFamily(ownerID, recipeID, familyGroupID uuid.UUID) error {
+	_, err := r.conn.Exec(
+		`DELETE FROM `+recipeFamilyShareTable+` rfs
+		 USING `+table+` rc
+		 WHERE rfs.recipe_id = rc.id AND rc.user_id = $1
+		   AND rfs.recipe_id = $2 AND rfs.family_group_id = $3`,
+		ownerID, recipeID, familyGroupID,
+	)
+	return err
+}
+
+// SetRecipeFamilyShares replaces the recipe's family grants with exactly familyIDs
+// (empty/nil = private, no family sees it). Returns ErrNotFound when the recipe is not
+// owned by ownerID. The caller must have checked ownerID belongs to every familyID.
+func (r *PostgresRepository) SetRecipeFamilyShares(ownerID, recipeID uuid.UUID, familyIDs []uuid.UUID) error {
+	var owns bool
+	err := r.conn.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM `+table+` WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL)`,
+		recipeID, ownerID,
+	).Scan(&owns)
+	if err != nil {
+		return err
+	}
+	if !owns {
+		return ErrNotFound
+	}
+	return dbutils.ReplaceFamilyShares(r.conn, recipeFamilyShareTable, "recipe_id", recipeID, familyIDs)
+}
+
+// --- Recipient-side access ----------------------------------------------------
+
+// recipeAccess resolves the owner and the viewer's effective permission on a non-deleted
+// recipe. found is false when the recipe does not exist or the viewer has no access to it.
+// The owner always gets permOwner; a recipient gets the strongest of their grants
+// (single-recipe, whole-notebook, named-collection, family).
+//
+// The recipe's note is NOT gated here: whoever can read the recipe reads its note. The
+// old per-grant `include_note` opt-in was dropped on 2026-07-10.
+func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID uuid.UUID, perm string, found bool, err error) {
+	err = r.conn.QueryRow(
+		`SELECT user_id FROM `+table+` WHERE id = $1 AND deleted_at IS NULL`, recipeID,
+	).Scan(&ownerID)
+	if err == sql.ErrNoRows {
+		return uuid.Nil, "", false, nil
+	}
+	if err != nil {
+		return uuid.Nil, "", false, err
 	}
 	if ownerID == viewerID {
-		return ownerID, permOwner, true, true, nil
+		return ownerID, permOwner, true, nil
 	}
 
+	// A family grant is always edit-strength.
 	rows, err := r.conn.Query(
-		`SELECT permission, include_note FROM `+shareTable+` WHERE recipe_id = $1 AND shared_with_id = $2
+		`SELECT permission FROM `+shareTable+` WHERE recipe_id = $1 AND shared_with_id = $2
 		 UNION ALL
-		 SELECT permission, include_note FROM `+notebookShareTable+` WHERE owner_id = $3 AND shared_with_id = $2
+		 SELECT permission FROM `+notebookShareTable+` WHERE owner_id = $3 AND shared_with_id = $2
 		 UNION ALL
-		 SELECT cs.permission, cs.include_note FROM `+collectionShareTable+` cs
+		 SELECT cs.permission FROM `+collectionShareTable+` cs
 		     JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
 		     WHERE ci.recipe_id = $1 AND cs.shared_with_id = $2
 		 UNION ALL
-		 SELECT 'edit', true
-		 FROM family_members fm_a
-		 JOIN family_members fm_b ON fm_b.family_group_id = fm_a.family_group_id
-		 WHERE fm_a.user_id = $2 AND fm_b.user_id = $3
-		   AND fm_a.user_id <> fm_b.user_id
-		   AND NOT $4`,
-		recipeID, viewerID, ownerID, familyPrivate,
+		 SELECT 'edit'
+		 FROM `+recipeFamilyShareTable+` rfs
+		 JOIN family_members fm ON fm.family_group_id = rfs.family_group_id
+		 WHERE rfs.recipe_id = $1 AND fm.user_id = $2`,
+		recipeID, viewerID, ownerID,
 	)
 	if err != nil {
-		return uuid.Nil, "", false, false, err
+		return uuid.Nil, "", false, err
 	}
 	defer rows.Close()
 
 	best := ""
 	for rows.Next() {
 		var p string
-		var incl bool
-		if err := rows.Scan(&p, &incl); err != nil {
-			return uuid.Nil, "", false, false, err
+		if err := rows.Scan(&p); err != nil {
+			return uuid.Nil, "", false, err
 		}
 		if permissionRank(p) > permissionRank(best) {
 			best = p
 		}
-		if incl {
-			noteVisible = true
-		}
 	}
 	if err := rows.Err(); err != nil {
-		return uuid.Nil, "", false, false, err
+		return uuid.Nil, "", false, err
 	}
 	if best == "" {
-		return ownerID, "", false, false, nil
+		return ownerID, "", false, nil
 	}
-	return ownerID, best, noteVisible, true, nil
+	return ownerID, best, true, nil
 }
 
 // GetSharedRecipe returns a recipe the viewer can access (as owner or via a share)
-// together with the viewer's effective permission. The private note is blanked when
-// the viewer's grant does not expose it. found is false when there is no such recipe
-// or the viewer has no access.
+// together with the viewer's effective permission, note included. found is false when
+// there is no such recipe or the viewer has no access.
 func (r *PostgresRepository) GetSharedRecipe(viewerID, recipeID uuid.UUID) (RecipeWithRelations, string, bool, error) {
-	ownerID, perm, noteVisible, found, err := r.recipeAccess(viewerID, recipeID)
+	ownerID, perm, found, err := r.recipeAccess(viewerID, recipeID)
 	if err != nil || !found {
 		return RecipeWithRelations{}, "", found, err
 	}
@@ -208,8 +282,9 @@ func (r *PostgresRepository) GetSharedRecipe(viewerID, recipeID uuid.UUID) (Reci
 	if err != nil || !ok {
 		return RecipeWithRelations{}, "", false, err
 	}
-	if !noteVisible {
-		rec.Note = ""
+	if ownerID != viewerID {
+		// r.Get ran as the owner: do not leak which families the owner shared with.
+		rec.FamilyIDs = nil
 	}
 	return rec, perm, true, nil
 }
@@ -226,37 +301,71 @@ func explicitShareScope(viewerID uuid.UUID) sq.Sqlizer {
 	}
 }
 
-// familyScope restricts the unaliased `recipes` table to rows owned by members of
-// the viewer's family group(s), excluding recipes the owner has marked family_private.
-// When familyID is the nil UUID the scope spans every group the viewer belongs to;
-// otherwise it is restricted to that single group (the viewer must be a member).
-func familyScope(viewerID uuid.UUID, familyID uuid.UUID) sq.Sqlizer {
-	if familyID != uuid.Nil {
-		return sq.Expr(`(user_id IN (
-			SELECT fm_owner.user_id
-			FROM family_members fm_viewer
-			JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
-			WHERE fm_viewer.user_id = ? AND fm_viewer.family_group_id = ? AND fm_owner.user_id <> ?
-		) AND NOT family_private)`, viewerID, familyID, viewerID)
+// familyScope restricts the unaliased `recipes` table to rows another user has granted
+// to one of the viewer's family groups (recipe_family_shares). The owner's own rows are
+// excluded so the "mine" and "family" sources stay disjoint. An empty familyIDs spans
+// every group the viewer belongs to; otherwise the scope is restricted to those groups
+// (the join on family_members enforces that the viewer is a member of each).
+func familyScope(viewerID uuid.UUID, familyIDs []uuid.UUID) sq.Sqlizer {
+	if len(familyIDs) > 0 {
+		return sq.Expr(`(user_id <> ? AND id IN (
+			SELECT rfs.recipe_id
+			FROM `+recipeFamilyShareTable+` rfs
+			JOIN family_members fm ON fm.family_group_id = rfs.family_group_id
+			WHERE fm.user_id = ? AND rfs.family_group_id = ANY(?)
+		))`, viewerID, viewerID, pq.Array(familyIDs))
 	}
-	return sq.Expr(`(user_id IN (
-		SELECT fm_owner.user_id
-		FROM family_members fm_viewer
-		JOIN family_members fm_owner ON fm_owner.family_group_id = fm_viewer.family_group_id
-		WHERE fm_viewer.user_id = ? AND fm_owner.user_id <> ?
-	) AND NOT family_private)`, viewerID, viewerID)
+	return sq.Expr(`(user_id <> ? AND id IN (
+		SELECT rfs.recipe_id
+		FROM `+recipeFamilyShareTable+` rfs
+		JOIN family_members fm ON fm.family_group_id = rfs.family_group_id
+		WHERE fm.user_id = ?
+	))`, viewerID, viewerID)
+}
+
+// RecipeAccessibleSQL renders a boolean SQL predicate: "the viewer may see this recipe".
+// It is the SQL mirror of recipeAccess — owner, family grant, single-recipe share,
+// whole-notebook share, or named-collection share — and lets the planning and wishes
+// packages blank the titles of recipes the viewer cannot reach, without hand-rolling the
+// share schema.
+//
+// The three arguments are SQL expressions for the recipe's id column, its owner column
+// and the viewer (typically a placeholder like "$1"), e.g.
+// RecipeAccessibleSQL("rc.id", "rc.user_id", "$2").
+func RecipeAccessibleSQL(recipeIDExpr, ownerExpr, viewerExpr string) string {
+	return fmt.Sprintf(`(
+	%[2]s = %[3]s
+	OR EXISTS (SELECT 1 FROM `+recipeFamilyShareTable+` rfs
+	           JOIN family_members fm ON fm.family_group_id = rfs.family_group_id
+	           WHERE rfs.recipe_id = %[1]s AND fm.user_id = %[3]s)
+	OR EXISTS (SELECT 1 FROM `+shareTable+` rs
+	           WHERE rs.recipe_id = %[1]s AND rs.shared_with_id = %[3]s)
+	OR EXISTS (SELECT 1 FROM `+notebookShareTable+` ns
+	           WHERE ns.owner_id = %[2]s AND ns.shared_with_id = %[3]s)
+	OR EXISTS (SELECT 1 FROM `+collectionItemTable+` ci
+	           JOIN `+collectionShareTable+` cs ON cs.collection_id = ci.collection_id
+	           WHERE ci.recipe_id = %[1]s AND cs.shared_with_id = %[3]s)
+)`, recipeIDExpr, ownerExpr, viewerExpr)
 }
 
 // sharedScope is the union of explicitShareScope and familyScope — every row the
 // viewer can access as a non-owner. Used by ListSharedWithMe (spans all groups).
 func sharedScope(viewerID uuid.UUID) sq.Sqlizer {
-	return sq.Or{explicitShareScope(viewerID), familyScope(viewerID, uuid.Nil)}
+	return sq.Or{explicitShareScope(viewerID), familyScope(viewerID, nil)}
 }
 
 // accessScope builds the WHERE predicate for ListAccessibleRecipes based on which
 // sources the viewer wants. Empty sources means all (mine + family + shared).
-// familyID (nil = all groups) narrows the family source to a single group.
-func accessScope(viewerID uuid.UUID, sources []string, familyID uuid.UUID) sq.Sqlizer {
+//
+// A non-empty familyIDs **implies the family source**: naming the groups you want to see
+// is already saying "only what those families share with me", so the mine/shared branches
+// are dropped and the family branch is narrowed to those groups. This is why the HTTP
+// layer no longer requires `source=family` alongside `familyIds`.
+func accessScope(viewerID uuid.UUID, sources []string, familyIDs []uuid.UUID) sq.Sqlizer {
+	if len(familyIDs) > 0 {
+		return familyScope(viewerID, familyIDs)
+	}
+
 	wantAll := len(sources) == 0
 	wantMine := wantAll || containsSource(sources, SourceMine)
 	wantFamily := wantAll || containsSource(sources, SourceFamily)
@@ -267,7 +376,7 @@ func accessScope(viewerID uuid.UUID, sources []string, familyID uuid.UUID) sq.Sq
 		parts = append(parts, sq.Eq{"user_id": viewerID})
 	}
 	if wantFamily {
-		parts = append(parts, familyScope(viewerID, familyID))
+		parts = append(parts, familyScope(viewerID, nil))
 	}
 	if wantShared {
 		parts = append(parts, explicitShareScope(viewerID))
@@ -276,6 +385,54 @@ func accessScope(viewerID uuid.UUID, sources []string, familyID uuid.UUID) sq.Sq
 		return sq.Expr("false")
 	}
 	return parts
+}
+
+// ListAccessibleRecipeAuthors returns the distinct owners of the recipes the viewer can
+// access, each with how many of them they own — the source of the "filter by author"
+// multiselect. The scope mirrors ListAccessibleRecipes (same accessScope, same
+// deleted_at filter), so a count here always matches what selecting that author returns.
+//
+// Sources / familyIDs narrow the set exactly as they do in the listing, so the author
+// list of a filtered view stays consistent with it.
+func (r *PostgresRepository) ListAccessibleRecipeAuthors(viewerID uuid.UUID, sources []string, familyIDs []uuid.UUID) ([]dbutils.Author, error) {
+	scopeSQL, scopeArgs, err := accessScope(viewerID, sources, familyIDs).ToSql()
+	if err != nil {
+		return nil, err
+	}
+	// accessScope emits unqualified `id` / `user_id` (it is built for the unaliased
+	// recipes table), so the scope is evaluated inside a subquery: joining `users` in the
+	// same scope would make `id` ambiguous.
+	rows, err := r.conn.Query(
+		`SELECT `+dbutils.AuthorSelect("acc.user_id")+`
+		 FROM (SELECT user_id FROM `+table+`
+		       WHERE deleted_at IS NULL AND (`+rebindDollar(scopeSQL)+`)) acc
+		 JOIN users au ON au.id = acc.user_id`+
+			dbutils.AuthorGroupOrder,
+		scopeArgs...,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return dbutils.ScanAuthors(rows)
+}
+
+// rebindDollar converts squirrel's `?` placeholders to Postgres `$n`. The scope builders
+// are shared with the squirrel-driven queries (which rebind themselves); the authors
+// query is hand-written, so it rebinds here.
+func rebindDollar(query string) string {
+	var b []byte
+	n := 0
+	for i := 0; i < len(query); i++ {
+		if query[i] == '?' {
+			n++
+			b = append(b, '$')
+			b = append(b, []byte(strconv.Itoa(n))...)
+			continue
+		}
+		b = append(b, query[i])
+	}
+	return string(b)
 }
 
 // CountAccessibleBySource counts the live recipes the viewer can access, split by origin
@@ -307,7 +464,7 @@ func (r *PostgresRepository) CountAccessibleBySource(viewerID uuid.UUID) (Source
 	if c.Mine, err = count(sq.Eq{"user_id": viewerID}); err != nil {
 		return SourceCounts{}, err
 	}
-	if c.Family, err = count(familyScope(viewerID, uuid.Nil)); err != nil {
+	if c.Family, err = count(familyScope(viewerID, nil)); err != nil {
 		return SourceCounts{}, err
 	}
 	if c.Shared, err = count(explicitShareScope(viewerID)); err != nil {
@@ -329,7 +486,7 @@ func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter Li
 	filter.Normalize()
 	where := sq.And{
 		sq.Eq{"deleted_at": nil},
-		accessScope(viewerID, filter.Sources, derefUUID(filter.FamilyID)),
+		accessScope(viewerID, filter.Sources, filter.FamilyIDs),
 	}
 	if len(excludeIDs) > 0 {
 		where = append(where, sq.Expr("id <> ALL(?)", pq.Array(excludeIDs)))
@@ -360,7 +517,6 @@ func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter Li
 			recs[i].Source = SourceFamily
 		} else {
 			recs[i].Source = SourceShared
-			recs[i].Note = "" // do not expose another owner's private note in the feed
 		}
 	}
 	if err := r.markFavorites(viewerID, recs); err != nil {
@@ -504,9 +660,6 @@ func (r *PostgresRepository) ListSharedWithMe(viewerID uuid.UUID, filter ListFil
 	for i := range recs {
 		m := meta[recs[i].ID]
 		rec := recs[i]
-		if !m.noteVisible {
-			rec.Note = "" // private note not exposed by this viewer's grant
-		}
 		if _, isFamilyMember := familyMemberIDs[rec.UserID]; isFamilyMember {
 			rec.Source = SourceFamily
 		} else {
@@ -522,17 +675,14 @@ func (r *PostgresRepository) ListSharedWithMe(viewerID uuid.UUID, filter ListFil
 	return out, total, nil
 }
 
-// sharedMeta carries the per-recipe owner identity, the viewer's effective permission
-// and whether the viewer may see the private note — the annotations layered onto a
-// shared recipe on top of its plain fields.
+// sharedMeta carries the per-recipe owner identity and the viewer's effective
+// permission — the annotations layered onto a shared recipe on top of its plain fields.
 type sharedMeta struct {
 	email, name, perm string
-	noteVisible       bool
 }
 
-// sharedRecipeMeta resolves, for a page of accessible recipe ids, the owner identity,
-// the viewer's effective permission and whether any of the viewer's grants exposes
-// the private note — all in a single query.
+// sharedRecipeMeta resolves, for a page of accessible recipe ids, the owner identity and
+// the viewer's effective permission, in a single query.
 func (r *PostgresRepository) sharedRecipeMeta(viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]sharedMeta, error) {
 	rows, err := r.conn.Query(
 		`SELECT r.id, ou.email,
@@ -545,16 +695,7 @@ func (r *PostgresRepository) sharedRecipeMeta(viewerID uuid.UUID, ids []uuid.UUI
 		             SELECT cs.permission FROM `+collectionShareTable+` cs
 		                 JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
 		                 WHERE ci.recipe_id = r.id AND cs.shared_with_id = $1
-		         ) g) AS perm_rank,
-		        COALESCE((SELECT bool_or(include_note) FROM (
-		             SELECT include_note FROM `+shareTable+` WHERE recipe_id = r.id AND shared_with_id = $1
-		             UNION ALL
-		             SELECT include_note FROM `+notebookShareTable+` WHERE owner_id = r.user_id AND shared_with_id = $1
-		             UNION ALL
-		             SELECT cs.include_note FROM `+collectionShareTable+` cs
-		                 JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
-		                 WHERE ci.recipe_id = r.id AND cs.shared_with_id = $1
-		         ) n), false) AS note_visible
+		         ) g) AS perm_rank
 		 FROM `+table+` r
 		 JOIN users ou ON ou.id = r.user_id
 		 WHERE r.id = ANY($2)`,
@@ -570,11 +711,10 @@ func (r *PostgresRepository) sharedRecipeMeta(viewerID uuid.UUID, ids []uuid.UUI
 		var id uuid.UUID
 		var email, name string
 		var rank int
-		var noteVisible bool
-		if err := rows.Scan(&id, &email, &name, &rank, &noteVisible); err != nil {
+		if err := rows.Scan(&id, &email, &name, &rank); err != nil {
 			return nil, err
 		}
-		out[id] = sharedMeta{email: email, name: name, perm: permissionFromRank(rank), noteVisible: noteVisible}
+		out[id] = sharedMeta{email: email, name: name, perm: permissionFromRank(rank)}
 	}
 	return out, rows.Err()
 }
@@ -584,7 +724,7 @@ func (r *PostgresRepository) sharedRecipeMeta(viewerID uuid.UUID, ids []uuid.UUI
 // ErrShareForbidden. The patch is applied under the recipe's owner scope, so
 // by-name references resolve within the owner's taxonomy.
 func (r *PostgresRepository) PatchShared(editorID, recipeID uuid.UUID, patch RecipePatch) error {
-	ownerID, perm, _, found, err := r.recipeAccess(editorID, recipeID)
+	ownerID, perm, found, err := r.recipeAccess(editorID, recipeID)
 	if err != nil {
 		return err
 	}
@@ -592,6 +732,11 @@ func (r *PostgresRepository) PatchShared(editorID, recipeID uuid.UUID, patch Rec
 		return ErrNotFound
 	}
 	if perm != permOwner && perm != SharePermEdit {
+		return ErrShareForbidden
+	}
+	// Family grants are an owner-only concern: an edit-recipient may change the recipe's
+	// content but not who the owner shares it with.
+	if patch.FamilyIDs.Present && ownerID != editorID {
 		return ErrShareForbidden
 	}
 	return r.Patch(ownerID, recipeID, patch)
@@ -603,7 +748,7 @@ func (r *PostgresRepository) PatchShared(editorID, recipeID uuid.UUID, patch Rec
 // copied here (the persistence layer has no storage access) — imagesvc.CopyRecipe
 // wraps this to also duplicate images.
 func (r *PostgresRepository) CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error) {
-	ownerID, _, noteVisible, found, err := r.recipeAccess(viewerID, recipeID)
+	ownerID, _, found, err := r.recipeAccess(viewerID, recipeID)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -617,10 +762,7 @@ func (r *PostgresRepository) CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID
 	if !ok {
 		return uuid.Nil, ErrNotFound
 	}
-	// The private note is copied only when the viewer was allowed to see it (never
-	// when they are not the owner and no grant exposed it).
-	if !noteVisible {
-		rec.Note = ""
-	}
+	// The note travels with the copy: the viewer could read it on the source, so there is
+	// nothing to hide on a recipe that becomes theirs.
 	return r.Create(viewerID, recipeToInput(rec))
 }

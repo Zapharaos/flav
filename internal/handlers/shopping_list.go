@@ -190,6 +190,9 @@ func CreateShoppingList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !validateFamilyIDs(w, r, userID, input.FamilyIDs) {
+		return
+	}
 
 	id, err := planning.R().CreateShoppingList(userID, input)
 	if err != nil {
@@ -223,9 +226,19 @@ func ListShoppingLists(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+	familyIDs, ok := queryFamilyIDs(w, r, userID)
+	if !ok {
+		return
+	}
+	authorIDs, ok := queryAuthorIDs(w, r)
+	if !ok {
+		return
+	}
 	filter := planning.ShoppingListListFilter{
-		Archived: queryArchived(r),
-		Sources:  querySources(r),
+		Archived:  queryArchived(r),
+		Sources:   querySources(r),
+		FamilyIDs: familyIDs,
+		AuthorIDs: authorIDs,
 	}
 	list, err := planning.R().ListShoppingLists(userID, filter)
 	if err != nil {
@@ -300,6 +313,9 @@ func UpdateShoppingList(w http.ResponseWriter, r *http.Request) {
 	}
 	input, ok := decodeShoppingListInput(w, r)
 	if !ok {
+		return
+	}
+	if !validateFamilyIDs(w, r, userID, input.FamilyIDs) {
 		return
 	}
 
@@ -880,7 +896,7 @@ func ShareShoppingList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	targetID, permission, _, ok := resolveShareTarget(w, r, ownerID)
+	targetID, permission, ok := resolveShareTarget(w, r, ownerID)
 	if !ok {
 		return
 	}

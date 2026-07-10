@@ -12,6 +12,7 @@ package mocks
 import (
 	reflect "reflect"
 
+	dbutils "github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	wishes "github.com/Zapharaos/flav-backend/internal/wishes"
 	uuid "github.com/google/uuid"
 	gomock "go.uber.org/mock/gomock"
@@ -86,6 +87,36 @@ func (mr *MockRepositoryMockRecorder) GetWish(viewerID, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWish", reflect.TypeOf((*MockRepository)(nil).GetWish), viewerID, id)
 }
 
+// ListWishAuthors mocks base method.
+func (m *MockRepository) ListWishAuthors(viewerID uuid.UUID) ([]dbutils.Author, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListWishAuthors", viewerID)
+	ret0, _ := ret[0].([]dbutils.Author)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListWishAuthors indicates an expected call of ListWishAuthors.
+func (mr *MockRepositoryMockRecorder) ListWishAuthors(viewerID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListWishAuthors", reflect.TypeOf((*MockRepository)(nil).ListWishAuthors), viewerID)
+}
+
+// ListWishFamilyShares mocks base method.
+func (m *MockRepository) ListWishFamilyShares(viewerID, wishID uuid.UUID) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListWishFamilyShares", viewerID, wishID)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListWishFamilyShares indicates an expected call of ListWishFamilyShares.
+func (mr *MockRepositoryMockRecorder) ListWishFamilyShares(viewerID, wishID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListWishFamilyShares", reflect.TypeOf((*MockRepository)(nil).ListWishFamilyShares), viewerID, wishID)
+}
+
 // ListWishes mocks base method.
 func (m *MockRepository) ListWishes(viewerID uuid.UUID, filter wishes.WishFilter) ([]wishes.Wish, int64, error) {
 	m.ctrl.T.Helper()
@@ -100,6 +131,20 @@ func (m *MockRepository) ListWishes(viewerID uuid.UUID, filter wishes.WishFilter
 func (mr *MockRepositoryMockRecorder) ListWishes(viewerID, filter any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListWishes", reflect.TypeOf((*MockRepository)(nil).ListWishes), viewerID, filter)
+}
+
+// SetWishFamilyShares mocks base method.
+func (m *MockRepository) SetWishFamilyShares(viewerID, wishID uuid.UUID, familyIDs []uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetWishFamilyShares", viewerID, wishID, familyIDs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetWishFamilyShares indicates an expected call of SetWishFamilyShares.
+func (mr *MockRepositoryMockRecorder) SetWishFamilyShares(viewerID, wishID, familyIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetWishFamilyShares", reflect.TypeOf((*MockRepository)(nil).SetWishFamilyShares), viewerID, wishID, familyIDs)
 }
 
 // SetWishFulfilled mocks base method.

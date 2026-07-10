@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Zapharaos/flav-backend/internal/family"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
@@ -41,8 +42,9 @@ type MealPlan struct {
 	Name        string     `json:"name" db:"name"`
 	Description string     `json:"description" db:"description"`
 	ArchivedAt  *time.Time `json:"archivedAt,omitempty" db:"archived_at"`
-	// FamilyPrivate, when true, hides this meal plan from the owner's family group.
-	FamilyPrivate bool `json:"familyPrivate" db:"family_private"`
+	// FamilyIDs are the family groups this plan is shared with. Populated on the
+	// owner's own reads only (GetMealPlan); empty for other viewers.
+	FamilyIDs []uuid.UUID `json:"familyIds" db:"-"`
 	// Source indicates the origin in a unified listing: "mine", "family", or "shared".
 	Source string `json:"source" db:"-"`
 	dbutils.ModelTimes
@@ -54,11 +56,24 @@ type MealPlan struct {
 	OwnerName          string     `json:"ownerName" db:"owner_name"`
 	Permission         string     `json:"permission" db:"permission"`
 	PrivateRecipeCount int        `json:"privateRecipeCount" db:"private_recipe_count"`
-	// SharedWithFamily is true when the owner is in a family group and familyPrivate is false
-	// (i.e. family members can see this plan).
+	// SharedWithFamily is true when the plan is granted to at least one family group the
+	// viewer belongs to.
 	SharedWithFamily bool `json:"sharedWithFamily" db:"shared_with_family"`
 	// ShareCount is the number of explicit (non-family) shares on this plan.
 	ShareCount int `json:"shareCount" db:"share_count"`
+	// FamilyShares names the family groups this plan is shared with, restricted to the
+	// groups the viewer belongs to: for the owner that is every grant, for anyone else it
+	// is the groups through which they reach the plan. Lets a listing answer "shared with
+	// which family?" without a request per row.
+	FamilyShares []family.GroupRef `json:"familyShares" db:"-"`
+	// SharedWith previews the explicit recipients, owner-only and capped at
+	// dbutils.SharedWithPreviewLimit — pair it with ShareCount for the real total. Empty
+	// for a non-owner: a recipient does not get to enumerate the other recipients.
+	SharedWith []dbutils.ShareRecipient `json:"sharedWith" db:"-"`
+
+	// Raw json_agg columns backing the two fields above; decoded by decodeShareSummary.
+	FamilySharesRaw []byte `json:"-" db:"family_shares"`
+	SharedWithRaw   []byte `json:"-" db:"shared_with"`
 }
 
 // MealPlanListFilter holds the filters for the unified ListMealPlans query.
@@ -67,6 +82,11 @@ type MealPlanListFilter struct {
 	Archived bool
 	// Sources filters by origin; nil/empty returns all (mine + family + shared).
 	Sources []string
+	// FamilyIDs narrows the result to plans granted to these family groups (the viewer
+	// must belong to each). A non-empty value IMPLIES the family source.
+	FamilyIDs []uuid.UUID
+	// AuthorIDs narrows the result to plans owned by these users.
+	AuthorIDs []uuid.UUID
 }
 
 // MealPlanEntry is one line of a meal plan: either a reference to a recipe accessible to
@@ -112,9 +132,12 @@ type UpcomingEntry struct {
 
 // MealPlanInput is the create/update payload for a meal plan.
 type MealPlanInput struct {
-	Name          string `json:"name"`
-	Description   string `json:"description"`
-	FamilyPrivate bool   `json:"familyPrivate"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// FamilyIDs are the family groups this plan is shared with. Omit (null) on create to
+	// default to every family the owner belongs to; send [] to keep it private. On
+	// update, null leaves the current grants untouched.
+	FamilyIDs *[]uuid.UUID `json:"familyIds" swaggertype:"array,string"`
 }
 
 // Normalize trims surrounding whitespace before validation/persistence.

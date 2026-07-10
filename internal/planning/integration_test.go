@@ -41,7 +41,7 @@ func newTestRepo(t *testing.T) (*PostgresRepository, *sqlx.DB, uuid.UUID) {
 func shareRecipe(t *testing.T, db *sqlx.DB, owner, recipeID, sharedWith uuid.UUID) {
 	t.Helper()
 	rr := recipes.NewPostgresRepository(db)
-	if _, err := rr.ShareRecipe(owner, recipeID, sharedWith, recipes.SharePermRead, false); err != nil {
+	if _, err := rr.ShareRecipe(owner, recipeID, sharedWith, recipes.SharePermRead); err != nil {
 		t.Fatalf("share recipe: %v", err)
 	}
 }
@@ -715,3 +715,290 @@ func TestRepoUpcomingEntries(t *testing.T) {
 
 func fp(f float64) *float64 { return &f }
 func bp(b bool) *bool       { return &b }
+
+// makeFamilyWithGrant puts owner and member in a fresh family group and grants the given
+// meal plan and shopping list to it. Returns the group id.
+func makeFamilyWithGrant(t *testing.T, db *sqlx.DB, owner, member, planID, listID uuid.UUID) uuid.UUID {
+	t.Helper()
+	groupID := uuid.New()
+	db.MustExec(`INSERT INTO family_groups (id, name, updated_at, created_at)
+	             VALUES ($1, $2, now(), now())`, groupID, "fam-"+groupID.String()[:8])
+	for _, u := range []uuid.UUID{owner, member} {
+		db.MustExec(`INSERT INTO family_members (id, family_group_id, user_id, role, joined_at, created_at)
+		             VALUES ($1, $2, $3, 'member', now(), now())`, uuid.New(), groupID, u)
+	}
+	db.MustExec(`INSERT INTO meal_plan_family_shares (id, meal_plan_id, family_group_id, created_at)
+	             VALUES ($1, $2, $3, now())`, uuid.New(), planID, groupID)
+	db.MustExec(`INSERT INTO shopping_list_family_shares (id, shopping_list_id, family_group_id, created_at)
+	             VALUES ($1, $2, $3, now())`, uuid.New(), listID, groupID)
+	return groupID
+}
+
+// TestFamilyGrantIsNotDowngradedByReadShare pins the rule that grants only ever ADD
+// access: a read-only user share must not strip the edit permission the actor already
+// holds through a family grant. The access CASE used to test the user share first and
+// silently downgraded family members to read-only.
+func TestFamilyGrantIsNotDowngradedByReadShare(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+	member := insertUser(t, db)
+
+	planID, err := repo.CreateMealPlan(owner, MealPlanInput{Name: "Downgrade plan " + uuid.NewString()[:8]})
+	if err != nil {
+		t.Fatalf("CreateMealPlan: %v", err)
+	}
+	listID, err := repo.CreateShoppingList(owner, ShoppingListInput{Name: "Downgrade list " + uuid.NewString()[:8]})
+	if err != nil {
+		t.Fatalf("CreateShoppingList: %v", err)
+	}
+	makeFamilyWithGrant(t, db, owner, member, planID, listID)
+
+	// Family grant alone → edit.
+	if _, perm, found, err := repo.mealPlanAccess(member, planID); err != nil || !found || perm != recipes.SharePermEdit {
+		t.Fatalf("family-only meal plan: perm=%q found=%v err=%v, want edit", perm, found, err)
+	}
+	if _, perm, found, err := repo.shoppingListAccess(member, listID); err != nil || !found || perm != recipes.SharePermEdit {
+		t.Fatalf("family-only shopping list: perm=%q found=%v err=%v, want edit", perm, found, err)
+	}
+
+	// Adding a READ user share on top must not take the edit away.
+	if _, err := repo.ShareMealPlan(owner, planID, member, recipes.SharePermRead); err != nil {
+		t.Fatalf("ShareMealPlan read: %v", err)
+	}
+	if _, err := repo.ShareShoppingList(owner, listID, member, recipes.SharePermRead); err != nil {
+		t.Fatalf("ShareShoppingList read: %v", err)
+	}
+
+	if _, perm, _, err := repo.mealPlanAccess(member, planID); err != nil || perm != recipes.SharePermEdit {
+		t.Errorf("meal plan after read share: perm=%q err=%v, want edit (read share must not downgrade family grant)", perm, err)
+	}
+	if _, perm, _, err := repo.shoppingListAccess(member, listID); err != nil || perm != recipes.SharePermEdit {
+		t.Errorf("shopping list after read share: perm=%q err=%v, want edit (read share must not downgrade family grant)", perm, err)
+	}
+
+	// The member can therefore still mutate contents (the whole point of a family grant).
+	if _, err := repo.AddMealPlanEntry(member, planID, MealPlanEntryInput{Label: "tarte"}); err != nil {
+		t.Errorf("family member must keep edit on entries: %v", err)
+	}
+
+	// And the listing query must agree with the access resolver.
+	plans, err := repo.ListMealPlans(member, MealPlanListFilter{})
+	if err != nil {
+		t.Fatalf("ListMealPlans: %v", err)
+	}
+	for _, p := range plans {
+		if p.ID == planID && p.Permission != recipes.SharePermEdit {
+			t.Errorf("ListMealPlans permission = %q, want edit", p.Permission)
+		}
+	}
+}
+
+// TestReadShareWithoutFamilyStaysRead guards the other direction: with no family grant a
+// read share must still resolve to read, and mutations must be refused.
+func TestReadShareWithoutFamilyStaysRead(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+	member := insertUser(t, db)
+
+	planID, err := repo.CreateMealPlan(owner, MealPlanInput{Name: "Read plan " + uuid.NewString()[:8]})
+	if err != nil {
+		t.Fatalf("CreateMealPlan: %v", err)
+	}
+	if _, err := repo.ShareMealPlan(owner, planID, member, recipes.SharePermRead); err != nil {
+		t.Fatalf("ShareMealPlan: %v", err)
+	}
+
+	if _, perm, found, err := repo.mealPlanAccess(member, planID); err != nil || !found || perm != recipes.SharePermRead {
+		t.Fatalf("perm=%q found=%v err=%v, want read", perm, found, err)
+	}
+	if _, err := repo.AddMealPlanEntry(member, planID, MealPlanEntryInput{Label: "nope"}); err != ErrForbidden {
+		t.Errorf("read recipient must not mutate: err=%v, want ErrForbidden", err)
+	}
+}
+
+// TestListShareSummaryOwnerVsMember pins the two readings of the aggregated share summary
+// embedded in the listing rows: the owner sees every family the plan is granted to plus a
+// bounded preview of the explicit recipients; a family member sees only the group through
+// which they reach the plan, and never the other recipients.
+func TestListShareSummaryOwnerVsMember(t *testing.T) {
+	repo, db, owner := newTestRepo(t)
+	member := insertUser(t, db)
+	outsider := insertUser(t, db)
+
+	name := "Summary plan " + uuid.NewString()[:8]
+	planID, err := repo.CreateMealPlan(owner, MealPlanInput{Name: name})
+	if err != nil {
+		t.Fatalf("CreateMealPlan: %v", err)
+	}
+	listID, err := repo.CreateShoppingList(owner, ShoppingListInput{Name: "Summary list " + uuid.NewString()[:8]})
+	if err != nil {
+		t.Fatalf("CreateShoppingList: %v", err)
+	}
+	groupID := makeFamilyWithGrant(t, db, owner, member, planID, listID)
+
+	// An explicit recipient, unrelated to the family.
+	if _, err := repo.ShareMealPlan(owner, planID, outsider, recipes.SharePermRead); err != nil {
+		t.Fatalf("ShareMealPlan: %v", err)
+	}
+
+	find := func(viewer uuid.UUID) MealPlan {
+		t.Helper()
+		plans, err := repo.ListMealPlans(viewer, MealPlanListFilter{})
+		if err != nil {
+			t.Fatalf("ListMealPlans: %v", err)
+		}
+		for _, p := range plans {
+			if p.ID == planID {
+				return p
+			}
+		}
+		t.Fatalf("plan %s not visible to %s", planID, viewer)
+		return MealPlan{}
+	}
+
+	// Owner: sees the family (by name) and the recipient preview.
+	got := find(owner)
+	if len(got.FamilyShares) != 1 || got.FamilyShares[0].ID != groupID {
+		t.Errorf("owner familyShares = %+v, want the one granted group", got.FamilyShares)
+	}
+	if got.FamilyShares[0].Name == "" {
+		t.Error("owner familyShares carries no group name")
+	}
+	if len(got.SharedWith) != 1 || got.SharedWith[0].UserID != outsider.String() {
+		t.Errorf("owner sharedWith = %+v, want the one explicit recipient", got.SharedWith)
+	}
+	if got.SharedWith[0].Permission != recipes.SharePermRead {
+		t.Errorf("owner sharedWith permission = %q, want read", got.SharedWith[0].Permission)
+	}
+	if got.ShareCount != 1 {
+		t.Errorf("owner shareCount = %d, want 1", got.ShareCount)
+	}
+
+	// Family member: sees the group giving them access, never the other recipients.
+	got = find(member)
+	if len(got.FamilyShares) != 1 || got.FamilyShares[0].ID != groupID {
+		t.Errorf("member familyShares = %+v, want the group they belong to", got.FamilyShares)
+	}
+	if len(got.SharedWith) != 0 {
+		t.Errorf("member must not enumerate other recipients, got %+v", got.SharedWith)
+	}
+
+	// Explicit recipient with no family tie: no family names, no recipient list.
+	got = find(outsider)
+	if len(got.FamilyShares) != 0 {
+		t.Errorf("outsider must not see family groups they are not in, got %+v", got.FamilyShares)
+	}
+	if len(got.SharedWith) != 0 {
+		t.Errorf("outsider must not enumerate recipients, got %+v", got.SharedWith)
+	}
+	if got.Source != recipes.SourceShared {
+		t.Errorf("outsider source = %q, want shared (the UI's 'partagé' tag)", got.Source)
+	}
+
+	// The raw json buffers must never leak into the payload.
+	if got.FamilySharesRaw != nil || got.SharedWithRaw != nil {
+		t.Error("raw json columns must be cleared after decoding")
+	}
+}
+
+// TestPlanningAuthorsAndFilters exercises the meal-plan / shopping-list authors queries
+// (never executed elsewhere) and the familyIds / authorIds narrowing they feed.
+func TestPlanningAuthorsAndFilters(t *testing.T) {
+	repo, db, viewer := newTestRepo(t)
+	relative := insertUser(t, db)
+
+	// The viewer's own plan and list, kept family-private.
+	empty := []uuid.UUID{}
+	ownPlan, err := repo.CreateMealPlan(viewer, MealPlanInput{Name: "own " + uuid.NewString()[:8], FamilyIDs: &empty})
+	if err != nil {
+		t.Fatalf("CreateMealPlan own: %v", err)
+	}
+	ownList, err := repo.CreateShoppingList(viewer, ShoppingListInput{Name: "own " + uuid.NewString()[:8], FamilyIDs: &empty})
+	if err != nil {
+		t.Fatalf("CreateShoppingList own: %v", err)
+	}
+
+	// The relative's, granted to a family group they share with the viewer.
+	relPlan, err := repo.CreateMealPlan(relative, MealPlanInput{Name: "rel " + uuid.NewString()[:8], FamilyIDs: &empty})
+	if err != nil {
+		t.Fatalf("CreateMealPlan rel: %v", err)
+	}
+	relList, err := repo.CreateShoppingList(relative, ShoppingListInput{Name: "rel " + uuid.NewString()[:8], FamilyIDs: &empty})
+	if err != nil {
+		t.Fatalf("CreateShoppingList rel: %v", err)
+	}
+	groupID := makeFamilyWithGrant(t, db, relative, viewer, relPlan, relList)
+
+	// Authors: both users appear, with a count.
+	planAuthors, err := repo.ListMealPlanAuthors(viewer)
+	if err != nil {
+		t.Fatalf("ListMealPlanAuthors: %v", err)
+	}
+	seen := map[uuid.UUID]int64{}
+	for _, a := range planAuthors {
+		seen[a.UserID] = a.Count
+		if a.Name == "" || a.Email == "" {
+			t.Errorf("author has no display fields: %+v", a)
+		}
+	}
+	if seen[relative] < 1 || seen[viewer] < 1 {
+		t.Errorf("meal plan authors = %+v, want both users", planAuthors)
+	}
+
+	listAuthors, err := repo.ListShoppingListAuthors(viewer)
+	if err != nil {
+		t.Fatalf("ListShoppingListAuthors: %v", err)
+	}
+	seen = map[uuid.UUID]int64{}
+	for _, a := range listAuthors {
+		seen[a.UserID] = a.Count
+	}
+	if seen[relative] < 1 || seen[viewer] < 1 {
+		t.Errorf("shopping list authors = %+v, want both users", listAuthors)
+	}
+
+	// familyIds implies the family source: only the relative's plan, never the viewer's.
+	plans, err := repo.ListMealPlans(viewer, MealPlanListFilter{FamilyIDs: []uuid.UUID{groupID}})
+	if err != nil {
+		t.Fatalf("ListMealPlans familyIds: %v", err)
+	}
+	var sawRel, sawOwn bool
+	for _, p := range plans {
+		if p.ID == relPlan {
+			sawRel = true
+		}
+		if p.ID == ownPlan {
+			sawOwn = true
+		}
+	}
+	if !sawRel || sawOwn {
+		t.Errorf("familyIds plans: sawRelative=%v sawOwn=%v, want true/false", sawRel, sawOwn)
+	}
+
+	// authorIds narrows to the viewer's own list.
+	lists, err := repo.ListShoppingLists(viewer, ShoppingListListFilter{AuthorIDs: []uuid.UUID{viewer}})
+	if err != nil {
+		t.Fatalf("ListShoppingLists authorIds: %v", err)
+	}
+	sawOwn = false
+	for _, l := range lists {
+		if l.UserID != viewer {
+			t.Errorf("authorIds leaked a list from %s", l.UserID)
+		}
+		if l.ID == ownList {
+			sawOwn = true
+		}
+	}
+	if !sawOwn {
+		t.Error("authorIds dropped the viewer's own list")
+	}
+
+	// familyIds on shopping lists behaves the same.
+	lists, err = repo.ListShoppingLists(viewer, ShoppingListListFilter{FamilyIDs: []uuid.UUID{groupID}})
+	if err != nil {
+		t.Fatalf("ListShoppingLists familyIds: %v", err)
+	}
+	for _, l := range lists {
+		if l.UserID == viewer {
+			t.Error("familyIds must exclude the viewer's own lists")
+		}
+	}
+}

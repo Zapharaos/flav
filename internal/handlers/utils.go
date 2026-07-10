@@ -12,7 +12,6 @@ import (
 	"github.com/Zapharaos/flav-backend/internal/auth/users"
 	"github.com/Zapharaos/flav-backend/internal/family"
 	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
 	"github.com/Zapharaos/flav-backend/internal/utils/httputils"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -180,59 +179,76 @@ func querySources(r *http.Request) []string {
 	return out
 }
 
-// queryFamilyID parses the optional `familyId` query parameter into a group id the
-// "family" source is restricted to. It enforces the cross-parameter rules:
-//   - absent → (nil, true);
-//   - present but the request did not ask for exactly source=family → 400;
-//   - malformed UUID → 400;
-//   - a group the viewer is not a member of → 400.
+// queryFamilyIDs parses the optional `familyIds` query parameter (comma-separated group
+// ids) used by every listing that supports the family source. Naming the groups you want
+// already says "only what those families share with me", so **familyIds implies
+// source=family**: there is no cross-parameter rule and no 400 when `source` is absent —
+// the domain layer drops the other source branches (see recipes.accessScope).
 //
-// On any violation it writes the error response and returns ok=false, so callers just
-// `return` on !ok (mirroring the Parse* helpers).
-func queryFamilyID(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID, sources []string) (*uuid.UUID, bool) {
-	raw := strings.TrimSpace(r.URL.Query().Get("familyId"))
-	if raw == "" {
-		return nil, true
-	}
-	// familyId only narrows the family source, so it requires source=family exclusively.
-	if len(sources) != 1 || sources[0] != recipes.SourceFamily {
-		render.BadRequest(w, r, errors.New("familyId requires source=family"))
-		return nil, false
-	}
-	return parseFamilyIDMember(w, r, viewerID, raw)
-}
-
-// dashboardFamilyID parses an optional `familyId` that is not gated on a source filter
-// (the dashboard has no source parameter). Absent → (nil, true); otherwise the value
-// must be a group the viewer belongs to.
-func dashboardFamilyID(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID) (*uuid.UUID, bool) {
-	raw := strings.TrimSpace(r.URL.Query().Get("familyId"))
-	if raw == "" {
-		return nil, true
-	}
-	return parseFamilyIDMember(w, r, viewerID, raw)
-}
-
-// parseFamilyIDMember parses raw as a UUID and verifies the viewer is a member of that
-// group, writing a 400 and returning ok=false otherwise.
-func parseFamilyIDMember(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID, raw string) (*uuid.UUID, bool) {
-	familyID, err := uuid.Parse(raw)
+// Absent → (nil, true). A malformed uuid, or a group the viewer is not a member of → 400
+// (the caller just `return`s on !ok, mirroring the Parse* helpers).
+func queryFamilyIDs(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID) ([]uuid.UUID, bool) {
+	ids, err := parseUUIDCSV(r.URL.Query().Get("familyIds"))
 	if err != nil {
-		render.BadRequest(w, r, errors.New("invalid familyId"))
+		render.BadRequest(w, r, errors.New("invalid familyIds"))
 		return nil, false
 	}
+	if len(ids) == 0 {
+		return nil, true
+	}
+	if !validateFamilyIDs(w, r, viewerID, &ids) {
+		return nil, false
+	}
+	return ids, true
+}
+
+// queryAuthorIDs parses the optional `authorIds` query parameter (comma-separated user
+// ids) restricting a listing to those authors. Unlike familyIds the ids are NOT
+// validated against anything: an author you cannot see simply matches no accessible row,
+// so an unknown or unauthorized id yields an empty result rather than an error — and no
+// existence oracle.
+func queryAuthorIDs(w http.ResponseWriter, r *http.Request) ([]uuid.UUID, bool) {
+	ids, err := parseUUIDCSV(r.URL.Query().Get("authorIds"))
+	if err != nil {
+		render.BadRequest(w, r, errors.New("invalid authorIds"))
+		return nil, false
+	}
+	return ids, true
+}
+
+// viewerFamilyIDs returns the set of family groups the viewer belongs to.
+func viewerFamilyIDs(viewerID uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	contexts, err := family.R().ListMemberContexts(viewerID)
 	if err != nil {
-		render.Error(w, r, err, "parseFamilyIDMember")
-		return nil, false
+		return nil, err
 	}
+	set := make(map[uuid.UUID]struct{}, len(contexts))
 	for _, c := range contexts {
-		if c.GroupID == familyID {
-			return &familyID, true
+		set[c.GroupID] = struct{}{}
+	}
+	return set, nil
+}
+
+// validateFamilyIDs checks that every id in a create/update payload's familyIds is a
+// group the viewer belongs to, writing a 400 and returning ok=false otherwise. A nil
+// slice (the field was omitted) is always valid — it means "default" on create and
+// "leave unchanged" on update; an empty slice means "private" and needs no check.
+func validateFamilyIDs(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID, ids *[]uuid.UUID) bool {
+	if ids == nil || len(*ids) == 0 {
+		return true
+	}
+	mine, err := viewerFamilyIDs(viewerID)
+	if err != nil {
+		render.Error(w, r, err, "validateFamilyIDs")
+		return false
+	}
+	for _, id := range *ids {
+		if _, ok := mine[id]; !ok {
+			render.BadRequest(w, r, fmt.Errorf("not a member of family %s", id))
+			return false
 		}
 	}
-	render.BadRequest(w, r, errors.New("not a member of this family"))
-	return nil, false
+	return true
 }
 
 // ParseTimeQueryParam reads a query parameter from the URL and parses it as time.Time (RFC3339)

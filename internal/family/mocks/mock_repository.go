@@ -85,6 +85,20 @@ func (mr *MockRepositoryMockRecorder) CancelInvitation(groupID, adminID, invitat
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CancelInvitation", reflect.TypeOf((*MockRepository)(nil).CancelInvitation), groupID, adminID, invitationID)
 }
 
+// ClearAvatar mocks base method.
+func (m *MockRepository) ClearAvatar(groupID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClearAvatar", groupID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ClearAvatar indicates an expected call of ClearAvatar.
+func (mr *MockRepositoryMockRecorder) ClearAvatar(groupID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClearAvatar", reflect.TypeOf((*MockRepository)(nil).ClearAvatar), groupID)
+}
+
 // CreateGroup mocks base method.
 func (m *MockRepository) CreateGroup(creatorID uuid.UUID, name string) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -293,6 +307,20 @@ func (m *MockRepository) RemoveMember(groupID, actorID, targetUserID uuid.UUID) 
 func (mr *MockRepositoryMockRecorder) RemoveMember(groupID, actorID, targetUserID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveMember", reflect.TypeOf((*MockRepository)(nil).RemoveMember), groupID, actorID, targetUserID)
+}
+
+// SetAvatar mocks base method.
+func (m *MockRepository) SetAvatar(groupID uuid.UUID, key, mime string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetAvatar", groupID, key, mime)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetAvatar indicates an expected call of SetAvatar.
+func (mr *MockRepositoryMockRecorder) SetAvatar(groupID, key, mime any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetAvatar", reflect.TypeOf((*MockRepository)(nil).SetAvatar), groupID, key, mime)
 }
 
 // SetMemberRole mocks base method.

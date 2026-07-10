@@ -24,7 +24,7 @@ func TestRepoCountAccessibleBySource(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create other: %v", err)
 	}
-	if _, err := repo.ShareRecipe(other, sharedID, owner, SharePermRead, false); err != nil {
+	if _, err := repo.ShareRecipe(other, sharedID, owner, SharePermRead); err != nil {
 		t.Fatalf("ShareRecipe: %v", err)
 	}
 
@@ -54,7 +54,7 @@ func TestRepoRecipeShareFlow(t *testing.T) {
 	}
 
 	// Share read-only (a brand-new grant → created == true).
-	if created, err := repo.ShareRecipe(owner, id, viewer, SharePermRead, false); err != nil || !created {
+	if created, err := repo.ShareRecipe(owner, id, viewer, SharePermRead); err != nil || !created {
 		t.Fatalf("ShareRecipe read: created=%v err=%v", created, err)
 	}
 	rec, perm, found, err := repo.GetSharedRecipe(viewer, id)
@@ -74,7 +74,7 @@ func TestRepoRecipeShareFlow(t *testing.T) {
 
 	// Upgrade to edit and patch successfully; the change lands on the owner's row.
 	// Re-sharing the same recipe updates the grant → created == false.
-	if created, err := repo.ShareRecipe(owner, id, viewer, SharePermEdit, false); err != nil || created {
+	if created, err := repo.ShareRecipe(owner, id, viewer, SharePermEdit); err != nil || created {
 		t.Fatalf("ShareRecipe edit (re-share): created=%v err=%v", created, err)
 	}
 	if _, perm, _, _ := repo.GetSharedRecipe(viewer, id); perm != SharePermEdit {
@@ -137,7 +137,7 @@ func TestRepoListAccessibleRecipes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create shared: %v", err)
 	}
-	if _, err := repo.ShareRecipe(owner, shared, viewer, SharePermRead, false); err != nil {
+	if _, err := repo.ShareRecipe(owner, shared, viewer, SharePermRead); err != nil {
 		t.Fatalf("ShareRecipe: %v", err)
 	}
 
@@ -160,10 +160,13 @@ func TestRepoListAccessibleRecipes(t *testing.T) {
 	if _, ok := got[own]; !ok {
 		t.Error("own recipe missing from accessible list")
 	}
+	// The feed no longer blanks another owner's note: whoever can read the recipe reads
+	// its note (the include_note opt-in was dropped 2026-07-10), and the feed only ever
+	// contains recipes the viewer can read.
 	if s, ok := got[shared]; !ok {
 		t.Error("shared recipe missing from accessible list")
-	} else if s.Note != "" {
-		t.Errorf("shared recipe note not blanked: %q", s.Note)
+	} else if s.Note != "secret" {
+		t.Errorf("shared recipe note = %q, want it exposed", s.Note)
 	}
 
 	// excludeIDs drops the shared recipe.
@@ -185,12 +188,14 @@ func TestRepoListAccessibleRecipes(t *testing.T) {
 	}
 }
 
-// TestRepoShareNotePrivacy verifies the private note is hidden from recipients (and
-// from their copies) unless the grant explicitly opts in via include_note, while the
-// owner always keeps it.
-func TestRepoShareNotePrivacy(t *testing.T) {
+// TestRepoShareNoteFollowsAccess pins the rule that replaced the per-grant include_note
+// opt-in (dropped 2026-07-10): the note is part of the recipe, so any recipient who can
+// read the recipe reads its note — through GetSharedRecipe, ListSharedWithMe and a copy.
+// A user with no grant reaches neither.
+func TestRepoShareNoteFollowsAccess(t *testing.T) {
 	repo, owner := newTestRepo(t)
 	viewer := insertUser(t, repo.conn)
+	stranger := insertUser(t, repo.conn)
 
 	in := sampleInput()
 	in.Note = "grandma's secret"
@@ -199,25 +204,30 @@ func TestRepoShareNotePrivacy(t *testing.T) {
 		t.Fatalf("Create: %v", err)
 	}
 
-	// Shared WITHOUT the note → recipient sees it blanked.
-	if _, err := repo.ShareRecipe(owner, id, viewer, SharePermRead, false); err != nil {
+	// A stranger reaches nothing: access is the only gate.
+	if _, _, found, _ := repo.GetSharedRecipe(stranger, id); found {
+		t.Error("stranger must not reach the recipe")
+	}
+
+	// A plain read share is enough — the recipient sees the note.
+	if _, err := repo.ShareRecipe(owner, id, viewer, SharePermRead); err != nil {
 		t.Fatalf("ShareRecipe: %v", err)
 	}
 	rec, _, found, err := repo.GetSharedRecipe(viewer, id)
 	if err != nil || !found {
 		t.Fatalf("GetSharedRecipe: found=%v err=%v", found, err)
 	}
-	if rec.Note != "" {
-		t.Errorf("private note leaked to recipient: %q", rec.Note)
+	if rec.Note != "grandma's secret" {
+		t.Errorf("recipient must see the note, got %q", rec.Note)
 	}
 
-	// A copy made by the recipient must not carry the note either.
+	// It travels with a copy the recipient makes: the recipe is theirs now.
 	cpID, err := repo.CopyRecipe(viewer, id)
 	if err != nil {
 		t.Fatalf("CopyRecipe: %v", err)
 	}
-	if cp, _, _ := repo.Get(viewer, cpID); cp.Note != "" {
-		t.Errorf("private note leaked into copy: %q", cp.Note)
+	if cp, _, _ := repo.Get(viewer, cpID); cp.Note != "grandma's secret" {
+		t.Errorf("note missing from copy: %q", cp.Note)
 	}
 
 	// The owner always keeps their own note.
@@ -225,16 +235,9 @@ func TestRepoShareNotePrivacy(t *testing.T) {
 		t.Errorf("owner lost their note: %q", own.Note)
 	}
 
-	// Re-shared WITH the note → visible, listed and copied (re-share → created false).
-	if created, err := repo.ShareRecipe(owner, id, viewer, SharePermRead, true); err != nil || created {
-		t.Fatalf("ShareRecipe include-note (re-share): created=%v err=%v", created, err)
-	}
-	if rec, _, _, _ := repo.GetSharedRecipe(viewer, id); rec.Note != "grandma's secret" {
-		t.Errorf("note not exposed after opt-in: %q", rec.Note)
-	}
-	cpID2, _ := repo.CopyRecipe(viewer, id)
-	if cp, _, _ := repo.Get(viewer, cpID2); cp.Note != "grandma's secret" {
-		t.Errorf("opted-in note missing from copy: %q", cp.Note)
+	// Re-sharing is an update, not a new grant.
+	if created, err := repo.ShareRecipe(owner, id, viewer, SharePermRead); err != nil || created {
+		t.Fatalf("re-share: created=%v err=%v", created, err)
 	}
 
 	shared, _, err := repo.ListSharedWithMe(viewer, ListFilter{})
@@ -263,15 +266,15 @@ func TestRepoShareGuards(t *testing.T) {
 	id, _ := repo.Create(owner, sampleInput())
 
 	// A non-owner cannot share someone else's recipe.
-	if _, err := repo.ShareRecipe(stranger, id, owner, SharePermRead, false); err != ErrNotFound {
+	if _, err := repo.ShareRecipe(stranger, id, owner, SharePermRead); err != ErrNotFound {
 		t.Errorf("non-owner share = %v, want ErrNotFound", err)
 	}
 	// Self-share is rejected by the DB CHECK constraint.
-	if _, err := repo.ShareRecipe(owner, id, owner, SharePermRead, false); err == nil {
+	if _, err := repo.ShareRecipe(owner, id, owner, SharePermRead); err == nil {
 		t.Error("self-share should error")
 	}
 	// Sharing a missing recipe → not found.
-	if _, err := repo.ShareRecipe(owner, uuid.New(), stranger, SharePermRead, false); err != ErrNotFound {
+	if _, err := repo.ShareRecipe(owner, uuid.New(), stranger, SharePermRead); err != ErrNotFound {
 		t.Errorf("share missing recipe = %v, want ErrNotFound", err)
 	}
 }
@@ -285,7 +288,7 @@ func TestRepoNotebookShare(t *testing.T) {
 	first, _ := repo.Create(owner, sampleInput())
 
 	// Share the whole notebook read-only.
-	if created, err := repo.ShareNotebook(owner, viewer, SharePermRead, false); err != nil || !created {
+	if created, err := repo.ShareNotebook(owner, viewer, SharePermRead); err != nil || !created {
 		t.Fatalf("ShareNotebook: created=%v err=%v", created, err)
 	}
 
@@ -298,7 +301,7 @@ func TestRepoNotebookShare(t *testing.T) {
 	}
 
 	// A recipe-level edit grant must win over the notebook read grant.
-	if _, err := repo.ShareRecipe(owner, first, viewer, SharePermEdit, false); err != nil {
+	if _, err := repo.ShareRecipe(owner, first, viewer, SharePermEdit); err != nil {
 		t.Fatalf("ShareRecipe edit: %v", err)
 	}
 	if _, perm, _, _ := repo.GetSharedRecipe(viewer, first); perm != SharePermEdit {

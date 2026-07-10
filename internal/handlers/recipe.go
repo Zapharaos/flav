@@ -48,6 +48,9 @@ func CreateRecipe(w http.ResponseWriter, r *http.Request) {
 		render.BadRequest(w, r, err)
 		return
 	}
+	if !validateFamilyIDs(w, r, userID, input.FamilyIDs) {
+		return
+	}
 
 	id, err := recipes.R().Create(userID, input)
 	if err != nil {
@@ -249,7 +252,8 @@ func ListRecipes(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
 //	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
 //	@Param			source			query		string	false	"comma-separated source filter: mine, family, shared (default: all)"
-//	@Param			familyId		query		string	false	"restrict the family source to one of your groups; requires source=family"
+//	@Param			familyIds		query		string	false	"comma-separated family group ids; implies source=family"
+//	@Param			authorIds		query		string	false	"comma-separated author (owner) ids"
 //	@Param			q				query		string	false	"free-text search (title, description)"
 //	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (e.g. already added)"
 //	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course, random"
@@ -274,11 +278,12 @@ func ListAccessibleRecipes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter.Sources = querySources(r)
-	familyID, ok := queryFamilyID(w, r, userID, filter.Sources)
-	if !ok {
+	if filter.FamilyIDs, ok = queryFamilyIDs(w, r, userID); !ok {
 		return
 	}
-	filter.FamilyID = familyID
+	if filter.AuthorIDs, ok = queryAuthorIDs(w, r); !ok {
+		return
+	}
 	exclude, err := parseUUIDCSV(r.URL.Query().Get("exclude"))
 	if err != nil {
 		render.BadRequest(w, r, err)
@@ -325,7 +330,8 @@ func ListAccessibleRecipes(w http.ResponseWriter, r *http.Request) {
 //	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
 //	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
 //	@Param			source			query		string	false	"comma-separated source filter: mine, family, shared (default: all)"
-//	@Param			familyId		query		string	false	"restrict the family source to one of your groups; requires source=family"
+//	@Param			familyIds		query		string	false	"comma-separated family group ids; implies source=family"
+//	@Param			authorIds		query		string	false	"comma-separated author (owner) ids"
 //	@Param			q				query		string	false	"free-text search (title, description)"
 //	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (e.g. already added)"
 //	@Success		200	{object}	recipes.RecipeWithRelations	"a random accessible recipe"
@@ -347,11 +353,12 @@ func RandomRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter.Sources = querySources(r)
-	familyID, ok := queryFamilyID(w, r, userID, filter.Sources)
-	if !ok {
+	if filter.FamilyIDs, ok = queryFamilyIDs(w, r, userID); !ok {
 		return
 	}
-	filter.FamilyID = familyID
+	if filter.AuthorIDs, ok = queryAuthorIDs(w, r); !ok {
+		return
+	}
 	exclude, err := parseUUIDCSV(r.URL.Query().Get("exclude"))
 	if err != nil {
 		render.BadRequest(w, r, err)
@@ -413,6 +420,14 @@ func PatchRecipe(w http.ResponseWriter, r *http.Request) {
 	if ok, err := patch.IsValid(); !ok {
 		render.BadRequest(w, r, err)
 		return
+	}
+	// Only the owner may set familyIds (PatchShared enforces this too); the ids must be
+	// groups they belong to.
+	if patch.FamilyIDs.Present {
+		ids := patch.FamilyIDs.Value
+		if !validateFamilyIDs(w, r, editorID, &ids) {
+			return
+		}
 	}
 
 	if err := recipes.R().PatchShared(editorID, id, patch); err != nil {

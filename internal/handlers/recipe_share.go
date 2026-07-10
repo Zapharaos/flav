@@ -14,28 +14,27 @@ import (
 )
 
 // shareRequest is the body for sharing a recipe, notebook or collection with a user.
+// There is deliberately no note opt-in: a recipient who can read the recipe reads its
+// note (the per-grant `includeNote` flag was dropped on 2026-07-10).
 type shareRequest struct {
 	Email      string `json:"email"`
 	Permission string `json:"permission"`
-	// IncludeNote opts into exposing the recipe's private note to the recipient.
-	// Defaults to false: the note stays private unless explicitly shared.
-	IncludeNote bool `json:"includeNote"`
 }
 
 // resolveShareTarget decodes a shareRequest, validates the permission, resolves the
-// target user by email and rejects self-shares. It also returns the includeNote
-// preference. On any problem it writes the HTTP error and returns ok=false.
-func resolveShareTarget(w http.ResponseWriter, r *http.Request, ownerID uuid.UUID) (targetID uuid.UUID, permission string, includeNote bool, ok bool) {
+// target user by email and rejects self-shares. On any problem it writes the HTTP error
+// and returns ok=false.
+func resolveShareTarget(w http.ResponseWriter, r *http.Request, ownerID uuid.UUID) (targetID uuid.UUID, permission string, ok bool) {
 	var body shareRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		render.BadRequest(w, r, nil)
-		return targetID, "", false, false
+		return targetID, "", false
 	}
 
 	email := strings.TrimSpace(body.Email)
 	if email == "" {
 		render.BadRequest(w, r, recipes.ErrShareEmailRequired)
-		return targetID, "", false, false
+		return targetID, "", false
 	}
 
 	permission = body.Permission
@@ -44,24 +43,24 @@ func resolveShareTarget(w http.ResponseWriter, r *http.Request, ownerID uuid.UUI
 	}
 	if !recipes.IsValidSharePermission(permission) {
 		render.BadRequest(w, r, recipes.ErrSharePermissionInvalid)
-		return targetID, "", false, false
+		return targetID, "", false
 	}
 
 	target, found, err := users.R().GetByEmail(email)
 	if err != nil {
 		render.Error(w, r, err, "resolve share target")
-		return targetID, "", false, false
+		return targetID, "", false
 	}
 	if !found {
 		render.BadRequest(w, r, recipes.ErrShareUserNotFound)
-		return targetID, "", false, false
+		return targetID, "", false
 	}
 	if target.ID == ownerID {
 		render.BadRequest(w, r, recipes.ErrShareSelf)
-		return targetID, "", false, false
+		return targetID, "", false
 	}
 
-	return target.ID, permission, body.IncludeNote, true
+	return target.ID, permission, true
 }
 
 // ShareRecipe godoc
@@ -90,12 +89,12 @@ func ShareRecipe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	targetID, permission, includeNote, ok := resolveShareTarget(w, r, ownerID)
+	targetID, permission, ok := resolveShareTarget(w, r, ownerID)
 	if !ok {
 		return
 	}
 
-	created, err := recipes.R().ShareRecipe(ownerID, recipeID, targetID, permission, includeNote)
+	created, err := recipes.R().ShareRecipe(ownerID, recipeID, targetID, permission)
 	if err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
 			w.WriteHeader(http.StatusNotFound)
@@ -198,12 +197,12 @@ func ShareNotebook(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	targetID, permission, includeNote, ok := resolveShareTarget(w, r, ownerID)
+	targetID, permission, ok := resolveShareTarget(w, r, ownerID)
 	if !ok {
 		return
 	}
 
-	created, err := recipes.R().ShareNotebook(ownerID, targetID, permission, includeNote)
+	created, err := recipes.R().ShareNotebook(ownerID, targetID, permission)
 	if err != nil {
 		render.Error(w, r, err, "Share notebook")
 		return

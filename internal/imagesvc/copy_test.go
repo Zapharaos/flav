@@ -58,7 +58,7 @@ func TestCopyRecipeWithImages(t *testing.T) {
 	}
 
 	// Share read-only, then copy as the viewer.
-	if _, err := recipes.R().ShareRecipe(owner, recipeID, viewer, recipes.SharePermRead, false); err != nil {
+	if _, err := recipes.R().ShareRecipe(owner, recipeID, viewer, recipes.SharePermRead); err != nil {
 		t.Fatalf("ShareRecipe: %v", err)
 	}
 	newID, err := CopyRecipe(viewer, recipeID)

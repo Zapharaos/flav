@@ -26,18 +26,43 @@ type wishListOutput struct {
 }
 
 type wishCreateInput struct {
-	RecipeID string `json:"recipeId,omitempty" jsonschema:"A recipe id (UUID) accessible to you; omit for a free-text wish"`
-	Label    string `json:"label,omitempty" jsonschema:"Free-text wish (e.g. 'craving sushi'); required when recipeId is omitted"`
-	Note     string `json:"note,omitempty" jsonschema:"Optional annotation"`
-	Private  bool   `json:"private,omitempty" jsonschema:"When true, keep this wish visible to you only (not your family)"`
+	RecipeID  string   `json:"recipeId,omitempty" jsonschema:"A recipe id (UUID) accessible to you; omit for a free-text wish"`
+	Label     string   `json:"label,omitempty" jsonschema:"Free-text wish (e.g. 'craving sushi'); required when recipeId is omitted"`
+	Note      string   `json:"note,omitempty" jsonschema:"Optional annotation"`
+	Private   bool     `json:"private,omitempty" jsonschema:"When true, keep this wish visible to you only (not any of your families)"`
+	FamilyIDs []string `json:"familyIds,omitempty" jsonschema:"Family group ids (UUIDs) to share this wish with; omit to share with all your families, ignored when private is true"`
 }
 
 type wishUpdateInput struct {
-	ID       string `json:"id" jsonschema:"The wish id (UUID) to update"`
-	RecipeID string `json:"recipeId,omitempty" jsonschema:"A recipe id (UUID) accessible to the author; omit for a free-text wish"`
-	Label    string `json:"label,omitempty" jsonschema:"Free-text wish; required when recipeId is omitted"`
-	Note     string `json:"note,omitempty" jsonschema:"Optional annotation"`
-	Private  bool   `json:"private,omitempty" jsonschema:"When true, keep this wish visible to the author only"`
+	ID        string   `json:"id" jsonschema:"The wish id (UUID) to update"`
+	RecipeID  string   `json:"recipeId,omitempty" jsonschema:"A recipe id (UUID) accessible to the author; omit for a free-text wish"`
+	Label     string   `json:"label,omitempty" jsonschema:"Free-text wish; required when recipeId is omitted"`
+	Note      string   `json:"note,omitempty" jsonschema:"Optional annotation"`
+	Private   bool     `json:"private,omitempty" jsonschema:"When true, keep this wish visible to the author only"`
+	FamilyIDs []string `json:"familyIds,omitempty" jsonschema:"Family group ids (UUIDs) to share this wish with; omit to leave the current sharing unchanged, ignored when private is true"`
+}
+
+// wishFamilyIDs maps the MCP-facing (private, familyIds) pair onto WishInput.FamilyIDs:
+// private wins and yields an empty slice (no family sees it); an explicit familyIds list
+// is used as-is; otherwise nil, meaning "default" on create (all the author's families)
+// and "leave unchanged" on update.
+func wishFamilyIDs(private bool, familyIDs []string) (*[]uuid.UUID, error) {
+	if private {
+		empty := []uuid.UUID{}
+		return &empty, nil
+	}
+	if len(familyIDs) == 0 {
+		return nil, nil
+	}
+	ids := make([]uuid.UUID, 0, len(familyIDs))
+	for _, raw := range familyIDs {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, errors.New("invalid familyIds entry: " + raw)
+		}
+		ids = append(ids, id)
+	}
+	return &ids, nil
 }
 
 type wishIDInput struct {
@@ -87,7 +112,11 @@ func toolWishCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishCreat
 	if !ok {
 		return nil, wishOutput{}, errUnauthenticated
 	}
-	input := wishes.WishInput{Label: in.Label, Note: in.Note, Private: in.Private}
+	familyIDs, err := wishFamilyIDs(in.Private, in.FamilyIDs)
+	if err != nil {
+		return nil, wishOutput{}, err
+	}
+	input := wishes.WishInput{Label: in.Label, Note: in.Note, FamilyIDs: familyIDs}
 	if in.RecipeID != "" {
 		rid, err := uuid.Parse(in.RecipeID)
 		if err != nil {
@@ -115,7 +144,11 @@ func toolWishUpdate(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishUpdat
 	if err != nil {
 		return nil, wishOutput{}, errors.New("invalid wish id")
 	}
-	input := wishes.WishInput{Label: in.Label, Note: in.Note, Private: in.Private}
+	familyIDs, err := wishFamilyIDs(in.Private, in.FamilyIDs)
+	if err != nil {
+		return nil, wishOutput{}, err
+	}
+	input := wishes.WishInput{Label: in.Label, Note: in.Note, FamilyIDs: familyIDs}
 	if in.RecipeID != "" {
 		rid, err := uuid.Parse(in.RecipeID)
 		if err != nil {

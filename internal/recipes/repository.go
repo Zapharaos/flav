@@ -5,6 +5,7 @@ package recipes
 import (
 	"sync"
 
+	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
 
@@ -122,22 +123,44 @@ type Repository interface {
 	// permission. The effective permission on a recipe is the strongest of any
 	// matching recipe-level and collection-level grant. Ownership never transfers.
 
-	// ShareRecipe shares a single recipe (owned by ownerID) with sharedWithID.
-	// includeNote controls whether the recipe's private note is exposed. created is
+	// ShareRecipe shares a single recipe (owned by ownerID) with sharedWithID. created is
 	// true for a brand-new grant, false when an existing grant was updated (so callers
 	// notify only on new shares). Returns ErrNotFound if the recipe is missing, deleted
-	// or not owned.
-	ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string, includeNote bool) (created bool, err error)
+	// or not owned. The recipient sees the recipe's note: access is the only gate.
+	ShareRecipe(ownerID, recipeID, sharedWithID uuid.UUID, permission string) (created bool, err error)
 	// UnshareRecipe revokes a single-recipe grant (no-op if absent).
 	UnshareRecipe(ownerID, recipeID, sharedWithID uuid.UUID) error
 	// ListRecipeShares lists the recipients a recipe is shared with (owner-scoped).
 	ListRecipeShares(ownerID, recipeID uuid.UUID) ([]RecipeShare, error)
 
+	// ListAccessibleRecipeAuthors lists the distinct owners of the recipes the viewer can
+	// access (same scope as ListAccessibleRecipes), each with a count. Powers the
+	// "filter by author" multiselect.
+	ListAccessibleRecipeAuthors(viewerID uuid.UUID, sources []string, familyIDs []uuid.UUID) ([]dbutils.Author, error)
+	// ListCollectionAuthors is the collections mirror of ListAccessibleRecipeAuthors.
+	ListCollectionAuthors(viewerID uuid.UUID) ([]dbutils.Author, error)
+
+	// --- Recipe family grants ---
+	//
+	// A family grant is always edit-strength, so unlike the user-facing shares it
+	// carries no permission column.
+
+	// ListRecipeFamilyShares lists the family groups a recipe is shared with (owner-scoped).
+	ListRecipeFamilyShares(ownerID, recipeID uuid.UUID) ([]uuid.UUID, error)
+	// ShareRecipeWithFamily grants one family group access to a recipe (idempotent).
+	// The caller must have verified ownerID belongs to familyGroupID.
+	ShareRecipeWithFamily(ownerID, recipeID, familyGroupID uuid.UUID) (created bool, err error)
+	// UnshareRecipeFromFamily revokes a family grant (no-op if absent).
+	UnshareRecipeFromFamily(ownerID, recipeID, familyGroupID uuid.UUID) error
+	// SetRecipeFamilyShares replaces a recipe's family grants with exactly familyIDs
+	// (empty = private). The caller must have verified membership of every group.
+	SetRecipeFamilyShares(ownerID, recipeID uuid.UUID, familyIDs []uuid.UUID) error
+
 	// ShareNotebook shares the owner's whole notebook (current and future recipes)
 	// with sharedWithID. includeNote controls whether recipes' private notes are
 	// exposed. created is true for a brand-new grant, false when an existing grant was
 	// updated.
-	ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string, includeNote bool) (created bool, err error)
+	ShareNotebook(ownerID, sharedWithID uuid.UUID, permission string) (created bool, err error)
 	// UnshareNotebook revokes a whole-notebook grant (no-op if absent).
 	UnshareNotebook(ownerID, sharedWithID uuid.UUID) error
 	// ListNotebookShares lists the recipients the owner's notebook is shared with.
@@ -180,7 +203,7 @@ type Repository interface {
 	// (own, family, and explicitly shared), each annotated with its recipe count,
 	// source, owner identity, permission and share counts. An optional Sources filter
 	// restricts the result to one or more origins.
-	ListCollections(viewerID uuid.UUID, filter CollectionListFilter) ([]Collection, error)
+	ListCollections(viewerID uuid.UUID, filter CollectionListFilter) ([]Collection, int64, error)
 	// GetCollection returns a single collection accessible to viewerID (as owner,
 	// family member, or explicit share recipient), with the unified read-time fields
 	// (OwnerEmail, OwnerName, Permission, SharedWithFamily, ShareCount). found is
@@ -209,11 +232,22 @@ type Repository interface {
 	// controls whether recipes' private notes are exposed. created is true for a
 	// brand-new grant, false when an existing grant was updated. Returns
 	// ErrCollectionNotFound if the collection is missing/not owned.
-	ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string, includeNote bool) (created bool, err error)
+	ShareCollection(ownerID, collectionID, sharedWithID uuid.UUID, permission string) (created bool, err error)
 	// UnshareCollection revokes a collection grant (no-op if absent).
 	UnshareCollection(ownerID, collectionID, sharedWithID uuid.UUID) error
 	// ListCollectionShares lists the recipients a collection is shared with (owner-scoped).
 	ListCollectionShares(ownerID, collectionID uuid.UUID) ([]CollectionShare, error)
+
+	// --- Collection family grants (mirror of the recipe family grants) ---
+
+	// ListCollectionFamilyShares lists the family groups a collection is shared with.
+	ListCollectionFamilyShares(ownerID, collectionID uuid.UUID) ([]uuid.UUID, error)
+	// ShareCollectionWithFamily grants one family group access to a collection (idempotent).
+	ShareCollectionWithFamily(ownerID, collectionID, familyGroupID uuid.UUID) (created bool, err error)
+	// UnshareCollectionFromFamily revokes a family grant (no-op if absent).
+	UnshareCollectionFromFamily(ownerID, collectionID, familyGroupID uuid.UUID) error
+	// SetCollectionFamilyShares replaces a collection's family grants with exactly familyIDs.
+	SetCollectionFamilyShares(ownerID, collectionID uuid.UUID, familyIDs []uuid.UUID) error
 
 	// --- Favorites ---
 	//

@@ -42,7 +42,6 @@ func TestRecipeToInput(t *testing.T) {
 		Recipe: Recipe{
 			Title:           "Tarte",
 			Description:     "desc",
-			FamilyPrivate:   true,
 			Servings:        4,
 			PrepTimeMinutes: 15,
 			CookTimeMinutes: 30,
@@ -62,8 +61,13 @@ func TestRecipeToInput(t *testing.T) {
 
 	in := recipeToInput(rec)
 
-	if in.Title != "Tarte" || in.Cuisine != "French" || in.Status != StatusPublished || !in.FamilyPrivate {
+	if in.Title != "Tarte" || in.Cuisine != "French" || in.Status != StatusPublished {
 		t.Errorf("scalars not copied: %+v", in)
+	}
+	// The source's family grants belong to its original owner: the copy must not inherit
+	// them, and a nil FamilyIDs makes Create apply the new owner's default.
+	if in.FamilyIDs != nil {
+		t.Errorf("family grants must not be copied, got %v", *in.FamilyIDs)
 	}
 	if in.CaloriesKcal == nil || *in.CaloriesKcal != 250 {
 		t.Errorf("nutrition not copied: %+v", in.Nutrition)

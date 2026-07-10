@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/Zapharaos/flav-backend/internal/family"
 	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
@@ -23,16 +24,20 @@ var (
 // subset of that user's recipes (many-to-many). RecipeCount is derived at read
 // time (counting non-deleted member recipes) and never persisted.
 // In unified listings (ListCollections) the read-time fields Source, OwnerEmail,
-// OwnerName, Permission, SharedWithFamily and ShareCount are also populated.
+// OwnerName, Permission, SharedWithFamily, ShareCount, FamilyShares and SharedWith
+// are also populated — the last two are aggregated in the listing query itself, so a
+// UI can name the families and preview the recipients without a request per row.
 type Collection struct {
 	ID          uuid.UUID `json:"id" db:"id"`
 	UserID      uuid.UUID `json:"userId" db:"user_id"`
 	Name        string    `json:"name" db:"name"`
 	Description string    `json:"description" db:"description"`
-	// FamilyPrivate, when true, hides this collection from the owner's family group.
-	FamilyPrivate bool `json:"familyPrivate" db:"family_private"`
+	// FamilyIDs are the family groups this collection is shared with. Populated on the
+	// owner's own reads only (GetCollection); empty for other viewers.
+	FamilyIDs []uuid.UUID `json:"familyIds" db:"-"`
 	// Source indicates the origin in a unified listing: "mine", "family", or "shared".
-	Source string `json:"source" db:"-"`
+	// Resolved in SQL (collectionSourceExpr) so the listing can filter and paginate on it.
+	Source string `json:"source" db:"source"`
 	dbutils.ModelTimes
 
 	RecipeCount int `json:"recipeCount" db:"recipe_count"`
@@ -40,18 +45,35 @@ type Collection struct {
 	OwnerEmail string `json:"ownerEmail" db:"owner_email"`
 	OwnerName  string `json:"ownerName" db:"owner_name"`
 	Permission string `json:"permission" db:"permission"`
-	// SharedWithFamily is true when the owner is in a family group and familyPrivate
-	// is false (i.e. family members can see this collection).
+	// SharedWithFamily is true when the collection is granted to at least one family
+	// group the viewer belongs to.
 	SharedWithFamily bool `json:"sharedWithFamily" db:"shared_with_family"`
 	// ShareCount is the number of explicit (non-family) shares on this collection.
 	ShareCount int `json:"shareCount" db:"share_count"`
+	// FamilyShares names the family groups this collection is shared with, restricted to
+	// the groups the viewer belongs to: for the owner that is every grant, for anyone else
+	// it is the groups through which they reach the collection. Lets a listing answer
+	// "shared with which family?" without a request per row.
+	FamilyShares []family.GroupRef `json:"familyShares" db:"-"`
+	// SharedWith previews the explicit recipients, owner-only and capped at
+	// dbutils.SharedWithPreviewLimit — pair it with ShareCount for the real total. Empty
+	// for a non-owner: a recipient does not get to enumerate the other recipients.
+	SharedWith []dbutils.ShareRecipient `json:"sharedWith" db:"-"`
+
+	// Raw json_agg columns backing the two fields above; decoded by
+	// decodeCollectionShareSummary and cleared so they never reach the JSON response.
+	FamilySharesRaw []byte `json:"-" db:"family_shares"`
+	SharedWithRaw   []byte `json:"-" db:"shared_with"`
 }
 
 // CollectionInput is the create/update payload for a collection.
 type CollectionInput struct {
-	Name          string `json:"name"`
-	Description   string `json:"description"`
-	FamilyPrivate bool   `json:"familyPrivate"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// FamilyIDs are the family groups this collection is shared with. Omit (null) on
+	// create to default to every family the owner belongs to; send [] to keep it
+	// private. On update, null leaves the current grants untouched.
+	FamilyIDs *[]uuid.UUID `json:"familyIds" swaggertype:"array,string"`
 }
 
 // CollectionListFilter holds the filters for the unified ListCollections query.
@@ -61,6 +83,26 @@ type CollectionListFilter struct {
 	// Search is an optional case-insensitive free-text filter on the collection name
 	// and description; empty means no text filter.
 	Search string
+	// FamilyIDs narrows the result to collections granted to these family groups (the
+	// viewer must belong to each). A non-empty value IMPLIES the family source: Sources
+	// is ignored.
+	FamilyIDs []uuid.UUID
+	// AuthorIDs narrows the result to collections owned by these users.
+	AuthorIDs []uuid.UUID
+	// Limit/Offset paginate the result. Limit 0 means DefaultLimit; values above
+	// MaxLimit are clamped. Both are applied in SQL, after the Sources filter.
+	Limit  uint64
+	Offset uint64
+}
+
+// Normalize applies the pagination defaults and clamps, mirroring ListFilter.Normalize.
+func (f *CollectionListFilter) Normalize() {
+	if f.Limit == 0 {
+		f.Limit = DefaultLimit
+	}
+	if f.Limit > MaxLimit {
+		f.Limit = MaxLimit
+	}
 }
 
 // Normalize trims surrounding whitespace before validation/persistence.
@@ -85,8 +127,6 @@ type CollectionShare struct {
 	OwnerID      uuid.UUID `json:"ownerId" db:"owner_id"`
 	SharedWithID uuid.UUID `json:"sharedWithId" db:"shared_with_id"`
 	Permission   string    `json:"permission" db:"permission"`
-	// IncludeNote reports whether this grant exposes recipes' private notes.
-	IncludeNote bool `json:"includeNote" db:"include_note"`
 	dbutils.ModelTimes
 
 	SharedWithEmail string `json:"sharedWithEmail" db:"shared_with_email"`

@@ -5,6 +5,7 @@ import (
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 // Default and maximum page sizes for the list endpoint.
@@ -52,30 +53,27 @@ type ListFilter struct {
 	MaxTotalTime *int
 	MinCalories  *float64
 	MaxCalories  *float64
-	// FamilyPrivate filters on the per-recipe private flag: nil = both, true = only
-	// private recipes, false = only non-private ones. Most meaningful on the owner's own
-	// list (others' private recipes are already excluded from the accessible scope).
+	// FamilyPrivate filters on whether the recipe is shared with any family group at
+	// all: nil = both, true = only recipes granted to no family ("private"), false =
+	// only recipes granted to at least one. Most meaningful on the owner's own list
+	// (others' private recipes are already excluded from the accessible scope).
 	FamilyPrivate *bool
 	// Sources restricts ListAccessibleRecipes to one or more origins: "mine", "family",
 	// "shared". Nil/empty means all. Ignored by other listing methods.
 	Sources []string
-	// FamilyID narrows the "family" source to a single group the viewer belongs to.
-	// Nil = every group. Only meaningful together with the "family" source.
-	FamilyID *uuid.UUID
-	Search   string
+	// FamilyIDs narrows the result to recipes shared with these family groups (the viewer
+	// must belong to each). Empty = no narrowing. A non-empty value IMPLIES the family
+	// source: Sources is ignored, see accessScope.
+	FamilyIDs []uuid.UUID
+	// AuthorIDs narrows the result to recipes owned by these users. Empty = every author.
+	// Combines with the access scope: you only ever see an author's accessible recipes.
+	AuthorIDs []uuid.UUID
+	Search    string
 
 	Limit   uint64
 	Offset  uint64
 	SortBy  string // API field name (see sortableColumns)
 	SortDir string // "asc" or "desc"
-}
-
-// derefUUID returns the pointed-to UUID, or the nil UUID when the pointer is nil.
-func derefUUID(p *uuid.UUID) uuid.UUID {
-	if p == nil {
-		return uuid.Nil
-	}
-	return *p
 }
 
 // Normalize clamps pagination and resolves sort defaults.
@@ -167,7 +165,16 @@ func (f ListFilter) predicates() []sq.Sqlizer {
 		conds = append(conds, sq.LtOrEq{"calories_kcal": *f.MaxCalories})
 	}
 	if f.FamilyPrivate != nil {
-		conds = append(conds, sq.Eq{"family_private": *f.FamilyPrivate})
+		// "Private" = no family grant at all.
+		exists := "EXISTS (SELECT 1 FROM recipe_family_shares rfs WHERE rfs.recipe_id = recipes.id)"
+		if *f.FamilyPrivate {
+			conds = append(conds, sq.Expr("NOT "+exists))
+		} else {
+			conds = append(conds, sq.Expr(exists))
+		}
+	}
+	if len(f.AuthorIDs) > 0 {
+		conds = append(conds, sq.Expr("user_id = ANY(?)", pq.Array(f.AuthorIDs)))
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + s + "%"

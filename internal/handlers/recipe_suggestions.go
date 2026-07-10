@@ -92,7 +92,8 @@ func suggestionContext(viewerID uuid.UUID, mealPlanID, shoppingListID *uuid.UUID
 //	@Param			q				query		string	false	"free-text search (title, description)"
 //	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (in addition to the context's recipes)"
 //	@Param			source			query		string	false	"comma-separated source filter: mine, family, shared (default: all)"
-//	@Param			familyId		query		string	false	"restrict the family source to one of your groups; requires source=family"
+//	@Param			familyIds		query		string	false	"comma-separated family group ids; implies source=family"
+//	@Param			authorIds		query		string	false	"comma-separated author (owner) ids"
 //	@Param			mealPlanId		query		string	false	"meal plan to suggest for (its recipes are excluded and diversified against)"	format(uuid)
 //	@Param			shoppingListId	query		string	false	"shopping list to suggest for (its recipes are excluded and diversified against)"	format(uuid)
 //	@Param			limit			query		integer	false	"number of suggestions to return (default 25, max 200)"
@@ -114,11 +115,12 @@ func SuggestRecipes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter.Sources = querySources(r)
-	familyID, ok := queryFamilyID(w, r, userID, filter.Sources)
-	if !ok {
+	if filter.FamilyIDs, ok = queryFamilyIDs(w, r, userID); !ok {
 		return
 	}
-	filter.FamilyID = familyID
+	if filter.AuthorIDs, ok = queryAuthorIDs(w, r); !ok {
+		return
+	}
 	exclude, err := parseUUIDCSV(r.URL.Query().Get("exclude"))
 	if err != nil {
 		render.BadRequest(w, r, err)

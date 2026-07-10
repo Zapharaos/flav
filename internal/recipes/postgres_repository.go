@@ -35,7 +35,7 @@ var recipeFields = []string{
 	"difficulty", "price_level", "course", "nutri_score", "green_score",
 	"calories_kcal", "protein_g", "carbs_g", "fat_g",
 	"saturated_fat_g", "sugar_g", "fiber_g", "salt_g",
-	"status", "source_link", "note", "family_private", "updated_at", "created_at",
+	"status", "source_link", "note", "updated_at", "created_at",
 }
 
 var refFields = []string{"id", "user_id", "kind", "name", "color", "updated_at", "created_at"}
@@ -94,8 +94,14 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 			input.Difficulty, input.PriceLevel, input.Course, input.NutriScore, input.GreenScore,
 			input.CaloriesKcal, input.ProteinG, input.CarbsG, input.FatG,
 			input.SaturatedFatG, input.SugarG, input.FiberG, input.SaltG,
-			input.Status, input.SourceLink, input.Note, input.FamilyPrivate, now, now).
+			input.Status, input.SourceLink, input.Note, now, now).
 		Exec(); err != nil {
+		return uuid.Nil, err
+	}
+
+	// nil FamilyIDs → share with every family the author belongs to (the historical
+	// default); [] → keep it private.
+	if err := setRecipeFamilyGrantsTx(tx, id, userID, input.FamilyIDs); err != nil {
 		return uuid.Nil, err
 	}
 
@@ -146,6 +152,11 @@ func (r *PostgresRepository) Get(userID, id uuid.UUID) (RecipeWithRelations, boo
 		return RecipeWithRelations{}, false, err
 	}
 	if err := r.attachOwnerNames(wrapped); err != nil {
+		return RecipeWithRelations{}, false, err
+	}
+	// Owner-scoped read: safe to expose which families the recipe is granted to.
+	// GetSharedRecipe blanks this again for non-owner viewers.
+	if wrapped[0].FamilyIDs, err = r.ListRecipeFamilyShares(userID, id); err != nil {
 		return RecipeWithRelations{}, false, err
 	}
 	return wrapped[0], true, nil
@@ -332,7 +343,6 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 	setOptString(&ub, "status", patch.Status)
 	setOptString(&ub, "source_link", patch.SourceLink)
 	setOptString(&ub, "note", patch.Note)
-	setOptBool(&ub, "family_private", patch.FamilyPrivate)
 
 	// Always bump updated_at; also guarantees a SET clause even when only child
 	// collections change, so RowsAffected reflects existence.
@@ -372,6 +382,12 @@ func (r *PostgresRepository) Patch(userID, id uuid.UUID, patch RecipePatch) erro
 	}
 	if patch.Steps.Present {
 		if err := replaceSteps(tx, id, patch.Steps.Value); err != nil {
+			return err
+		}
+	}
+	if patch.FamilyIDs.Present {
+		ids := patch.FamilyIDs.Value
+		if err := setRecipeFamilyGrantsTx(tx, id, userID, &ids); err != nil {
 			return err
 		}
 	}
