@@ -26,11 +26,17 @@ const touchConcurrency = 32
 // keyed per token one user's traffic never eats another's budget.
 const mcpRateLimit = 120
 
-// RateLimiter throttles the MCP endpoint per token (falling back to client IP for
-// requests without a bearer, so the token lookup itself is protected). The bucket
-// key is the token's HMAC hash — never the raw secret.
+// mcpIPRateLimit is the request budget per minute of a client IP, all tokens together. The
+// tokens are not verified yet at this point: without it, sending a new made-up token each
+// time would never be throttled. It leaves room for several users behind one address.
+const mcpIPRateLimit = 600
+
+// RateLimiter throttles the MCP endpoint per client IP, then per token, both before the
+// token lookup. The bucket key is the token's HMAC hash — never the raw secret.
 func RateLimiter() func(http.Handler) http.Handler {
-	return httprate.Limit(mcpRateLimit, time.Minute, httprate.WithKeyFuncs(rateLimitKey))
+	perIP := httprate.Limit(mcpIPRateLimit, time.Minute, httprate.WithKeyFuncs(httputils.RateLimitKey))
+	perToken := httprate.Limit(mcpRateLimit, time.Minute, httprate.WithKeyFuncs(rateLimitKey))
+	return func(next http.Handler) http.Handler { return perIP(perToken(next)) }
 }
 
 // rateLimitKey buckets by token hash when a bearer is present, else by client IP.
