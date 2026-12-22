@@ -244,6 +244,63 @@ func registerTools(s toolRegistry) {
 		Annotations: destructive,
 	}, toolMealPlanEntryRemove)
 
+	// Shopping lists
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_list",
+		Description: "List the shopping lists the user can see (their own, their family's, those shared with them), without their items. permission tells what the user may do: owner, edit or read. Active ones by default.",
+		Annotations: readOnly,
+	}, toolShoppingListList)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_get",
+		Description: "Get a shopping list with its items. Items generated from a recipe carry its id; the same ingredient may appear once per recipe.",
+		Annotations: readOnly,
+	}, toolShoppingListGet)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_create",
+		Description: "Create a shopping list, empty or filled with the ingredients of a meal plan (mealPlanId), scaled to the servings of each entry. Shared with all the user's families unless private or familyIds is set.",
+		Annotations: additive,
+	}, toolShoppingListCreate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_update",
+		Description: "Rename, describe, archive or restore a shopping list the user owns. Only the provided fields change. Sharing is changed in the app.",
+		Annotations: destructive,
+	}, toolShoppingListUpdate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_delete",
+		Description: "Delete a shopping list the user owns, with all its items, for everyone it is shared with. To only hide it, archive it with shopping_list_update.",
+		Annotations: destructive,
+	}, toolShoppingListDelete)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_items_add",
+		Description: "Add one or more items to a shopping list the user can edit. For the ingredients of a recipe or a meal plan, prefer shopping_list_add_recipe and shopping_list_add_meal_plan.",
+		Annotations: additive,
+	}, toolShoppingItemsAdd)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_item_update",
+		Description: "Change one item of a shopping list the user can edit: tick it as bought, rename it, change its quantity. Only the provided fields change.",
+		Annotations: destructive,
+	}, toolShoppingItemUpdate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_item_remove",
+		Description: "Remove one item from a shopping list the user can edit. Once bought, prefer shopping_list_item_update with checked=true.",
+		Annotations: destructive,
+	}, toolShoppingItemRemove)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_add_recipe",
+		Description: "Add the ingredients of a recipe to a shopping list the user can edit, scaled to a number of persons. Adding the same recipe again adds its ingredients again: call shopping_list_remove_recipe first to replace them.",
+		Annotations: additive,
+	}, toolShoppingRecipeAdd)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_remove_recipe",
+		Description: "Remove from a shopping list the user can edit every item that came from a recipe.",
+		Annotations: destructive,
+	}, toolShoppingRecipeRemove)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "shopping_list_add_meal_plan",
+		Description: "Add the ingredients of every recipe of a meal plan to a shopping list the user can edit, scaled to the servings of each entry. Free-text entries are skipped. Calling it again adds everything again.",
+		Annotations: additive,
+	}, toolShoppingMealPlanAdd)
+
 	// Recipe images
 	addTool(s, &mcpsdk.Tool{
 		Name:        "image_list",

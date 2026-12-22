@@ -22,6 +22,9 @@ var agentErrors = []error{
 	planning.ErrMealPlanNotFound,
 	planning.ErrMealPlanNameConflict,
 	planning.ErrMealPlanEntryNotFound,
+	planning.ErrShoppingListNotFound,
+	planning.ErrShoppingListNameConflict,
+	planning.ErrShoppingItemNotFound,
 	planning.ErrForbidden,
 }
 

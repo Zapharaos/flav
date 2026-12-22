@@ -207,8 +207,8 @@ func TestProtocolReadOnlyToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 12 {
-		t.Errorf("%d tools offered, want the 12 that only read", len(list.Tools))
+	if len(list.Tools) != 14 {
+		t.Errorf("%d tools offered, want the 14 that only read", len(list.Tools))
 	}
 	mustCall[recipeOutput](t, s, "recipe_get", args{"id": id})
 
@@ -498,4 +498,83 @@ func TestProtocolMealPlans(t *testing.T) {
 		t.Errorf("archived plans = %+v", got)
 	}
 	mustCall[deleteOutput](t, alice, "meal_plan_delete", args{"id": planID})
+}
+
+func TestProtocolShoppingLists(t *testing.T) {
+	alice, bob, _ := setupFamily(t)
+	recipeID := mustCall[recipeOutput](t, alice, "recipe_create", args{"title": "Soup", "servings": 2, "status": "published",
+		"ingredients": []args{{"name": "carrot", "quantity": 100, "unit": "g"}, {"name": "salt"}}}).Recipe.ID
+	planID := mustCall[mealPlanOutput](t, alice, "meal_plan_create", args{"name": "Week"}).MealPlan.ID.String()
+	mustCall[mealPlanOutput](t, alice, "meal_plan_entry_add", args{"mealPlanId": planID, "recipeId": recipeID, "servings": 6})
+	mustCall[mealPlanOutput](t, alice, "meal_plan_entry_add", args{"mealPlanId": planID, "label": "leftovers"})
+
+	carrots := func(l shoppingListOutput) (quantities []float64) {
+		for _, it := range l.Items {
+			if it.Name == "Carrot" {
+				quantities = append(quantities, *it.Quantity)
+			}
+		}
+		return quantities
+	}
+	list := mustCall[shoppingListOutput](t, alice, "shopping_list_create", args{"mealPlanId": planID})
+	if list.ShoppingList.Name != "Week" || len(list.Items) != 2 || !slices.Equal(carrots(list), []float64{300}) {
+		t.Fatalf("list of the plan = %+v", list)
+	}
+	id := list.ShoppingList.ID.String()
+
+	// A relative fills and ticks the list.
+	if got := mustCall[shoppingListListOutput](t, bob, "shopping_list_list", args{"source": "family"}).ShoppingLists; len(got) != 1 || got[0].Permission != "edit" {
+		t.Fatalf("shopping_list_list = %+v", got)
+	}
+	if got := carrots(mustCall[shoppingListOutput](t, bob, "shopping_list_add_recipe", args{"shoppingListId": id, "recipeId": recipeID, "servings": 1})); !slices.Equal(got, []float64{300, 50}) {
+		t.Errorf("carrots with the recipe = %v", got)
+	}
+	if got := mustCall[shoppingListOutput](t, bob, "shopping_list_remove_recipe", args{"shoppingListId": id, "recipeId": recipeID}).Items; len(got) != 0 {
+		t.Errorf("items without the recipe = %+v", got)
+	}
+	if got := carrots(mustCall[shoppingListOutput](t, bob, "shopping_list_add_meal_plan", args{"shoppingListId": id, "mealPlanId": planID})); !slices.Equal(got, []float64{300}) {
+		t.Errorf("carrots with the plan = %v", got)
+	}
+	items := mustCall[shoppingListOutput](t, bob, "shopping_list_items_add",
+		args{"shoppingListId": id, "items": []args{{"name": "bread"}, {"name": "milk", "quantity": 1, "unit": "l"}}}).Items
+	milk := items[len(items)-1]
+	item := args{"shoppingListId": id, "itemId": milk.ID.String()}
+	items = mustCall[shoppingListOutput](t, bob, "shopping_list_item_update", args{"shoppingListId": id, "itemId": milk.ID.String(), "checked": true}).Items
+	if got := items[len(items)-1]; got.Name != "milk" || !got.Checked || *got.Quantity != 1 || got.Unit != "l" {
+		t.Errorf("milk = %+v", got)
+	}
+
+	stranger := func() *mcpsdk.ClientSession { _, id := setupMCP(t); return connect(t, id) }()
+	for _, tc := range []struct {
+		s          *mcpsdk.ClientSession
+		tool, want string
+		in         args
+	}{
+		{stranger, "shopping_list_get", "shopping-list-not-found", args{"id": id}},
+		{stranger, "shopping_list_items_add", "shopping-list-not-found", args{"shoppingListId": id, "items": []args{{"name": "x"}}}},
+		{stranger, "shopping_list_create", "meal-plan-not-found", args{"mealPlanId": planID}},
+		{stranger, "shopping_list_item_remove", "shopping-list-not-found", item},
+		{bob, "shopping_list_update", "only the owner", args{"id": id, "name": "Mine"}},
+		{bob, "shopping_list_delete", "shopping-list-not-found", args{"id": id}},
+		{bob, "shopping_list_items_add", "items is empty", args{"shoppingListId": id, "items": []args{}}},
+		{bob, "shopping_list_items_add", "name-required", args{"shoppingListId": id, "items": []args{{"name": "ok"}, {"name": " "}}}},
+		{bob, "shopping_list_item_update", "name-required", args{"shoppingListId": id, "itemId": milk.ID.String(), "name": " "}},
+		{bob, "shopping_list_add_recipe", "must be positive", args{"shoppingListId": id, "recipeId": recipeID, "servings": 0}},
+		{bob, "shopping_list_add_recipe", "recipe not found", args{"shoppingListId": id, "recipeId": uuid.NewString()}},
+		{alice, "shopping_list_create", "shopping-list-name-required", args{}},
+		{alice, "shopping_list_create", "shopping-list-name-conflict", args{"name": "week"}},
+	} {
+		if _, got := call[args](t, tc.s, tc.tool, tc.in); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: error = %q, want it to contain %q", tc.tool, got, tc.want)
+		}
+	}
+
+	if got := mustCall[shoppingListOutput](t, bob, "shopping_list_item_remove", item).Items; len(got) != 3 {
+		t.Errorf("%d items after removal, want 3", len(got))
+	}
+	list = mustCall[shoppingListOutput](t, alice, "shopping_list_update", args{"id": id, "description": "market", "archived": true})
+	if l := list.ShoppingList; l.Name != "Week" || l.Description != "market" || l.ArchivedAt == nil || len(l.FamilyIDs) != 1 {
+		t.Errorf("after shopping_list_update: %+v", l)
+	}
+	mustCall[deleteOutput](t, alice, "shopping_list_delete", args{"id": id})
 }
