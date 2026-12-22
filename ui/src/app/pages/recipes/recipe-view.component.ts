@@ -339,7 +339,7 @@ export class RecipeViewComponent {
       return;
     }
     this.exporting.set(true);
-    this.recipesApi.exportRecipePDF(r.id).subscribe({
+    this.recipesApi.exportRecipePDF(r.id, this.language.current()).subscribe({
       next: (blob) => {
         this.exporting.set(false);
         this.downloadBlob(blob, `${this.slugify(r.title) || 'recipe'}.pdf`);

@@ -31,7 +31,7 @@ const pdfWriteGrace = 15 * time.Second
 //
 // The pipeline is go-spit (print-ready HTML) → headless Chromium (PDF). When no
 // browser is found it returns ErrNoBrowser without creating any files.
-func RecipePDF(rec recipes.RecipeWithRelations, cover *CoverImage) (string, func(), error) {
+func RecipePDF(rec recipes.RecipeWithRelations, cover *CoverImage, lang string) (string, func(), error) {
 	browser := findBrowser()
 	if browser == "" {
 		return "", nil, ErrNoBrowser
@@ -43,7 +43,7 @@ func RecipePDF(rec recipes.RecipeWithRelations, cover *CoverImage) (string, func
 	}
 	cleanup := func() { _ = os.RemoveAll(dir) }
 
-	doc := BuildDocument(rec, cover)
+	doc := BuildDocument(rec, cover, lang)
 	htmlRes, err := spit.ExportHTMLDocument(doc, spit.FileWriteParams{
 		Filename:      "recipe",
 		Filepath:      dir,

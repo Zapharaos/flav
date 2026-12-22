@@ -13,9 +13,21 @@ import (
 	spit "github.com/Zapharaos/go-spit"
 )
 
-// documentLang is the language of the generated document (labels are French to
-// match the product). Recipe content itself is user-authored and rendered verbatim.
-const documentLang = "fr"
+// Supported document languages. Recipe content itself is user-authored and
+// rendered verbatim, only the labels are translated.
+const (
+	langEnglish = "en"
+	langFrench  = "fr"
+)
+
+// Language picks the document language from an Accept-Language header: French when
+// it is the first choice, English otherwise.
+func Language(acceptLanguage string) string {
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(acceptLanguage)), langFrench) {
+		return langFrench
+	}
+	return langEnglish
+}
 
 // CoverImage carries the raw bytes of a recipe cover picture to embed in the
 // document as a self-contained data URI. A nil *CoverImage means "no image".
@@ -25,44 +37,135 @@ type CoverImage struct {
 	Alt   string
 }
 
-// French display labels for the controlled vocabularies. Missing keys fall back
-// to the raw stored value so a newly added code still renders something sensible.
-var (
-	difficultyLabels = map[string]string{
-		recipes.DifficultyEasy:   "Facile",
-		recipes.DifficultyMedium: "Moyen",
-		recipes.DifficultyHard:   "Difficile",
-	}
-	priceLabels = map[string]string{
-		recipes.PriceLow:    "Économique",
-		recipes.PriceMedium: "Modéré",
-		recipes.PriceHigh:   "Élevé",
-	}
-	courseLabels = map[string]string{
-		recipes.CourseAperitif:  "Apéritif",
-		recipes.CourseStarter:   "Entrée",
-		recipes.CourseMain:      "Plat principal",
-		recipes.CourseDessert:   "Dessert",
-		recipes.CourseSide:      "Accompagnement",
-		recipes.CourseDrink:     "Boisson",
-		recipes.CourseBreakfast: "Petit-déjeuner",
-		recipes.CourseSnack:     "En-cas",
-	}
-	dietLabels = map[string]string{
-		recipes.DietVegan:       "Végétalien",
-		recipes.DietVegetarian:  "Végétarien",
-		recipes.DietPescatarian: "Pescétarien",
-		recipes.DietMeat:        "Viande",
-		recipes.DietFish:        "Poisson",
-		recipes.DietSeafood:     "Fruits de mer",
-		recipes.DietGlutenFree:  "Sans gluten",
-		recipes.DietDairyFree:   "Sans lactose",
-	}
-)
+// labels holds the display strings of one language. Controlled vocabulary codes
+// are prefixed by their field, since codes such as "medium" exist in several.
+type labels map[string]string
 
-// label returns the display label for code from labels, falling back to code.
-func label(labels map[string]string, code string) string {
-	if v, ok := labels[code]; ok {
+var translations = map[string]labels{
+	langEnglish: {
+		"info":       "Information",
+		"servings":   "Servings",
+		"prepTime":   "Preparation",
+		"cookTime":   "Cooking",
+		"restTime":   "Resting",
+		"totalTime":  "Total time",
+		"difficulty": "Difficulty",
+		"price":      "Price",
+		"course":     "Course",
+		"cuisine":    "Cuisine",
+		"diets":      "Diets",
+		"tags":       "Tags",
+		"greenScore": "Green-Score",
+
+		"ingredients": "Ingredients",
+		"ingredient":  "Ingredient",
+		"quantity":    "Quantity",
+		"note":        "Note",
+		"utensils":    "Utensils",
+		"steps":       "Steps",
+		"source":      "Source: ",
+
+		"nutrition":    "Nutrition (per serving)",
+		"calories":     "Calories",
+		"protein":      "Protein",
+		"carbs":        "Carbohydrates",
+		"sugar":        "of which sugars",
+		"fat":          "Fat",
+		"saturatedFat": "of which saturated fat",
+		"fiber":        "Fiber",
+		"salt":         "Salt",
+
+		"difficulty." + recipes.DifficultyEasy:   "Easy",
+		"difficulty." + recipes.DifficultyMedium: "Medium",
+		"difficulty." + recipes.DifficultyHard:   "Hard",
+
+		"price." + recipes.PriceLow:    "Low",
+		"price." + recipes.PriceMedium: "Medium",
+		"price." + recipes.PriceHigh:   "High",
+
+		"course." + recipes.CourseAperitif:  "Aperitif",
+		"course." + recipes.CourseStarter:   "Starter",
+		"course." + recipes.CourseMain:      "Main course",
+		"course." + recipes.CourseDessert:   "Dessert",
+		"course." + recipes.CourseSide:      "Side dish",
+		"course." + recipes.CourseDrink:     "Drink",
+		"course." + recipes.CourseBreakfast: "Breakfast",
+		"course." + recipes.CourseSnack:     "Snack",
+
+		"diet." + recipes.DietVegan:       "Vegan",
+		"diet." + recipes.DietVegetarian:  "Vegetarian",
+		"diet." + recipes.DietPescatarian: "Pescatarian",
+		"diet." + recipes.DietMeat:        "Meat",
+		"diet." + recipes.DietFish:        "Fish",
+		"diet." + recipes.DietSeafood:     "Seafood",
+		"diet." + recipes.DietGlutenFree:  "Gluten-free",
+		"diet." + recipes.DietDairyFree:   "Dairy-free",
+	},
+	langFrench: {
+		"info":       "Informations",
+		"servings":   "Portions",
+		"prepTime":   "Préparation",
+		"cookTime":   "Cuisson",
+		"restTime":   "Repos",
+		"totalTime":  "Temps total",
+		"difficulty": "Difficulté",
+		"price":      "Prix",
+		"course":     "Type de plat",
+		"cuisine":    "Cuisine",
+		"diets":      "Régimes",
+		"tags":       "Tags",
+		"greenScore": "Éco-Score",
+
+		"ingredients": "Ingrédients",
+		"ingredient":  "Ingrédient",
+		"quantity":    "Quantité",
+		"note":        "Note",
+		"utensils":    "Ustensiles",
+		"steps":       "Préparation",
+		"source":      "Source : ",
+
+		"nutrition":    "Valeurs nutritionnelles (par portion)",
+		"calories":     "Calories",
+		"protein":      "Protéines",
+		"carbs":        "Glucides",
+		"sugar":        "dont sucres",
+		"fat":          "Lipides",
+		"saturatedFat": "dont acides gras saturés",
+		"fiber":        "Fibres",
+		"salt":         "Sel",
+
+		"difficulty." + recipes.DifficultyEasy:   "Facile",
+		"difficulty." + recipes.DifficultyMedium: "Moyen",
+		"difficulty." + recipes.DifficultyHard:   "Difficile",
+
+		"price." + recipes.PriceLow:    "Économique",
+		"price." + recipes.PriceMedium: "Modéré",
+		"price." + recipes.PriceHigh:   "Élevé",
+
+		"course." + recipes.CourseAperitif:  "Apéritif",
+		"course." + recipes.CourseStarter:   "Entrée",
+		"course." + recipes.CourseMain:      "Plat principal",
+		"course." + recipes.CourseDessert:   "Dessert",
+		"course." + recipes.CourseSide:      "Accompagnement",
+		"course." + recipes.CourseDrink:     "Boisson",
+		"course." + recipes.CourseBreakfast: "Petit-déjeuner",
+		"course." + recipes.CourseSnack:     "En-cas",
+
+		"diet." + recipes.DietVegan:       "Végétalien",
+		"diet." + recipes.DietVegetarian:  "Végétarien",
+		"diet." + recipes.DietPescatarian: "Pescétarien",
+		"diet." + recipes.DietMeat:        "Viande",
+		"diet." + recipes.DietFish:        "Poisson",
+		"diet." + recipes.DietSeafood:     "Fruits de mer",
+		"diet." + recipes.DietGlutenFree:  "Sans gluten",
+		"diet." + recipes.DietDairyFree:   "Sans lactose",
+	},
+}
+
+// code returns the label of a vocabulary code, or the code itself so that a newly
+// added value still renders something sensible.
+func (l labels) code(field, code string) string {
+	if v, ok := l[field+"."+code]; ok {
 		return v
 	}
 	return code
@@ -86,12 +189,14 @@ dt { font-weight: 600; }
 
 // BuildDocument composes a print-ready HTML document for a recipe. cover is
 // optional; when present its bytes are embedded as a data URI so the document
-// stays self-contained (no external fetches during rendering).
-func BuildDocument(rec recipes.RecipeWithRelations, cover *CoverImage) *spit.HTMLDocument {
+// stays self-contained (no external fetches during rendering). lang is a value
+// returned by Language.
+func BuildDocument(rec recipes.RecipeWithRelations, cover *CoverImage, lang string) *spit.HTMLDocument {
+	l := translations[lang]
 	doc := spit.NewHTMLDocument(spit.HTMLOptions{
 		Title:       rec.Title,
 		Description: rec.Description,
-		Lang:        documentLang,
+		Lang:        lang,
 		Theme:       spit.HTMLThemeDefault,
 		CustomCSS:   printCSS,
 	})
@@ -105,22 +210,22 @@ func BuildDocument(rec recipes.RecipeWithRelations, cover *CoverImage) *spit.HTM
 		doc.Add(spit.ImageBlock(img))
 	}
 
-	addInfoSection(doc, rec)
-	addIngredientsSection(doc, rec)
-	addUtensilsSection(doc, rec)
-	addStepsSection(doc, rec)
-	addNutritionSection(doc, rec)
-	addNoteSection(doc, rec)
+	addInfoSection(doc, rec, l)
+	addIngredientsSection(doc, rec, l)
+	addUtensilsSection(doc, rec, l)
+	addStepsSection(doc, rec, l)
+	addNutritionSection(doc, rec, l)
+	addNoteSection(doc, rec, l)
 
 	if rec.SourceLink != "" {
-		doc.Paragraph("Source : " + rec.SourceLink)
+		doc.Paragraph(l["source"] + rec.SourceLink)
 	}
 
 	return doc
 }
 
 // addInfoSection renders the recipe's summary metadata as a definition list.
-func addInfoSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations) {
+func addInfoSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations, l labels) {
 	var defs []spit.DefinitionItem
 	add := func(term, desc string) {
 		if desc != "" {
@@ -129,41 +234,41 @@ func addInfoSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations) {
 	}
 
 	if rec.Servings > 0 {
-		add("Portions", fmt.Sprintf("%d", rec.Servings))
+		add(l["servings"], fmt.Sprintf("%d", rec.Servings))
 	}
-	add("Préparation", formatMinutes(rec.PrepTimeMinutes))
-	add("Cuisson", formatMinutes(rec.CookTimeMinutes))
-	add("Repos", formatMinutes(rec.RestTimeMinutes))
-	add("Temps total", formatMinutes(rec.TotalTimeMinutes))
-	add("Difficulté", label(difficultyLabels, rec.Difficulty))
-	add("Prix", label(priceLabels, rec.PriceLevel))
+	add(l["prepTime"], formatMinutes(rec.PrepTimeMinutes))
+	add(l["cookTime"], formatMinutes(rec.CookTimeMinutes))
+	add(l["restTime"], formatMinutes(rec.RestTimeMinutes))
+	add(l["totalTime"], formatMinutes(rec.TotalTimeMinutes))
+	add(l["difficulty"], l.code("difficulty", rec.Difficulty))
+	add(l["price"], l.code("price", rec.PriceLevel))
 	if rec.Course != "" {
-		add("Type de plat", label(courseLabels, rec.Course))
+		add(l["course"], l.code("course", rec.Course))
 	}
 	if rec.Cuisine != nil {
-		add("Cuisine", rec.Cuisine.Name)
+		add(l["cuisine"], rec.Cuisine.Name)
 	}
 	if len(rec.Diets) > 0 {
-		labels := make([]string, 0, len(rec.Diets))
+		names := make([]string, 0, len(rec.Diets))
 		for _, d := range rec.Diets {
-			labels = append(labels, label(dietLabels, d))
+			names = append(names, l.code("diet", d))
 		}
-		add("Régimes", strings.Join(labels, ", "))
+		add(l["diets"], strings.Join(names, ", "))
 	}
 	if tags := referenceNames(rec.Tags); tags != "" {
-		add("Tags", tags)
+		add(l["tags"], tags)
 	}
 	add("Nutri-Score", rec.NutriScore)
-	add("Éco-Score", rec.GreenScore)
+	add(l["greenScore"], rec.GreenScore)
 
 	if len(defs) == 0 {
 		return
 	}
-	doc.Section(2, "Informations", spit.DefinitionList(defs...))
+	doc.Section(2, l["info"], spit.DefinitionList(defs...))
 }
 
 // addIngredientsSection renders the ingredient list as a table.
-func addIngredientsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations) {
+func addIngredientsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations, l labels) {
 	if len(rec.Ingredients) == 0 {
 		return
 	}
@@ -176,16 +281,16 @@ func addIngredientsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelatio
 		})
 	}
 	columns := spit.Columns{
-		spit.NewColumn("name", "Ingrédient").WithWidth(36),
-		spit.NewColumn("quantity", "Quantité").WithWidth(18),
-		spit.NewColumn("note", "Note").WithWidth(36),
+		spit.NewColumn("name", l["ingredient"]).WithWidth(36),
+		spit.NewColumn("quantity", l["quantity"]).WithWidth(18),
+		spit.NewColumn("note", l["note"]).WithWidth(36),
 	}
 	table := spit.NewTable(rows, columns, true)
-	doc.Section(2, "Ingrédients", spit.TableBlock(table))
+	doc.Section(2, l["ingredients"], spit.TableBlock(table))
 }
 
 // addUtensilsSection renders the utensils as a bullet list.
-func addUtensilsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations) {
+func addUtensilsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations, l labels) {
 	if len(rec.Utensils) == 0 {
 		return
 	}
@@ -197,11 +302,11 @@ func addUtensilsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations)
 			names = append(names, u.Name)
 		}
 	}
-	doc.Section(2, "Ustensiles", spit.UnorderedList(names...))
+	doc.Section(2, l["utensils"], spit.UnorderedList(names...))
 }
 
 // addStepsSection renders the ordered preparation steps.
-func addStepsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations) {
+func addStepsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations, l labels) {
 	if len(rec.Steps) == 0 {
 		return
 	}
@@ -220,39 +325,38 @@ func addStepsSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations) {
 		}
 		items = append(items, b.String())
 	}
-	doc.Section(2, "Préparation", spit.OrderedList(items...))
+	doc.Section(2, l["steps"], spit.OrderedList(items...))
 }
 
 // addNutritionSection renders the per-serving nutrition values when any are set.
-func addNutritionSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations) {
+func addNutritionSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations, l labels) {
 	var defs []spit.DefinitionItem
 	add := func(term string, v *float64, unit string) {
 		if v != nil {
 			defs = append(defs, spit.Def(term, formatNumber(*v)+" "+unit))
 		}
 	}
-	add("Calories", rec.CaloriesKcal, "kcal")
-	add("Protéines", rec.ProteinG, "g")
-	add("Glucides", rec.CarbsG, "g")
-	add("dont sucres", rec.SugarG, "g")
-	add("Lipides", rec.FatG, "g")
-	add("dont acides gras saturés", rec.SaturatedFatG, "g")
-	add("Fibres", rec.FiberG, "g")
-	add("Sel", rec.SaltG, "g")
+	add(l["calories"], rec.CaloriesKcal, "kcal")
+	add(l["protein"], rec.ProteinG, "g")
+	add(l["carbs"], rec.CarbsG, "g")
+	add(l["sugar"], rec.SugarG, "g")
+	add(l["fat"], rec.FatG, "g")
+	add(l["saturatedFat"], rec.SaturatedFatG, "g")
+	add(l["fiber"], rec.FiberG, "g")
+	add(l["salt"], rec.SaltG, "g")
 
 	if len(defs) == 0 {
 		return
 	}
-	doc.Section(2, "Valeurs nutritionnelles (par portion)", spit.DefinitionList(defs...))
+	doc.Section(2, l["nutrition"], spit.DefinitionList(defs...))
 }
 
-// addNoteSection renders the private note when present. The note is already
-// blanked upstream for share recipients, so this only shows for the owner.
-func addNoteSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations) {
+// addNoteSection renders the recipe note when present.
+func addNoteSection(doc *spit.HTMLDocument, rec recipes.RecipeWithRelations, l labels) {
 	if rec.Note == "" {
 		return
 	}
-	doc.Section(2, "Note", spit.Blockquote(rec.Note))
+	doc.Section(2, l["note"], spit.Blockquote(rec.Note))
 }
 
 // referenceNames joins reference labels with commas.

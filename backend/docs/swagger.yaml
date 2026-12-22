@@ -5632,7 +5632,7 @@ paths:
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "404":
-          description: Not Found â€” email not registered
+          description: Not Found — email not registered
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "409":
@@ -5695,7 +5695,7 @@ paths:
   /api/v1/user/families/{groupId}/leave:
     post:
       description: Removes the authenticated user from their family group. Returns
-        400 when the user is the last admin and other members remain â€” promote someone
+        400 when the user is the last admin and other members remain — promote someone
         else first. Deletes the group if the user was the last member.
       operationId: LeaveFamily
       parameters:
@@ -5708,7 +5708,7 @@ paths:
         "204":
           description: No Content
         "400":
-          description: Bad Request â€” last admin
+          description: Bad Request — last admin
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "401":
@@ -5752,7 +5752,7 @@ paths:
           schema:
             type: string
         "404":
-          description: Not Found â€” not in a group
+          description: Not Found — not in a group
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "500":
@@ -6096,11 +6096,11 @@ paths:
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "409":
-          description: Conflict â€” already in a group
+          description: Conflict — already in a group
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "410":
-          description: Gone â€” invitation expired
+          description: Gone — invitation expired
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "500":
@@ -7904,9 +7904,8 @@ paths:
   /api/v1/user/recipes/{id}/export/pdf:
     get:
       description: Renders a recipe the authenticated user can access (owned or shared
-        with them) to a print-ready PDF (ingredients, steps, nutrition, notes). The
-        private note is omitted unless a matching grant opted in. Returns 501 when
-        no PDF rendering engine is available on the server.
+        with them) to a print-ready PDF (ingredients, steps, nutrition, notes). Returns
+        501 when no PDF rendering engine is available on the server.
       operationId: ExportRecipePDF
       parameters:
       - description: recipe id
@@ -7914,6 +7913,11 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: 'language of the document labels: French when it is the first
+          choice, English otherwise'
+        in: header
+        name: Accept-Language
         type: string
       produces:
       - application/pdf

@@ -44,12 +44,43 @@ func TestFormatQuantity(t *testing.T) {
 	}
 }
 
-func TestLabelFallback(t *testing.T) {
-	if got := label(difficultyLabels, recipes.DifficultyEasy); got != "Facile" {
-		t.Errorf("known label = %q, want Facile", got)
+func TestLanguage(t *testing.T) {
+	cases := map[string]string{
+		"":                        langEnglish,
+		"fr":                      langFrench,
+		"fr-FR,fr;q=0.9,en;q=0.8": langFrench,
+		"en-US,en;q=0.9,fr;q=0.8": langEnglish,
+		"de":                      langEnglish,
 	}
-	if got := label(courseLabels, "brunch"); got != "brunch" {
-		t.Errorf("unknown label = %q, want passthrough 'brunch'", got)
+	for in, want := range cases {
+		if got := Language(in); got != want {
+			t.Errorf("Language(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestTranslationsComplete(t *testing.T) {
+	en, fr := translations[langEnglish], translations[langFrench]
+	for key := range en {
+		if fr[key] == "" {
+			t.Errorf("missing French label for %q", key)
+		}
+	}
+	if len(en) != len(fr) {
+		t.Errorf("label tables differ in size: en %d, fr %d", len(en), len(fr))
+	}
+	for _, c := range recipes.Courses {
+		if en["course."+c] == "" {
+			t.Errorf("missing label for course %q", c)
+		}
+	}
+	for _, d := range recipes.Diets {
+		if en["diet."+d] == "" {
+			t.Errorf("missing label for diet %q", d)
+		}
+	}
+	if got := en.code("course", "brunch"); got != "brunch" {
+		t.Errorf("unknown code = %q, want passthrough 'brunch'", got)
 	}
 }
 
@@ -105,30 +136,30 @@ func TestBuildDocumentRendersRecipe(t *testing.T) {
 	rec := sampleRecipe()
 	rec.TotalTimeMinutes = rec.PrepTimeMinutes + rec.CookTimeMinutes
 
-	html := renderDoc(t, BuildDocument(rec, nil))
-
-	mustContain := []string{
-		"Tarte aux pommes", "Une tarte classique",
-		"Informations", "Dessert", "Moyen", "Végétarien",
-		"Ingrédients", "Pommes", "200 g", "maison",
-		"Ustensiles", "Moule à tarte",
-		"Préparation", "Préchauffer le four", "Disposer les pommes",
-		"Valeurs nutritionnelles", "350 kcal",
-		"Note", "pincée de cannelle",
+	content := []string{
+		"Tarte aux pommes", "Une tarte classique", "Dessert", "Pommes", "200 g", "maison",
+		"Moule à tarte", "Préchauffer le four", "Disposer les pommes", "350 kcal", "pincée de cannelle",
 	}
-	for _, s := range mustContain {
-		if !strings.Contains(html, s) {
-			t.Errorf("rendered HTML missing %q", s)
+	labels := map[string][]string{
+		langEnglish: {`lang="en"`, "Information", "Medium", "Vegetarian", "Ingredients", "Utensils", "Steps", "Nutrition (per serving)", "Note"},
+		langFrench:  {`lang="fr"`, "Informations", "Moyen", "Végétarien", "Ingrédients", "Ustensiles", "Préparation", "Valeurs nutritionnelles", "Note"},
+	}
+	for lang, want := range labels {
+		html := renderDoc(t, BuildDocument(rec, nil, lang))
+		for _, s := range append(want, content...) {
+			if !strings.Contains(html, s) {
+				t.Errorf("%s: rendered HTML missing %q", lang, s)
+			}
 		}
 	}
 }
 
 func TestBuildDocumentOmitsBlankNote(t *testing.T) {
 	rec := sampleRecipe()
-	rec.Note = "" // e.g. a share recipient without an include-note grant
-	html := renderDoc(t, BuildDocument(rec, nil))
+	rec.Note = ""
+	html := renderDoc(t, BuildDocument(rec, nil, langEnglish))
 	if strings.Contains(html, "cannelle") {
-		t.Error("blanked note should not appear in the document")
+		t.Error("empty note should not appear in the document")
 	}
 	if strings.Contains(html, "Note</h2>") {
 		t.Error("Note section heading should be omitted when the note is empty")
@@ -141,7 +172,7 @@ func TestBuildDocumentEmbedsCover(t *testing.T) {
 	png := []byte{
 		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 	}
-	html := renderDoc(t, BuildDocument(rec, &CoverImage{Bytes: png, Mime: "image/png", Alt: "cover"}))
+	html := renderDoc(t, BuildDocument(rec, &CoverImage{Bytes: png, Mime: "image/png", Alt: "cover"}, langEnglish))
 	if !strings.Contains(html, "data:image/png;base64,") {
 		t.Error("cover image should be embedded as a base64 data URI")
 	}
