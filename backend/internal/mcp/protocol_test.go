@@ -165,3 +165,25 @@ func TestProtocolErrorsGuideTheAgent(t *testing.T) {
 		}
 	}
 }
+
+func TestProtocolToolHints(t *testing.T) {
+	_, userID := setupMCP(t)
+	list, err := connect(t, userID).ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range list.Tools {
+		if tool.Annotations == nil {
+			t.Errorf("%s has no hints", tool.Name)
+			continue
+		}
+		reads := strings.HasSuffix(tool.Name, "_list") || strings.HasSuffix(tool.Name, "_get") ||
+			strings.HasSuffix(tool.Name, "_read") || tool.Name == "recipe_vocabulary"
+		if tool.Annotations.ReadOnlyHint != reads {
+			t.Errorf("%s: readOnlyHint = %v, want %v", tool.Name, tool.Annotations.ReadOnlyHint, reads)
+		}
+		if strings.HasSuffix(tool.Name, "_delete") && tool.Annotations.DestructiveHint != nil {
+			t.Errorf("%s is not marked destructive", tool.Name)
+		}
+	}
+}

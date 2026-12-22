@@ -34,6 +34,19 @@ func NewHandler() http.Handler {
 	)
 }
 
+// Hints given to MCP clients, which use them to decide when to ask the user for confirmation.
+var (
+	no = false
+
+	readOnly = &mcpsdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &no}
+	// additive tools add something and overwrite nothing.
+	additive = &mcpsdk.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no}
+	// idempotent tools are harmless to repeat, and overwrite nothing that cannot be set back.
+	idempotent = &mcpsdk.ToolAnnotations{DestructiveHint: &no, IdempotentHint: true, OpenWorldHint: &no}
+	// destructive tools overwrite or delete existing content (destructive is the protocol's default).
+	destructive = &mcpsdk.ToolAnnotations{IdempotentHint: true, OpenWorldHint: &no}
+)
+
 // addTool registers a tool with an output schema that describes ids as strings. By default
 // the SDK describes a uuid.UUID as the array of bytes it is in Go, then rejects the tool's
 // own answer, after the tool has done its work.
@@ -56,105 +69,129 @@ func registerTools(s *mcpsdk.Server) {
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_list",
 		Description: "List and search the user's recipes with filters (status, difficulty, price level, nutri/green score, cuisine, tag/utensil names, max prep/total time, free-text query), sorting and pagination. Returns a page of recipes plus the total match count.",
+		Annotations: readOnly,
 	}, toolRecipeList)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_get",
 		Description: "Get a single recipe by id, including its ingredients, steps, utensils, tags, images and total time.",
+		Annotations: readOnly,
 	}, toolRecipeGet)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_create",
 		Description: "Create a recipe. Times are in minutes; nutritional values per serving. Cuisine/tag are per-user references and ingredients/utensils belong to a shared library — all passed by name and created automatically if new. title is required.",
+		Annotations: additive,
 	}, toolRecipeCreate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_patch",
 		Description: "Partially update a recipe: only the provided fields change. Collections (ingredients, utensils, steps, tags) replace the whole set when provided; an empty string clears the cuisine.",
+		Annotations: destructive,
 	}, toolRecipePatch)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_delete",
 		Description: "Delete (soft-delete) a recipe by id.",
+		Annotations: destructive,
 	}, toolRecipeDelete)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_vocabulary",
 		Description: "Return the controlled vocabularies: valid statuses, difficulties, price levels, scores, reference kinds, image roles and sortable fields. Call this first if unsure which values are accepted.",
+		Annotations: readOnly,
 	}, toolRecipeVocabulary)
 
 	// References (cuisine, tag) — per-user taxonomy
 	addTool(s, &mcpsdk.Tool{
 		Name:        "reference_list",
 		Description: "List the user's references of a given kind (cuisine or tag), with their ids, names and colors.",
+		Annotations: readOnly,
 	}, toolReferenceList)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "reference_create",
 		Description: "Create a reference (cuisine/tag). Usually unnecessary since recipe tools create references by name, but useful to set a color up front.",
+		Annotations: additive,
 	}, toolReferenceCreate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "reference_update",
 		Description: "Rename a reference or change its color, by id.",
+		Annotations: destructive,
 	}, toolReferenceUpdate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "reference_delete",
 		Description: "Delete a reference by id. Recipes keep their other data; the removed reference is simply unlinked.",
+		Annotations: destructive,
 	}, toolReferenceDelete)
 
 	// Shared libraries (ingredients, utensils)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "ingredient_list",
 		Description: "List/search the shared ingredient library (all users see the same catalogue).",
+		Annotations: readOnly,
 	}, toolIngredientList)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "ingredient_create",
 		Description: "Add an ingredient to the shared library by name (idempotent: returns the existing one if it already exists). Editing/deleting is admin-only.",
+		Annotations: idempotent,
 	}, toolIngredientCreate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "utensil_list",
 		Description: "List/search the shared utensil library.",
+		Annotations: readOnly,
 	}, toolUtensilList)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "utensil_create",
 		Description: "Add a utensil to the shared library by name (idempotent). Editing/deleting is admin-only.",
+		Annotations: idempotent,
 	}, toolUtensilCreate)
 
 	// Wishes — a flat, family-shared pool of meal wishes
 	addTool(s, &mcpsdk.Tool{
 		Name:        "wish_list",
 		Description: "List the family pool of meal wishes visible to the user (their own + their family's, minus other members' private ones). A wish is a recipe reference or free text. Filter by source (mine/family), fulfilled (done vs active), and paginate. Active wishes by default.",
+		Annotations: readOnly,
 	}, toolWishList)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "wish_create",
 		Description: "Add a meal wish: either a recipe (recipeId, must be accessible to the user) OR free text (label), with an optional note. Set private=true to keep it visible to the user only. Provide exactly one of recipeId or label.",
+		Annotations: additive,
 	}, toolWishCreate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "wish_update",
 		Description: "Update a wish the user can see (recipe/label/note/private). Any family member can edit a visible wish.",
+		Annotations: destructive,
 	}, toolWishUpdate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "wish_delete",
 		Description: "Delete a wish the user can see (any family member can remove a visible wish).",
+		Annotations: destructive,
 	}, toolWishDelete)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "wish_fulfill",
 		Description: "Mark a wish done (fulfilled=true) or active again (fulfilled=false). Any family member can tick a wish off, so an idea does not linger once someone has cooked it. Fulfilled wishes drop out of the default list (view them with wish_list fulfilled=true).",
+		Annotations: idempotent,
 	}, toolWishFulfill)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "wish_to_meal_plan",
 		Description: "Turn a wish into a meal-plan entry: add the wish (recipe or free text) to a meal plan the user can edit. Set fulfill=true to also mark the wish done (kept as history, not deleted). Requires access to both the wish and the meal plan.",
+		Annotations: additive,
 	}, toolWishToMealPlan)
 
 	// Recipe images
 	addTool(s, &mcpsdk.Tool{
 		Name:        "image_list",
 		Description: "List the images (cover/gallery/step) attached to a recipe.",
+		Annotations: readOnly,
 	}, toolImageList)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "image_read",
 		Description: "Read an image's bytes, returned base64-encoded together with its file name and MIME type. Large files are rejected — download them via the HTTP API instead.",
+		Annotations: readOnly,
 	}, toolImageRead)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "image_upload",
 		Description: "Attach an image to a recipe by uploading base64-encoded bytes. role defaults to 'gallery'; use role='step' with a stepId to attach it to a specific step.",
+		Annotations: additive,
 	}, toolImageUpload)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "image_delete",
 		Description: "Delete a recipe image (metadata and stored file) by image id.",
+		Annotations: destructive,
 	}, toolImageDelete)
 }
