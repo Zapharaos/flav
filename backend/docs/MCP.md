@@ -144,7 +144,8 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 | `recipe_suggest` | Suggest what to cook: not cooked recently, varied, changes at each call | the filters of `recipe_list` (`source` is `all` by default), `count` (10 by default), `mealPlanId?`, `shoppingListId?`, `excludeIds[]` |
 | `recipe_get` | Fetch one recipe the user can read, with all relations. `owned: false` = read-only here | `id` |
 | `recipe_create` | Create a recipe | `title` (required), `description`, `cuisine`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `restTimeMinutes`, `difficulty`, `priceLevel`, `course`, `nutriScore`, `greenScore`, nutrition fields, `status`, `sourceLink`, `note`, `ingredients[]`, `utensils[]`, `steps[]`, `tags[]`, `diets[]` |
-| `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course; collections (incl. `diets`) replace the whole set. Send existing `steps[]` with their `id`: a step without it is new, and one with images cannot be dropped by accident |
+| `recipe_copy` | Duplicate a readable recipe with its images, into the user's own | `id` |
+| `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course, `null` clears a nutritional value; collections (incl. `diets`) replace the whole set. Send existing `steps[]` with their `id`: a step without it is new, and one with images cannot be dropped by accident |
 | `recipe_delete` | Soft-delete | `id` |
 | `recipe_favorite_set` | Add a readable recipe to the user's favorites, or remove it | `id`, `favorite` |
 | `recipe_vocabulary` | List valid statuses / difficulties / price levels / courses / diets / units / scores / kinds / roles / sort fields | — |
@@ -200,6 +201,7 @@ fulfill, delete).
 | `wish_delete` | Remove a visible wish | `id` |
 | `wish_fulfill` | Mark a wish done / active again | `id`, `fulfilled` |
 | `wish_to_meal_plan` | Turn a wish into a meal-plan entry | `id`, `mealPlanId`, `fulfill?` |
+| `wish_to_shopping_list` | Add the ingredients of a wished recipe to a list | `id`, `shoppingListId`, `servings?`, `fulfill?` |
 
 A wish carries **exactly one** of `recipeId` (must be accessible to its author) or `label`
 (free text). `wish_to_meal_plan` requires access to both the wish and the target meal
@@ -270,6 +272,7 @@ in the app. Adding the same recipe or plan twice adds its ingredients twice.
 | `image_list` | List a recipe's images | `recipeId` |
 | `image_read` | Read bytes (base64) + metadata | `imageId`, `recipeId?` (required for a recipe of someone else) |
 | `image_upload` | Attach a base64 image | `recipeId`, `fileName`, `contentBase64`, `role?`, `stepId?`, `mimeType?` |
+| `image_update` | Make an image the cover, send it back to the gallery, or move it. Returns the images in order | `imageId`, `role?` (`cover`, `gallery`), `position?` (rank from 0) |
 | `image_delete` | Delete an image | `imageId` |
 
 `role` ∈ `cover`, `gallery`, `step` (default `gallery`). Use `role: "step"` with a

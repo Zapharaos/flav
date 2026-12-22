@@ -43,8 +43,8 @@ Pour Claude Desktop, installez [Node.js](https://nodejs.org), puis ajoutez ceci 
 
 - Chercher, lire, créer, modifier et supprimer **vos propres** recettes, avec leurs photos, types de cuisine et tags.
 - Ajouter des ingrédients et des ustensiles à la liste commune.
-- Lire, ajouter et modifier des souhaits, les vôtres et ceux de votre famille, et les mettre au menu.
-- Lire les recettes de votre famille et celles partagées avec vous, sans les modifier.
+- Lire, ajouter et modifier des souhaits, les vôtres et ceux de votre famille, et les ajouter à un menu ou à une liste de courses.
+- Lire les recettes de votre famille et celles partagées avec vous, sans les modifier. Il peut en dupliquer une, photos comprises, pour en faire la vôtre.
 - Créer, remplir et modifier des menus et des listes de courses : les vôtres, et ceux que vous avez le droit de modifier. Il ne peut supprimer que les vôtres.
 - Suggérer quoi cuisiner : Flav privilégie les recettes que vous n'avez pas faites récemment.
 - Ajouter des recettes à vos favoris et ranger vos recettes dans des collections.
