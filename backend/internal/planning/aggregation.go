@@ -43,7 +43,7 @@ type AggregatedSource struct {
 // is known. Checked is true only when every contributing item is checked.
 //
 // RemainingQuantity is the part still to buy: the sum of the UNCHECKED sources, in the
-// same Unit as Quantity (so the UI can show "3 kg, 1 kg restant" once some sources are
+// same Unit as Quantity (so the UI can show "3 kg, 1 kg left" once some sources are
 // ticked off while shopping). It is 0 when everything is checked, and left unset (nil)
 // with RemainingKnown=false when an unchecked source has no quantity. RemainingKnown is
 // tracked independently of QuantityKnown (the remaining total can be known even if the

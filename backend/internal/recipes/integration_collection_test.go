@@ -399,7 +399,7 @@ func TestListCollectionsShareSummary(t *testing.T) {
 		t.Error("outsider sharedWithFamily = true, want false")
 	}
 	if got.Source != SourceShared {
-		t.Errorf("outsider source = %q, want shared (the UI's 'partagé' tag)", got.Source)
+		t.Errorf("outsider source = %q, want shared (the UI's 'shared' tag)", got.Source)
 	}
 
 	// GetCollection must agree with the listing for the owner.

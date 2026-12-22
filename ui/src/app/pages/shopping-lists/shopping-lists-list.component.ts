@@ -169,7 +169,7 @@ export class ShoppingListsListComponent implements OnInit {
     this.dialogOpen.set(true);
   }
 
-  /** Locale-aware default like "Liste de courses du 7 juillet 2026". */
+  /** Locale-aware default like "Shopping list – July 7, 2026". */
   private defaultName(): string {
     const date = new Date().toLocaleDateString(this.language.current(), {
       day: 'numeric',
