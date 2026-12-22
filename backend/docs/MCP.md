@@ -47,8 +47,8 @@ Management endpoints (JWT-authenticated):
 | `GET /api/v1/user/mcp/tokens` | List your tokens (metadata only). |
 | `DELETE /api/v1/user/mcp/tokens/{id}` | Revoke a token. |
 
-`expiresDays` defaults to `mcp.default_expiry_days` and is clamped to
-`mcp.max_expiry_days` (see `config/config.yaml`). `0` means no expiry.
+`expiresDays` defaults to `mcp.default_expiry_days` (90) and is clamped to
+`mcp.max_expiry_days` (365, see `config/config.yaml`). `0` means no expiry.
 
 ---
 
