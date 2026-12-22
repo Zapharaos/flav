@@ -290,6 +290,13 @@ func (r *PostgresRepository) GetSharedRecipe(viewerID, recipeID uuid.UUID) (Reci
 	if ownerID != viewerID {
 		// r.Get ran as the owner: do not leak which families the owner shared with.
 		rec.FamilyIDs = nil
+		// The favorite flag is personal too: replace the owner's with the viewer's.
+		rec.IsFavorite = false
+		one := []RecipeWithRelations{rec}
+		if err := r.markFavorites(viewerID, one); err != nil {
+			return RecipeWithRelations{}, "", false, err
+		}
+		rec = one[0]
 	}
 	return rec, perm, true, nil
 }
