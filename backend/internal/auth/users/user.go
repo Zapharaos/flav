@@ -31,6 +31,8 @@ var (
 	// ErrAccountLocked is returned by Authenticate when the account is under a
 	// temporary soft lock due to repeated failed login attempts.
 	ErrAccountLocked = errors.New("account-locked")
+	// ErrInvalidCredentials is returned by Authenticate for an unknown email or a wrong password.
+	ErrInvalidCredentials = errors.New("invalid-credentials")
 	// ErrSSOEmailReadOnly is returned when an SSO user attempts to change their
 	// email, which is owned by the identity provider.
 	ErrSSOEmailReadOnly = errors.New("sso-email-read-only")

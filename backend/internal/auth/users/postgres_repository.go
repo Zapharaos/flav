@@ -319,7 +319,7 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 		}
 	}
 
-	return user, false, errors.New("no user found, invalid credentials")
+	return user, false, ErrInvalidCredentials
 }
 
 // GetUsersByRoleID returns all the users of a role in the repository
