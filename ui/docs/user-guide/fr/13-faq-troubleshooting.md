@@ -6,10 +6,10 @@
 Vous l'avez sans doute créée avant de rejoindre la famille. Ouvrez-la, cliquez sur **Partager** et activez l'interrupteur de votre famille.
 
 **Je veux garder une recette pour moi.**
-Modifiez-la et retirez toutes les familles dans **Partagé avec**. Vérifiez aussi qu'elle ne se trouve pas dans une collection partagée et que vous ne partagez pas tout votre carnet : la page **Partage** montre tout cela.
+Passez-la en **Brouillon**, ou modifiez-la et retirez toutes les familles dans **Partagé avec**. Dans ce second cas, vérifiez aussi qu'elle ne se trouve pas dans une collection partagée et que vous ne partagez pas tout votre carnet : la page **Partage** montre tout cela.
 
-**J'ai mis une recette en « Brouillon », mais les autres la voient toujours.**
-Le statut n'est qu'une étiquette. Ce qui compte, c'est avec qui la recette est partagée.
+**J'ai partagé une recette, mais les autres ne la voient pas.**
+Vérifiez son statut : un **Brouillon** reste privé jusqu'à sa publication.
 
 **J'ai envoyé le lien et la personne ne peut pas ouvrir la recette.**
 Le lien ne donne aucun accès. Partagez aussi la recette avec son adresse e-mail.
@@ -61,4 +61,4 @@ Flav fonctionne dans le navigateur. Utilisez l'option « Ajouter à l'écran d'a
 
 - **Ctrl/Cmd + K** ou **/** vous amène à n'importe quelle page ou recette.
 - Indiquez toujours les portions d'une recette : les menus et les listes de courses en dépendent.
-- Cochez dans vos menus les plats que vous avez cuisinés pour obtenir de meilleures suggestions.
+- Cochez dans vos menus les plats que vous avez cuisinés, ou cliquez sur **J'ai cuisiné cette recette** dans le mode cuisine, pour obtenir de meilleures suggestions.

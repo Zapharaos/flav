@@ -8,7 +8,7 @@ Flav est le livre de recettes de votre famille : vous y notez vos recettes, vous
 2. [Se repérer dans l'application](02-navigation.md) : menu, recherche rapide, téléphone
 3. [Accueil](03-dashboard.md)
 4. [Recettes](04-recipes.md) : saisie, photos, mode cuisine, PDF
-5. [Collections, favoris et références](05-collections-favorites-references.md)
+5. [Collections, favoris, cuisines et tags](05-collections-favorites-references.md)
 6. [Famille et partage](06-family-and-sharing.md) : qui voit quoi
 7. [Menus](07-meal-plans.md)
 8. [Listes de courses](08-shopping-lists.md)

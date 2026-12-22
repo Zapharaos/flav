@@ -1,4 +1,4 @@
-# Collections, favorites and references
+# Collections, favorites, cuisines and tags
 
 Three ways to organize your recipes.
 
@@ -8,7 +8,7 @@ Click the star on a recipe, yours or someone else's, to find it in the **Favorit
 
 ## Collections
 
-A collection is a folder: "Christmas", "Picnics", "Quick dinners"… A recipe can be in several collections.
+A collection is a folder: "Christmas", "Picnics", "Quick dinners"… A recipe can be in several collections. The **Collections** page shows each one with the pictures of its latest recipes.
 
 1. In **Collections**, click **New collection** and give it a name.
 2. Choose the families that can see it in **Shared with**. All of yours are ticked by default.
@@ -18,11 +18,11 @@ A collection holds your own recipes. **Sharing a collection gives access to ever
 
 Deleting a collection does not delete the recipes.
 
-## References
+## Cuisines and tags
 
-The **References** page gathers the lists that belong to you:
+The **Cuisines and tags** page gathers the lists that belong to you:
 
 - **Cuisine type**: the origin of the dish (Italian, Thai…). One per recipe.
 - **Tags**: free keywords (spicy, leftovers, no oven…). As many as you like.
 
-You can create them here with a color, or simply by typing a new name in the recipe form. Deleting a reference removes it from your recipes, which are kept.
+You can create them here, or simply by typing a new name in the recipe form. The pencil renames one in all your recipes. Deleting one removes it from your recipes, which are kept.

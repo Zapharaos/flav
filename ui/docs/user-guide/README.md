@@ -8,7 +8,7 @@ Flav is your family cookbook: you write down your recipes, share them with the p
 2. [Finding your way around](02-navigation.md): menu, quick search, phone
 3. [Home](03-dashboard.md)
 4. [Recipes](04-recipes.md): writing, photos, cook mode, PDF
-5. [Collections, favorites and references](05-collections-favorites-references.md)
+5. [Collections, favorites, cuisines and tags](05-collections-favorites-references.md)
 6. [Family and sharing](06-family-and-sharing.md): who sees what
 7. [Menus](07-meal-plans.md)
 8. [Shopping lists](08-shopping-lists.md)

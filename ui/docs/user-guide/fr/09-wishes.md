@@ -10,6 +10,10 @@ Pour ajouter une note ou modifier un souhait plus tard, ouvrez son menu **⋮** 
 
 > Toute personne qui voit un souhait peut le modifier, le marquer comme réalisé ou le supprimer.
 
+## Retrouver un souhait
+
+Cherchez par nom de recette, texte libre ou note, et filtrez par statut ou par auteur. Cliquez sur un titre de colonne pour trier la liste. Sur un écran tactile, glissez un souhait vers la gauche pour l'ajouter à un menu ou le supprimer.
+
 ## Passer du souhait au repas
 
 Quand le souhait est une recette, son menu **⋮** propose :

@@ -8,12 +8,12 @@
 | Recettes | Recettes | Toutes les recettes que vous pouvez voir : les vôtres, celles de votre famille et celles partagées avec vous |
 | | Favoris | Vos recettes marquées d'une étoile |
 | | Collections | Des recettes regroupées dans des dossiers |
-| | Références | Vos types de cuisine et vos tags |
+| | Cuisines et tags | Les types de cuisine et les tags qui classent vos recettes |
 | Planification | Souhaits | Des idées de repas pour plus tard |
 | | Menus | Ce que vous allez cuisiner, et quand |
 | | Listes de courses | Ce qu'il faut acheter |
 | Famille | Famille | Vos familles et leurs membres |
-| | Partage | Qui peut voir vos recettes et vos collections |
+| | Partage | Qui peut voir vos recettes, collections, menus, listes et souhaits |
 
 Cliquez sur le nom d'un groupe pour le replier ou le déplier. Votre navigateur retient ce choix, et le groupe de la page où vous êtes reste toujours ouvert.
 
@@ -29,8 +29,9 @@ Appuyez sur **Ctrl + K** (**Cmd + K** sur Mac) ou sur la touche **/**, ou clique
 
 ## Sur téléphone
 
-- La barre du bas donne accès à **Accueil**, **Recettes**, **Favoris**, **Courses**, **Alertes** (vos notifications, avec un point quand il y en a de non lues) et **Recherche**.
-- Le bouton en haut à droite ouvre le menu complet ; votre photo, juste à côté, ouvre votre profil.
+- La barre du bas donne accès à **Accueil**, **Recettes**, **Menus**, **Courses** et **Recherche**.
+- **Plus**, au bout de la barre, ouvre le menu complet, avec vos notifications et votre profil. Un point signale des notifications non lues.
+- Pour laisser plus de place au contenu, certains boutons n'affichent que leur icône : **+** crée ou ajoute, l'entonnoir ouvre les filtres.
 
 ## Éléments communs
 
