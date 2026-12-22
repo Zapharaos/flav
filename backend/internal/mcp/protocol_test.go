@@ -132,6 +132,47 @@ func TestProtocolWishes(t *testing.T) {
 	}
 }
 
+func TestProtocolWishToShoppingList(t *testing.T) {
+	alice, bob, _ := setupFamily(t)
+	recipeID := mustCall[recipeOutput](t, alice, "recipe_create", args{"title": "Soup", "servings": 2, "status": "published",
+		"ingredients": []args{{"name": "carrot", "quantity": 100, "unit": "g"}}}).Recipe.ID
+	wish := mustCall[wishOutput](t, alice, "wish_create", args{"recipeId": recipeID}).Wish.ID.String()
+	text := mustCall[wishOutput](t, alice, "wish_create", args{"label": "sushi"}).Wish.ID.String()
+	list := mustCall[shoppingListOutput](t, bob, "shopping_list_create", args{"name": "Market", "private": true}).ShoppingList.ID.String()
+
+	// A relative buys what is wished, without closing the wish until asked.
+	in := args{"id": wish, "shoppingListId": list, "servings": 4}
+	items := mustCall[shoppingListOutput](t, bob, "wish_to_shopping_list", in).Items
+	if len(items) != 1 || items[0].Quantity == nil || *items[0].Quantity != 200 {
+		t.Fatalf("items = %+v", items)
+	}
+	active := func() int64 {
+		return mustCall[wishListOutput](t, bob, "wish_list", args{"fulfilled": false}).Total
+	}
+	if got := active(); got != 2 {
+		t.Errorf("%d active wishes, want 2", got)
+	}
+	in["fulfill"] = true
+	mustCall[shoppingListOutput](t, bob, "wish_to_shopping_list", in)
+	if got := active(); got != 1 {
+		t.Errorf("%d active wishes after fulfill, want 1", got)
+	}
+
+	for want, tc := range map[string]struct {
+		s  *mcpsdk.ClientSession
+		in args
+	}{
+		"free text":               {bob, args{"id": text, "shoppingListId": list}},
+		"wish not found":          {bob, args{"id": uuid.NewString(), "shoppingListId": list}},
+		"shopping-list-not-found": {alice, args{"id": wish, "shoppingListId": list}},
+		"must be positive":        {bob, args{"id": wish, "shoppingListId": list, "servings": 0}},
+	} {
+		if _, got := call[args](t, tc.s, "wish_to_shopping_list", tc.in); !strings.Contains(got, want) {
+			t.Errorf("error = %q, want it to contain %q", got, want)
+		}
+	}
+}
+
 func TestProtocolRecipePatchNutrition(t *testing.T) {
 	_, userID := setupMCP(t)
 	s := connect(t, userID)
@@ -192,7 +233,7 @@ func TestProtocolToolHints(t *testing.T) {
 			t.Errorf("%s has no hints", tool.Name)
 			continue
 		}
-		reads := strings.HasSuffix(tool.Name, "_list") || strings.HasSuffix(tool.Name, "_get") ||
+		reads := strings.HasSuffix(tool.Name, "_list") && tool.Name != "wish_to_shopping_list" || strings.HasSuffix(tool.Name, "_get") ||
 			strings.HasSuffix(tool.Name, "_read") || tool.Name == "recipe_vocabulary" || tool.Name == "recipe_suggest"
 		if tool.Annotations.ReadOnlyHint != reads {
 			t.Errorf("%s: readOnlyHint = %v, want %v", tool.Name, tool.Annotations.ReadOnlyHint, reads)

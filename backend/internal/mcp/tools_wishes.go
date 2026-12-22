@@ -57,6 +57,13 @@ type wishToMealPlanInput struct {
 	Fulfill    bool   `json:"fulfill,omitempty" jsonschema:"Also mark the wish done (kept as history, not deleted)"`
 }
 
+type wishToShoppingListInput struct {
+	ID             string `json:"id" jsonschema:"The wish id (UUID)"`
+	ShoppingListID string `json:"shoppingListId" jsonschema:"The target shopping list id (UUID) you can edit"`
+	Servings       *int   `json:"servings,omitempty" jsonschema:"Number of persons to scale the quantities to; omit to use the servings of the recipe"`
+	Fulfill        bool   `json:"fulfill,omitempty" jsonschema:"Also mark the wish done (kept as history, not deleted)"`
+}
+
 type wishOutput struct {
 	Wish wishes.Wish `json:"wish"`
 }
@@ -213,6 +220,36 @@ func toolWishToMealPlan(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishT
 		return nil, wishToMealPlanOutput{}, toolErr(err, "wish_to_meal_plan")
 	}
 	return nil, wishToMealPlanOutput{Fulfilled: fulfilled, MealPlan: plan}, nil
+}
+
+func toolWishToShoppingList(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishToShoppingListInput) (*mcpsdk.CallToolResult, shoppingListOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, shoppingListOutput{}, errUnauthenticated
+	}
+	id, err := parseID("id", in.ID)
+	if err != nil {
+		return nil, shoppingListOutput{}, err
+	}
+	_, wish, err := getWishOutput(user.ID, id)
+	if err != nil {
+		return nil, shoppingListOutput{}, err
+	}
+	if wish.Wish.RecipeID == nil {
+		return nil, shoppingListOutput{}, errors.New("this wish is free text, without ingredients: use shopping_list_items_add")
+	}
+	_, list, err := toolShoppingRecipeAdd(ctx, nil, shoppingRecipeAddInput{
+		ShoppingListID: in.ShoppingListID, RecipeID: wish.Wish.RecipeID.String(), Servings: in.Servings,
+	})
+	if err != nil {
+		return nil, shoppingListOutput{}, err
+	}
+	if in.Fulfill {
+		if err := wishes.R().SetWishFulfilled(user.ID, id, true); err != nil {
+			return nil, shoppingListOutput{}, wishToolErr(err, "wish_to_shopping_list")
+		}
+	}
+	return nil, list, nil
 }
 
 // --- helpers -------------------------------------------------------------------

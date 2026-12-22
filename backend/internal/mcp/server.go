@@ -222,6 +222,11 @@ func registerTools(s toolRegistry) {
 		Description: "Turn a wish into a meal-plan entry: add the wish (recipe or free text) to a meal plan the user can edit. Set fulfill=true to also mark the wish done (kept as history, not deleted). Requires access to both the wish and the meal plan.",
 		Annotations: additive,
 	}, toolWishToMealPlan)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "wish_to_shopping_list",
+		Description: "Add the ingredients of a wished recipe to a shopping list the user can edit, scaled to a number of persons. Set fulfill=true to also mark the wish done. A free-text wish has no ingredients. Calling it again adds them again.",
+		Annotations: additive,
+	}, toolWishToShoppingList)
 
 	// Meal plans
 	addTool(s, &mcpsdk.Tool{
