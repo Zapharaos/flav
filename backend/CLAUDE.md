@@ -75,8 +75,8 @@ only course and diet are controlled this way.
   and the one of the administration (key `panel`) is added to them.
 - **Audit trail** = table `auth_events`. Logins are recorded by `auth`; everything else by the
   rules of `internal/audit`, matched on the route pattern: add a rule (and a line in
-  `internal/router/audit_test.go`) with each new sensitive route. MCP tool calls are not
-  recorded. Never record a request body.
+  `internal/router/audit_test.go`) with each new sensitive route. Of the MCP tools,
+  only `recipe_delete` is recorded (`record` in `internal/mcp/context.go`), like its route. Never record a request body.
 
 ## Notes
 

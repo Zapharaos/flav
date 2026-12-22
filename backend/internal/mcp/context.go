@@ -10,8 +10,10 @@ package mcp
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"github.com/Zapharaos/flav/backend/internal/app"
+	"github.com/Zapharaos/flav/backend/internal/auth/events"
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
 )
 
@@ -21,6 +23,21 @@ var errUnauthenticated = errors.New("unauthenticated")
 
 // readOnlyKey marks in the context a request authenticated with a read-only token.
 type readOnlyKey struct{}
+
+// requestKey holds the HTTP request in the context, for the audit trail.
+type requestKey struct{}
+
+// record adds the result of a tool to the audit trail, as the HTTP API does for the same action.
+func record(ctx context.Context, user users.UserWithRoles, tool string, action events.Action, err error) {
+	r, ok := ctx.Value(requestKey{}).(*http.Request)
+	if !ok {
+		return
+	}
+	action.UserID, action.Email = &user.ID, user.Email
+	action.Failed = err != nil
+	action.Metadata = map[string]any{"mcpTool": tool}
+	go events.Record(r, action)
+}
 
 // userFromCtx extracts the authenticated user injected by Middleware.
 func userFromCtx(ctx context.Context) (users.UserWithRoles, bool) {

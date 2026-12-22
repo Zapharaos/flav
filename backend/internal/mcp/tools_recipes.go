@@ -8,6 +8,7 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/Zapharaos/flav/backend/internal/auth/events"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
 	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/google/uuid"
@@ -318,7 +319,9 @@ func toolRecipeDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeI
 	if err != nil {
 		return nil, deleteOutput{}, fmt.Errorf("invalid id %q", in.ID)
 	}
-	if err := recipes.R().Delete(user.ID, id); err != nil {
+	err = recipes.R().Delete(user.ID, id)
+	record(ctx, user, "recipe_delete", events.Action{Type: events.EventRecipeDelete, ResourceType: "recipe", ResourceID: id.String()}, err)
+	if err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
 			return nil, deleteOutput{}, errors.New("recipe not found")
 		}

@@ -8,7 +8,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/Zapharaos/flav/backend/internal/auth/events"
 	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/google/uuid"
@@ -267,5 +269,34 @@ func TestProtocolOtherUserIsRefused(t *testing.T) {
 	}
 	if list := mustCall[imageListOutput](t, stranger, "image_list", args{"recipeId": recipeID}); len(list.Images) != 0 {
 		t.Errorf("image_list shows %d images of another user", len(list.Images))
+	}
+}
+
+func TestProtocolRecipeDeleteIsAudited(t *testing.T) {
+	_, userID := setupMCP(t)
+	s := connect(t, userID)
+	id := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Soup"}).Recipe.ID
+	mustCall[deleteOutput](t, s, "recipe_delete", args{"id": id})
+	if _, got := call[args](t, s, "recipe_delete", args{"id": id}); got == "" {
+		t.Fatal("deleting twice succeeded")
+	}
+
+	// Events are recorded after the answer: wait for them.
+	for _, status := range []string{events.StatusSuccess, events.StatusFailure} {
+		filter := events.AuthEventFilter{UserID: &userID, Status: status, Types: []events.EventType{events.EventRecipeDelete}}
+		var page events.AuthEventPage
+		for range 100 {
+			var err error
+			if page, err = events.R().ListAuthEvents(filter); err != nil {
+				t.Fatal(err)
+			}
+			if page.Total > 0 {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if page.Total != 1 || page.Items[0].ResourceID == nil || *page.Items[0].ResourceID != id {
+			t.Errorf("%s: events = %+v, want one for recipe %s", status, page.Items, id)
+		}
 	}
 }
