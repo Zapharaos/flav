@@ -68,7 +68,8 @@ Les fournisseurs définis dans la configuration du serveur sont listés en haut 
 
 L'audit garde la trace des connexions, des changements de sécurité des comptes, de l'administration et de quelques changements de recettes et de familles.
 
-- **Historique** : tous les événements, avec des filtres par texte, type d'événement, statut et date.
+- **Historique** : ce qui a été fait dans l'application, avec des filtres par texte, type d'événement, statut et date.
+- **Assistants IA** : ce que les [assistants IA](11-ai-assistant.md) ont ajouté, modifié ou supprimé pour les utilisateurs, avec le jeton utilisé, l'élément concerné et le résultat. Ce qu'ils lisent et le contenu qu'ils envoient ne sont pas enregistrés.
 - **Connexions suspectes** : les connexions depuis un autre pays que la précédente du même utilisateur.
 - **Pays** : le nombre de connexions par pays.
 

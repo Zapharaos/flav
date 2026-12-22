@@ -124,7 +124,7 @@ func (r *PostgresRepository) ListAuthEvents(filter AuthEventFilter) (AuthEventPa
 		return fmt.Sprintf("$%d", len(args))
 	}
 
-	from := "FROM auth_events ae LEFT JOIN users u ON u.id = ae.user_id WHERE TRUE"
+	from := "FROM auth_events ae LEFT JOIN users u ON u.id = ae.user_id LEFT JOIN mcp_tokens t ON t.id = ae.mcp_token_id WHERE TRUE"
 	if filter.UserID != nil {
 		from += " AND ae.user_id = " + nextArg(*filter.UserID)
 	}
@@ -134,6 +134,12 @@ func (r *PostgresRepository) ListAuthEvents(filter AuthEventFilter) (AuthEventPa
 	if filter.Status != "" {
 		from += " AND ae.status = " + nextArg(filter.Status)
 	}
+	if filter.Source != "" {
+		from += " AND ae.source = " + nextArg(filter.Source)
+	}
+	if filter.MCPTokenID != nil {
+		from += " AND ae.mcp_token_id = " + nextArg(*filter.MCPTokenID)
+	}
 	if filter.From != nil {
 		from += " AND ae.occurred_at >= " + nextArg(*filter.From)
 	}
@@ -142,7 +148,7 @@ func (r *PostgresRepository) ListAuthEvents(filter AuthEventFilter) (AuthEventPa
 	}
 	if filter.Search != "" {
 		// The hash still finds an IP whose plain value was removed.
-		from += fmt.Sprintf(" AND (u.email ILIKE %s OR ae.email_hash = %s OR ae.ip_raw = %s OR ae.ip_hash = %s OR ae.resource_id = %[3]s)",
+		from += fmt.Sprintf(" AND (u.email ILIKE %[1]s OR t.name ILIKE %[1]s OR ae.metadata->>'mcpTool' ILIKE %[1]s OR ae.email_hash = %[2]s OR ae.ip_raw = %[3]s OR ae.ip_hash = %[4]s OR ae.resource_id = %[3]s)",
 			nextArg("%"+filter.Search+"%"), nextArg(hashEmail(filter.Search)), nextArg(filter.Search), nextArg(HashIP(filter.Search)))
 	}
 
@@ -159,6 +165,7 @@ func (r *PostgresRepository) ListAuthEvents(filter AuthEventFilter) (AuthEventPa
 
 	query := `SELECT ae.id, ae.user_id, ae.email_hash, ae.event_type, ae.ip_raw, ae.ip_hash, ae.user_agent, ae.country_code,
 		        ae.occurred_at, ae.expires_at, ae.status, ae.resource_type, ae.resource_id, ae.metadata,
+		        ae.source, ae.mcp_token_id, COALESCE(t.name, ''),
 		        COALESCE(u.email, ''), TRIM(COALESCE(u.first_name || ' ' || u.last_name, '')) ` +
 		from + " ORDER BY ae.occurred_at DESC, ae.id LIMIT " + nextArg(pageSize) + " OFFSET " + nextArg((page-1)*pageSize)
 	rows, err := r.db.Query(query, args...)
@@ -175,7 +182,7 @@ func (r *PostgresRepository) ListAuthEvents(filter AuthEventFilter) (AuthEventPa
 			&ev.ID, &ev.UserID, &ev.EmailHash, &ev.EventType,
 			&ev.IPRaw, &ev.IPHash, &ev.UserAgent, &ev.CountryCode,
 			&ev.OccurredAt, &ev.ExpiresAt, &ev.Status, &ev.ResourceType, &ev.ResourceID, &metadata,
-			&ev.UserEmail, &ev.UserName,
+			&ev.Source, &ev.MCPTokenID, &ev.MCPTokenName, &ev.UserEmail, &ev.UserName,
 		); err != nil {
 			return AuthEventPage{}, err
 		}
@@ -201,15 +208,18 @@ func (r *PostgresRepository) Log(event AuthEvent) error {
 		}
 		metadata = string(data)
 	}
+	if event.Source == "" {
+		event.Source = SourceApp
+	}
 	_, err := r.db.Exec(`
 		INSERT INTO auth_events
 			(id, user_id, email_hash, event_type, ip_raw, ip_hash, user_agent, country_code, occurred_at, expires_at,
-			 status, resource_type, resource_id, metadata)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+			 status, resource_type, resource_id, metadata, source, mcp_token_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
 		uuid.New(), event.UserID, event.EmailHash, event.EventType,
 		event.IPRaw, event.IPHash, event.UserAgent, event.CountryCode,
 		time.Now(), time.Now().Add(365*24*time.Hour),
-		event.Status, event.ResourceType, event.ResourceID, metadata,
+		event.Status, event.ResourceType, event.ResourceID, metadata, event.Source, event.MCPTokenID,
 	)
 	return err
 }

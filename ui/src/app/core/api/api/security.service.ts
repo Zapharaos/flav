@@ -754,11 +754,12 @@ export class SecurityService extends BaseService {
 
     /**
      * List the audit trail (admin)
-     * Returns a filtered page of the audit trail, newest first: logins, account security changes, administration, and a few recipe and family changes. The plain IP address of an event is removed after 7 days. (Permission: &lt;b&gt;admin.audit.read&lt;/b&gt;)
+     * Returns a filtered page of the audit trail, newest first: logins, account security changes, administration, a few recipe and family changes, and every change made by an AI assistant. The plain IP address of an event is removed after 7 days. (Permission: &lt;b&gt;admin.audit.read&lt;/b&gt;)
      * @endpoint get /api/v1/admin/security/audit/events
      * @param userId only the events of this user
-     * @param search email, IP address or resource id
+     * @param search email, IP address, resource id, MCP tool or MCP token name
      * @param status result
+     * @param source origin: the app, or an AI assistant (all if omitted)
      * @param types comma-separated event types (see events.EventType)
      * @param from inclusive lower bound (RFC3339 or YYYY-MM-DD)
      * @param to inclusive upper bound (RFC3339 or YYYY-MM-DD)
@@ -768,10 +769,10 @@ export class SecurityService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listAuditEventsAdmin(userId?: string, search?: string, status?: 'success' | 'failure', types?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<EventsAuthEventPage>;
-    public listAuditEventsAdmin(userId?: string, search?: string, status?: 'success' | 'failure', types?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<EventsAuthEventPage>>;
-    public listAuditEventsAdmin(userId?: string, search?: string, status?: 'success' | 'failure', types?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<EventsAuthEventPage>>;
-    public listAuditEventsAdmin(userId?: string, search?: string, status?: 'success' | 'failure', types?: string, from?: string, to?: string, page?: number, pageSize?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listAuditEventsAdmin(userId?: string, search?: string, status?: 'success' | 'failure', source?: 'app' | 'mcp', types?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<EventsAuthEventPage>;
+    public listAuditEventsAdmin(userId?: string, search?: string, status?: 'success' | 'failure', source?: 'app' | 'mcp', types?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<EventsAuthEventPage>>;
+    public listAuditEventsAdmin(userId?: string, search?: string, status?: 'success' | 'failure', source?: 'app' | 'mcp', types?: string, from?: string, to?: string, page?: number, pageSize?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<EventsAuthEventPage>>;
+    public listAuditEventsAdmin(userId?: string, search?: string, status?: 'success' | 'failure', source?: 'app' | 'mcp', types?: string, from?: string, to?: string, page?: number, pageSize?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -797,6 +798,15 @@ export class SecurityService extends BaseService {
             localVarQueryParameters,
             'status',
             <any>status,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'source',
+            <any>source,
             QueryParamStyle.Form,
             false,
         );

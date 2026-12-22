@@ -105,13 +105,14 @@ func ListSuspiciousLoginsAdmin(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				ListAuditEventsAdmin
 //	@Summary		List the audit trail (admin)
-//	@Description	Returns a filtered page of the audit trail, newest first: logins, account security changes, administration, and a few recipe and family changes. The plain IP address of an event is removed after 7 days. (Permission: <b>admin.audit.read</b>)
+//	@Description	Returns a filtered page of the audit trail, newest first: logins, account security changes, administration, a few recipe and family changes, and every change made by an AI assistant. The plain IP address of an event is removed after 7 days. (Permission: <b>admin.audit.read</b>)
 //	@Tags			Security, Audit
 //	@Produce		json
 //	@Security		Bearer
 //	@Param			userId		query		string	false	"only the events of this user"	format(uuid)
-//	@Param			search		query		string	false	"email, IP address or resource id"
+//	@Param			search		query		string	false	"email, IP address, resource id, MCP tool or MCP token name"
 //	@Param			status		query		string	false	"result"	Enums(success, failure)
+//	@Param			source		query		string	false	"origin: the app, or an AI assistant (all if omitted)"	Enums(app, mcp)
 //	@Param			types		query		string	false	"comma-separated event types (see events.EventType)"
 //	@Param			from		query		string	false	"inclusive lower bound (RFC3339 or YYYY-MM-DD)"
 //	@Param			to			query		string	false	"inclusive upper bound (RFC3339 or YYYY-MM-DD)"
@@ -137,6 +138,11 @@ func ListAuditEventsAdmin(w http.ResponseWriter, r *http.Request) {
 		render.BadRequest(w, r, fmt.Errorf("invalid status"))
 		return
 	}
+	source := q.Get("source")
+	if source != "" && source != events.SourceApp && source != events.SourceMCP {
+		render.BadRequest(w, r, fmt.Errorf("invalid source"))
+		return
+	}
 
 	from, err := parseAuditTime(q.Get("from"))
 	if err != nil {
@@ -156,7 +162,7 @@ func ListAuditEventsAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := events.R().ListAuthEvents(events.AuthEventFilter{
-		UserID: userID, Status: status, Search: strings.TrimSpace(q.Get("search")),
+		UserID: userID, Status: status, Source: source, Search: strings.TrimSpace(q.Get("search")),
 		Types: types, From: from, To: to, Page: page, PageSize: pageSize,
 	})
 	if err != nil {

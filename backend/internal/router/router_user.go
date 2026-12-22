@@ -143,6 +143,7 @@ func (router *Router) buildUser() func(r chi.Router) {
 			r.Get("/", handlers.ListMCPTokens)
 			r.Post("/", handlers.CreateMCPToken)
 			r.Delete("/{id}", handlers.RevokeMCPToken)
+			r.Get("/{id}/activity", handlers.ListMCPTokenActivity)
 		})
 	}
 }

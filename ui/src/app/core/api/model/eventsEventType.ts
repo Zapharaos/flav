@@ -33,7 +33,8 @@ export const EventsEventType = {
     EventIngredientChange: 'ingredient_change',
     EventUtensilChange: 'utensil_change',
     EventRecipeDelete: 'recipe_delete',
-    EventFamilyChange: 'family_change'
+    EventFamilyChange: 'family_change',
+    EventMCPTool: 'mcp_tool'
 } as const;
 export type EventsEventType = typeof EventsEventType[keyof typeof EventsEventType];
 

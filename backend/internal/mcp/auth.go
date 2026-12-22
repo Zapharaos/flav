@@ -112,7 +112,7 @@ func Middleware(next http.Handler) http.Handler {
 		touchLastUsed(tok.ID)
 
 		ctx := context.WithValue(r.Context(), app.ContextKeyUser, *user)
-		ctx = context.WithValue(ctx, readOnlyKey{}, tok.ReadOnly)
+		ctx = context.WithValue(ctx, tokenKey{}, tok)
 		ctx = context.WithValue(ctx, requestKey{}, r)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

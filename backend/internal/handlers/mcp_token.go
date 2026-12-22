@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Zapharaos/flav/backend/internal/auth/events"
 	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/handlers/render"
 	"github.com/Zapharaos/flav/backend/internal/utils"
@@ -141,6 +142,51 @@ func ListMCPTokens(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	render.JSON(w, r, tokens)
+}
+
+// mcpTokenAction is a change made by an assistant. The owner of the token reads it: it leaves
+// out the hashes and addresses kept for the administrators.
+type mcpTokenAction struct {
+	OccurredAt time.Time `json:"occurredAt"`
+	Tool       string    `json:"tool"`
+	Status     string    `json:"status" enums:"success,failure"`
+}
+
+// ListMCPTokenActivity godoc
+//
+//	@ID				ListMCPTokenActivity
+//	@Summary		List the last changes made with an MCP token
+//	@Description	Lists the last 50 changes made with one of the authenticated user's MCP tokens, newest first. What the assistant only read is not recorded.
+//	@Tags			MCP
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			id	path		string	true	"token id"	format(uuid)
+//	@Success		200	{array}		mcpTokenAction			"changes, empty for the token of someone else"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/mcp/tokens/{id}/activity [get]
+func ListMCPTokenActivity(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	id, ok := ParseParamUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	page, err := events.R().ListAuthEvents(events.AuthEventFilter{UserID: &userID, MCPTokenID: &id, PageSize: 50})
+	if err != nil {
+		render.Error(w, r, err, "List MCP token activity")
+		return
+	}
+	actions := make([]mcpTokenAction, 0, len(page.Items))
+	for _, ev := range page.Items {
+		tool, _ := ev.Metadata["mcpTool"].(string)
+		actions = append(actions, mcpTokenAction{OccurredAt: ev.OccurredAt, Tool: tool, Status: ev.Status})
+	}
+	render.JSON(w, r, actions)
 }
 
 // RevokeMCPToken godoc

@@ -58,6 +58,11 @@ definitions:
         type: string
       ipraw:
         type: string
+      mcpTokenId:
+        type: string
+      mcpTokenName:
+        description: Joined from mcp_tokens.
+        type: string
       metadata:
         additionalProperties: {}
         type: object
@@ -66,6 +71,11 @@ definitions:
       resourceId:
         type: string
       resourceType:
+        type: string
+      source:
+        enum:
+        - app
+        - mcp
         type: string
       status:
         enum:
@@ -121,6 +131,7 @@ definitions:
     - utensil_change
     - recipe_delete
     - family_change
+    - mcp_tool
     type: string
     x-enum-comments:
       EventLoginSuspicious: country change detected at login
@@ -150,6 +161,7 @@ definitions:
     - EventUtensilChange
     - EventRecipeDelete
     - EventFamilyChange
+    - EventMCPTool
   events.LoginCountryStats:
     properties:
       count:
@@ -446,6 +458,18 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  handlers.mcpTokenAction:
+    properties:
+      occurredAt:
+        type: string
+      status:
+        enum:
+        - success
+        - failure
+        type: string
+      tool:
+        type: string
     type: object
   handlers.mergeInput:
     properties:
@@ -2934,8 +2958,9 @@ paths:
   /api/v1/admin/security/audit/events:
     get:
       description: 'Returns a filtered page of the audit trail, newest first: logins,
-        account security changes, administration, and a few recipe and family changes.
-        The plain IP address of an event is removed after 7 days. (Permission: <b>admin.audit.read</b>)'
+        account security changes, administration, a few recipe and family changes,
+        and every change made by an AI assistant. The plain IP address of an event
+        is removed after 7 days. (Permission: <b>admin.audit.read</b>)'
       operationId: ListAuditEventsAdmin
       parameters:
       - description: only the events of this user
@@ -2943,7 +2968,7 @@ paths:
         in: query
         name: userId
         type: string
-      - description: email, IP address or resource id
+      - description: email, IP address, resource id, MCP tool or MCP token name
         in: query
         name: search
         type: string
@@ -2953,6 +2978,13 @@ paths:
         - failure
         in: query
         name: status
+        type: string
+      - description: 'origin: the app, or an AI assistant (all if omitted)'
+        enum:
+        - app
+        - mcp
+        in: query
+        name: source
         type: string
       - description: comma-separated event types (see events.EventType)
         in: query
@@ -6731,6 +6763,44 @@ paths:
       security:
       - Bearer: []
       summary: Revoke an MCP token
+      tags:
+      - MCP
+  /api/v1/user/mcp/tokens/{id}/activity:
+    get:
+      description: Lists the last 50 changes made with one of the authenticated user's
+        MCP tokens, newest first. What the assistant only read is not recorded.
+      operationId: ListMCPTokenActivity
+      parameters:
+      - description: token id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: changes, empty for the token of someone else
+          schema:
+            items:
+              $ref: '#/definitions/handlers.mcpTokenAction'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: List the last changes made with an MCP token
       tags:
       - MCP
   /api/v1/user/me:

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"reflect"
 
+	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/google/uuid"
@@ -25,7 +26,7 @@ func NewHandler() http.Handler {
 
 	return mcpsdk.NewStreamableHTTPHandler(
 		func(r *http.Request) *mcpsdk.Server {
-			if onlyReads, _ := r.Context().Value(readOnlyKey{}).(bool); onlyReads {
+			if token, _ := r.Context().Value(tokenKey{}).(mcptokens.MCPToken); token.ReadOnly {
 				return restricted
 			}
 			return full
@@ -73,8 +74,11 @@ var (
 // the SDK describes a uuid.UUID as the array of bytes it is in Go, then rejects the tool's
 // own answer, after the tool has done its work.
 func addTool[In, Out any](s toolRegistry, t *mcpsdk.Tool, h mcpsdk.ToolHandlerFor[In, Out]) {
-	if s.onlyReads && (t.Annotations == nil || !t.Annotations.ReadOnlyHint) {
-		return
+	if t.Annotations == nil || !t.Annotations.ReadOnlyHint {
+		if s.onlyReads {
+			return
+		}
+		h = audited(t.Name, h)
 	}
 	opts := &jsonschema.ForOptions{TypeSchemas: map[reflect.Type]*jsonschema.Schema{
 		reflect.TypeFor[uuid.UUID]():                {Type: "string", Format: "uuid"},

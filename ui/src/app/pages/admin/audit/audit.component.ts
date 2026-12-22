@@ -23,9 +23,9 @@ import { WorldMapComponent } from '@shared/components/world-map/world-map.compon
 import { countryName, flagUrl } from '@shared/utils/country';
 import { parseUserAgent } from '@shared/utils/user-agent';
 
-import { AUDIT_EVENT_TYPES, auditFailed, auditSeverity, auditTypeKey } from './audit-events';
+import { AUDIT_EVENT_TYPES, auditEventKey, auditFailed, auditSeverity, auditTypeKey } from './audit-events';
 
-type AuditView = 'history' | 'suspicious' | 'countries';
+type AuditView = 'history' | 'assistants' | 'suspicious' | 'countries';
 
 const PAGE_SIZE = 25;
 
@@ -37,7 +37,7 @@ function dayBoundary(date: Date | null, end: boolean): string | undefined {
   return d.toISOString();
 }
 
-/** Audit trail: global history (filters, pagination), suspicious logins and logins by country. */
+/** Audit trail: history and changes of the AI assistants (filters, pagination), suspicious logins and logins by country. */
 @Component({
   selector: 'app-admin-audit',
   imports: [
@@ -64,19 +64,23 @@ export class AdminAuditComponent implements OnDestroy {
   private readonly messages = inject(MessageService);
   private readonly translations = toSignal(this.translate.onLangChange);
 
-  /** Query parameters, so that the views can be linked: ?view=suspicious|countries&user=<id>. */
+  /** Query parameters, so that the views can be linked: ?view=assistants|suspicious|countries&user=<id>. */
   readonly view = input<AuditView, string | undefined>('history', {
-    transform: (v) => (v === 'suspicious' || v === 'countries' ? v : 'history'),
+    transform: (v) => (v === 'assistants' || v === 'suspicious' || v === 'countries' ? v : 'history'),
   });
   readonly user = input<string>();
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly views: { id: AuditView; icon: string }[] = [
     { id: 'history', icon: 'pi pi-history' },
+    { id: 'assistants', icon: 'pi pi-sparkles' },
     { id: 'suspicious', icon: 'pi pi-exclamation-triangle' },
     { id: 'countries', icon: 'pi pi-globe' },
   ];
   protected readonly lang = inject(LanguageService).current;
+
+  /** The views listing the audit trail itself. */
+  protected readonly isTrail = computed(() => this.view() === 'history' || this.view() === 'assistants');
 
   protected readonly loading = signal(true);
   protected readonly items = signal<EventsAuthEvent[]>([]);
@@ -112,7 +116,7 @@ export class AdminAuditComponent implements OnDestroy {
   });
   private readonly maxCount = computed(() => Math.max(...this.countries().map((c) => c.count ?? 0), 1));
 
-  protected readonly typeKey = auditTypeKey;
+  protected readonly eventKey = auditEventKey;
   protected readonly severity = auditSeverity;
   protected readonly failed = auditFailed;
   protected readonly flag = flagUrl;
@@ -167,12 +171,15 @@ export class AdminAuditComponent implements OnDestroy {
     const to = dayBoundary(this.to(), true);
     switch (this.view()) {
       case 'history':
+      case 'assistants': {
+        const assistants = this.view() === 'assistants';
         return this.run(
           this.api.listAuditEventsAdmin(
             this.user(),
             this.search().trim() || undefined,
             this.status() ?? undefined,
-            this.types().join(',') || undefined,
+            assistants ? 'mcp' : 'app',
+            (!assistants && this.types().join(',')) || undefined,
             from,
             to,
             this.page(),
@@ -180,6 +187,7 @@ export class AdminAuditComponent implements OnDestroy {
           ),
           (res) => this.setPage(res.items, res.total),
         );
+      }
       case 'suspicious':
         return this.run(
           this.api.listSuspiciousLoginsAdmin(from, to, this.page(), PAGE_SIZE).pipe(

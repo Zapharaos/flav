@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -228,6 +230,20 @@ func TestProtocolToolHints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	labels := map[string]map[string]string{} // of the audit trail, by language
+	for _, lang := range []string{"en", "fr"} {
+		var file struct {
+			MCP struct{ Tools map[string]string }
+		}
+		data, err := os.ReadFile("../../../ui/src/assets/i18n/" + lang + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &file); err != nil {
+			t.Fatal(err)
+		}
+		labels[lang] = file.MCP.Tools
+	}
 	for _, tool := range list.Tools {
 		if tool.Annotations == nil {
 			t.Errorf("%s has no hints", tool.Name)
@@ -237,6 +253,11 @@ func TestProtocolToolHints(t *testing.T) {
 			strings.HasSuffix(tool.Name, "_read") || tool.Name == "recipe_vocabulary" || tool.Name == "recipe_suggest"
 		if tool.Annotations.ReadOnlyHint != reads {
 			t.Errorf("%s: readOnlyHint = %v, want %v", tool.Name, tool.Annotations.ReadOnlyHint, reads)
+		}
+		for lang, tools := range labels {
+			if !tool.Annotations.ReadOnlyHint && tools[tool.Name] == "" {
+				t.Errorf("%s has no label mcp.tools.%s in %s.json", tool.Name, tool.Name, lang)
+			}
 		}
 		if strings.HasSuffix(tool.Name, "_delete") && tool.Annotations.DestructiveHint != nil {
 			t.Errorf("%s is not marked destructive", tool.Name)
@@ -365,31 +386,89 @@ func TestProtocolOtherUserIsRefused(t *testing.T) {
 	}
 }
 
-func TestProtocolRecipeDeleteIsAudited(t *testing.T) {
+// auditTrail returns what the tools left in the audit trail as "tool status type:id", oldest
+// first. Events are recorded after the answer: it waits for n of them.
+func auditTrail(t *testing.T, userID uuid.UUID, n int) (trail []string, items []events.AuthEvent) {
+	t.Helper()
+	var page events.AuthEventPage
+	for range 100 {
+		var err error
+		if page, err = events.R().ListAuthEvents(events.AuthEventFilter{UserID: &userID, Source: events.SourceMCP}); err != nil {
+			t.Fatal(err)
+		}
+		if page.Total >= n {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	for _, ev := range page.Items {
+		id := ""
+		if ev.ResourceID != nil {
+			id = *ev.ResourceID
+		}
+		trail = append(trail, fmt.Sprintf("%s %s %s:%s", ev.Metadata["mcpTool"], ev.Status, *ev.ResourceType, id))
+	}
+	return trail, page.Items
+}
+
+func TestProtocolChangesAreAudited(t *testing.T) {
 	_, userID := setupMCP(t)
 	s := connect(t, userID)
-	id := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Soup"}).Recipe.ID
-	mustCall[deleteOutput](t, s, "recipe_delete", args{"id": id})
-	if _, got := call[args](t, s, "recipe_delete", args{"id": id}); got == "" {
-		t.Fatal("deleting twice succeeded")
+	recipe := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Soup"}).Recipe.ID
+	mustCall[recipeOutput](t, s, "recipe_get", args{"id": recipe}) // reading leaves nothing
+	image := mustCall[imageOutput](t, s, "image_upload", args{"recipeId": recipe, "fileName": "a.png", "contentBase64": pngBase64}).Image.ID
+	mustCall[imageListOutput](t, s, "image_update", args{"imageId": image, "role": "cover"})
+	list := mustCall[shoppingListOutput](t, s, "shopping_list_create", args{"name": "Market"}).ShoppingList.ID.String()
+	mustCall[shoppingListOutput](t, s, "shopping_list_add_recipe", args{"shoppingListId": list, "recipeId": recipe})
+	plan := mustCall[mealPlanOutput](t, s, "meal_plan_create", args{"name": "Week"}).MealPlan.ID.String()
+	wish := mustCall[wishOutput](t, s, "wish_create", args{"recipeId": recipe}).Wish.ID.String()
+	mustCall[wishToMealPlanOutput](t, s, "wish_to_meal_plan", args{"id": wish, "mealPlanId": plan})
+	utensil := mustCall[utensilOutput](t, s, "utensil_create", args{"name": "Whisk"}).Utensil.ID
+	mustCall[deleteOutput](t, s, "recipe_delete", args{"id": recipe})
+	call[args](t, s, "recipe_delete", args{"id": recipe})
+	call[args](t, s, "recipe_delete", args{"id": strings.Repeat("secret ", 50)})
+
+	want := []string{
+		"recipe_create success recipe:" + recipe,
+		"image_upload success image:" + image,
+		"image_update success image:" + image,
+		"shopping_list_create success shopping_list:" + list,
+		"shopping_list_add_recipe success shopping_list:" + list,
+		"meal_plan_create success meal_plan:" + plan,
+		"wish_create success wish:" + wish,
+		"wish_to_meal_plan success wish:" + wish,
+		"utensil_create success utensil:" + utensil,
+		"recipe_delete success recipe:" + recipe,
+		"recipe_delete failure recipe:" + recipe,
+		"recipe_delete failure recipe:",
+	}
+	got, items := auditTrail(t, userID, len(want))
+	slices.Sort(got) // recorded in parallel
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("audit trail:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	for _, ev := range items {
+		if ev.MCPTokenID == nil || ev.MCPTokenName != "test" || ev.EventType != events.EventMCPTool {
+			t.Fatalf("event = %+v, want the token", ev)
+		}
 	}
 
-	// Events are recorded after the answer: wait for them.
-	for _, status := range []string{events.StatusSuccess, events.StatusFailure} {
-		filter := events.AuthEventFilter{UserID: &userID, Status: status, Types: []events.EventType{events.EventRecipeDelete}}
-		var page events.AuthEventPage
-		for range 100 {
-			var err error
-			if page, err = events.R().ListAuthEvents(filter); err != nil {
-				t.Fatal(err)
-			}
-			if page.Total > 0 {
-				break
-			}
-			time.Sleep(20 * time.Millisecond)
-		}
-		if page.Total != 1 || page.Items[0].ResourceID == nil || *page.Items[0].ResourceID != id {
-			t.Errorf("%s: events = %+v, want one for recipe %s", status, page.Items, id)
+	// The filters of the audit page keep the two origins apart.
+	events.Record(httptest.NewRequest(http.MethodPost, "/", nil), events.Action{UserID: &userID, Type: events.EventLogout})
+	for name, tc := range map[string]struct {
+		filter events.AuthEventFilter
+		want   int
+	}{
+		"app":           {events.AuthEventFilter{Source: events.SourceApp}, 1},
+		"all":           {events.AuthEventFilter{}, len(want) + 1},
+		"token":         {events.AuthEventFilter{MCPTokenID: items[0].MCPTokenID}, len(want)},
+		"another token": {events.AuthEventFilter{MCPTokenID: &userID}, 0},
+		"tool searched": {events.AuthEventFilter{Search: "recipe_del"}, 3},
+	} {
+		tc.filter.UserID = &userID
+		if page, err := events.R().ListAuthEvents(tc.filter); err != nil || page.Total != tc.want {
+			t.Errorf("%s: %d events (%v), want %d", name, page.Total, err, tc.want)
 		}
 	}
 }

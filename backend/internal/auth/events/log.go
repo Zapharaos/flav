@@ -66,6 +66,8 @@ type Action struct {
 	ResourceType string
 	ResourceID   string
 	Metadata     map[string]any
+	Source       string // SourceApp when empty
+	MCPTokenID   *uuid.UUID
 }
 
 // Record stores an event of the audit trail, best effort: a failure is only logged.
@@ -90,6 +92,8 @@ func Record(r *http.Request, a Action) {
 		ResourceID:   optional(a.ResourceID),
 		CountryCode:  optional(a.Country),
 		Metadata:     a.Metadata,
+		Source:       a.Source,
+		MCPTokenID:   a.MCPTokenID,
 	}
 	if a.Failed {
 		ev.Status = StatusFailure

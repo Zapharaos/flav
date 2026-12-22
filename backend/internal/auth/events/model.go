@@ -37,6 +37,15 @@ const (
 	EventUtensilChange    EventType = "utensil_change"
 	EventRecipeDelete     EventType = "recipe_delete"
 	EventFamilyChange     EventType = "family_change"
+
+	// EventMCPTool is a change made by an AI assistant, the metadata "mcpTool" says which.
+	EventMCPTool EventType = "mcp_tool"
+)
+
+// Origins of a recorded action.
+const (
+	SourceApp = "app"
+	SourceMCP = "mcp" // an AI assistant, for the user
 )
 
 // Results of a recorded action.
@@ -88,8 +97,12 @@ type AuthEventFilter struct {
 	UserID *uuid.UUID
 	// Status limits results to StatusSuccess or StatusFailure.
 	Status string
+	// Source limits results to SourceApp or SourceMCP.
+	Source string
+	// MCPTokenID limits results to the actions made with an MCP token.
+	MCPTokenID *uuid.UUID
 	// Search matches the email of the user (or, exactly, the one typed at a failed login),
-	// the IP address or the resource id.
+	// the IP address, the resource id, the MCP tool or the name of the MCP token.
 	Search string
 	// Types limits results to the given event types. Empty means all types.
 	Types []EventType
@@ -132,7 +145,12 @@ type AuthEvent struct {
 	ResourceID   *string        `db:"resource_id"   json:"resourceId,omitempty"`
 	Metadata     map[string]any `db:"metadata"      json:"metadata,omitempty"`
 
+	Source     string     `db:"source"       json:"source" enums:"app,mcp"`
+	MCPTokenID *uuid.UUID `db:"mcp_token_id" json:"mcpTokenId,omitempty"`
+
 	// Joined from users, empty once the account is deleted.
 	UserEmail string `json:"userEmail,omitempty"`
 	UserName  string `json:"userName,omitempty"`
+	// Joined from mcp_tokens.
+	MCPTokenName string `json:"mcpTokenName,omitempty"`
 }

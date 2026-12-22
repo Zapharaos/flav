@@ -22,7 +22,7 @@
 
   @if (view() !== 'countries') {
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
-      @if (view() === 'history') {
+      @if (isTrail()) {
         <div class="flex flex-col gap-1.5 min-w-0">
           <label for="audit-search" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.search' | translate }}</label>
           <input
@@ -33,22 +33,24 @@
             class="w-full"
             [value]="search()"
             (change)="filter(() => search.set(q.value))"
-            [placeholder]="'admin.audit.searchPlaceholder' | translate" />
+            [placeholder]="(view() === 'assistants' ? 'admin.audit.assistantsSearchPlaceholder' : 'admin.audit.searchPlaceholder') | translate" />
         </div>
-        <div class="flex flex-col gap-1.5 min-w-0">
-          <label for="audit-types" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.types.label' | translate }}</label>
-          <p-multiselect
-            inputId="audit-types"
-            size="small"
-            appendTo="body"
-            [options]="typeOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="types()"
-            (ngModelChange)="filter(() => types.set($event ?? []))"
-            [placeholder]="'admin.audit.all' | translate"
-            styleClass="w-full" />
-        </div>
+        @if (view() === 'history') {
+          <div class="flex flex-col gap-1.5 min-w-0">
+            <label for="audit-types" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.types.label' | translate }}</label>
+            <p-multiselect
+              inputId="audit-types"
+              size="small"
+              appendTo="body"
+              [options]="typeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="types()"
+              (ngModelChange)="filter(() => types.set($event ?? []))"
+              [placeholder]="'admin.audit.all' | translate"
+              styleClass="w-full" />
+          </div>
+        }
         <div class="flex flex-col gap-1.5 min-w-0">
           <label for="audit-status" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.audit.status.label' | translate }}</label>
           <p-select
@@ -155,22 +157,26 @@
         <ng-template pTemplate="header">
           <tr>
             <th>{{ 'admin.audit.date' | translate }}</th>
-            @if (view() === 'history') {
+            @if (isTrail()) {
               <th>{{ 'admin.audit.event' | translate }}</th>
             }
             <th>{{ 'admin.audit.user' | translate }}</th>
-            <th>{{ 'admin.audit.country' | translate }}</th>
-            <th>{{ 'admin.audit.device' | translate }}</th>
-            <th>{{ view() === 'history' ? ('admin.audit.ip' | translate) : '' }}</th>
+            @if (view() === 'assistants') {
+              <th>{{ 'admin.audit.token' | translate }}</th>
+            } @else {
+              <th>{{ 'admin.audit.country' | translate }}</th>
+              <th>{{ 'admin.audit.device' | translate }}</th>
+            }
+            <th>{{ isTrail() ? ('admin.audit.ip' | translate) : '' }}</th>
           </tr>
         </ng-template>
         <ng-template pTemplate="body" let-e>
           <tr>
             <td class="whitespace-nowrap text-surface-500">{{ e.occurredAt | date: 'dd/MM/yyyy HH:mm' }}</td>
-            @if (view() === 'history') {
+            @if (isTrail()) {
               <td>
                 <div class="flex items-center gap-2">
-                  <p-tag [value]="(typeKey(e.eventType) | translate) + (failed(e) ? ' · ' + ('admin.audit.status.failure' | translate) : '')" [severity]="severity(e)" />
+                  <p-tag [value]="(eventKey(e) | translate) + (failed(e) ? ' · ' + ('admin.audit.status.failure' | translate) : '')" [severity]="severity(e)" />
                   @if (resource(e); as r) {
                     <span class="text-xs text-surface-500 font-mono truncate max-w-[10rem]" [title]="e.resourceId ?? ''">{{ r }}</span>
                   }
@@ -179,7 +185,7 @@
             }
             <td>
               @if (e.userID) {
-                <button type="button" class="flex flex-col text-left hover:text-primary-500" (click)="goTo('history', e.userID)">
+                <button type="button" class="flex flex-col text-left hover:text-primary-500" (click)="goTo(view() === 'assistants' ? 'assistants' : 'history', e.userID)">
                   <span class="font-medium">{{ e.userName || e.userEmail || '-' }}</span>
                   @if (e.userName && e.userEmail) {
                     <span class="text-xs text-surface-500">{{ e.userEmail }}</span>
@@ -189,17 +195,21 @@
                 <span class="text-surface-400">-</span>
               }
             </td>
+            @if (view() === 'assistants') {
+              <td>{{ e.mcpTokenName || '-' }}</td>
+            } @else {
+              <td>
+                <span class="flex items-center gap-2">
+                  @if (flag(e.countryCode); as f) {
+                    <img [src]="f" width="20" height="15" alt="" class="rounded-sm" />
+                  }
+                  {{ country(e.countryCode) }}
+                </span>
+              </td>
+              <td class="text-surface-600 dark:text-surface-300">{{ device(e.userAgent) }}</td>
+            }
             <td>
-              <span class="flex items-center gap-2">
-                @if (flag(e.countryCode); as f) {
-                  <img [src]="f" width="20" height="15" alt="" class="rounded-sm" />
-                }
-                {{ country(e.countryCode) }}
-              </span>
-            </td>
-            <td class="text-surface-600 dark:text-surface-300">{{ device(e.userAgent) }}</td>
-            <td>
-              @if (view() === 'history') {
+              @if (isTrail()) {
                 <span class="font-mono text-xs text-surface-500">{{ e.ipraw || '-' }}</span>
               } @else if (e.userID) {
                 <p-button size="small" [text]="true" severity="secondary" icon="pi pi-history" [label]="'admin.audit.viewHistory' | translate" (onClick)="goTo('history', e.userID)" />
@@ -210,7 +220,7 @@
         <ng-template pTemplate="emptymessage">
           <tr>
             <td colspan="6" class="text-center text-surface-500 py-8">
-              {{ (view() === 'history' ? 'admin.audit.empty' : 'admin.audit.suspiciousEmpty') | translate }}
+              {{ (isTrail() ? 'admin.audit.empty' : 'admin.audit.suspiciousEmpty') | translate }}
             </td>
           </tr>
         </ng-template>

@@ -53,6 +53,10 @@ Un nouveau menu, une nouvelle liste de courses ou une nouvelle collection est pa
 
 > Une recette ajoutée à une collection partagée devient visible pour toutes les personnes qui ont accès à cette collection.
 
+## Voir ce que l'assistant a fait
+
+Dans l'onglet **MCP**, cliquez sur **Activité** à côté d'un jeton : la liste montre les 50 derniers changements faits avec lui, y compris ceux qui ont échoué. Ce que l'assistant a seulement lu n'apparaît pas, et un changement ne peut pas être annulé depuis cette liste. Les administrateurs voient aussi ces changements dans l'audit.
+
 ## Retirer l'accès
 
 Dans l'onglet **MCP**, cliquez sur **Révoquer** à côté du jeton. L'assistant perd l'accès immédiatement. La liste indique aussi la dernière utilisation de chaque jeton.

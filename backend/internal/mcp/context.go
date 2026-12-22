@@ -10,10 +10,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/Zapharaos/flav/backend/internal/app"
-	"github.com/Zapharaos/flav/backend/internal/auth/events"
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
 )
 
@@ -21,23 +19,8 @@ import (
 // In practice the Middleware guarantees one, so this is a defensive guard.
 var errUnauthenticated = errors.New("unauthenticated")
 
-// readOnlyKey marks in the context a request authenticated with a read-only token.
-type readOnlyKey struct{}
-
-// requestKey holds the HTTP request in the context, for the audit trail.
-type requestKey struct{}
-
-// record adds the result of a tool to the audit trail, as the HTTP API does for the same action.
-func record(ctx context.Context, user users.UserWithRoles, tool string, action events.Action, err error) {
-	r, ok := ctx.Value(requestKey{}).(*http.Request)
-	if !ok {
-		return
-	}
-	action.UserID, action.Email = &user.ID, user.Email
-	action.Failed = err != nil
-	action.Metadata = map[string]any{"mcpTool": tool}
-	go events.Record(r, action)
-}
+// tokenKey holds in the context the mcptokens.MCPToken that authenticated the request.
+type tokenKey struct{}
 
 // parseSource validates the origin filter of a listing; empty means every origin.
 func parseSource(source string) ([]string, error) {
