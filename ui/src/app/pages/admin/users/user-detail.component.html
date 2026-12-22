@@ -15,7 +15,10 @@
         <form [formGroup]="infoForm" (ngSubmit)="saveInfo()" class="flex flex-col gap-5">
           <div class="flex flex-col gap-1.5">
             <label for="email" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'admin.users.email' | translate }}</label>
-            <input pInputText id="email" type="email" formControlName="email" class="w-full" [readonly]="!canUpdate" />
+            <input pInputText id="email" type="email" formControlName="email" class="w-full" [readonly]="!canUpdate || isSelf()" />
+            @if (isSelf()) {
+              <span class="text-xs text-surface-500">{{ 'errors.own-account-use-profile' | translate }}</span>
+            }
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div class="flex flex-col gap-1.5">
@@ -63,7 +66,7 @@
       }
 
       <!-- Reset password -->
-      @if (canPassword) {
+      @if (canPassword && !isSelf()) {
         <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 sm:p-8">
           <div class="flex flex-col gap-0.5 mb-5">
             <h2 class="text-base font-semibold m-0">{{ 'admin.users.resetPassword' | translate }}</h2>
@@ -76,6 +79,17 @@
             </div>
             <p-button type="submit" size="small" severity="warn" [label]="'admin.users.resetPassword' | translate" [loading]="resettingPw()" [disabled]="resettingPw() || passwordForm.invalid" />
           </form>
+        </section>
+      }
+
+      <!-- Two-factor authentication: the only way back in for a lost device without recovery codes -->
+      @if (canPassword && !isSelf() && twoFactor()) {
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div class="flex flex-col gap-0.5">
+            <h2 class="text-base font-semibold m-0">{{ 'admin.users.twoFactor.title' | translate }}</h2>
+            <p class="text-xs text-surface-500 m-0">{{ 'admin.users.twoFactor.desc' | translate }}</p>
+          </div>
+          <p-button size="small" severity="danger" [outlined]="true" icon="pi pi-shield" [label]="'admin.users.twoFactor.disable' | translate" [loading]="disablingTwoFactor()" (onClick)="confirmDisableTwoFactor()" />
         </section>
       }
 

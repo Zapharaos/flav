@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Zapharaos/flav/backend/internal/audit"
 	"github.com/Zapharaos/flav/backend/internal/auth"
 	"github.com/Zapharaos/flav/backend/internal/handlers"
 	mcpapi "github.com/Zapharaos/flav/backend/internal/mcp"
@@ -83,6 +84,7 @@ func New(auth *auth.Auth) *Router {
 		// All other authenticated routes: header-only JWT.
 		r.Group(func(r chi.Router) {
 			r.Use(auth.Middleware)
+			r.Use(audit.Middleware)
 
 			r.Route("/admin", func(r chi.Router) {
 				r.Group(router.buildAdmin())

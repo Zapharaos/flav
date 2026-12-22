@@ -116,6 +116,7 @@ export class CommandRegistryService {
       ...languages,
 
       // Administration (permission-gated; library scopes have no dedicated perm yet)
+      nav('admin-overview', 'admin', 'pi pi-th-large', '/admin', undefined, () => this.auth.isAdmin()),
       nav('admin-users', 'admin', 'pi pi-users', '/admin/users', undefined, () =>
         this.auth.hasPermission(PERM.users.list),
       ),
@@ -135,6 +136,12 @@ export class CommandRegistryService {
       ),
       nav('admin-utensils', 'admin', 'pi pi-wrench', '/admin/utensils', undefined, () =>
         this.auth.hasPermission(PERM.utensils.list),
+      ),
+      nav('admin-sso', 'admin', 'pi pi-sign-in', '/admin/sso', undefined, () =>
+        this.auth.hasPermission(PERM.settings.read),
+      ),
+      nav('admin-audit', 'admin', 'pi pi-history', '/admin/audit', undefined, () =>
+        this.auth.hasPermission(PERM.audit.read),
       ),
     ];
   }

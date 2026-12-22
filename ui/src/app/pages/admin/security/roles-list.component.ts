@@ -12,7 +12,6 @@ import { Skeleton } from 'primeng/skeleton';
 import { RolesRole } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
-import { SecurityTabsComponent } from './security-tabs.component';
 
 @Component({
   selector: 'app-admin-roles-list',
@@ -24,7 +23,6 @@ import { SecurityTabsComponent } from './security-tabs.component';
     Dialog,
     InputText,
     Skeleton,
-    SecurityTabsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './roles-list.component.html',

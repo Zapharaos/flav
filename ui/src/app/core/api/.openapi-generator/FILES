@@ -23,7 +23,9 @@ api/references.service.ts
 api/role.service.ts
 api/sSO.service.ts
 api/security.service.ts
+api/settings.service.ts
 api/shoppingLists.service.ts
+api/twoFactor.service.ts
 api/users.service.ts
 api/utensils.service.ts
 api/wishes.service.ts
@@ -33,7 +35,7 @@ git_push.sh
 index.ts
 model/authJwtToken.ts
 model/authSsoExchangeRequest.ts
-model/authSsoExchangeResponse.ts
+model/authTwoFactorTokenRequest.ts
 model/dbutilsAuthor.ts
 model/dbutilsShareRecipient.ts
 model/eventsAuthEvent.ts
@@ -47,7 +49,9 @@ model/familyFamilyGroupDetail.ts
 model/familyFamilyInvitation.ts
 model/familyFamilyMember.ts
 model/familyGroupRef.ts
+model/handlersAuthConfigResponse.ts
 model/handlersBulkShareRequest.ts
+model/handlersChangeEmailRequest.ts
 model/handlersChangePasswordRequest.ts
 model/handlersCollectionListResult.ts
 model/handlersCreateMCPTokenRequest.ts
@@ -59,11 +63,16 @@ model/handlersFamilyRoleRequest.ts
 model/handlersFamilySharesRequest.ts
 model/handlersMergeInput.ts
 model/handlersNameInput.ts
+model/handlersRecoveryCodesResponse.ts
 model/handlersShareRequest.ts
 model/handlersSharedRecipeResponse.ts
 model/handlersShoppingListGenerationResult.ts
 model/handlersShoppingListRemovalResult.ts
 model/handlersShoppingListReplaceResult.ts
+model/handlersTwoFactorCodeRequest.ts
+model/handlersTwoFactorSetupRequest.ts
+model/handlersUpdateSSORequest.ts
+model/handlersUpdateSignupRequest.ts
 model/handlersWishListResult.ts
 model/handlersWishToMealPlanResult.ts
 model/handlersWishToShoppingListResult.ts
@@ -129,6 +138,10 @@ model/renderCountResponse.ts
 model/renderErrorResponse.ts
 model/rolesRole.ts
 model/rolesRoleWithPermissions.ts
+model/ssoProviderInfo.ts
+model/ssoSettingsView.ts
+model/twofactorSetup.ts
+model/twofactorStatus.ts
 model/usersUser.ts
 model/usersUserAdminPassword.ts
 model/usersUserFormRegister.ts

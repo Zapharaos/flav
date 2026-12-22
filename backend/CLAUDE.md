@@ -52,6 +52,32 @@ mirrors them:
 Tags (`recipe_references` of kind `tag`) are deliberately **free-form** and per-user;
 only course and diet are controlled this way.
 
+## Authentication, settings and audit
+
+- **Two-factor login** (`internal/auth/two_factor_login.go`): with a second factor enabled,
+  `POST /auth/token` returns a `challengeToken` and never a JWT. Session, `login_success`
+  and the reset of the failure counter only happen in `CompleteLogin`, after
+  `POST /auth/token/2fa`. Do not issue a JWT anywhere else.
+- SSO logins leave the second factor to the identity provider. The exception is the first
+  link of an identity to an existing account with two-factor authentication, which asks for
+  its code before linking. Without one, that first link removes the password, sessions and
+  MCP tokens of the account: registration does not verify emails, so its creator may be
+  someone else.
+- A change of email or password, and the setup of two-factor authentication, go through
+  `reauthenticate` (current password, then second factor). `PUT /user/me` has no email on purpose. Answer 400, not 401, to a wrong code: the
+  UI logs out on a 401.
+- **Secrets at rest** use `internal/secrets` (AES-GCM, `auth.encryption_key`). Production
+  boots without a key, but the features storing a secret answer 503 `encryption-key-missing`.
+  Changing the key makes the stored secrets unreadable: there is no rotation.
+- **Runtime settings** (`internal/settings`, table `app_settings`): a stored value applies
+  without a restart. For the signups, `auth.registration.enabled = false` wins over the
+  administrators' choice. For SSO, the providers of the configuration are kept as they are
+  and the one of the administration (key `panel`) is added to them.
+- **Audit trail** = table `auth_events`. Logins are recorded by `auth`; everything else by the
+  rules of `internal/audit`, matched on the route pattern: add a rule (and a line in
+  `internal/router/audit_test.go`) with each new sensitive route. MCP tool calls are not
+  recorded. Never record a request body.
+
 ## Notes
 
 - Recipes are user-scoped; sharing is opt-in and comes in three granularities, all

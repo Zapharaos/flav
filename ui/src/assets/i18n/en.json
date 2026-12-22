@@ -256,7 +256,27 @@
     "MIME_NOT_ALLOWED": "This file type is not accepted.",
     "COUNT_EXCEEDED": "You have reached the maximum number of media files for this recipe.",
     "QUOTA_EXCEEDED": "Your storage quota is full.",
-    "wish-invalid": "Provide either a recipe or a free-text label."
+    "wish-invalid": "Provide either a recipe or a free-text label.",
+    "two-factor-code-required": "Enter your authentication code.",
+    "two-factor-code-invalid": "Invalid code. Please try again.",
+    "two-factor-too-many-attempts": "Too many invalid codes. Please try again in 15 minutes.",
+    "two-factor-challenge-expired": "Your verification expired. Please sign in again.",
+    "two-factor-already-enabled": "Two-factor authentication is already enabled.",
+    "two-factor-not-enabled": "Two-factor authentication is not enabled.",
+    "too-many-attempts": "Too many attempts. Please try again in 15 minutes.",
+    "encryption-key-missing": "This feature is not available: the server has no encryption key (FLAV_AUTH_ENCRYPTION_KEY).",
+    "signup-disabled": "Registrations are currently closed.",
+    "own-account-use-profile": "For your own account, use the Security page of your profile.",
+    "sso-failed": "Single sign-on failed. Please try again.",
+    "email-not-verified": "Your email is missing or not verified by the identity provider.",
+    "sso-role-not-allowed": "Your account has none of the roles allowed to sign in.",
+    "signup-locked-by-config": "Signups are closed by the server configuration.",
+    "sso-settings-incomplete": "Issuer URL, client ID and redirect URL are required to enable single sign-on.",
+    "sso-url-invalid": "The issuer and redirect URLs must use https (http is accepted for localhost only).",
+    "sso-icon-url-invalid": "The icon must be an https or data:image URL.",
+    "sso-role-mapping-invalid": "Each role mapping line must be \"provider role:Flav role\".",
+    "sso-role-unknown": "The role mapping names a Flav role that does not exist.",
+    "sso-client-secret-required": "Enter the client secret again when you change the issuer."
   },
   "auth": {
     "login": {
@@ -291,6 +311,17 @@
       "loading": "Signing you in…",
       "error": "SSO sign-in failed.",
       "retry": "Back to sign in"
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "description": "Enter the 6-digit code from your authenticator app.",
+      "recoveryDescription": "Enter one of the recovery codes you saved when enabling two-factor authentication. Each code can be used once.",
+      "codeLabel": "Authentication code",
+      "recoveryLabel": "Recovery code",
+      "submit": "Verify",
+      "useRecovery": "Use a recovery code",
+      "useApp": "Use the authenticator app",
+      "back": "Back to sign in"
     }
   },
   "settings": {
@@ -342,7 +373,73 @@
     "deleteAccount": "Delete account",
     "deleteConfirm": "This action is irreversible and will permanently delete your account.",
     "deleteConfirmHeader": "Delete account",
-    "deleted": "Your account has been deleted."
+    "deleted": "Your account has been deleted.",
+    "emailManaged": "Change it from the Security page.",
+    "security": {
+      "change": "Change",
+      "email": {
+        "title": "Email address",
+        "pageTitle": "Change your email address",
+        "pageDescription": "Confirm it's you with your password, then enter the new address. You will sign in with it.",
+        "current": "Current address: {{ email }}",
+        "new": "New email address",
+        "submit": "Change the email",
+        "changed": "Your email address has been changed."
+      },
+      "password": {
+        "title": "Password",
+        "description": "Change the password you use to sign in."
+      },
+      "recovery": {
+        "title": "Recovery codes",
+        "action": "Regenerate",
+        "description": "Single-use codes to sign in if you no longer have your authenticator app (lost or new phone). Keep them somewhere safe."
+      },
+      "ssoManaged": "Managed by your identity provider (SSO)."
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "description": "Protect your account with a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Aegis, 1Password...) in addition to your password.",
+      "ssoNote": "When you sign in through your identity provider, that provider handles the second factor.",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "enable": "Enable",
+      "disable": "Disable",
+      "enabledSince": "Enabled since {{ date }}",
+      "disableTitle": "Disable two-factor authentication",
+      "setup": {
+        "pageTitle": "Enable two-factor authentication",
+        "continue": "Continue",
+        "stepLink": "Link your app",
+        "stepRecovery": "Recovery codes",
+        "install": "Install an authenticator app on your phone.",
+        "scan": "Scan this QR code with the app.",
+        "code": "Enter the 6-digit code displayed by the app.",
+        "qrAlt": "Two-factor authentication QR code",
+        "manual": "Cannot scan? Enter this key manually:",
+        "copySecret": "Copy the key",
+        "confirm": "Enable"
+      },
+      "recovery": {
+        "saveWarning": "Save these recovery codes in a safe place. Each one lets you sign in once if you lose access to your authenticator app. They will not be shown again.",
+        "copy": "Copy",
+        "download": "Download",
+        "saved": "I have saved them",
+        "remaining": "{{ count }} recovery code(s) left",
+        "low": "Few recovery codes left: generate new ones.",
+        "regenerate": "Regenerate recovery codes"
+      },
+      "prompt": {
+        "disable": "Enter a code from your authenticator app, or a recovery code, to disable two-factor authentication.",
+        "regenerate": "Enter a code from your authenticator app. Your current recovery codes will stop working."
+      },
+      "messages": {
+        "enabled": "Two-factor authentication enabled.",
+        "disabled": "Two-factor authentication disabled.",
+        "copied": "Copied to clipboard.",
+        "copyFailed": "Copy failed. Select the text and copy it yourself."
+      }
+    }
   },
   "password": {
     "title": "Password",
@@ -353,7 +450,8 @@
     "submit": "Update",
     "success": "Password changed. Please sign in again.",
     "ssoBlockedTitle": "Signed in via SSO",
-    "ssoBlockedDesc": "Your password is managed by your identity provider. There's nothing to change here."
+    "ssoBlockedDesc": "Your password is managed by your identity provider. There's nothing to change here.",
+    "pageTitle": "Change your password"
   },
   "sessions": {
     "title": "Active sessions",
@@ -390,14 +488,7 @@
   },
   "admin": {
     "title": "Administration",
-    "subtitle": "Manage users, roles and permissions.",
-    "tabs": {
-      "users": "Users",
-      "security": "Security",
-      "ingredients": "Ingredients",
-      "utensils": "Utensils",
-      "imageFetchEvents": "Image fetches"
-    },
+    "subtitle": "Manage users, access, shared data and settings.",
     "common": {
       "create": "Create",
       "save": "Save",
@@ -453,7 +544,14 @@
       "allSessionsRevoked": "All sessions revoked.",
       "revokeAllConfirm": "Revoke all sessions for this user?",
       "noSessions": "No active sessions.",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "twoFactor": {
+        "title": "Two-factor authentication",
+        "desc": "Enabled. Disable it if the user lost both the authenticator app and the recovery codes.",
+        "disable": "Disable two-factor",
+        "confirm": "The user will sign in with the password alone until two-factor authentication is set up again. Check who is asking first.",
+        "disabled": "Two-factor authentication disabled."
+      }
     },
     "roles": {
       "title": "Roles",
@@ -499,12 +597,6 @@
       "deleteConfirmHeader": "Delete permission",
       "deleted": "Permission deleted.",
       "empty": "No permissions."
-    },
-    "security": {
-      "tabs": {
-        "roles": "Roles",
-        "permissions": "Permissions"
-      }
     },
     "library": {
       "count": "{{ count }} total",
@@ -595,6 +687,137 @@
         "autofetch": "Auto-fetch",
         "admin_refetch": "Manual refetch"
       }
+    },
+    "nav": {
+      "general": "General",
+      "access": "Access",
+      "data": "Data",
+      "system": "System"
+    },
+    "overview": {
+      "title": "Overview",
+      "viewAll": "View all",
+      "tiles": {
+        "manage": "Manage",
+        "usersHint": "+{{ count }} in the last 30 days"
+      },
+      "signup": {
+        "title": "Signups",
+        "hint": "Allow new accounts (email registration and first single sign-on login).",
+        "locked": "Email registration is closed by the server configuration (FLAV_AUTH_REGISTRATION_ENABLED).",
+        "saved": "Signup setting saved."
+      },
+      "activity": {
+        "title": "Recent activity",
+        "description": "The latest events from the audit trail.",
+        "suspicious": "{{ count }} suspicious login(s) in the last 7 days"
+      },
+      "signups": {
+        "title": "New users",
+        "description": "Accounts created in the last 30 days.",
+        "empty": "No new users in the last 30 days."
+      },
+      "config": {
+        "title": "Configuration",
+        "description": "Signups and single sign-on.",
+        "on": "Enabled",
+        "off": "Disabled"
+      }
+    },
+    "audit": {
+      "title": "Audit",
+      "views": {
+        "history": "History",
+        "suspicious": "Suspicious logins",
+        "countries": "Countries"
+      },
+      "historyDesc": "Logins, account security changes, administration, and a few recipe and family changes. IP addresses are removed after 7 days.",
+      "suspiciousDesc": "Logins from a country different from the previous login of the user.",
+      "countriesDesc": "Logins by country, located from the IP address.",
+      "search": "Search",
+      "searchPlaceholder": "Email, IP, resource…",
+      "all": "All",
+      "types": {
+        "label": "Event types",
+        "login_success": "Login",
+        "login_failure": "Failed login",
+        "login_suspicious": "Suspicious login",
+        "logout": "Logout",
+        "session_revoke": "Session revoked",
+        "password_change": "Password change",
+        "password_reset": "Password reset",
+        "email_change": "Email change",
+        "two_factor_enable": "Two-factor enabled",
+        "two_factor_disable": "Two-factor disabled",
+        "recovery_codes_regenerate": "Recovery codes regenerated",
+        "mcp_token_create": "MCP token created",
+        "mcp_token_revoke": "MCP token revoked",
+        "user_register": "Registration",
+        "user_update": "User updated",
+        "user_delete": "User deleted",
+        "user_roles_change": "User roles change",
+        "role_change": "Role change",
+        "permission_change": "Permission change",
+        "settings_change": "Settings change",
+        "ingredient_change": "Ingredient change",
+        "utensil_change": "Utensil change",
+        "recipe_delete": "Recipe deleted",
+        "family_change": "Family change",
+        "other": "Other"
+      },
+      "status": {
+        "label": "Status",
+        "success": "Success",
+        "failure": "Failure"
+      },
+      "from": "From",
+      "to": "To",
+      "date": "Date",
+      "event": "Event",
+      "user": "User",
+      "userFilter": "Filtered on a user",
+      "clearUser": "Remove the user filter",
+      "country": "Country",
+      "device": "Device",
+      "ip": "IP address",
+      "eventsCount": "{{ count }} event(s)",
+      "empty": "No event matches these filters.",
+      "suspiciousEmpty": "No suspicious login.",
+      "viewHistory": "History",
+      "countriesEmpty": "No login recorded yet.",
+      "totalLogins": "Logins",
+      "totalSuspicious": "Suspicious logins",
+      "totalCountries": "Countries",
+      "logins": "Logins",
+      "suspicious": "Suspicious",
+      "share": "Share"
+    },
+    "sso": {
+      "title": "Single sign-on",
+      "configTitle": "Providers of the server configuration",
+      "configHint": "Set in config.yaml or the environment, read-only here. The provider below is added next to them on the login page.",
+      "enabled": "Enable single sign-on",
+      "enabledHint": "Shows a login button for the OpenID Connect provider below.",
+      "providerName": "Provider name (login button)",
+      "iconUrl": "Icon URL (login button)",
+      "issuerUrl": "Issuer URL",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "clientSecretSet": "Stored: leave empty to keep it",
+      "redirectUrl": "Redirect URL",
+      "redirectUrlHint": "The API callback (…/api/v1/auth/sso/panel/callback), to register at the provider as well.",
+      "additionalScopes": "Additional scopes",
+      "additionalScopesHint": "One per line, requested with openid, email and profile (e.g. groups).",
+      "rolesTitle": "Roles",
+      "roleClaim": "Role claim",
+      "roleClaimHint": "Path of the roles in the provider answer: groups (Authelia, tinyauth), realm_access.roles (Keycloak). Use \\. for a literal dot. Default: groups.",
+      "allowedRoles": "Allowed roles",
+      "allowedRolesHint": "One per line. A user needs one of them to sign in. Empty: no check.",
+      "adminRoles": "Admin roles",
+      "adminRolesHint": "One per line. One of them grants the super_admin role, removed otherwise. Empty: admin rights are not managed.",
+      "roleMapping": "Role mapping",
+      "roleMappingHint": "One \"provider role:Flav role\" per line, synced at every login. Other roles are left untouched.",
+      "saved": "Single sign-on settings saved."
     }
   },
   "vocab": {
@@ -1399,6 +1622,18 @@
     "admin-utensils": {
       "label": "Utensils (admin)",
       "keywords": "administration library equipment"
+    },
+    "admin-overview": {
+      "label": "Administration overview",
+      "keywords": "administration dashboard signups statistics"
+    },
+    "admin-sso": {
+      "label": "Single sign-on",
+      "keywords": "administration sso oidc openid login provider"
+    },
+    "admin-audit": {
+      "label": "Audit",
+      "keywords": "administration history events suspicious logins countries security"
     }
   }
 }

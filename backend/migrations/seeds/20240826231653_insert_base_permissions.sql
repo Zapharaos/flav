@@ -30,6 +30,8 @@ values ('*', 'All permissions', 'all'),
        ('admin.permissions.read', 'Read permission', 'admin'),
        --
        ('admin.audit.read', 'Read the security audit trail', 'admin'),
+       ('admin.settings.read', 'Read the application settings', 'admin'),
+       ('admin.settings.update', 'Update the application settings', 'admin'),
        --
        ('admin.ingredients.list', 'List/supervise shared ingredients', 'admin'),
        ('admin.ingredients.update', 'Rename a shared ingredient', 'admin'),

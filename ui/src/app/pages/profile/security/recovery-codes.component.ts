@@ -1,0 +1,61 @@
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { Message } from 'primeng/message';
+
+import { copyToClipboard } from '@shared/utils/clipboard';
+
+/** Recovery codes, shown once, with copy and download. */
+@Component({
+  selector: 'app-recovery-codes',
+  imports: [TranslatePipe, ButtonModule, Message],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="flex flex-col gap-4">
+      <p-message severity="warn" icon="pi pi-exclamation-triangle">
+        {{ 'profile.twoFactor.recovery.saveWarning' | translate }}
+      </p-message>
+      <ul
+        class="grid grid-cols-2 gap-x-6 gap-y-2 list-none m-0 p-4 rounded-lg bg-surface-100 dark:bg-surface-800 font-mono text-sm text-center">
+        @for (code of codes(); track code) {
+          <li>{{ code }}</li>
+        }
+      </ul>
+      <div class="flex flex-wrap gap-2">
+        <p-button
+          size="small"
+          severity="secondary"
+          icon="pi pi-copy"
+          [label]="'profile.twoFactor.recovery.copy' | translate"
+          (onClick)="copy()" />
+        <p-button
+          size="small"
+          severity="secondary"
+          icon="pi pi-download"
+          [label]="'profile.twoFactor.recovery.download' | translate"
+          (onClick)="download()" />
+      </div>
+    </div>
+  `,
+})
+export class RecoveryCodesComponent {
+  private readonly messages = inject(MessageService);
+  private readonly translate = inject(TranslateService);
+
+  readonly codes = input.required<string[]>();
+
+  protected copy(): void {
+    void copyToClipboard(this.codes().join('\n'), this.messages, this.translate);
+  }
+
+  protected download(): void {
+    const lines = ['Flav recovery codes', '', ...this.codes(), '', 'Each code can be used once.', ''];
+    const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'flav-recovery-codes.txt';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+}

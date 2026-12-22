@@ -6,17 +6,43 @@ import (
 	"github.com/google/uuid"
 )
 
-// EventType identifies the kind of authentication action that was recorded.
+// EventType identifies the kind of action that was recorded.
 type EventType string
 
 const (
-	EventLoginSuccess     EventType = "login_success"
-	EventLoginFailure     EventType = "login_failure"
-	EventLoginSuspicious  EventType = "login_suspicious" // country change detected at login
-	EventPasswordReset    EventType = "password_reset"
+	EventLoginSuccess    EventType = "login_success"
+	EventLoginFailure    EventType = "login_failure"
+	EventLoginSuspicious EventType = "login_suspicious" // country change detected at login
+	EventLogout          EventType = "logout"
+	EventSessionRevoke   EventType = "session_revoke"
+
 	EventPasswordChange   EventType = "password_change"
-	EventLogout           EventType = "logout"
-	EventTokenInvalidated EventType = "token_invalidated"
+	EventPasswordReset    EventType = "password_reset" // by an administrator
+	EventEmailChange      EventType = "email_change"
+	EventTwoFactorEnable  EventType = "two_factor_enable"
+	EventTwoFactorDisable EventType = "two_factor_disable"
+	EventRecoveryCodes    EventType = "recovery_codes_regenerate"
+	EventMCPTokenCreate   EventType = "mcp_token_create"
+	EventMCPTokenRevoke   EventType = "mcp_token_revoke"
+
+	EventUserRegister     EventType = "user_register"
+	EventUserUpdate       EventType = "user_update"
+	EventUserDelete       EventType = "user_delete"
+	EventUserRolesChange  EventType = "user_roles_change"
+	EventRoleChange       EventType = "role_change"
+	EventPermissionChange EventType = "permission_change"
+	EventSettingsChange   EventType = "settings_change"
+
+	EventIngredientChange EventType = "ingredient_change"
+	EventUtensilChange    EventType = "utensil_change"
+	EventRecipeDelete     EventType = "recipe_delete"
+	EventFamilyChange     EventType = "family_change"
+)
+
+// Results of a recorded action.
+const (
+	StatusSuccess = "success"
+	StatusFailure = "failure"
 )
 
 // SuspiciousLoginRecord is a denormalised view of a login_suspicious auth event
@@ -58,6 +84,13 @@ type SuspiciousLoginPage struct {
 
 // AuthEventFilter holds optional filter parameters for ListAuthEvents.
 type AuthEventFilter struct {
+	// UserID limits results to the actions of a user.
+	UserID *uuid.UUID
+	// Status limits results to StatusSuccess or StatusFailure.
+	Status string
+	// Search matches the email of the user (or, exactly, the one typed at a failed login),
+	// the IP address or the resource id.
+	Search string
 	// Types limits results to the given event types. Empty means all types.
 	Types []EventType
 	// From and To are optional inclusive date bounds (UTC).
@@ -65,7 +98,7 @@ type AuthEventFilter struct {
 	To   *time.Time
 	// Page is the 1-based page number. Defaults to 1 when zero.
 	Page int
-	// PageSize is the maximum number of entries per page. Defaults to 20 when zero.
+	// PageSize is the maximum number of entries per page. Defaults to 20 when zero, capped at 200.
 	PageSize int
 }
 
@@ -77,11 +110,11 @@ type AuthEventPage struct {
 	PageSize int         `json:"pageSize"`
 }
 
-// AuthEvent is a single security-relevant authentication event for a user.
+// AuthEvent is a single entry of the audit trail: a login, an account or an administration change.
 // IPs are stored both as plaintext (ip_raw, for active response
 // within the 7-day window) and as HMAC-SHA256 (ip_hash, for long-term
-// forensic correlation). ip_raw is nulled by the cleanup job after
-// cleanup.ip_anonymize_after_days. Rows expire after 1 year.
+// forensic correlation). The daily janitor (app.startJanitor) nulls ip_raw after those
+// 7 days and deletes the rows past expires_at (1 year).
 type AuthEvent struct {
 	ID          uuid.UUID  `db:"id"           json:"id"`
 	UserID      *uuid.UUID `db:"user_id"      json:"userID,omitempty"`
@@ -93,4 +126,13 @@ type AuthEvent struct {
 	CountryCode *string    `db:"country_code" json:"countryCode,omitempty"`
 	OccurredAt  time.Time  `db:"occurred_at"  json:"occurredAt"`
 	ExpiresAt   time.Time  `db:"expires_at"   json:"expiresAt"`
+
+	Status       string         `db:"status"        json:"status" enums:"success,failure"`
+	ResourceType *string        `db:"resource_type" json:"resourceType,omitempty"`
+	ResourceID   *string        `db:"resource_id"   json:"resourceId,omitempty"`
+	Metadata     map[string]any `db:"metadata"      json:"metadata,omitempty"`
+
+	// Joined from users, empty once the account is deleted.
+	UserEmail string `json:"userEmail,omitempty"`
+	UserName  string `json:"userName,omitempty"`
 }

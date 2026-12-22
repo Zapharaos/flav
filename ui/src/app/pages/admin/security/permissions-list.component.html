@@ -1,6 +1,11 @@
     <div class="flex flex-col gap-5">
       <div class="flex items-center justify-between gap-3">
-        <app-security-tabs />
+        <div class="flex items-baseline gap-2">
+          <h2 class="text-base font-semibold m-0">{{ 'admin.permissions.title' | translate }}</h2>
+          @if (!loading()) {
+            <span class="text-sm text-surface-500 dark:text-surface-400">{{ 'admin.library.count' | translate: { count: permissions().length } }}</span>
+          }
+        </div>
         @if (canCreate) {
           <p-button size="small" icon="pi pi-plus" [label]="'admin.permissions.create' | translate" (onClick)="openCreate()" />
         }

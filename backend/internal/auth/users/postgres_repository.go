@@ -12,6 +12,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -120,6 +121,12 @@ func (r *PostgresRepository) LinkIdentity(userID uuid.UUID, provider, subject, e
 	return err
 }
 
+// ClearPassword removes the password of a user, who can then only log in with SSO.
+func (r *PostgresRepository) ClearPassword(userID uuid.UUID) error {
+	_, err := r.conn.Exec(`UPDATE users SET password = NULL, updated_at = $1 WHERE id = $2`, utils.GetNowTZ(), userID)
+	return err
+}
+
 // CreateSSOUser creates a password-less user from an OIDC identity and links the
 // identity in a single transaction. Role assignment is left to the caller.
 func (r *PostgresRepository) CreateSSOUser(u User, provider, subject string) (uuid.UUID, error) {
@@ -190,10 +197,22 @@ func (r *PostgresRepository) UpdateSelf(userUUID uuid.UUID, updateData UserUpdat
 		Update(PGTable).
 		Set("first_name", updateData.FirstName).
 		Set("last_name", updateData.LastName).
-		Set("email", updateData.Email).
 		Set("updated_at", utils.GetNowTZ()).
 		Where("id = ?", userUUID).
 		Exec()
+	if err != nil {
+		return err
+	}
+	return dbutils.CheckRowAffected(result, 1)
+}
+
+// UpdateEmail changes the email of a user, ErrEmailAlreadyExists when another account has it.
+func (r *PostgresRepository) UpdateEmail(userID uuid.UUID, email string) error {
+	result, err := r.conn.Exec(`UPDATE users SET email = $2, updated_at = NOW() WHERE id = $1`, userID, email)
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" { // unique_violation
+		return ErrEmailAlreadyExists
+	}
 	if err != nil {
 		return err
 	}
@@ -424,13 +443,16 @@ func (r *PostgresRepository) SetSoftLock(userID uuid.UUID, until time.Time) erro
 	return err
 }
 
-// UpdateLastLoginCountry stores the country from the most recent successful login.
-func (r *PostgresRepository) UpdateLastLoginCountry(userID uuid.UUID, country string) error {
-	_, err := r.conn.Exec(
-		`UPDATE users SET last_login_country = $1 WHERE id = $2`, country, userID,
-	)
-	return err
+// SwapLastLoginCountry stores the country of the current login and returns the previous one.
+func (r *PostgresRepository) SwapLastLoginCountry(userID uuid.UUID, country string) (previous string, err error) {
+	err = r.conn.Get(&previous, `
+		UPDATE users u SET last_login_country = $2
+		FROM (SELECT id, last_login_country FROM users WHERE id = $1 FOR UPDATE) old
+		WHERE u.id = old.id
+		RETURNING COALESCE(old.last_login_country, '')`, userID, country)
+	return previous, err
 }
+
 func (r *PostgresRepository) CreateUserSession(session UserSession) error {
 	_, err := r.conn.Exec(`
 		INSERT INTO user_sessions (jti, user_id, ip_raw, ip_hash, country_code, user_agent, created_at, last_seen_at, expires_at)
