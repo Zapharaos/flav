@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/auth/events"
@@ -40,6 +41,20 @@ func parsePageParams(r *http.Request) (page, pageSize int) {
 		pageSize = v
 	}
 	return page, pageSize
+}
+
+// queryAuditUser reads the optional userId parameter, false when it answered a 400.
+func queryAuditUser(w http.ResponseWriter, r *http.Request) (*uuid.UUID, bool) {
+	raw := r.URL.Query().Get("userId")
+	if raw == "" {
+		return nil, true
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		render.BadRequest(w, r, fmt.Errorf("invalid userId"))
+		return nil, false
+	}
+	return &id, true
 }
 
 // ListSuspiciousLoginsAdmin godoc
@@ -86,16 +101,18 @@ func ListSuspiciousLoginsAdmin(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, result)
 }
 
-// ListUserAuthEventsAdmin godoc
+// ListAuditEventsAdmin godoc
 //
-//	@ID				ListUserAuthEventsAdmin
-//	@Summary		List a user's authentication events (admin)
-//	@Description	Returns a paginated, filterable audit trail of authentication events for a specific user. (Permission: <b>admin.audit.read</b>)
+//	@ID				ListAuditEventsAdmin
+//	@Summary		List the audit trail (admin)
+//	@Description	Returns a filtered page of the audit trail, newest first: logins, account security changes, administration, and a few recipe and family changes. The plain IP address of an event is removed after 7 days. (Permission: <b>admin.audit.read</b>)
 //	@Tags			Security, Audit
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			userId		query		string	true	"user id"	format(uuid)
-//	@Param			types		query		string	false	"comma-separated event types (login_success, login_failure, login_suspicious, password_reset, password_change, logout, token_invalidated)"
+//	@Param			userId		query		string	false	"only the events of this user"	format(uuid)
+//	@Param			search		query		string	false	"email, IP address or resource id"
+//	@Param			status		query		string	false	"result"	Enums(success, failure)
+//	@Param			types		query		string	false	"comma-separated event types (see events.EventType)"
 //	@Param			from		query		string	false	"inclusive lower bound (RFC3339 or YYYY-MM-DD)"
 //	@Param			to			query		string	false	"inclusive upper bound (RFC3339 or YYYY-MM-DD)"
 //	@Param			page		query		integer	false	"1-based page number"
@@ -105,15 +122,19 @@ func ListSuspiciousLoginsAdmin(w http.ResponseWriter, r *http.Request) {
 //	@Failure		401	{string}	string					"Permission denied"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/security/audit/events [get]
-func ListUserAuthEventsAdmin(w http.ResponseWriter, r *http.Request) {
+func ListAuditEventsAdmin(w http.ResponseWriter, r *http.Request) {
 	if !CheckPermission(w, r, auditPermission) {
 		return
 	}
 
 	q := r.URL.Query()
-	userID, err := uuid.Parse(q.Get("userId"))
-	if err != nil {
-		render.BadRequest(w, r, fmt.Errorf("valid userId query parameter is required"))
+	userID, ok := queryAuditUser(w, r)
+	if !ok {
+		return
+	}
+	status := q.Get("status")
+	if status != "" && status != events.StatusSuccess && status != events.StatusFailure {
+		render.BadRequest(w, r, fmt.Errorf("invalid status"))
 		return
 	}
 
@@ -134,7 +155,8 @@ func ListUserAuthEventsAdmin(w http.ResponseWriter, r *http.Request) {
 		types = append(types, events.EventType(t))
 	}
 
-	result, err := events.R().ListAuthEvents(userID, events.AuthEventFilter{
+	result, err := events.R().ListAuthEvents(events.AuthEventFilter{
+		UserID: userID, Status: status, Search: strings.TrimSpace(q.Get("search")),
 		Types: types, From: from, To: to, Page: page, PageSize: pageSize,
 	})
 	if err != nil {
@@ -163,14 +185,9 @@ func GetLoginCountryStatsAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var userID *uuid.UUID
-	if raw := r.URL.Query().Get("userId"); raw != "" {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			render.BadRequest(w, r, fmt.Errorf("invalid userId"))
-			return
-		}
-		userID = &id
+	userID, ok := queryAuditUser(w, r)
+	if !ok {
+		return
 	}
 
 	stats, err := events.R().CountLoginsByCountry(userID)

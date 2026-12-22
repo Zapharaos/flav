@@ -14,6 +14,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/notifications"
 	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/settings"
 	"github.com/Zapharaos/flav/backend/internal/wishes"
 	"github.com/Zapharaos/flav/backend/migrations"
 	"github.com/Zapharaos/flav/backend/migrations/seeds"
@@ -87,6 +88,9 @@ func initPostgresRepositories() {
 	events.ReplaceGlobals(events.NewPostgresRepository(db))
 	twofactor.ReplaceGlobals(twofactor.NewPostgresRepository(db))
 	mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db))
+
+	// Runtime settings
+	settings.ReplaceGlobals(settings.NewPostgresRepository(db))
 
 	// Notifications
 	notifications.ReplaceGlobals(notifications.NewPostgresRepository(db))

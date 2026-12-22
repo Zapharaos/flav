@@ -37,6 +37,13 @@ func (router *Router) buildAdmin() func(r chi.Router) {
 			r.Post("/{id}/images", handlers.UploadUtensilImage)
 			r.Delete("/{id}/images/{imageId}", handlers.DeleteUtensilImage)
 		})
+
+		// Settings changed at runtime
+		r.Route("/settings", func(r chi.Router) {
+			r.Put("/signup", handlers.UpdateSignupSettings)
+			r.Get("/sso", handlers.GetSSOSettings)
+			r.Put("/sso", handlers.UpdateSSOSettings)
+		})
 	}
 }
 
@@ -55,7 +62,7 @@ func (router *Router) buildAdminSecurity() func(r chi.Router) {
 		// Security audit trail (suspicious logins, per-user event history, country stats).
 		r.Route("/audit", func(r chi.Router) {
 			r.Get("/suspicious-logins", handlers.ListSuspiciousLoginsAdmin)
-			r.Get("/events", handlers.ListUserAuthEventsAdmin)
+			r.Get("/events", handlers.ListAuditEventsAdmin)
 			r.Get("/logins-by-country", handlers.GetLoginCountryStatsAdmin)
 		})
 	}

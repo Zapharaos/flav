@@ -437,13 +437,16 @@ func (r *PostgresRepository) SetSoftLock(userID uuid.UUID, until time.Time) erro
 	return err
 }
 
-// UpdateLastLoginCountry stores the country from the most recent successful login.
-func (r *PostgresRepository) UpdateLastLoginCountry(userID uuid.UUID, country string) error {
-	_, err := r.conn.Exec(
-		`UPDATE users SET last_login_country = $1 WHERE id = $2`, country, userID,
-	)
-	return err
+// SwapLastLoginCountry stores the country of the current login and returns the previous one.
+func (r *PostgresRepository) SwapLastLoginCountry(userID uuid.UUID, country string) (previous string, err error) {
+	err = r.conn.Get(&previous, `
+		UPDATE users u SET last_login_country = $2
+		FROM (SELECT id, last_login_country FROM users WHERE id = $1 FOR UPDATE) old
+		WHERE u.id = old.id
+		RETURNING COALESCE(old.last_login_country, '')`, userID, country)
+	return previous, err
 }
+
 func (r *PostgresRepository) CreateUserSession(session UserSession) error {
 	_, err := r.conn.Exec(`
 		INSERT INTO user_sessions (jti, user_id, ip_raw, ip_hash, country_code, user_agent, created_at, last_seen_at, expires_at)

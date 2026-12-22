@@ -366,10 +366,7 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) CompleteLogin(r *http.Request, user users.User) (JwtToken, error) {
 	// Geo-IP: look up country for audit / last-login baseline.
 	country := database.DB().GeoIP().CountryForIP(httputils.ClientIP(r))
-	go events.LogSuccess(r, user.Email, user.ID, country)
-	if country != "" {
-		go users.R().UpdateLastLoginCountry(user.ID, country)
-	}
+	go recordLogin(r, user, country)
 
 	token, err := a.GenerateToken(user)
 	if err != nil {
@@ -377,6 +374,22 @@ func (a *Auth) CompleteLogin(r *http.Request, user users.User) (JwtToken, error)
 	}
 	go recordUserSession(r, token, user.ID, country)
 	return token, nil
+}
+
+// recordLogin audits a login, flagged as suspicious when its country is not the one of the
+// previous login. Must be called as a goroutine.
+func recordLogin(r *http.Request, user users.User, country string) {
+	if country != "" {
+		previous, err := users.R().SwapLastLoginCountry(user.ID, country)
+		if err != nil {
+			zap.L().Warn("recordLogin: last login country", zap.Error(err))
+		}
+		if previous != "" && previous != country {
+			events.LogSuspicious(r, user.Email, user.ID, country)
+			return
+		}
+	}
+	events.LogSuccess(r, user.Email, user.ID, country)
 }
 
 const failedLoginKeyPrefix = "failed-login:"

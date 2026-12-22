@@ -5,12 +5,14 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 	"github.com/Zapharaos/flav/backend/internal/auth/sso"
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
 	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/settings"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -24,20 +26,21 @@ import (
 //	@Summary		Start an SSO (OIDC) login
 //	@Description	Begins the backend-driven OIDC Authorization Code + PKCE flow for {provider}: generates the CSRF state, nonce and PKCE verifier, stores them, then redirects the browser to the identity provider.
 //	@Tags			Auth, SSO
-//	@Param			provider	path		string	true	"SSO provider key (as configured under auth.sso.providers)"
-//	@Success		302			{string}	string					"redirect to the identity provider"
+//	@Param			provider	path		string	true	"SSO provider key (see GET /auth/config)"
+//	@Success		302			{string}	string					"redirect to the identity provider, or to the front-end with ?error=sso-failed when it cannot be reached"
 //	@Failure		404			{string}	string					"SSO disabled or unknown provider"
 //	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/auth/sso/{provider}/login [get]
 func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
-	if !sso.Enabled() {
+	key := chi.URLParam(r, "provider")
+	provider, err := sso.Get(r.Context(), key)
+	if errors.Is(err, sso.ErrUnknownProvider) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	key := chi.URLParam(r, "provider")
-	provider, ok := sso.Get(key)
-	if !ok {
-		w.WriteHeader(http.StatusNotFound)
+	if err != nil {
+		zap.L().Error("SSO login: provider unavailable", zap.String("provider", key), zap.Error(err))
+		ssoFailed(w, r, errSSOFailed)
 		return
 	}
 
@@ -68,15 +71,12 @@ func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				SSOCallback
 //	@Summary		SSO (OIDC) callback
-//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff.
+//	@Description	Handles the identity provider redirect: validates the CSRF state, exchanges the code, verifies the ID token, resolves (find/link/JIT) the local user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket> handoff, or with ?error=<code> (sso-failed, email-not-verified, sso-role-not-allowed, signup-disabled).
 //	@Tags			Auth, SSO
 //	@Param			provider	path		string	true	"SSO provider key"
-//	@Param			code		query		string	true	"authorization code from the IdP"
-//	@Param			state		query		string	true	"CSRF state returned by the IdP"
-//	@Success		302			{string}	string					"redirect to the front-end with ?code=<ticket>"
-//	@Failure		400			{object}	render.ErrorResponse	"missing code or state, or unknown provider"
-//	@Failure		401			{string}	string					"invalid or expired state, or code exchange/verification failed"
-//	@Failure		403			{string}	string					"email not verified"
+//	@Param			code		query		string	false	"authorization code from the IdP"
+//	@Param			state		query		string	false	"CSRF state returned by the IdP"
+//	@Success		302			{string}	string					"redirect to the front-end with ?code=<ticket> or ?error=<code>"
 //	@Failure		404			{string}	string					"SSO disabled"
 //	@Failure		500			{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/auth/sso/{provider}/callback [get]
@@ -89,7 +89,8 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	code, state := q.Get("code"), q.Get("state")
 	if code == "" || state == "" {
-		render.BadRequest(w, r, errors.New("missing code or state"))
+		// Typically a login cancelled at the provider.
+		ssoFailed(w, r, errSSOFailed)
 		return
 	}
 
@@ -100,36 +101,46 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if !ok {
 		// Unknown or expired state — likely CSRF or a stale/replayed callback.
-		w.WriteHeader(http.StatusUnauthorized)
+		ssoFailed(w, r, errSSOFailed)
 		return
 	}
 
-	provider, ok := sso.Get(fs.Provider)
-	if !ok {
-		render.BadRequest(w, r, errors.New("unknown provider"))
+	provider, err := sso.Get(r.Context(), fs.Provider)
+	if err != nil {
+		zap.L().Warn("SSO callback: provider unavailable", zap.String("provider", fs.Provider), zap.Error(err))
+		ssoFailed(w, r, errSSOFailed)
 		return
 	}
 
 	claims, err := provider.Exchange(r.Context(), code, fs.Verifier, fs.Nonce)
 	if err != nil {
 		zap.L().Warn("SSO callback: exchange/verify failed", zap.String("provider", fs.Provider), zap.Error(err))
-		w.WriteHeader(http.StatusUnauthorized)
+		ssoFailed(w, r, errSSOFailed)
 		return
 	}
 
 	// Require a verified email: it is the linking key between SSO and local accounts.
 	if claims.Email == "" || !claims.EmailVerified {
-		render.Forbidden(w, r, errors.New("email-not-verified"))
+		ssoFailed(w, r, errEmailNotVerified)
+		return
+	}
+	if !provider.Roles.Allows(claims.Roles) {
+		ssoFailed(w, r, errSSORoleNotAllowed)
 		return
 	}
 
-	user, linked, err := a.resolveSSOUser(fs.Provider, claims)
+	user, linked, err := a.resolveSSOUser(provider.Identity, claims)
+	if errors.Is(err, settings.ErrSignupDisabled) {
+		ssoFailed(w, r, err)
+		return
+	}
 	if err != nil {
 		zap.L().Error("SSO callback: resolve user", zap.Error(err))
 		render.Error(w, r, err, "")
 		return
 	}
-	grant := ssoGrant{Provider: fs.Provider, Subject: claims.Subject, Email: claims.Email}
+	grant := ssoGrant{Provider: provider.Identity, Subject: claims.Subject, Email: claims.Email}
+	grant.ManagedRoles, grant.GrantedRoles = provider.Roles.Map(claims.Roles)
 
 	// The second factor of a linked account is left to its identity provider. Linking is
 	// another matter: an account with two-factor authentication asks for its code first,
@@ -171,7 +182,19 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, appendCodeParam(sso.PostLoginRedirect(), ticket), http.StatusFound)
+	http.Redirect(w, r, appendParam(sso.PostLoginRedirect(), "code", ticket), http.StatusFound)
+}
+
+var (
+	errSSOFailed         = errors.New("sso-failed")
+	errEmailNotVerified  = errors.New("email-not-verified")
+	errSSORoleNotAllowed = errors.New("sso-role-not-allowed")
+)
+
+// ssoFailed sends the browser back to the front-end with an error code: it is on a
+// redirect here, not in a call of the application.
+func ssoFailed(w http.ResponseWriter, r *http.Request, reason error) {
+	http.Redirect(w, r, appendParam(sso.PostLoginRedirect(), "error", reason.Error()), http.StatusFound)
 }
 
 type ssoExchangeRequest struct {
@@ -183,11 +206,55 @@ type ssoGrant struct {
 	Provider string `json:"provider"`
 	Subject  string `json:"subject"`
 	Email    string `json:"email"`
+	// ManagedRoles are the Flav roles driven by the provider, GrantedRoles those among
+	// them the user must have.
+	ManagedRoles []string `json:"managedRoles,omitempty"`
+	GrantedRoles []string `json:"grantedRoles,omitempty"`
 }
 
-// apply links the identity to the account (no-op when it already is).
+// apply links the identity to the account (no-op when it already is) and synchronizes the
+// roles driven by the provider.
 func (g ssoGrant) apply(userID uuid.UUID) error {
-	return users.R().LinkIdentity(userID, g.Provider, g.Subject, g.Email)
+	if err := users.R().LinkIdentity(userID, g.Provider, g.Subject, g.Email); err != nil {
+		return err
+	}
+	if len(g.ManagedRoles) == 0 {
+		return nil
+	}
+	current, err := roles.R().GetRolesByUserId(userID)
+	if err != nil {
+		return err
+	}
+	var ids []uuid.UUID
+	held := map[string]bool{}
+	changed := false
+	for _, role := range current {
+		if slices.Contains(g.ManagedRoles, role.Name) && !slices.Contains(g.GrantedRoles, role.Name) {
+			changed = true
+			continue
+		}
+		held[role.Name] = true
+		ids = append(ids, role.Id)
+	}
+	for _, name := range g.GrantedRoles {
+		if held[name] {
+			continue
+		}
+		role, found, err := roles.R().GetByName(name)
+		if err != nil {
+			return err
+		}
+		if !found { // renamed or deleted since the settings were saved
+			zap.L().Warn("SSO: mapped role not found", zap.String("role", name))
+			continue
+		}
+		changed = true
+		ids = append(ids, role.Id)
+	}
+	if !changed {
+		return nil
+	}
+	return users.R().SetUserRoles(userID, ids)
 }
 
 // SSOExchange swaps a one-time handoff code (from the callback redirect) for the
@@ -247,6 +314,9 @@ func (a *Auth) resolveSSOUser(provider string, claims sso.Claims) (user users.Us
 	}
 
 	// JIT provisioning.
+	if err := settings.CheckSSOSignup(); err != nil {
+		return users.User{}, false, err
+	}
 	first, last := namesFromClaims(claims)
 	newUser := users.User{Email: claims.Email, FirstName: first, LastName: last}
 	id, err := users.R().CreateSSOUser(newUser, provider, claims.Subject)
@@ -290,14 +360,14 @@ func namesFromClaims(c sso.Claims) (first, last string) {
 	return first, last
 }
 
-// appendCodeParam adds ?code=<code> to a redirect URL, preserving existing query.
-func appendCodeParam(raw, code string) string {
+// appendParam adds a query parameter to a redirect URL, preserving the existing query.
+func appendParam(raw, key, value string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return raw
 	}
 	q := u.Query()
-	q.Set("code", code)
+	q.Set(key, value)
 	u.RawQuery = q.Encode()
 	return u.String()
 }

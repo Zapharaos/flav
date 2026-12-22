@@ -58,11 +58,28 @@ definitions:
         type: string
       ipraw:
         type: string
+      metadata:
+        additionalProperties: {}
+        type: object
       occurredAt:
+        type: string
+      resourceId:
+        type: string
+      resourceType:
+        type: string
+      status:
+        enum:
+        - success
+        - failure
         type: string
       userAgent:
         type: string
+      userEmail:
+        description: Joined from users, empty once the account is deleted.
+        type: string
       userID:
+        type: string
+      userName:
         type: string
     type: object
   events.AuthEventPage:
@@ -83,21 +100,56 @@ definitions:
     - login_success
     - login_failure
     - login_suspicious
-    - password_reset
-    - password_change
     - logout
-    - token_invalidated
+    - session_revoke
+    - password_change
+    - password_reset
+    - email_change
+    - two_factor_enable
+    - two_factor_disable
+    - recovery_codes_regenerate
+    - mcp_token_create
+    - mcp_token_revoke
+    - user_register
+    - user_update
+    - user_delete
+    - user_roles_change
+    - role_change
+    - permission_change
+    - settings_change
+    - ingredient_change
+    - utensil_change
+    - recipe_delete
+    - family_change
     type: string
     x-enum-comments:
       EventLoginSuspicious: country change detected at login
+      EventPasswordReset: by an administrator
     x-enum-varnames:
     - EventLoginSuccess
     - EventLoginFailure
     - EventLoginSuspicious
-    - EventPasswordReset
-    - EventPasswordChange
     - EventLogout
-    - EventTokenInvalidated
+    - EventSessionRevoke
+    - EventPasswordChange
+    - EventPasswordReset
+    - EventEmailChange
+    - EventTwoFactorEnable
+    - EventTwoFactorDisable
+    - EventRecoveryCodes
+    - EventMCPTokenCreate
+    - EventMCPTokenRevoke
+    - EventUserRegister
+    - EventUserUpdate
+    - EventUserDelete
+    - EventUserRolesChange
+    - EventRoleChange
+    - EventPermissionChange
+    - EventSettingsChange
+    - EventIngredientChange
+    - EventUtensilChange
+    - EventRecipeDelete
+    - EventFamilyChange
   events.LoginCountryStats:
     properties:
       count:
@@ -282,6 +334,20 @@ definitions:
         items:
           $ref: '#/definitions/wishes.Wish'
         type: array
+    type: object
+  handlers.authConfigResponse:
+    properties:
+      providers:
+        items:
+          $ref: '#/definitions/sso.ProviderInfo'
+        type: array
+      signupEnabled:
+        type: boolean
+      signupLocked:
+        description: |-
+          Locked is set when auth.registration.enabled = false closes the registration by
+          email, whatever the administrators chose.
+        type: boolean
     type: object
   handlers.bulkShareRequest:
     properties:
@@ -548,6 +614,55 @@ definitions:
     properties:
       code:
         type: string
+    type: object
+  handlers.updateSSORequest:
+    properties:
+      additionalScopes:
+        items:
+          type: string
+        type: array
+      adminRoles:
+        description: AdminRoles give (and otherwise remove) the super_admin role,
+          when not empty.
+        items:
+          type: string
+        type: array
+      allowedRoles:
+        description: AllowedRoles restricts the login to these provider roles, when
+          not empty.
+        items:
+          type: string
+        type: array
+      clientId:
+        type: string
+      clientSecret:
+        description: ClientSecret replaces the stored one, which is kept when empty.
+        type: string
+      enabled:
+        type: boolean
+      iconUrl:
+        type: string
+      issuerUrl:
+        type: string
+      providerName:
+        type: string
+      redirectUrl:
+        type: string
+      roleClaim:
+        description: RoleClaim is the path of the roles in the claims ("groups" by
+          default).
+        type: string
+      roleMapping:
+        description: RoleMapping has one "provider role:Flav role" per entry, synchronized
+          at each login.
+        items:
+          type: string
+        type: array
+    type: object
+  handlers.updateSignupRequest:
+    properties:
+      enabled:
+        type: boolean
     type: object
   handlers.wishListResult:
     properties:
@@ -2164,6 +2279,64 @@ definitions:
           $ref: '#/definitions/permissions.Permission'
         type: array
     type: object
+  sso.ProviderInfo:
+    properties:
+      iconUrl:
+        type: string
+      key:
+        type: string
+      name:
+        type: string
+    type: object
+  sso.SettingsView:
+    properties:
+      additionalScopes:
+        items:
+          type: string
+        type: array
+      adminRoles:
+        description: AdminRoles give (and otherwise remove) the super_admin role,
+          when not empty.
+        items:
+          type: string
+        type: array
+      allowedRoles:
+        description: AllowedRoles restricts the login to these provider roles, when
+          not empty.
+        items:
+          type: string
+        type: array
+      clientId:
+        type: string
+      clientSecretSet:
+        type: boolean
+      configProviders:
+        description: ConfigProviders are the providers of the server configuration,
+          not editable here.
+        items:
+          $ref: '#/definitions/sso.ProviderInfo'
+        type: array
+      enabled:
+        type: boolean
+      iconUrl:
+        type: string
+      issuerUrl:
+        type: string
+      providerName:
+        type: string
+      redirectUrl:
+        type: string
+      roleClaim:
+        description: RoleClaim is the path of the roles in the claims ("groups" by
+          default).
+        type: string
+      roleMapping:
+        description: RoleMapping has one "provider role:Flav role" per entry, synchronized
+          at each login.
+        items:
+          type: string
+        type: array
+    type: object
   twofactor.Setup:
     properties:
       otpauthUri:
@@ -2747,18 +2920,28 @@ paths:
       - Ingredients
   /api/v1/admin/security/audit/events:
     get:
-      description: 'Returns a paginated, filterable audit trail of authentication
-        events for a specific user. (Permission: <b>admin.audit.read</b>)'
-      operationId: ListUserAuthEventsAdmin
+      description: 'Returns a filtered page of the audit trail, newest first: logins,
+        account security changes, administration, and a few recipe and family changes.
+        The plain IP address of an event is removed after 7 days. (Permission: <b>admin.audit.read</b>)'
+      operationId: ListAuditEventsAdmin
       parameters:
-      - description: user id
+      - description: only the events of this user
         format: uuid
         in: query
         name: userId
-        required: true
         type: string
-      - description: comma-separated event types (login_success, login_failure, login_suspicious,
-          password_reset, password_change, logout, token_invalidated)
+      - description: email, IP address or resource id
+        in: query
+        name: search
+        type: string
+      - description: result
+        enum:
+        - success
+        - failure
+        in: query
+        name: status
+        type: string
+      - description: comma-separated event types (see events.EventType)
         in: query
         name: types
         type: string
@@ -2799,7 +2982,7 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: List a user's authentication events (admin)
+      summary: List the audit trail (admin)
       tags:
       - Security
       - Audit
@@ -3493,6 +3676,113 @@ paths:
       tags:
       - Security
       - Role
+  /api/v1/admin/settings/signup:
+    put:
+      consumes:
+      - application/json
+      description: 'Applies at once, to the registration by email and to the accounts
+        created by a first SSO login. Existing accounts are not affected. (Permission:
+        <b>admin.settings.update</b>)'
+      operationId: UpdateSignupSettings
+      parameters:
+      - description: whether the signups are open
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.updateSignupRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Permission denied
+          schema:
+            type: string
+        "409":
+          description: signup-locked-by-config
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Open or close the signups (admin)
+      tags:
+      - Settings
+  /api/v1/admin/settings/sso:
+    get:
+      description: 'The provider configured in the administration (its client secret
+        is never returned) and the providers of the server configuration. (Permission:
+        <b>admin.settings.read</b>)'
+      operationId: GetSSOSettings
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/sso.SettingsView'
+        "403":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Single sign-on settings (admin)
+      tags:
+      - Settings
+    put:
+      consumes:
+      - application/json
+      description: 'Applies to the next login, without a restart. An empty clientSecret
+        keeps the stored one, unless the issuer changes. (Permission: <b>admin.settings.update</b>)'
+      operationId: UpdateSSOSettings
+      parameters:
+      - description: settings
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.updateSSORequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/sso.SettingsView'
+        "400":
+          description: sso-settings-incomplete / sso-url-invalid / sso-icon-url-invalid
+            / sso-role-mapping-invalid / sso-role-unknown / sso-client-secret-required
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "403":
+          description: Permission denied
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "503":
+          description: encryption-key-missing
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Update the single sign-on settings (admin)
+      tags:
+      - Settings
   /api/v1/admin/users:
     get:
       description: Gets a list of all users.
@@ -4327,6 +4617,25 @@ paths:
       summary: Count shared utensils (admin)
       tags:
       - Utensils
+  /api/v1/auth/config:
+    get:
+      description: 'Public: whether anyone can create an account, and the SSO providers
+        to offer on the login page.'
+      operationId: GetAuthConfig
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.authConfigResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      summary: Login and registration options
+      tags:
+      - Auth
   /api/v1/auth/register:
     post:
       consumes:
@@ -4353,10 +4662,10 @@ paths:
             confirmation-invalid…)
           schema:
             $ref: '#/definitions/render.ErrorResponse'
-        "404":
-          description: registration disabled (auth.registration.enabled=false)
+        "403":
+          description: signup-disabled
           schema:
-            type: string
+            $ref: '#/definitions/render.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -4369,7 +4678,8 @@ paths:
       description: 'Handles the identity provider redirect: validates the CSRF state,
         exchanges the code, verifies the ID token, resolves (find/link/JIT) the local
         user, issues a JWT and redirects to the front-end with a one-time ?code=<ticket>
-        handoff.'
+        handoff, or with ?error=<code> (sso-failed, email-not-verified, sso-role-not-allowed,
+        signup-disabled).'
       operationId: SSOCallback
       parameters:
       - description: SSO provider key
@@ -4380,28 +4690,14 @@ paths:
       - description: authorization code from the IdP
         in: query
         name: code
-        required: true
         type: string
       - description: CSRF state returned by the IdP
         in: query
         name: state
-        required: true
         type: string
       responses:
         "302":
-          description: redirect to the front-end with ?code=<ticket>
-          schema:
-            type: string
-        "400":
-          description: missing code or state, or unknown provider
-          schema:
-            $ref: '#/definitions/render.ErrorResponse'
-        "401":
-          description: invalid or expired state, or code exchange/verification failed
-          schema:
-            type: string
-        "403":
-          description: email not verified
+          description: redirect to the front-end with ?code=<ticket> or ?error=<code>
           schema:
             type: string
         "404":
@@ -4423,14 +4719,15 @@ paths:
         them, then redirects the browser to the identity provider.'
       operationId: SSOLogin
       parameters:
-      - description: SSO provider key (as configured under auth.sso.providers)
+      - description: SSO provider key (see GET /auth/config)
         in: path
         name: provider
         required: true
         type: string
       responses:
         "302":
-          description: redirect to the identity provider
+          description: redirect to the identity provider, or to the front-end with
+            ?error=sso-failed when it cannot be reached
           schema:
             type: string
         "404":

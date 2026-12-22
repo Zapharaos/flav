@@ -59,7 +59,7 @@ func Init(version, buildDate string) {
 	if database.DB().Postgres().IsHealthy() {
 		utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
 		utils.RunInitWithTime(createSuperUser, "Create Postgres superuser")
-		startSessionJanitor()
+		startJanitor()
 	}
 
 	// Initialize the ephemeral key-value store (JWT revocation, SSO flow state,
@@ -95,25 +95,30 @@ func initKVStore() {
 	})
 }
 
-// startSessionJanitor launches a background goroutine that periodically removes
-// expired rows from user_sessions. Sessions are retained for 30 days after their
-// expiry to preserve a short audit trail; anything older is purged. The first
-// pass runs immediately so the table is cleaned on every restart.
-func startSessionJanitor() {
+// startJanitor launches a background goroutine that applies the retention rules once a
+// day: sessions are kept 30 days after their expiry, audit events until their expires_at
+// (1 year), and the plain IP address of an audit event 7 days (its hash stays). The first
+// pass runs immediately so the tables are cleaned on every restart.
+func startJanitor() {
+	cleanups := map[string]string{
+		"expired sessions": `DELETE FROM user_sessions WHERE expires_at < NOW() - INTERVAL '30 days'`,
+		"audit events":     `DELETE FROM auth_events WHERE expires_at < NOW()`,
+		"audit IPs":        `UPDATE auth_events SET ip_raw = NULL WHERE ip_raw IS NOT NULL AND occurred_at < NOW() - INTERVAL '7 days'`,
+	}
 	run := func() {
 		db := database.DB().Postgres()
 		if db.DB == nil {
 			return
 		}
-		result, err := db.DB.Exec(
-			`DELETE FROM user_sessions WHERE expires_at < NOW() - INTERVAL '30 days'`,
-		)
-		if err != nil {
-			zap.L().Warn("session janitor: cleanup failed", zap.Error(err))
-			return
-		}
-		if n, _ := result.RowsAffected(); n > 0 {
-			zap.L().Info("session janitor: purged expired sessions", zap.Int64("count", n))
+		for what, query := range cleanups {
+			result, err := db.DB.Exec(query)
+			if err != nil {
+				zap.L().Warn("janitor: cleanup failed", zap.String("what", what), zap.Error(err))
+				continue
+			}
+			if n, _ := result.RowsAffected(); n > 0 {
+				zap.L().Info("janitor: cleaned up", zap.String("what", what), zap.Int64("count", n))
+			}
 		}
 	}
 

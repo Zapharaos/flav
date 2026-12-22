@@ -49,8 +49,9 @@ type Repository interface {
 	// CASCADE / SET NULL constraints.
 	Delete(userID uuid.UUID) error
 
-	// UpdateLastLoginCountry stores the country from the current login.
-	UpdateLastLoginCountry(userID uuid.UUID, country string) error
+	// SwapLastLoginCountry stores the country of the current login and returns the
+	// previous one ("" when unknown).
+	SwapLastLoginCountry(userID uuid.UUID, country string) (previous string, err error)
 
 	// SetSoftLock sets a temporary account lock expiring at `until`.
 	SetSoftLock(userID uuid.UUID, until time.Time) error

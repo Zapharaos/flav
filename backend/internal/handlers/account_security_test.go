@@ -16,6 +16,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
 	"github.com/Zapharaos/flav/backend/internal/kvstore"
 	"github.com/Zapharaos/flav/backend/internal/secrets"
+	"github.com/Zapharaos/flav/backend/internal/settings"
 	"github.com/Zapharaos/flav/backend/internal/totp"
 	"github.com/Zapharaos/flav/backend/migrations"
 	"github.com/go-chi/chi/v5"
@@ -182,4 +183,29 @@ func TestTwoFactorNeedsAnEncryptionKey(t *testing.T) {
 	viper.Set("app.env", "production")
 	t.Cleanup(func() { viper.Set("app.env", "test") })
 	wantAnswer(t, call(BeginTwoFactorSetup, user, "", ""), 503, "encryption-key-missing")
+}
+
+func TestSettingsPermissionsAndSignupEnforcement(t *testing.T) {
+	db := newTestDB(t)
+	settings.ReplaceGlobals(settings.NewPostgresRepository(db))
+	db.MustExec(`DELETE FROM app_settings`)
+	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM app_settings`) })
+	viper.Set("auth.registration.enabled", true)
+	user, reader, admin := newTestUser(t), newTestUser(t, "admin.settings.read"), newTestUser(t, "admin.settings.update")
+	register := func() *httptest.ResponseRecorder {
+		return call(RegisterUser, users.UserWithRoles{}, "", `{"email":"`+uuid.NewString()+`@test.local","firstName":"Al","lastName":"Ice","password":"newpass12","confirmation":"newpass12"}`)
+	}
+
+	wantAnswer(t, call(GetSSOSettings, user, "", ""), 403, "")
+	wantAnswer(t, call(GetSSOSettings, reader, "", ""), 200, "clientSecretSet")
+	wantAnswer(t, call(UpdateSSOSettings, reader, "", "{}"), 403, "")
+	wantAnswer(t, call(UpdateSignupSettings, reader, "", `{"enabled":false}`), 403, "")
+	wantAnswer(t, call(UpdateSSOSettings, admin, "", `{"roleMapping":["a:no-such-role"]}`), 400, "sso-role-unknown")
+	wantAnswer(t, call(UpdateSSOSettings, admin, "", `{"roleMapping":["malformed"]}`), 400, "sso-role-mapping-invalid")
+
+	wantAnswer(t, register(), 201, "")
+	wantAnswer(t, call(UpdateSignupSettings, admin, "", `{}`), 400, "")
+	wantAnswer(t, call(UpdateSignupSettings, admin, "", `{"enabled":false}`), 204, "")
+	wantAnswer(t, register(), 403, "signup-disabled")
+	wantAnswer(t, call(GetAuthConfig, user, "", ""), 200, `"signupEnabled":false,"signupLocked":false`)
 }

@@ -284,3 +284,21 @@ func waitFor(t *testing.T, ok func() bool) {
 	}
 	t.Fatal("condition not reached")
 }
+
+func TestLoginFromAnotherCountryIsSuspicious(t *testing.T) {
+	a, db := newTestDB(t)
+	u := newTwoFactorUser(t)
+	t.Cleanup(func() { viper.Set("geoip.dev_country", "") })
+	for i, want := range []string{"login_success", "login_success", "login_suspicious"} {
+		viper.Set("geoip.dev_country", []string{"FR", "FR", "BR"}[i])
+		req := httptest.NewRequest(http.MethodPost, "/", nil)
+		req.RemoteAddr = "127.0.0.1:1"
+		if _, err := a.CompleteLogin(req, u.User); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, func() bool { return count(t, db, `SELECT COUNT(*) FROM auth_events WHERE user_id = $1`, u.ID) == i+1 })
+		if n := count(t, db, `SELECT COUNT(*) FROM auth_events WHERE user_id = $1 AND event_type = $2`, u.ID, want); n == 0 {
+			t.Errorf("login %d: no %s", i+1, want)
+		}
+	}
+}

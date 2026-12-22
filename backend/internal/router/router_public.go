@@ -4,14 +4,13 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Zapharaos/flav/backend/internal/audit"
 	"github.com/Zapharaos/flav/backend/internal/auth"
-	"github.com/Zapharaos/flav/backend/internal/auth/sso"
 	"github.com/Zapharaos/flav/backend/internal/handlers"
 	"github.com/Zapharaos/flav/backend/internal/utils/httputils"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httprate"
 	"github.com/spf13/viper"
-	"go.uber.org/zap"
 )
 
 func (router *Router) buildPublic(auth *auth.Auth) func(r chi.Router) {
@@ -39,24 +38,21 @@ func (router *Router) buildPublicAuth(auth *auth.Auth) func(r chi.Router) {
 		r.With(loginRateLimit()).Post("/token", auth.GetToken)
 		r.With(loginRateLimit()).Post("/token/2fa", auth.GetTokenTwoFactor)
 
-		// User registration (can be disabled via auth.registration.enabled).
-		// Rate-limited per IP to prevent mass account creation.
-		if viper.GetBool("auth.registration.enabled") {
-			r.With(limitByIP(5, time.Hour)).Post("/register", handlers.RegisterUser)
-			zap.L().Info("User registration enabled")
-		} else {
-			zap.L().Warn("User registration is disabled (auth.registration.enabled=false).")
-		}
+		// What the login and register pages offer.
+		r.Get("/config", handlers.GetAuthConfig)
 
-		// SSO (OIDC) — backend-driven Authorization Code + PKCE.
-		if sso.Enabled() {
-			r.Route("/sso", func(r chi.Router) {
-				r.With(limitByIP(20, time.Minute)).Get("/{provider}/login", auth.SSOLogin)
-				r.With(limitByIP(20, time.Minute)).Get("/{provider}/callback", auth.SSOCallback)
-				r.With(limitByIP(20, time.Minute)).Post("/exchange", auth.SSOExchange)
-			})
-			zap.L().Info("SSO login enabled")
-		}
+		// User registration. The handler refuses it while the signups are closed, which
+		// can change at runtime.
+		// Rate-limited per IP to prevent mass account creation.
+		r.With(limitByIP(5, time.Hour), audit.Middleware).Post("/register", handlers.RegisterUser)
+
+		// SSO (OIDC) — backend-driven Authorization Code + PKCE. Always mounted: the
+		// administrators can enable a provider at runtime.
+		r.Route("/sso", func(r chi.Router) {
+			r.With(limitByIP(20, time.Minute)).Get("/{provider}/login", auth.SSOLogin)
+			r.With(limitByIP(20, time.Minute)).Get("/{provider}/callback", auth.SSOCallback)
+			r.With(limitByIP(20, time.Minute)).Post("/exchange", auth.SSOExchange)
+		})
 	}
 }
 
