@@ -525,6 +525,36 @@ func TestProtocolFavorites(t *testing.T) {
 	}
 }
 
+func TestProtocolRecipeCopy(t *testing.T) {
+	alice, bob, _ := setupFamily(t)
+	source := mustCall[recipeOutput](t, alice, "recipe_create",
+		args{"title": "Soup", "status": "published", "steps": []args{{"instruction": "peel"}, {"instruction": "boil"}}}).Recipe
+	upload := func(in args) {
+		in["recipeId"], in["fileName"], in["contentBase64"] = source.ID, "a.png", pngBase64
+		mustCall[imageOutput](t, alice, "image_upload", in)
+	}
+	upload(args{"role": "cover"})
+	upload(args{"role": "step", "stepId": source.Steps[1].ID})
+
+	// The copy belongs to the reader and survives its source.
+	r := mustCall[recipeOutput](t, bob, "recipe_copy", args{"id": source.ID}).Recipe
+	mustCall[deleteOutput](t, alice, "recipe_delete", args{"id": source.ID})
+	if !r.Owned || r.ID == source.ID || len(r.Steps) != 2 || len(r.Images) != 2 {
+		t.Fatalf("copy = %+v", r)
+	}
+	for _, img := range r.Images {
+		if img.Role == "step" && img.StepID != r.Steps[1].ID {
+			t.Errorf("the image of the step is on %q, want %q", img.StepID, r.Steps[1].ID)
+		}
+		if got := mustCall[imageReadOutput](t, bob, "image_read", args{"imageId": img.ID}); got.ContentBase64 != pngBase64 {
+			t.Errorf("the bytes of the %s image differ", img.Role)
+		}
+	}
+	if _, got := call[args](t, bob, "recipe_copy", args{"id": uuid.NewString()}); !strings.Contains(got, "recipe not found") {
+		t.Errorf("unknown recipe: error = %q", got)
+	}
+}
+
 func TestProtocolSuggestions(t *testing.T) {
 	alice, bob, _ := setupFamily(t)
 	tag := uuid.NewString()

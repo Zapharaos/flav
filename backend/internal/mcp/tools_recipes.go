@@ -9,6 +9,7 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Zapharaos/flav/backend/internal/auth/events"
+	"github.com/Zapharaos/flav/backend/internal/imagesvc"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
 	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/google/uuid"
@@ -305,6 +306,25 @@ func toolRecipeCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeC
 		return nil, recipeOutput{}, toolErr(err, "recipe_create")
 	}
 	return getRecipeOutput(user.ID, id)
+}
+
+func toolRecipeCopy(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeIDInput) (*mcpsdk.CallToolResult, recipeOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, recipeOutput{}, errUnauthenticated
+	}
+	id, err := parseID("id", in.ID)
+	if err != nil {
+		return nil, recipeOutput{}, err
+	}
+	copyID, err := imagesvc.CopyRecipe(user.ID, id)
+	if errors.Is(err, recipes.ErrNotFound) {
+		return nil, recipeOutput{}, errors.New("recipe not found")
+	}
+	if err != nil {
+		return nil, recipeOutput{}, toolErr(err, "recipe_copy")
+	}
+	return getRecipeOutput(user.ID, copyID)
 }
 
 func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePatchInput) (*mcpsdk.CallToolResult, recipeOutput, error) {

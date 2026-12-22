@@ -109,6 +109,11 @@ func registerTools(s toolRegistry) {
 		Annotations: additive,
 	}, toolRecipeCreate)
 	addTool(s, &mcpsdk.Tool{
+		Name:        "recipe_copy",
+		Description: "Duplicate a recipe the user can read, with its images, into a new recipe they own and can change. Use it before changing the recipe of someone else. Like a new recipe, the copy is visible to all the user's families unless it is a draft. An image that cannot be copied is left out: compare the images with those of the source.",
+		Annotations: additive,
+	}, toolRecipeCopy)
+	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_patch",
 		Description: "Partially update a recipe: only the provided fields change. Collections (ingredients, utensils, steps, tags) replace the whole set when provided; an empty string clears the cuisine. To change the steps, send them all back with their ids from recipe_get, which keeps their images.",
 		Annotations: destructive,
