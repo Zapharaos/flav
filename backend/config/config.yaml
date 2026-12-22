@@ -20,6 +20,18 @@ server:
   # Default value: 3000
   port: 3000
 
+  # Networks (CIDR) of the reverse proxies allowed to report the client IP through
+  # X-Forwarded-For. It feeds the login rate limit, the sessions and the audit log.
+  # List only proxies, never a network with real users: they could forge their IP.
+  # If the client IPs shown in the sessions are your proxy's, its network is missing here.
+  # Env override: FLAV_SERVER_TRUSTED_PROXIES, separated by spaces.
+  # Default value: loopback, Docker's usual range and WireGuard overlays (Pangolin)
+  trusted_proxies:
+    - "127.0.0.0/8"
+    - "::1/128"
+    - "172.16.0.0/12"
+    - "100.64.0.0/10"
+
 # Geo-IP configuration (MaxMind GeoLite2)
 geoip:
   # Path to the MaxMind GeoLite2-Country.mmdb database file.
@@ -210,7 +222,7 @@ cors:
 # Rate limiting configuration
 rate_limit:
 
-  # Enable or disable rate limiting globally
+  # Enable or disable per-IP rate limiting on the auth endpoints (login, register, SSO)
   # Default value: true
   enabled: true
 

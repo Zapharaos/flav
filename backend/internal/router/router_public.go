@@ -36,12 +36,12 @@ func (router *Router) buildPublicAuth(auth *auth.Auth) func(r chi.Router) {
 		// Authenticate with email + password → JWT.
 		// Rate-limited per IP to blunt credential-stuffing and brute-force
 		// attempts (the per-account soft-lock is a second, complementary layer).
-		r.With(httprate.LimitBy(10, time.Minute, httputils.RateLimitKey)).Post("/token", auth.GetToken)
+		r.With(loginRateLimit()).Post("/token", auth.GetToken)
 
 		// User registration (can be disabled via auth.registration.enabled).
 		// Rate-limited per IP to prevent mass account creation.
 		if viper.GetBool("auth.registration.enabled") {
-			r.With(httprate.LimitBy(5, time.Hour, httputils.RateLimitKey)).Post("/register", handlers.RegisterUser)
+			r.With(limitByIP(5, time.Hour)).Post("/register", handlers.RegisterUser)
 			zap.L().Info("User registration enabled")
 		} else {
 			zap.L().Warn("User registration is disabled (auth.registration.enabled=false).")
@@ -50,11 +50,32 @@ func (router *Router) buildPublicAuth(auth *auth.Auth) func(r chi.Router) {
 		// SSO (OIDC) — backend-driven Authorization Code + PKCE.
 		if sso.Enabled() {
 			r.Route("/sso", func(r chi.Router) {
-				r.With(httprate.LimitBy(20, time.Minute, httputils.RateLimitKey)).Get("/{provider}/login", auth.SSOLogin)
-				r.With(httprate.LimitBy(20, time.Minute, httputils.RateLimitKey)).Get("/{provider}/callback", auth.SSOCallback)
-				r.With(httprate.LimitBy(20, time.Minute, httputils.RateLimitKey)).Post("/exchange", auth.SSOExchange)
+				r.With(limitByIP(20, time.Minute)).Get("/{provider}/login", auth.SSOLogin)
+				r.With(limitByIP(20, time.Minute)).Get("/{provider}/callback", auth.SSOCallback)
+				r.With(limitByIP(20, time.Minute)).Post("/exchange", auth.SSOExchange)
 			})
 			zap.L().Info("SSO login enabled")
 		}
 	}
+}
+
+// loginRateLimit is the per-IP login limit set by rate_limit.auth in the config.
+func loginRateLimit() func(http.Handler) http.Handler {
+	requests := viper.GetInt("rate_limit.auth.max_requests")
+	if requests <= 0 {
+		requests = 10
+	}
+	window := viper.GetDuration("rate_limit.auth.window")
+	if window <= 0 {
+		window = time.Minute
+	}
+	return limitByIP(requests, window)
+}
+
+// limitByIP limits requests per client IP, unless rate_limit.enabled is false.
+func limitByIP(requests int, window time.Duration) func(http.Handler) http.Handler {
+	if viper.IsSet("rate_limit.enabled") && !viper.GetBool("rate_limit.enabled") {
+		return func(next http.Handler) http.Handler { return next }
+	}
+	return httprate.LimitBy(requests, window, httputils.RateLimitKey)
 }

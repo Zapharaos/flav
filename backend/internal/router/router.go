@@ -27,7 +27,7 @@ func New(auth *auth.Auth) *Router {
 
 	// A good base middleware stack
 	r.Use(middleware.RequestID)
-	r.Use(httputils.ResolveClientIP)
+	r.Use(httputils.ResolveClientIP(viper.GetStringSlice("server.trusted_proxies")))
 	r.Use(middleware.Recoverer)
 
 	r.Use(zapChiLogger(zap.L(), "router"))

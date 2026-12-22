@@ -157,6 +157,11 @@ volumes:
 networks:
   flav-internal:
     driver: bridge
+    ipam:
+      config:
+        # Fixe : doit rester dans server.trusted_proxies (config.yaml), sinon la limite
+        # de connexion regroupe tous les clients sous l'IP de nginx.
+        - subnet: 172.30.0.0/24
 ```
 
 ### 5. `backend/.env.prod.example` (nouveau)
