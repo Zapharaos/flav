@@ -151,6 +151,11 @@ func TestProtocolRecipePatchNutrition(t *testing.T) {
 			t.Errorf("nutrition value %d = %v, want %v", i, got[i], want)
 		}
 	}
+
+	r = mustCall[recipeOutput](t, s, "recipe_patch", args{"id": id, "saltG": nil, "fiberG": 0}).Recipe
+	if r.SaltG != nil || r.FiberG == nil || *r.FiberG != 0 || r.SugarG == nil || *r.SugarG != 5 {
+		t.Errorf("salt = %v, fiber = %v, sugar = %v; want none, 0 and 5", r.SaltG, r.FiberG, r.SugarG)
+	}
 }
 
 func TestProtocolErrorsGuideTheAgent(t *testing.T) {

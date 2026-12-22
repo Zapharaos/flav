@@ -1,9 +1,11 @@
 package mcp
 
 import (
+	"errors"
 	"net/http"
 	"reflect"
 
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/google/uuid"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -66,20 +68,24 @@ var (
 	destructive = &mcpsdk.ToolAnnotations{IdempotentHint: true, OpenWorldHint: &no}
 )
 
-// addTool registers a tool with an output schema that describes ids as strings. By default
+// addTool registers a tool with schemas that describe ids as strings, and the values that null
+// clears as numbers. By default
 // the SDK describes a uuid.UUID as the array of bytes it is in Go, then rejects the tool's
 // own answer, after the tool has done its work.
 func addTool[In, Out any](s toolRegistry, t *mcpsdk.Tool, h mcpsdk.ToolHandlerFor[In, Out]) {
 	if s.onlyReads && (t.Annotations == nil || !t.Annotations.ReadOnlyHint) {
 		return
 	}
-	schema, err := jsonschema.For[Out](&jsonschema.ForOptions{TypeSchemas: map[reflect.Type]*jsonschema.Schema{
-		reflect.TypeFor[uuid.UUID](): {Type: "string", Format: "uuid"},
-	}})
-	if err != nil {
+	opts := &jsonschema.ForOptions{TypeSchemas: map[reflect.Type]*jsonschema.Schema{
+		reflect.TypeFor[uuid.UUID]():                {Type: "string", Format: "uuid"},
+		reflect.TypeFor[utils.Optional[*float64]](): {Types: []string{"null", "number"}},
+	}}
+	in, inErr := jsonschema.For[In](opts)
+	out, outErr := jsonschema.For[Out](opts)
+	if err := errors.Join(inErr, outErr); err != nil {
 		panic(err) // same as mcpsdk.AddTool on an unsupported type
 	}
-	t.OutputSchema = schema
+	t.InputSchema, t.OutputSchema = in, out
 	mcpsdk.AddTool(s.server, t, h)
 }
 
@@ -115,7 +121,7 @@ func registerTools(s toolRegistry) {
 	}, toolRecipeCopy)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_patch",
-		Description: "Partially update a recipe: only the provided fields change. Collections (ingredients, utensils, steps, tags) replace the whole set when provided; an empty string clears the cuisine. To change the steps, send them all back with their ids from recipe_get, which keeps their images.",
+		Description: "Partially update a recipe: only the provided fields change. Collections (ingredients, utensils, steps, tags) replace the whole set when provided; an empty string clears the cuisine, null clears a nutritional value. To change the steps, send them all back with their ids from recipe_get, which keeps their images.",
 		Annotations: destructive,
 	}, toolRecipePatch)
 	addTool(s, &mcpsdk.Tool{

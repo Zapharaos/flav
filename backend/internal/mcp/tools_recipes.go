@@ -134,14 +134,14 @@ type recipePatchInput struct {
 	NutriScore *string `json:"nutriScore,omitempty"`
 	GreenScore *string `json:"greenScore,omitempty"`
 
-	CaloriesKcal  *float64 `json:"caloriesKcal,omitempty" jsonschema:"Calories per serving"`
-	ProteinG      *float64 `json:"proteinG,omitempty"`
-	CarbsG        *float64 `json:"carbsG,omitempty"`
-	FatG          *float64 `json:"fatG,omitempty"`
-	SaturatedFatG *float64 `json:"saturatedFatG,omitempty"`
-	SugarG        *float64 `json:"sugarG,omitempty"`
-	FiberG        *float64 `json:"fiberG,omitempty"`
-	SaltG         *float64 `json:"saltG,omitempty"`
+	CaloriesKcal  utils.Optional[*float64] `json:"caloriesKcal,omitzero" jsonschema:"Per serving; null clears it"`
+	ProteinG      utils.Optional[*float64] `json:"proteinG,omitzero" jsonschema:"Per serving; null clears it"`
+	CarbsG        utils.Optional[*float64] `json:"carbsG,omitzero" jsonschema:"Per serving; null clears it"`
+	FatG          utils.Optional[*float64] `json:"fatG,omitzero" jsonschema:"Per serving; null clears it"`
+	SaturatedFatG utils.Optional[*float64] `json:"saturatedFatG,omitzero" jsonschema:"Per serving; null clears it"`
+	SugarG        utils.Optional[*float64] `json:"sugarG,omitzero" jsonschema:"Per serving; null clears it"`
+	FiberG        utils.Optional[*float64] `json:"fiberG,omitzero" jsonschema:"Per serving; null clears it"`
+	SaltG         utils.Optional[*float64] `json:"saltG,omitzero" jsonschema:"Per serving; null clears it"`
 
 	Status     *string `json:"status,omitempty"`
 	SourceLink *string `json:"sourceLink,omitempty"`
@@ -350,14 +350,14 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 	patchOptString(in.Course, &patch.Course)
 	patchOptString(in.NutriScore, &patch.NutriScore)
 	patchOptString(in.GreenScore, &patch.GreenScore)
-	patchOptFloat(in.CaloriesKcal, &patch.CaloriesKcal)
-	patchOptFloat(in.ProteinG, &patch.ProteinG)
-	patchOptFloat(in.CarbsG, &patch.CarbsG)
-	patchOptFloat(in.FatG, &patch.FatG)
-	patchOptFloat(in.SaturatedFatG, &patch.SaturatedFatG)
-	patchOptFloat(in.SugarG, &patch.SugarG)
-	patchOptFloat(in.FiberG, &patch.FiberG)
-	patchOptFloat(in.SaltG, &patch.SaltG)
+	patch.CaloriesKcal = in.CaloriesKcal
+	patch.ProteinG = in.ProteinG
+	patch.CarbsG = in.CarbsG
+	patch.FatG = in.FatG
+	patch.SaturatedFatG = in.SaturatedFatG
+	patch.SugarG = in.SugarG
+	patch.FiberG = in.FiberG
+	patch.SaltG = in.SaltG
 	patchOptString(in.Status, &patch.Status)
 	patchOptString(in.SourceLink, &patch.SourceLink)
 	patchOptString(in.Note, &patch.Note)
@@ -637,11 +637,5 @@ func patchOptString(src *string, dst *utils.Optional[string]) {
 func patchOptInt(src *int, dst *utils.Optional[int]) {
 	if src != nil {
 		*dst = utils.Optional[int]{Present: true, Value: *src}
-	}
-}
-
-func patchOptFloat(src *float64, dst *utils.Optional[*float64]) {
-	if src != nil {
-		*dst = utils.Optional[*float64]{Present: true, Value: src}
 	}
 }
