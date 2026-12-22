@@ -202,6 +202,48 @@ func registerTools(s toolRegistry) {
 		Annotations: additive,
 	}, toolWishToMealPlan)
 
+	// Meal plans
+	addTool(s, &mcpsdk.Tool{
+		Name:        "meal_plan_list",
+		Description: "List the meal plans the user can see (their own, their family's, those shared with them), without their entries. permission tells what the user may do: owner, edit or read. Active ones by default.",
+		Annotations: readOnly,
+	}, toolMealPlanList)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "meal_plan_get",
+		Description: "Get a meal plan with its entries (recipes or free text), dated ones first.",
+		Annotations: readOnly,
+	}, toolMealPlanGet)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "meal_plan_create",
+		Description: "Create an empty meal plan, then fill it with meal_plan_entry_add. Shared with all the user's families unless private or familyIds is set.",
+		Annotations: additive,
+	}, toolMealPlanCreate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "meal_plan_update",
+		Description: "Rename, describe, archive or restore a meal plan the user owns. Only the provided fields change. Sharing is changed in the app.",
+		Annotations: destructive,
+	}, toolMealPlanUpdate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "meal_plan_delete",
+		Description: "Delete a meal plan the user owns, with all its entries, for everyone it is shared with. To only hide it, archive it with meal_plan_update.",
+		Annotations: destructive,
+	}, toolMealPlanDelete)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "meal_plan_entry_add",
+		Description: "Add one meal to a meal plan the user can edit: a recipe (recipeId) or free text (label), with an optional date and number of persons. Returns the whole plan.",
+		Annotations: additive,
+	}, toolMealPlanEntryAdd)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "meal_plan_entry_update",
+		Description: "Change one entry of a meal plan the user can edit: move it to another date, change its recipe or number of persons, tick it as cooked. Only the provided fields change.",
+		Annotations: destructive,
+	}, toolMealPlanEntryUpdate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "meal_plan_entry_remove",
+		Description: "Remove one entry from a meal plan the user can edit. Once cooked, prefer meal_plan_entry_update with cooked=true, which keeps the history.",
+		Annotations: destructive,
+	}, toolMealPlanEntryRemove)
+
 	// Recipe images
 	addTool(s, &mcpsdk.Tool{
 		Name:        "image_list",

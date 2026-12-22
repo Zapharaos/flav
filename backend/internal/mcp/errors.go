@@ -20,6 +20,8 @@ var agentErrors = []error{
 	recipes.ErrCountExceeded,
 	recipes.ErrQuotaExceeded,
 	planning.ErrMealPlanNotFound,
+	planning.ErrMealPlanNameConflict,
+	planning.ErrMealPlanEntryNotFound,
 	planning.ErrForbidden,
 }
 

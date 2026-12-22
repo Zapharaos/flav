@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -205,8 +207,8 @@ func TestProtocolReadOnlyToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 10 {
-		t.Errorf("%d tools offered, want the 10 that only read", len(list.Tools))
+	if len(list.Tools) != 12 {
+		t.Errorf("%d tools offered, want the 12 that only read", len(list.Tools))
 	}
 	mustCall[recipeOutput](t, s, "recipe_get", args{"id": id})
 
@@ -416,4 +418,84 @@ func TestProtocolForeignFamilyIsRefused(t *testing.T) {
 			t.Errorf("%s: error = %q, want a refusal", tool, got)
 		}
 	}
+}
+
+func TestProtocolMealPlans(t *testing.T) {
+	alice, bob, familyID := setupFamily(t)
+	recipeID := mustCall[recipeOutput](t, alice, "recipe_create", args{"title": "Soup", "servings": 2, "status": "published"}).Recipe.ID
+	planID := mustCall[mealPlanOutput](t, alice, "meal_plan_create", args{"name": "Week", "description": "52", "familyIds": []string{familyID}}).MealPlan.ID.String()
+	if got := mustCall[mealPlanOutput](t, alice, "meal_plan_create", args{"name": "Secret", "private": true}).MealPlan; len(got.FamilyIDs) != 0 {
+		t.Errorf("the private plan is shared with %v", got.FamilyIDs)
+	}
+
+	// Bob sees only the shared plan, and may fill it.
+	plans := mustCall[mealPlanListOutput](t, bob, "meal_plan_list", nil).MealPlans
+	if len(plans) != 1 || plans[0].ID.String() != planID || plans[0].Permission != "edit" {
+		t.Fatalf("meal_plan_list = %+v", plans)
+	}
+	if got := mustCall[mealPlanListOutput](t, bob, "meal_plan_list", args{"source": "mine"}).MealPlans; len(got) != 0 {
+		t.Errorf("source mine = %+v", got)
+	}
+	mustCall[mealPlanOutput](t, bob, "meal_plan_entry_add", args{"mealPlanId": planID, "label": "leftovers"})
+	entries := mustCall[mealPlanOutput](t, bob, "meal_plan_entry_add",
+		args{"mealPlanId": planID, "recipeId": recipeID, "scheduledAt": "2026-12-24T19:00:00+01:00", "servings": 6}).MealPlan.Entries
+	if len(entries) != 2 || entries[0].RecipeTitle != "Soup" || *entries[0].Servings != 6 {
+		t.Fatalf("entries = %+v", entries)
+	}
+	entry := args{"mealPlanId": planID, "entryId": entries[0].ID.String()}
+	update := func(change args) planning.MealPlanEntry {
+		t.Helper()
+		in := maps.Clone(entry)
+		maps.Copy(in, change)
+		plan := mustCall[mealPlanOutput](t, bob, "meal_plan_entry_update", in).MealPlan
+		i := slices.IndexFunc(plan.Entries, func(e planning.MealPlanEntry) bool { return e.ID == entries[0].ID })
+		return plan.Entries[i]
+	}
+
+	// What is not sent stays, what is sent empty is cleared.
+	if e := update(args{"cooked": true}); !e.Cooked || e.RecipeID == nil || e.ScheduledAt == nil || e.Servings == nil {
+		t.Errorf("after cooked: %+v", e)
+	}
+	if e := update(args{"scheduledAt": "2026-12-25T12:00:00+01:00"}); !e.Cooked || e.RecipeID == nil || e.Servings == nil || e.ScheduledAt.UTC().Day() != 25 {
+		t.Errorf("after scheduledAt: %+v", e)
+	}
+	if e := update(args{"scheduledAt": "", "servings": 0}); e.ScheduledAt != nil || e.Servings != nil || e.RecipeID == nil {
+		t.Errorf("after clearing: %+v", e)
+	}
+
+	stranger := func() *mcpsdk.ClientSession { _, id := setupMCP(t); return connect(t, id) }()
+	private := mustCall[recipeOutput](t, bob, "recipe_create", args{"title": "Draft"}).Recipe.ID
+	for _, tc := range []struct {
+		s          *mcpsdk.ClientSession
+		tool, want string
+		in         args
+	}{
+		{stranger, "meal_plan_get", "meal-plan-not-found", args{"id": planID}},
+		{stranger, "meal_plan_entry_add", "meal-plan-not-found", args{"mealPlanId": planID, "label": "x"}},
+		{stranger, "meal_plan_entry_remove", "meal-plan-not-found", entry},
+		{bob, "meal_plan_update", "only the owner", args{"id": planID, "name": "Mine"}},
+		{bob, "meal_plan_delete", "meal-plan-not-found", args{"id": planID}},
+		{bob, "meal_plan_entry_add", "no access to this recipe", args{"mealPlanId": planID, "recipeId": private}},
+		{bob, "meal_plan_entry_add", "meal-plan-entry-empty", args{"mealPlanId": planID}},
+		{bob, "meal_plan_entry_add", "with its offset", args{"mealPlanId": planID, "label": "x", "scheduledAt": "2026-12-24"}},
+		{alice, "meal_plan_create", "meal-plan-name-conflict", args{"name": "week"}},
+		{alice, "meal_plan_create", "not a member", args{"name": "x", "familyIds": []string{uuid.NewString()}}},
+		{alice, "meal_plan_list", "invalid source", args{"source": "everyone"}},
+	} {
+		if _, got := call[args](t, tc.s, tc.tool, tc.in); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: error = %q, want it to contain %q", tc.tool, got, tc.want)
+		}
+	}
+
+	if got := mustCall[mealPlanOutput](t, bob, "meal_plan_entry_remove", entry).MealPlan.Entries; len(got) != 1 {
+		t.Errorf("entries after removal = %+v", got)
+	}
+	plan := mustCall[mealPlanOutput](t, alice, "meal_plan_update", args{"id": planID, "name": "Week 52", "archived": true}).MealPlan
+	if plan.Name != "Week 52" || plan.Description != "52" || plan.ArchivedAt == nil || len(plan.FamilyIDs) != 1 {
+		t.Errorf("after meal_plan_update: %+v", plan)
+	}
+	if got := mustCall[mealPlanListOutput](t, alice, "meal_plan_list", args{"archived": true}).MealPlans; len(got) != 1 {
+		t.Errorf("archived plans = %+v", got)
+	}
+	mustCall[deleteOutput](t, alice, "meal_plan_delete", args{"id": planID})
 }

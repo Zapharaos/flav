@@ -197,10 +197,7 @@ func toolWishToMealPlan(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishT
 
 	entry := planning.MealPlanEntryInput{RecipeID: wish.RecipeID, Label: wish.Label}
 	if _, err := planning.R().AddMealPlanEntry(user.ID, mealPlanID, entry); err != nil {
-		if errors.Is(err, planning.ErrMealPlanEntryNotFound) {
-			return nil, wishToMealPlanOutput{}, errors.New("the owner of the meal plan has no access to the recipe of this wish")
-		}
-		return nil, wishToMealPlanOutput{}, toolErr(err, "wish_to_meal_plan")
+		return nil, wishToMealPlanOutput{}, mealPlanRecipeErr(err, "wish_to_meal_plan")
 	}
 
 	fulfilled := false
