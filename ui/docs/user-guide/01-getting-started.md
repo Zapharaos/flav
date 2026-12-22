@@ -1,0 +1,28 @@
+# Getting started
+
+## Create your account
+
+1. On the sign-in page, click **Create an account**.
+2. Fill in your email address, first name and last name.
+3. Choose a password of at least 8 characters and type it a second time.
+4. Click **Create my account**, then sign in.
+
+If you see "Registrations are currently closed.", new accounts are not allowed at the moment: contact the person who manages your Flav.
+
+You can change the language before signing in, with the selector at the top of the page.
+
+## Sign in
+
+Enter your email address and password, then click **Sign in**.
+
+- **Sign in with…**: if your Flav is connected to another sign-in service, a button with its name appears below the form. It takes you to that service and brings you back signed in.
+- **Two-factor authentication**: if you turned it on, Flav then asks for the code shown by your authenticator app. Without your phone, use one of your recovery codes instead. See [Profile, settings and notifications](10-profile-settings-notifications.md).
+- **Too many attempts**: after several wrong passwords, the account is locked for a while. The message tells you when to try again.
+
+## Forgotten password
+
+Flav does not send emails, so there is no "forgotten password" link. Ask an administrator of your Flav to set a new password for you, then change it yourself from your profile.
+
+## Sign out
+
+Open your profile (your name at the bottom of the menu), then click **Sign out** in the **Account** tab. To sign out another device, use the **Sessions** tab.

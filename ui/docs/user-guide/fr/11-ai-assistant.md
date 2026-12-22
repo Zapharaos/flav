@@ -1,0 +1,51 @@
+# Connecter un assistant IA
+
+Un assistant IA comme Claude peut lire et écrire vos recettes à votre place : « ajoute la recette de cette photo », « quels desserts prennent moins de 30 minutes ? ». La connexion s'appuie sur un standard appelé MCP et sur une clé personnelle, le **jeton**.
+
+C'est facultatif et l'installation est un peu technique : n'hésitez pas à vous faire aider.
+
+## Créer un jeton
+
+1. Ouvrez votre profil, puis l'onglet **MCP**.
+2. Cliquez sur **Nouveau jeton** et donnez-lui un nom que vous reconnaîtrez, par exemple « Claude sur mon ordinateur ».
+3. Choisissez une expiration en jours, 365 au maximum par défaut, ou laissez vide pour un jeton sans expiration.
+4. **Copiez le jeton tout de suite** : il ne sera plus affiché.
+
+> Un jeton donne accès à vos recettes sans mot de passe. Ne le communiquez à personne et créez-en un par assistant.
+
+## Configurer l'assistant
+
+Tout assistant compatible avec MCP par HTTP a besoin de deux informations :
+
+- l'adresse : celle que vous utilisez pour ouvrir Flav, suivie de `/api/v1/mcp` ;
+- l'en-tête `Authorization: Bearer VOTRE_JETON`.
+
+Pour Claude Desktop, installez [Node.js](https://nodejs.org), puis ajoutez ceci au fichier `claude_desktop_config.json` (**Paramètres > Développeur > Modifier la configuration**) et redémarrez l'application :
+
+```json
+{
+  "mcpServers": {
+    "flav": {
+      "command": "npx",
+      "args": [
+        "mcp-remote",
+        "https://ADRESSE-DE-VOTRE-FLAV/api/v1/mcp",
+        "--header",
+        "Authorization: Bearer VOTRE_JETON"
+      ]
+    }
+  }
+}
+```
+
+## Ce que l'assistant peut faire
+
+- Chercher, lire, créer, modifier et supprimer **vos propres** recettes, avec leurs photos, types de cuisine et tags.
+- Ajouter des ingrédients et des ustensiles à la liste commune.
+- Lire, ajouter et modifier des souhaits, les vôtres et ceux de votre famille, et les mettre au menu.
+
+Il ne voit ni les recettes de votre famille, ni celles partagées avec vous, ni vos listes de courses.
+
+## Retirer l'accès
+
+Dans l'onglet **MCP**, cliquez sur **Révoquer** à côté du jeton. L'assistant perd l'accès immédiatement. La liste indique aussi la dernière utilisation de chaque jeton.
