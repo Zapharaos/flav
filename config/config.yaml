@@ -233,8 +233,8 @@ postgres:
   hostname: localhost
 
   # Specify the postgresql port
-  # Default value: "5432"
-  port: 5432
+  # Default value: "5434"
+  port: 5434
 
   # Specify the postgresql database name
   # Default value: "postgres"
