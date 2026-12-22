@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/recipes"
-	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
 

@@ -12,8 +12,8 @@ package mocks
 import (
 	reflect "reflect"
 
-	recipes "github.com/Zapharaos/flav-backend/internal/recipes"
-	dbutils "github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	recipes "github.com/Zapharaos/flav/backend/internal/recipes"
+	dbutils "github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	uuid "github.com/google/uuid"
 	gomock "go.uber.org/mock/gomock"
 )

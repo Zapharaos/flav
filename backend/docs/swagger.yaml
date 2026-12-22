@@ -2356,7 +2356,7 @@ info:
     MCP server exposing the recipes domain to LLM agents.'
   license:
     name: MIT
-    url: https://github.com/Zapharaos/flav-backend/blob/main/LICENSE
+    url: https://github.com/Zapharaos/flav/blob/main/LICENSE
   title: Flav API
   version: v1
 paths:

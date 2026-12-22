@@ -7,8 +7,8 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Zapharaos/flav-backend/internal/recipes"
-	"github.com/Zapharaos/flav-backend/internal/utils"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/google/uuid"
 )
 

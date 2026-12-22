@@ -9,9 +9,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/Zapharaos/flav-backend/internal/app"
-	"github.com/Zapharaos/flav-backend/internal/auth"
-	"github.com/Zapharaos/flav-backend/internal/router"
+	"github.com/Zapharaos/flav/backend/internal/app"
+	"github.com/Zapharaos/flav/backend/internal/auth"
+	"github.com/Zapharaos/flav/backend/internal/router"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )
@@ -32,7 +32,7 @@ var (
 //	@contact.email	contact@matthieu-freitag.com
 
 //	@license.name	MIT
-//	@license.url	https://github.com/Zapharaos/flav-backend/blob/main/LICENSE
+//	@license.url	https://github.com/Zapharaos/flav/blob/main/LICENSE
 
 // @securityDefinitions.apikey	Bearer
 // @in							header

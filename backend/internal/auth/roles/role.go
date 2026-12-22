@@ -3,7 +3,7 @@ package roles
 import (
 	"fmt"
 
-	"github.com/Zapharaos/flav-backend/internal/auth/permissions"
+	"github.com/Zapharaos/flav/backend/internal/auth/permissions"
 	"github.com/google/uuid"
 )
 

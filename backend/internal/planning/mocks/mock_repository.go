@@ -13,8 +13,8 @@ import (
 	reflect "reflect"
 	time "time"
 
-	planning "github.com/Zapharaos/flav-backend/internal/planning"
-	dbutils "github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	planning "github.com/Zapharaos/flav/backend/internal/planning"
+	dbutils "github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	uuid "github.com/google/uuid"
 	gomock "go.uber.org/mock/gomock"
 )

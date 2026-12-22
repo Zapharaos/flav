@@ -1,8 +1,8 @@
 package planning
 
 import (
-	"github.com/Zapharaos/flav-backend/internal/family"
-	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/Zapharaos/flav/backend/internal/family"
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 )
 
 // shareSummary is implemented by the listing rows that carry the aggregated

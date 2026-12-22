@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Zapharaos/flav-backend/internal/auth/sso"
+	"github.com/Zapharaos/flav/backend/internal/auth/sso"
 )
 
 func TestNamesFromClaims(t *testing.T) {

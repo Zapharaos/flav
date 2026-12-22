@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/auth"
-	"github.com/Zapharaos/flav-backend/internal/auth/sso"
-	"github.com/Zapharaos/flav-backend/internal/handlers"
+	"github.com/Zapharaos/flav/backend/internal/auth"
+	"github.com/Zapharaos/flav/backend/internal/auth/sso"
+	"github.com/Zapharaos/flav/backend/internal/handlers"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/httprate"
 	"github.com/spf13/viper"

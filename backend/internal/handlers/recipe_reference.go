@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
-	"github.com/Zapharaos/flav-backend/internal/utils"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"go.uber.org/zap"
 )
 

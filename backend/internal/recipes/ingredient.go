@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
 
@@ -55,7 +55,7 @@ type IngredientImage struct {
 // unusual or imported unit still round-trips, and the empty unit ("" — e.g. "3 eggs")
 // is always valid. Values are locale-independent codes; clients localize them for
 // display (e.g. "tsp" → "c. à café"). The MCP recipe_vocabulary tool exposes this
-// slice; any client-side list (e.g. flav-ui's unitOptions) mirrors it.
+// slice; any client-side list (e.g. ui's unitOptions) mirrors it.
 var Units = []string{
 	// Mass / weight
 	"mg", "g", "kg", "oz", "lb",

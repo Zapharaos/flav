@@ -3,11 +3,11 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/notifications"
-	"github.com/Zapharaos/flav-backend/internal/planning"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
-	"github.com/Zapharaos/flav-backend/internal/wishes"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/notifications"
+	"github.com/Zapharaos/flav/backend/internal/planning"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/wishes"
 	"go.uber.org/zap"
 )
 

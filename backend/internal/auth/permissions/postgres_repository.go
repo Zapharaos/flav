@@ -3,7 +3,7 @@ package permissions
 import (
 	"errors"
 
-	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"

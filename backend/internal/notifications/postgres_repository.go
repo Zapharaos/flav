@@ -1,7 +1,7 @@
 package notifications
 
 import (
-	"github.com/Zapharaos/flav-backend/internal/utils"
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 )

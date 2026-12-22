@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/auth"
-	"github.com/Zapharaos/flav-backend/internal/auth/users"
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/auth"
+	"github.com/Zapharaos/flav/backend/internal/auth/users"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"go.uber.org/zap"

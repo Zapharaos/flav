@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Zapharaos/flav-backend/internal/auth/users"
+	"github.com/Zapharaos/flav/backend/internal/auth/users"
 	"github.com/google/uuid"
 	"github.com/spf13/viper"
 )

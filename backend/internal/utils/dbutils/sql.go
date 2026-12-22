@@ -7,7 +7,7 @@ import (
 
 	"github.com/Masterminds/squirrel"
 	sq "github.com/Masterminds/squirrel"
-	"github.com/Zapharaos/flav-backend/internal/utils"
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/jmoiron/sqlx"
 	"go.uber.org/zap"
 )

@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/recipeexport"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
-	"github.com/Zapharaos/flav-backend/internal/storage"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/recipeexport"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/storage"
 	spit "github.com/Zapharaos/go-spit"
 	"go.uber.org/zap"
 )

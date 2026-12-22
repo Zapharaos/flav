@@ -6,8 +6,8 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Zapharaos/flav-backend/internal/planning"
-	"github.com/Zapharaos/flav-backend/internal/wishes"
+	"github.com/Zapharaos/flav/backend/internal/planning"
+	"github.com/Zapharaos/flav/backend/internal/wishes"
 	"github.com/google/uuid"
 )
 

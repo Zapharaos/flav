@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/imagesvc"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
-	"github.com/Zapharaos/flav-backend/internal/storage"
-	"github.com/Zapharaos/flav-backend/internal/utils"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/imagesvc"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/storage"
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"go.uber.org/zap"
 )
 

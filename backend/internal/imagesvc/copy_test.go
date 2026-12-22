@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Zapharaos/flav-backend/internal/recipes"
-	"github.com/Zapharaos/flav-backend/internal/storage"
-	"github.com/Zapharaos/flav-backend/migrations"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/storage"
+	"github.com/Zapharaos/flav/backend/migrations"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
@@ -50,10 +50,10 @@ func TestCopyRecipeWithImages(t *testing.T) {
 	stepID := src.Steps[0].ID
 
 	// A recipe-level cover image and a step image.
-	if _, err := UploadRecipeImage(owner, recipeID, nil, recipes.ImageCover, "cover.jpg", "image/jpeg", strings.NewReader("cover-bytes")); err != nil {
+	if _, err := UploadRecipeImage(owner, recipeID, nil, recipes.ImageCover, "cover.jpg", "image/jpeg", strings.NewReader("\xff\xd8\xffcover-bytes")); err != nil {
 		t.Fatalf("upload cover: %v", err)
 	}
-	if _, err := UploadRecipeImage(owner, recipeID, &stepID, recipes.ImageStep, "step.jpg", "image/jpeg", strings.NewReader("step-bytes")); err != nil {
+	if _, err := UploadRecipeImage(owner, recipeID, &stepID, recipes.ImageStep, "step.jpg", "image/jpeg", strings.NewReader("\xff\xd8\xffstep-bytes")); err != nil {
 		t.Fatalf("upload step image: %v", err)
 	}
 

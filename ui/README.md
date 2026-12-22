@@ -11,7 +11,7 @@ and session listing/revocation. No admin / recipes / MCP features yet.
 ## Requirements
 
 - Node 20+ / npm 10+
-- The Flav backend running on `http://localhost:3000` (see the proxy below).
+- The backend (`../backend`) running on `http://localhost:3000` (see the proxy below).
 
 ## Getting started
 

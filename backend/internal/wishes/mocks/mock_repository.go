@@ -12,8 +12,8 @@ package mocks
 import (
 	reflect "reflect"
 
-	dbutils "github.com/Zapharaos/flav-backend/internal/utils/dbutils"
-	wishes "github.com/Zapharaos/flav-backend/internal/wishes"
+	dbutils "github.com/Zapharaos/flav/backend/internal/utils/dbutils"
+	wishes "github.com/Zapharaos/flav/backend/internal/wishes"
 	uuid "github.com/google/uuid"
 	gomock "go.uber.org/mock/gomock"
 )

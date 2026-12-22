@@ -2,8 +2,8 @@ package recipes
 
 import (
 	sq "github.com/Masterminds/squirrel"
-	"github.com/Zapharaos/flav-backend/internal/utils"
-	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/Zapharaos/flav/backend/internal/utils"
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
 

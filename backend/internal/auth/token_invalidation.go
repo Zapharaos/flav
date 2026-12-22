@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/kvstore"
+	"github.com/Zapharaos/flav/backend/internal/kvstore"
 	"go.uber.org/zap"
 )
 

@@ -3,9 +3,9 @@ package auth
 import (
 	"fmt"
 
-	"github.com/Zapharaos/flav-backend/internal/auth/permissions"
-	"github.com/Zapharaos/flav-backend/internal/auth/roles"
-	"github.com/Zapharaos/flav-backend/internal/auth/users"
+	"github.com/Zapharaos/flav/backend/internal/auth/permissions"
+	"github.com/Zapharaos/flav/backend/internal/auth/roles"
+	"github.com/Zapharaos/flav/backend/internal/auth/users"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )

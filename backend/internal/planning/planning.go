@@ -9,7 +9,7 @@ package planning
 import (
 	"errors"
 
-	"github.com/Zapharaos/flav-backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
 )
 
 // permOwner is the effective permission returned for the owner of a resource. It is

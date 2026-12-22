@@ -3,7 +3,7 @@ package mcp
 import (
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
 )
 
 // The DTOs below are the stable, agent-facing shapes returned by the tools. They

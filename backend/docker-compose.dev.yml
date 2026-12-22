@@ -1,9 +1,10 @@
+name: flav
+
 services:
 
   app:
     build:
       context: .
-    container_name: flav-backend
     restart: unless-stopped
     ports:
       - "${BACKEND_PORT:-3000}:3000"
@@ -23,8 +24,7 @@ services:
       - flav-network
 
   postgres:
-    image: postgres:latest
-    container_name: flav-postgres
+    image: postgres:17-bookworm
     restart: unless-stopped
     ports:
       - "${FLAV_POSTGRES_PORT:-5434}:5432"
@@ -48,7 +48,6 @@ services:
   # By default the backend uses an in-process key-value store and this can be removed.
   redis:
     image: redis:latest
-    container_name: flav-redis
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"

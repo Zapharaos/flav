@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/auth/events"
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/auth/events"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
 	"github.com/google/uuid"
 )
 

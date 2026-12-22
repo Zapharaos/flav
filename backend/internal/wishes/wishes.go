@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/family"
-	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/Zapharaos/flav/backend/internal/family"
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
 

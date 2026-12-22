@@ -3,7 +3,7 @@ package wishes
 //go:generate go tool mockgen -source=repository.go -destination=mocks/mock_repository.go -package=mocks
 
 import (
-	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 )
 

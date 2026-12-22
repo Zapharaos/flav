@@ -11,8 +11,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Zapharaos/flav-backend/internal/app"
-	"github.com/Zapharaos/flav-backend/internal/auth/users"
+	"github.com/Zapharaos/flav/backend/internal/app"
+	"github.com/Zapharaos/flav/backend/internal/auth/users"
 )
 
 // errUnauthenticated is returned by tools when no user is present in the context.

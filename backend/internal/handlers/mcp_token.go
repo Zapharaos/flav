@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/auth/mcptokens"
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/utils"
+	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/google/uuid"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"

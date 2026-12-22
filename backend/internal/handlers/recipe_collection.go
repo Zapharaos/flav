@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/notifications"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/notifications"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
 	"go.uber.org/zap"
 )
 

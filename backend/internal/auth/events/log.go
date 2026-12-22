@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/Zapharaos/flav-backend/internal/utils/httputils"
+	"github.com/Zapharaos/flav/backend/internal/utils/httputils"
 	"github.com/google/uuid"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"

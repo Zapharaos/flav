@@ -6,10 +6,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Zapharaos/flav-backend/internal/app"
-	"github.com/Zapharaos/flav-backend/internal/auth/permissions"
-	"github.com/Zapharaos/flav-backend/internal/auth/roles"
-	"github.com/Zapharaos/flav-backend/internal/auth/users"
+	"github.com/Zapharaos/flav/backend/internal/app"
+	"github.com/Zapharaos/flav/backend/internal/auth/permissions"
+	"github.com/Zapharaos/flav/backend/internal/auth/roles"
+	"github.com/Zapharaos/flav/backend/internal/auth/users"
 )
 
 func requestWithUser(u *users.UserWithRoles) *http.Request {

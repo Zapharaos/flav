@@ -3,7 +3,7 @@ package planning
 import (
 	"fmt"
 
-	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 )

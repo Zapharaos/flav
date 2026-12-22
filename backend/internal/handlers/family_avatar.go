@@ -4,10 +4,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/Zapharaos/flav-backend/internal/family"
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/imagesvc"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/family"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/imagesvc"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
 )
 
 // UploadFamilyAvatar godoc

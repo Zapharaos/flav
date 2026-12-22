@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/utils/httputils"
+	"github.com/Zapharaos/flav/backend/internal/utils/httputils"
 	"github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
 )

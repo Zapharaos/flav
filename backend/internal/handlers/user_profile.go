@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/auth"
-	"github.com/Zapharaos/flav-backend/internal/auth/events"
-	"github.com/Zapharaos/flav-backend/internal/auth/users"
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/utils"
+	"github.com/Zapharaos/flav/backend/internal/auth"
+	"github.com/Zapharaos/flav/backend/internal/auth/events"
+	"github.com/Zapharaos/flav/backend/internal/auth/users"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )

@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/imagesvc"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/imagesvc"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )

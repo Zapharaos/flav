@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Zapharaos/flav-backend/internal/app"
-	"github.com/Zapharaos/flav-backend/internal/auth/users"
+	"github.com/Zapharaos/flav/backend/internal/app"
+	"github.com/Zapharaos/flav/backend/internal/auth/users"
 	"github.com/google/uuid"
 )
 

@@ -1,7 +1,7 @@
 package router
 
 import (
-	"github.com/Zapharaos/flav-backend/internal/handlers"
+	"github.com/Zapharaos/flav/backend/internal/handlers"
 	"github.com/go-chi/chi/v5"
 )
 

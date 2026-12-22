@@ -1,4 +1,4 @@
-module github.com/Zapharaos/flav-backend
+module github.com/Zapharaos/flav/backend
 
 go 1.26.1
 

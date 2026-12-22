@@ -3,8 +3,8 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/Zapharaos/flav-backend/internal/handlers/render"
-	"github.com/Zapharaos/flav-backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
 )
 
 // GetSharingOverview godoc

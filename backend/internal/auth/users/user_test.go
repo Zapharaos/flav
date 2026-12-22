@@ -3,8 +3,8 @@ package users
 import (
 	"testing"
 
-	"github.com/Zapharaos/flav-backend/internal/auth/permissions"
-	"github.com/Zapharaos/flav-backend/internal/auth/roles"
+	"github.com/Zapharaos/flav/backend/internal/auth/permissions"
+	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 )
 
 func validUser() User {

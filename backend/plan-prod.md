@@ -38,12 +38,12 @@ Dans Pangolin dashboard : route `flav.domain.com` → NAS:8080
 
 ## Fichiers à créer / modifier
 
-### 1. `flav-ui/src/environments/environment.ts`
+### 1. `ui/src/environments/environment.ts`
 **Modification** — changer `apiUrl` de `'http://localhost:3000'` vers `''` (URLs relatives).
 Angular utilisera des chemins `/api/...` ; nginx fait le proxy vers le backend.
 C'est identique à la config dev (`environment.development.ts` qui a déjà `apiUrl: ''`).
 
-### 2. `flav-ui/nginx.conf` (nouveau)
+### 2. `ui/nginx.conf` (nouveau)
 ```nginx
 server {
     listen 80;
@@ -77,7 +77,7 @@ server {
 }
 ```
 
-### 3. `flav-ui/Dockerfile` (nouveau)
+### 3. `ui/Dockerfile` (nouveau)
 ```dockerfile
 # Stage 1 : build Angular
 FROM node:22-alpine AS build
@@ -94,7 +94,7 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
 ```
 
-### 4. `flav-backend/docker-compose.prod.yml` (nouveau)
+### 4. `backend/docker-compose.prod.yml` (nouveau)
 ```yaml
 services:
   postgres:
@@ -140,7 +140,7 @@ services:
 
   frontend:
     image: ghcr.io/zapharaos/flav-ui:latest
-    # build: ../flav-ui   # décommenter pour build local
+    # build: ../ui   # décommenter pour build local
     ports:
       - "8080:80"       # Pangolin routera NAS:8080 → flav.domain.com
     networks:
@@ -159,7 +159,7 @@ networks:
     driver: bridge
 ```
 
-### 5. `flav-backend/.env.prod.example` (nouveau)
+### 5. `backend/.env.prod.example` (nouveau)
 ```env
 # Postgres
 POSTGRES_USER=flav
@@ -173,7 +173,7 @@ MCP_TOKEN_SECRET=<generer: openssl rand -base64 64>
 SSO_CLIENT_SECRET=<defini dans authelia/clients.yml>
 ```
 
-### 6. `flav-backend/config/config.prod.yml` — ajout section SSO
+### 6. `backend/config/config.prod.yml` — ajout section SSO
 Ajouter sous `auth:` :
 ```yaml
 auth:

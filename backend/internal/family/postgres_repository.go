@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/utils"
-	"github.com/Zapharaos/flav-backend/internal/utils/dbutils"
+	"github.com/Zapharaos/flav/backend/internal/utils"
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 )

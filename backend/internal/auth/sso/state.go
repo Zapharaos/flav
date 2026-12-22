@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/Zapharaos/flav-backend/internal/kvstore"
+	"github.com/Zapharaos/flav/backend/internal/kvstore"
 )
 
 const (

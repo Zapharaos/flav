@@ -13,7 +13,7 @@ import (
 	reflect "reflect"
 	time "time"
 
-	family "github.com/Zapharaos/flav-backend/internal/family"
+	family "github.com/Zapharaos/flav/backend/internal/family"
 	uuid "github.com/google/uuid"
 	gomock "go.uber.org/mock/gomock"
 )
