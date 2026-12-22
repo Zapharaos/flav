@@ -1,0 +1,118 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
+	"github.com/Zapharaos/flav/backend/internal/planning"
+	"github.com/google/uuid"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// The tests of this file call the tools as a client does: over HTTP, with a token. Only this
+// path validates the arguments and the answers against the schemas.
+
+type bearerTransport string
+
+func (token bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+string(token))
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// connect opens a client session authenticated with a new token of the user.
+func connect(t *testing.T, userID uuid.UUID) *mcpsdk.ClientSession {
+	t.Helper()
+	plaintext := mcptokens.NewPlaintextToken()
+	token := mcptokens.MCPToken{ID: uuid.New(), UserID: userID, Name: "test", TokenHash: mcptokens.HashToken(plaintext)}
+	if err := mcptokens.R().Create(token); err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+	server := httptest.NewServer(Middleware(NewHandler()))
+	t.Cleanup(server.Close)
+
+	client := mcpsdk.NewClient(&mcpsdk.Implementation{Name: "test", Version: "1"}, nil)
+	session, err := client.Connect(context.Background(), &mcpsdk.StreamableClientTransport{
+		Endpoint:             server.URL,
+		HTTPClient:           &http.Client{Transport: bearerTransport(plaintext)},
+		DisableStandaloneSSE: true,
+	}, nil)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+type args = map[string]any
+
+// call runs a tool and returns its answer and, if it failed, the error shown to the agent.
+func call[Out any](t *testing.T, s *mcpsdk.ClientSession, tool string, in args) (out Out, toolError string) {
+	t.Helper()
+	res, err := s.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: tool, Arguments: in})
+	if err != nil {
+		t.Fatalf("%s: %v", tool, err)
+	}
+	if res.IsError {
+		return out, res.Content[0].(*mcpsdk.TextContent).Text
+	}
+	raw, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("%s: %v", tool, err)
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("%s: %v", tool, err)
+	}
+	return out, ""
+}
+
+// mustCall is call for a tool that has to succeed.
+func mustCall[Out any](t *testing.T, s *mcpsdk.ClientSession, tool string, in args) Out {
+	t.Helper()
+	out, toolError := call[Out](t, s, tool, in)
+	if toolError != "" {
+		t.Fatalf("%s: %s", tool, toolError)
+	}
+	return out
+}
+
+func TestProtocolWishes(t *testing.T) {
+	_, userID := setupMCP(t)
+	s := connect(t, userID)
+
+	recipe := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Ramen"}).Recipe
+	fromRecipe := mustCall[wishOutput](t, s, "wish_create", args{"recipeId": recipe.ID}).Wish
+	if fromRecipe.RecipeID == nil || fromRecipe.RecipeID.String() != recipe.ID {
+		t.Fatalf("wish recipe = %v, want %s", fromRecipe.RecipeID, recipe.ID)
+	}
+	wish := mustCall[wishOutput](t, s, "wish_create", args{"label": "sushi"}).Wish
+	id := wish.ID.String()
+
+	if list := mustCall[wishListOutput](t, s, "wish_list", args{}); list.Total != 2 || len(list.Wishes) != 2 {
+		t.Fatalf("wish_list = %d of %d, want 2", len(list.Wishes), list.Total)
+	}
+	if got := mustCall[wishOutput](t, s, "wish_update", args{"id": id, "label": "maki"}).Wish.Label; got != "maki" {
+		t.Fatalf("label = %q, want maki", got)
+	}
+	if mustCall[wishOutput](t, s, "wish_fulfill", args{"id": id, "fulfilled": true}).Wish.FulfilledAt == nil {
+		t.Fatal("wish_fulfill did not mark the wish done")
+	}
+
+	planID, err := planning.R().CreateMealPlan(userID, planning.MealPlanInput{Name: "Week"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	planned := mustCall[wishToMealPlanOutput](t, s, "wish_to_meal_plan", args{"id": id, "mealPlanId": planID.String()})
+	if len(planned.MealPlan.Entries) != 1 || planned.MealPlan.Entries[0].Label != "maki" {
+		t.Fatalf("entries = %+v", planned.MealPlan.Entries)
+	}
+
+	mustCall[deleteOutput](t, s, "wish_delete", args{"id": id})
+	if list := mustCall[wishListOutput](t, s, "wish_list", args{}); list.Total != 1 {
+		t.Fatalf("after delete: total = %d, want 1", list.Total)
+	}
+}
