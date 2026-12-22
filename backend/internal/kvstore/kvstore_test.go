@@ -2,6 +2,8 @@ package kvstore
 
 import (
 	"context"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -111,5 +113,45 @@ func TestRedisStoreNilClient(t *testing.T) {
 	}
 	if err := s.Set(ctx, "k", "v", 0); err == nil {
 		t.Fatal("nil-client Set should return an error")
+	}
+}
+
+// AllowAttempt must hold under parallel guesses, on both backends, and refuse when the
+// store is down.
+func TestAllowAttempt(t *testing.T) {
+	ctx := context.Background()
+	mr := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+
+	for name, store := range map[string]Store{
+		"memory": NewMemoryStore(),
+		"redis":  NewRedisStore(func() *redis.Client { return client }),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Cleanup(ReplaceGlobals(store))
+			var allowed atomic.Int32
+			var wg sync.WaitGroup
+			for range 50 {
+				wg.Go(func() {
+					if ok, err := AllowAttempt(ctx, "k", 5, time.Minute); err == nil && ok {
+						allowed.Add(1)
+					}
+				})
+			}
+			wg.Wait()
+			if allowed.Load() != 5 {
+				t.Errorf("%d attempts allowed, want 5", allowed.Load())
+			}
+			_ = store.Del(ctx, "k")
+			if ok, _ := AllowAttempt(ctx, "k", 5, time.Minute); !ok {
+				t.Error("refused after a reset")
+			}
+		})
+	}
+
+	t.Cleanup(ReplaceGlobals(NewRedisStore(func() *redis.Client { return nil })))
+	if ok, err := AllowAttempt(ctx, "k", 5, time.Minute); ok || err == nil {
+		t.Errorf("store down: ok=%v err=%v, want a refusal", ok, err)
 	}
 }

@@ -28,6 +28,9 @@ type Repository interface {
 
 	UpdateSelf(userUUID uuid.UUID, updateData UserUpdateSelf) error
 
+	// UpdateEmail changes the email of a user, ErrEmailAlreadyExists when another account has it.
+	UpdateEmail(userID uuid.UUID, email string) error
+
 	UpdateWithPassword(user UserFormPasswords) error
 	GetAll() ([]User, error)
 	Authenticate(email string, password Password) (User, bool, error)

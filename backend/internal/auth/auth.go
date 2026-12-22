@@ -29,8 +29,13 @@ const (
 	CheckQuery
 )
 
+// JwtToken is the answer of a login: either the JWT, or a challenge to complete with
+// POST /auth/token/2fa when the account has two-factor authentication.
 type JwtToken struct {
-	Token     string    `json:"token"`
+	Token             string `json:"token,omitempty"`
+	TwoFactorRequired bool   `json:"twoFactorRequired,omitempty"`
+	ChallengeToken    string `json:"challengeToken,omitempty"`
+
 	jti       uuid.UUID // not serialized — used internally to record the session
 	expiresAt time.Time // not serialized — used internally for Redis TTL on revoke
 }
@@ -277,12 +282,13 @@ func (a *Auth) MediaMiddleware(next http.Handler) http.Handler {
 //	@ID				GetToken
 //	@Summary		Get a JWT token (authenticate)
 //	@Description	Authenticates a user with email + password and returns a JWT token.
+//	@Description	When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa.
 //	@Description	After repeated failed attempts the account is soft-locked and HTTP 429 is returned with a Retry-After header (seconds).
 //	@Tags			Auth
 //	@Accept			json
 //	@Produce		json
 //	@Param			user	body	users.UserFormSignIn	true	"email & password (json)"
-//	@Success		200	{object}	auth.JwtToken			"JWT token issued"
+//	@Success		200	{object}	auth.JwtToken			"JWT token issued, or second factor required"
 //	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Authentication failed"
 //	@Failure		429	{string}	string					"Account soft-locked — retry after Retry-After seconds"
@@ -327,6 +333,19 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
+
+	// The password alone proves nothing yet: no session, no audit success, and the
+	// failed-attempt counter is kept until the second factor is verified.
+	challenge, required, err := newLoginChallenge(r.Context(), found.ID, nil)
+	if err != nil {
+		render.Error(w, r, err, "GetToken.newLoginChallenge")
+		return
+	}
+	if required {
+		render.JSON(w, r, challenge)
+		return
+	}
+
 	// Successful login: clear the failed-attempt counter.
 	go clearFailedLoginCounter(context.WithoutCancel(r.Context()), credentials.Email)
 

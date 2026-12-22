@@ -37,6 +37,7 @@ func (router *Router) buildPublicAuth(auth *auth.Auth) func(r chi.Router) {
 		// Rate-limited per IP to blunt credential-stuffing and brute-force
 		// attempts (the per-account soft-lock is a second, complementary layer).
 		r.With(loginRateLimit()).Post("/token", auth.GetToken)
+		r.With(loginRateLimit()).Post("/token/2fa", auth.GetTokenTwoFactor)
 
 		// User registration (can be disabled via auth.registration.enabled).
 		// Rate-limited per IP to prevent mass account creation.

@@ -15,14 +15,14 @@ import (
 //
 //	@ID			ResetUserPassword
 //	@Summary	Reset a user's password (admin)
-//	@Description	Sets a new password for the target user without requiring the current one. All active sessions are revoked and tokens are bulk-invalidated. Works for SSO users too (adds a local credential). (Permission: <b>admin.users.password</b>)
+//	@Description	Sets a new password for the target user without requiring the current one. Refused on one's own account, unless it is an SSO one. All active sessions are revoked and tokens are bulk-invalidated. Works for SSO users too (adds a local credential). (Permission: <b>admin.users.password</b>)
 //	@Tags		Users
 //	@Accept		json
 //	@Param		id		path	string					true	"user ID"	format(uuid)
 //	@Param		body	body	users.UserAdminPassword	true	"new password"
 //	@Security	Bearer
 //	@Success	204
-//	@Failure	400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure	400	{object}	render.ErrorResponse	"Bad Request / own-account-use-profile"
 //	@Failure	401	{string}	string					"Permission denied"
 //	@Failure	404	{string}	string					"Not Found"
 //	@Failure	500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -39,6 +39,18 @@ func ResetUserPassword(w http.ResponseWriter, r *http.Request) {
 	} else if !found {
 		w.WriteHeader(http.StatusNotFound)
 		return
+	}
+
+	// Changing one's own password requires the current one (PUT /user/me/password). An SSO
+	// administrator has none: this is how they add a local credential.
+	if selfID, _ := GetUserIDFromContext(r); selfID == userID {
+		if isSSO, err := users.R().IsSSO(userID); err != nil {
+			render.Error(w, r, err, "")
+			return
+		} else if !isSSO {
+			render.BadRequest(w, r, ErrOwnAccount)
+			return
+		}
 	}
 
 	var form users.UserAdminPassword

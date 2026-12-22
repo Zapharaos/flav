@@ -123,17 +123,34 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := a.resolveSSOUser(fs.Provider, claims)
+	user, linked, err := a.resolveSSOUser(fs.Provider, claims)
 	if err != nil {
 		zap.L().Error("SSO callback: resolve user", zap.Error(err))
 		render.Error(w, r, err, "")
 		return
 	}
+	grant := ssoGrant{Provider: fs.Provider, Subject: claims.Subject, Email: claims.Email}
 
-	token, err := a.CompleteLogin(r, user)
-	if err != nil {
-		render.Error(w, r, err, "")
-		return
+	// The second factor of a linked account is left to its identity provider. Linking is
+	// another matter: an account with two-factor authentication asks for its code first,
+	// or the provider would be a way around it.
+	var token JwtToken
+	challenged := false
+	if !linked {
+		if token, challenged, err = newLoginChallenge(r.Context(), user.ID, &grant); err != nil {
+			render.Error(w, r, err, "SSO callback")
+			return
+		}
+	}
+	if !challenged {
+		if err := grant.apply(user.ID); err != nil {
+			render.Error(w, r, err, "SSO callback")
+			return
+		}
+		if token, err = a.CompleteLogin(r, user); err != nil {
+			render.Error(w, r, err, "")
+			return
+		}
 	}
 
 	// Handoff: store the JWT under a one-time code and redirect the browser to
@@ -144,7 +161,12 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 		render.Error(w, r, err, "")
 		return
 	}
-	if err := sso.StoreTicket(r.Context(), ticket, token.Token); err != nil {
+	answer, err := json.Marshal(token)
+	if err != nil {
+		render.Error(w, r, err, "")
+		return
+	}
+	if err := sso.StoreTicket(r.Context(), ticket, string(answer)); err != nil {
 		render.Error(w, r, err, "")
 		return
 	}
@@ -156,8 +178,16 @@ type ssoExchangeRequest struct {
 	Code string `json:"code"`
 }
 
-type ssoExchangeResponse struct {
-	Token string `json:"token"`
+// ssoGrant is what a verified SSO login gives to the local account.
+type ssoGrant struct {
+	Provider string `json:"provider"`
+	Subject  string `json:"subject"`
+	Email    string `json:"email"`
+}
+
+// apply links the identity to the account (no-op when it already is).
+func (g ssoGrant) apply(userID uuid.UUID) error {
+	return users.R().LinkIdentity(userID, g.Provider, g.Subject, g.Email)
 }
 
 // SSOExchange swaps a one-time handoff code (from the callback redirect) for the
@@ -165,12 +195,12 @@ type ssoExchangeResponse struct {
 //
 //	@ID				SSOExchange
 //	@Summary		Exchange an SSO handoff code for a JWT
-//	@Description	Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history).
+//	@Description	Swaps the one-time code delivered to the front-end by the callback redirect for the issued JWT (keeps the token out of URLs, logs and history). The first SSO login to an existing account with two-factor authentication answers twoFactorRequired instead: complete it with POST /auth/token/2fa.
 //	@Tags			Auth, SSO
 //	@Accept			json
 //	@Produce		json
 //	@Param			request	body		auth.ssoExchangeRequest		true	"one-time handoff code"
-//	@Success		200		{object}	auth.ssoExchangeResponse	"JWT token"
+//	@Success		200		{object}	auth.JwtToken				"JWT token, or second factor required"
 //	@Failure		400		{object}	render.ErrorResponse		"missing code"
 //	@Failure		401		{string}	string						"invalid or expired code"
 //	@Failure		404		{string}	string						"SSO disabled"
@@ -187,7 +217,7 @@ func (a *Auth) SSOExchange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, ok, err := sso.PopTicket(r.Context(), req.Code)
+	answer, ok, err := sso.PopTicket(r.Context(), req.Code)
 	if err != nil {
 		render.Error(w, r, err, "")
 		return
@@ -197,26 +227,23 @@ func (a *Auth) SSOExchange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	render.JSON(w, r, ssoExchangeResponse{Token: token})
+	var token JwtToken
+	if err := json.Unmarshal([]byte(answer), &token); err != nil {
+		render.Error(w, r, err, "SSO exchange")
+		return
+	}
+	render.JSON(w, r, token)
 }
 
 // resolveSSOUser maps verified OIDC claims to a local user: an already-linked
-// identity, otherwise a same-email account (linking it), otherwise a freshly
-// provisioned (JIT) user with the default roles.
-func (a *Auth) resolveSSOUser(provider string, claims sso.Claims) (users.User, error) {
-	if u, found, err := users.R().GetUserByIdentity(provider, claims.Subject); err != nil {
-		return users.User{}, err
-	} else if found {
-		return u, nil
+// identity, otherwise a same-email account (not linked yet: linked is false), otherwise
+// a freshly provisioned (JIT) user with the default roles.
+func (a *Auth) resolveSSOUser(provider string, claims sso.Claims) (user users.User, linked bool, err error) {
+	if u, found, err := users.R().GetUserByIdentity(provider, claims.Subject); err != nil || found {
+		return u, found, err
 	}
-
-	if u, found, err := users.R().GetByEmail(claims.Email); err != nil {
-		return users.User{}, err
-	} else if found {
-		if err := users.R().LinkIdentity(u.ID, provider, claims.Subject, claims.Email); err != nil {
-			return users.User{}, err
-		}
-		return u, nil
+	if u, found, err := users.R().GetByEmail(claims.Email); err != nil || found {
+		return u, false, err
 	}
 
 	// JIT provisioning.
@@ -224,7 +251,7 @@ func (a *Auth) resolveSSOUser(provider string, claims sso.Claims) (users.User, e
 	newUser := users.User{Email: claims.Email, FirstName: first, LastName: last}
 	id, err := users.R().CreateSSOUser(newUser, provider, claims.Subject)
 	if err != nil {
-		return users.User{}, err
+		return users.User{}, false, err
 	}
 	newUser.ID = id
 
@@ -240,7 +267,7 @@ func (a *Auth) resolveSSOUser(provider string, claims sso.Claims) (users.User, e
 		}
 	}
 
-	return newUser, nil
+	return newUser, true, nil
 }
 
 // namesFromClaims derives first/last names from OIDC claims, falling back to the

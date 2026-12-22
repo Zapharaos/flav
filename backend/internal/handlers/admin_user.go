@@ -97,23 +97,13 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 //	@Param			user	body	users.User	true	"user (json)"
 //	@Security		Bearer
 //	@Success		200	{object}	users.User				"user"
-//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request / own-account-use-profile"
+//	@Failure		403	{string}	string					"Permission denied"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/admin/users/{id} [put]
 func UpdateUser(w http.ResponseWriter, r *http.Request) {
 	userId, ok := ParseParamUUID(w, r, "id")
-	if !ok {
-		return
-	}
-
-	// Allow the request if the caller is updating their own profile.
-	// Otherwise enforce the admin permission.
-	ctxUser, ok := GetUserFromContext(r)
-	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	if ctxUser.ID != userId && !CheckPermission(w, r, "admin.users.update") {
+	if !ok || !CheckPermission(w, r, "admin.users.update") {
 		return
 	}
 
@@ -128,6 +118,12 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 
 	if ok, err := user.IsValid(); !ok {
 		render.BadRequest(w, r, err)
+		return
+	}
+
+	// Changing one's own email requires the current password (PUT /user/me/email).
+	if self, _ := GetUserFromContext(r); self.ID == userId && self.Email != user.Email {
+		render.BadRequest(w, r, ErrOwnAccount)
 		return
 	}
 

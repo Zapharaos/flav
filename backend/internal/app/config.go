@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Zapharaos/flav/backend/internal/secrets"
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )
@@ -15,19 +17,10 @@ var devDefaults = map[string]string{
 	"mcp.token_secret":     "dev-mcp-key-CHANGE-THIS-IN-PRODUCTION",
 }
 
-// isProductionEnv reports whether the app is running in production. It treats the
-// OS APP_ENV=prod signal (which also selects config.prod) as canonical, and also
-// honours a config-provided app.env=production. Either source is enough, so
-// production hardening still triggers when the app runs purely from FLAV_* env vars
-// without a config.prod file present.
-func isProductionEnv() bool {
-	return os.Getenv("APP_ENV") == "prod" || viper.GetString("app.env") == "production"
-}
-
 // validateSecrets checks that sensitive secrets have been replaced with real values.
 // In production the app fatals on any weak secret; in development it only warns.
 func validateSecrets() {
-	isProduction := isProductionEnv()
+	isProduction := utils.IsProduction()
 
 	for key, placeholder := range devDefaults {
 		secret := viper.GetString(key)
@@ -42,6 +35,13 @@ func validateSecrets() {
 					zap.String("config_key", key))
 			}
 		}
+	}
+
+	// Not fatal: deployments older than this key must still boot, without the features needing it.
+	if !secrets.Available() {
+		zap.L().Warn("auth.encryption_key is missing, invalid or the development default: two-factor authentication and the single sign-on settings are unavailable. Set FLAV_AUTH_ENCRYPTION_KEY (generate one with: openssl rand -base64 32)")
+	} else if viper.GetString("auth.encryption_key") == secrets.DevKey {
+		zap.L().Warn("Using default development secret — INSECURE for production", zap.String("config_key", "auth.encryption_key"))
 	}
 }
 

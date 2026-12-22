@@ -7,6 +7,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/auth/permissions"
 	"github.com/Zapharaos/flav/backend/internal/auth/roles"
+	"github.com/Zapharaos/flav/backend/internal/auth/twofactor"
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
 	"github.com/Zapharaos/flav/backend/internal/database"
 	"github.com/Zapharaos/flav/backend/internal/family"
@@ -84,6 +85,7 @@ func initPostgresRepositories() {
 	roles.ReplaceGlobals(roles.NewPostgresRepository(db))
 	users.ReplaceGlobals(users.NewPostgresRepository(db))
 	events.ReplaceGlobals(events.NewPostgresRepository(db))
+	twofactor.ReplaceGlobals(twofactor.NewPostgresRepository(db))
 	mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db))
 
 	// Notifications

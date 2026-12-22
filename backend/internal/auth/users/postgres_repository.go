@@ -12,6 +12,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -190,10 +191,22 @@ func (r *PostgresRepository) UpdateSelf(userUUID uuid.UUID, updateData UserUpdat
 		Update(PGTable).
 		Set("first_name", updateData.FirstName).
 		Set("last_name", updateData.LastName).
-		Set("email", updateData.Email).
 		Set("updated_at", utils.GetNowTZ()).
 		Where("id = ?", userUUID).
 		Exec()
+	if err != nil {
+		return err
+	}
+	return dbutils.CheckRowAffected(result, 1)
+}
+
+// UpdateEmail changes the email of a user, ErrEmailAlreadyExists when another account has it.
+func (r *PostgresRepository) UpdateEmail(userID uuid.UUID, email string) error {
+	result, err := r.conn.Exec(`UPDATE users SET email = $2, updated_at = NOW() WHERE id = $1`, userID, email)
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" { // unique_violation
+		return ErrEmailAlreadyExists
+	}
 	if err != nil {
 		return err
 	}
