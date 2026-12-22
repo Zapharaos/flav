@@ -303,7 +303,7 @@ auth:
   # This user will have all permissions and can manage other users
   superuser:
 
-    # Specify whether the superuser should be created automatically on startup
+    # Specify whether the superuser should be created on startup, when there is no user yet
     # Default value: true
     create_on_startup: true
 

@@ -40,8 +40,8 @@ Compose refuses to start while a required secret is empty.
 ./deploy.sh <version>   # a release tag, or sha-<commit>
 ```
 
-The app listens on `FLAV_PORT` (default `8080`). Point your reverse proxy to it, then log in with
-`FLAV_AUTH_SUPERUSER_USERNAME` and `FLAV_AUTH_SUPERUSER_PASSWORD`.
+The app listens on `FLAV_PORT` (default `8080`). Log in with `admin` / `admin` and **change that password right away**,
+before you point your reverse proxy to the app: until then, anyone who can reach it is an administrator.
 
 **Back up `FLAV_AUTH_ENCRYPTION_KEY` outside the server.** It encrypts two-factor secrets and the SSO client secret:
 without it, users with two-factor can only log in with a recovery code, or once an administrator turns it off for them.
@@ -101,7 +101,7 @@ is gone from the app, but stays in that last dump.
 - Sign-up is closed in `.env.example` (`FLAV_AUTH_REGISTRATION_ENABLED=false`), which also locks the **Signups** switch of the
   administration. Set it to `true` to open sign-up, then close and reopen it with that switch. Single sign-on creates accounts
   at the first login either way, unless the switch is off.
-- `FLAV_AUTH_SUPERUSER_PASSWORD` is only read when that account does not exist yet. Change the password in the app afterwards.
+- The `admin` account is only created when the database has no user. Renaming or deleting it later does not bring it back.
 - Uploads: nginx accepts 210 MB, just above the 200 MB video limit (`storage.max_video_upload_mb`). To raise it, also raise
   `client_max_body_size` in `ui/nginx.conf`, and the limit of your reverse proxy.
 - Session locations need a GeoLite2 country database: mount it on `flav` as `/root/data/geoip/ip-to-country.mmdb`.
