@@ -8,6 +8,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/auth"
 	"github.com/Zapharaos/flav/backend/internal/handlers"
 	mcpapi "github.com/Zapharaos/flav/backend/internal/mcp"
+	"github.com/Zapharaos/flav/backend/internal/utils/httputils"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -26,7 +27,7 @@ func New(auth *auth.Auth) *Router {
 
 	// A good base middleware stack
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	r.Use(httputils.ResolveClientIP)
 	r.Use(middleware.Recoverer)
 
 	r.Use(zapChiLogger(zap.L(), "router"))

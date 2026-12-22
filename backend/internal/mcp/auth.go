@@ -10,6 +10,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/auth"
 	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/imagesvc"
+	"github.com/Zapharaos/flav/backend/internal/utils/httputils"
 	"github.com/go-chi/httprate"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -37,7 +38,7 @@ func rateLimitKey(r *http.Request) (string, error) {
 	if raw := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")); raw != "" {
 		return "tok:" + mcptokens.HashToken(raw), nil
 	}
-	return httprate.KeyByIP(r)
+	return httputils.RateLimitKey(r)
 }
 
 // touchSem bounds the fire-and-forget TouchLastUsed goroutines.
