@@ -25,7 +25,8 @@ FROM alpine:latest
 WORKDIR /root/
 
 # Install tzdata so time.LoadLocation works for IANA timezones (e.g. "Europe/Paris")
-RUN apk --no-cache add tzdata ca-certificates
+# and Chromium with a font for the recipe PDF export
+RUN apk --no-cache add tzdata ca-certificates chromium font-noto
 
 # Create logs directory
 RUN mkdir -p /root/logs

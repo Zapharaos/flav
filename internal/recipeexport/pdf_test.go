@@ -1,8 +1,11 @@
 package recipeexport
 
 import (
+	"context"
 	"os"
+	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestFindBrowserAndTimeoutDefault(t *testing.T) {
@@ -33,5 +36,22 @@ func TestRecipePDFEndToEnd(t *testing.T) {
 	}
 	if len(b) < 5 || string(b[:5]) != "%PDF-" {
 		t.Fatalf("output is not a PDF (len=%d, prefix=%q)", len(b), string(b[:min(5, len(b))]))
+	}
+}
+
+// The browser may exit before the PDF is written; a partial file must not count.
+func TestWaitForPDF(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "recipe.pdf")
+	if err := os.WriteFile(path, []byte("%PDF-1.4 partial"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if waitForPDF(context.Background(), path, 50*time.Millisecond) {
+		t.Fatal("partial file accepted")
+	}
+	time.AfterFunc(200*time.Millisecond, func() {
+		_ = os.WriteFile(path, []byte("%PDF-1.4 done\n%%EOF\n"), 0o600)
+	})
+	if !waitForPDF(context.Background(), path, 5*time.Second) {
+		t.Fatal("complete file not detected")
 	}
 }

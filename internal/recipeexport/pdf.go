@@ -1,6 +1,7 @@
 package recipeexport
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -20,6 +21,9 @@ var ErrNoBrowser = errors.New("no chromium-based browser available for pdf rende
 
 // defaultPDFTimeout bounds a single HTML→PDF conversion when unset in config.
 const defaultPDFTimeout = 60 * time.Second
+
+// pdfWriteGrace bounds the wait for the file once the browser process has exited.
+const pdfWriteGrace = 15 * time.Second
 
 // RecipePDF renders a recipe to a PDF file on disk. It returns the path of the
 // generated PDF and a cleanup function that removes every temporary file it
@@ -75,7 +79,7 @@ func htmlToPDF(browser, htmlPath, pdfPath string) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.RemoveAll(profileDir) }()
+	defer func() { go removeProfile(profileDir) }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), pdfTimeout())
 	defer cancel()
@@ -86,17 +90,50 @@ func htmlToPDF(browser, htmlPath, pdfPath string) error {
 		"--no-pdf-header-footer", // drop the default date/URL header & footer
 		"--user-data-dir=" + profileDir,
 		"--print-to-pdf=" + pdfPath,
-		fileURL,
 	}
+	if os.Geteuid() == 0 {
+		// Chromium refuses to start as root (the Docker image) with its sandbox on.
+		args = append(args, "--no-sandbox")
+	}
+	args = append(args, fileURL)
 	cmd := exec.CommandContext(ctx, browser, args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("browser render failed: %w: %s", err, out)
 	}
-	if _, statErr := os.Stat(pdfPath); statErr != nil {
+	if !waitForPDF(ctx, pdfPath, pdfWriteGrace) {
 		return fmt.Errorf("browser exited without producing a pdf: %s", out)
 	}
 	return nil
+}
+
+// waitForPDF reports whether a complete PDF shows up at path within grace. Edge on
+// Windows hands off to a detached process and exits before the file is written.
+func waitForPDF(ctx context.Context, path string, grace time.Duration) bool {
+	ctx, cancel := context.WithTimeout(ctx, grace)
+	defer cancel()
+	for {
+		// The %%EOF trailer is written last, so it rules out a half-written file.
+		if b, err := os.ReadFile(path); err == nil && bytes.HasSuffix(bytes.TrimSpace(b), []byte("%%EOF")) {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+// removeProfile deletes the throwaway profile, retrying while a detached browser
+// still holds files in it.
+func removeProfile(dir string) {
+	for range 20 {
+		if os.RemoveAll(dir) == nil {
+			return
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
 }
 
 // pdfTimeout returns the configured per-conversion timeout, or the default.
