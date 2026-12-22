@@ -59,7 +59,7 @@
         </div>
 
         @if (twoFactor()) {
-          <app-two-factor-code [(code)]="code" [invalid]="codeError()" />
+          <app-two-factor-code [(code)]="code" [invalid]="codeError()" (completed)="submit()" />
         }
 
         <div class="flex justify-end pt-1">

@@ -38,6 +38,7 @@ import { InputText } from 'primeng/inputtext';
             class="flex justify-between"
             [integerOnly]="true"
             [length]="6"
+            [autofocus]="autofocus()"
             [ngModel]="code()"
             (ngModelChange)="onDigits($event)" />
         </div>
@@ -60,6 +61,7 @@ export class TwoFactorCodeComponent {
   readonly code = model('');
   readonly invalid = input(false);
   readonly allowRecovery = input(true);
+  readonly autofocus = input(false);
   /** Emits once the 6 digits are typed. */
   readonly completed = output<void>();
 

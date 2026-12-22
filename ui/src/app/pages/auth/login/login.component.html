@@ -24,6 +24,7 @@
         @if (challenge()) {
           <form (ngSubmit)="verify()" class="flex flex-col gap-4">
             <app-two-factor-code
+              [autofocus]="true"
               [(code)]="code"
               [invalid]="codeError()"
               (completed)="verify()" />
