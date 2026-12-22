@@ -116,3 +116,24 @@ func TestProtocolWishes(t *testing.T) {
 		t.Fatalf("after delete: total = %d, want 1", list.Total)
 	}
 }
+
+func TestProtocolRecipePatchNutrition(t *testing.T) {
+	_, userID := setupMCP(t)
+	s := connect(t, userID)
+	id := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Soup", "caloriesKcal": 100, "saltG": 2}).Recipe.ID
+
+	values := args{"caloriesKcal": 250.5, "proteinG": 1, "carbsG": 2, "fatG": 3, "saturatedFatG": 4, "sugarG": 5, "fiberG": 6}
+	in := args{"id": id}
+	for field, value := range values {
+		in[field] = value
+	}
+	mustCall[recipeOutput](t, s, "recipe_patch", in)
+
+	r := mustCall[recipeOutput](t, s, "recipe_get", args{"id": id}).Recipe
+	got := []*float64{r.CaloriesKcal, r.ProteinG, r.CarbsG, r.FatG, r.SaturatedFatG, r.SugarG, r.FiberG, r.SaltG}
+	for i, want := range []float64{250.5, 1, 2, 3, 4, 5, 6, 2} { // salt was not sent: unchanged
+		if got[i] == nil || *got[i] != want {
+			t.Errorf("nutrition value %d = %v, want %v", i, got[i], want)
+		}
+	}
+}
