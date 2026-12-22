@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/handlers/render"
 	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/shopping"
 	"github.com/Zapharaos/flav/backend/internal/wishes"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -430,11 +431,7 @@ func AddWishToShoppingList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	effectiveServings := rec.Servings
-	if servings != nil {
-		effectiveServings = *servings
-	}
-	items := recipeToItems(rec, planning.ScaleFactor(servings, rec.Servings), effectiveServings)
+	items := shopping.RecipeItems(rec, servings)
 	added, err := planning.R().AddShoppingListItems(actorID, shoppingListID, items)
 	if err != nil {
 		writeShoppingItemError(w, r, err, "Add wish ingredients to shopping list")

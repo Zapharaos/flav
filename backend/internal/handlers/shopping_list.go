@@ -9,6 +9,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/notifications"
 	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/shopping"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
@@ -43,48 +44,6 @@ func decodeShoppingItemInput(w http.ResponseWriter, r *http.Request) (planning.S
 		return input, false
 	}
 	return input, true
-}
-
-// recipeToItems flattens a recipe's ingredient lines into shopping-list item inputs,
-// carrying each line's source (the global ingredient id and the recipe id + title
-// snapshot) so the read side can group by recipe and aggregate by ingredient. Positions
-// are assigned by AddShoppingListItems (appended after the list's existing items). Each
-// known quantity is multiplied by scale (1 = unchanged) so the list can be generated for
-// a different number of persons than the recipe's own servings; a nil quantity ("to
-// taste") stays nil. effectiveServings is the actual person count used (the meal-plan
-// entry's override if set, otherwise the recipe's own servings).
-func recipeToItems(rec recipes.RecipeWithRelations, scale float64, effectiveServings int) []planning.ShoppingListItemInput {
-	recipeID := rec.ID
-	// Snapshot the cover image so RecipeGroup can expose it without a live recipe lookup.
-	var coverImageID *uuid.UUID
-	for i := range rec.Images {
-		if rec.Images[i].Role == recipes.ImageCover {
-			id := rec.Images[i].ID
-			coverImageID = &id
-			break
-		}
-	}
-	sv := effectiveServings
-	items := make([]planning.ShoppingListItemInput, 0, len(rec.Ingredients))
-	for _, ing := range rec.Ingredients {
-		ingredientID := ing.IngredientID
-		quantity := ing.Quantity
-		if quantity != nil && scale != 1 {
-			scaled := *quantity * scale
-			quantity = &scaled
-		}
-		items = append(items, planning.ShoppingListItemInput{
-			Name:                 ing.Name,
-			Quantity:             quantity,
-			Unit:                 ing.Unit,
-			IngredientID:         &ingredientID,
-			SourceRecipeID:       &recipeID,
-			SourceRecipeTitle:    rec.Title,
-			SourceRecipeImageID:  coverImageID,
-			SourceRecipeServings: &sv,
-		})
-	}
-	return items
 }
 
 // writeShoppingItemError maps shopping-list item mutation errors to HTTP responses.
@@ -637,11 +596,7 @@ func AddShoppingListItemsFromRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	effectiveServings := rec.Servings
-	if servings != nil {
-		effectiveServings = *servings
-	}
-	items := recipeToItems(rec, planning.ScaleFactor(servings, rec.Servings), effectiveServings)
+	items := shopping.RecipeItems(rec, servings)
 	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
 	if err != nil {
 		writeShoppingItemError(w, r, err, "Add recipe ingredients to shopping list")
@@ -706,11 +661,7 @@ func ReplaceShoppingListItemsFromRecipe(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	effectiveServings := rec.Servings
-	if servings != nil {
-		effectiveServings = *servings
-	}
-	items := recipeToItems(rec, planning.ScaleFactor(servings, rec.Servings), effectiveServings)
+	items := shopping.RecipeItems(rec, servings)
 	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
 	if err != nil {
 		writeShoppingItemError(w, r, err, "Replace recipe in shopping list")
@@ -760,8 +711,9 @@ func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, ok := mealPlanItems(w, r, actorID, plan)
-	if !ok {
+	items, err := shopping.MealPlanItems(actorID, plan)
+	if err != nil {
+		render.Error(w, r, err, "Load recipe for shopping list")
 		return
 	}
 	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
@@ -770,34 +722,6 @@ func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeShoppingListGeneration(w, r, actorID, listID, added)
-}
-
-// mealPlanItems resolves every recipe entry of a meal plan (with the plan owner's access,
-// which covers the owner's own and shared recipes referenced by the plan) into enriched
-// shopping-list item inputs. Each recipe's quantities are scaled to the entry's servings
-// override when set (otherwise the recipe's own servings). Free-text entries and recipes
-// the owner can no longer access are skipped, as are drafts the actor does not own.
-func mealPlanItems(w http.ResponseWriter, r *http.Request, actorID uuid.UUID, plan planning.MealPlanDetail) ([]planning.ShoppingListItemInput, bool) {
-	var items []planning.ShoppingListItemInput
-	for _, e := range plan.Entries {
-		if e.RecipeID == nil {
-			continue
-		}
-		rec, _, ok, err := recipes.R().GetSharedRecipe(plan.UserID, *e.RecipeID)
-		if err != nil {
-			render.Error(w, r, err, "Load recipe for shopping list")
-			return nil, false
-		}
-		if !ok || (rec.Status == recipes.StatusDraft && rec.UserID != actorID) {
-			continue
-		}
-		entryServings := rec.Servings
-		if e.Servings != nil {
-			entryServings = *e.Servings
-		}
-		items = append(items, recipeToItems(rec, planning.ScaleFactor(e.Servings, rec.Servings), entryServings)...)
-	}
-	return items, true
 }
 
 // CreateShoppingListFromMealPlan godoc
@@ -858,8 +782,9 @@ func CreateShoppingListFromMealPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, ok := mealPlanItems(w, r, actorID, plan)
-	if !ok {
+	items, err := shopping.MealPlanItems(actorID, plan)
+	if err != nil {
+		render.Error(w, r, err, "Load recipe for shopping list")
 		return
 	}
 	added, err := planning.R().AddShoppingListItems(actorID, listID, items)
