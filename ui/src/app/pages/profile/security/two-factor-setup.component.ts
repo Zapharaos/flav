@@ -1,23 +1,25 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { Password } from 'primeng/password';
 import { Skeleton } from 'primeng/skeleton';
 import { Step, StepList, Stepper } from 'primeng/stepper';
 
 import { TwofactorSetup, TwoFactorService } from '@core/api';
-import { ApiError } from '@core/auth';
+import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { TwoFactorCodeComponent } from '@shared/components/two-factor-code/two-factor-code.component';
 import { copyToClipboard } from '@shared/utils/clipboard';
+import { applyServerFieldError } from '@shared/utils/server-errors';
 
 import { RecoveryCodesComponent } from './recovery-codes.component';
 import { SecurityPageHeaderComponent } from './security-page-header.component';
 
 /**
- * Enable two-factor authentication: link the authenticator app (QR code, then a first
+ * Enable two-factor authentication: enter the current password (not for SSO accounts), link the authenticator app (QR code, then a first
  * code), then show the recovery codes once. The QR code comes from the Flav backend:
  * nothing is sent to a third party.
  */
@@ -25,8 +27,10 @@ import { SecurityPageHeaderComponent } from './security-page-header.component';
   selector: 'app-two-factor-setup',
   imports: [
     FormsModule,
+    ReactiveFormsModule,
     TranslatePipe,
     ButtonModule,
+    Password,
     Skeleton,
     Stepper,
     StepList,
@@ -108,6 +112,30 @@ import { SecurityPageHeaderComponent } from './security-page-header.component';
                   [label]="'profile.twoFactor.setup.confirm' | translate" />
               </form>
             </div>
+          } @else if (!isSso()) {
+            <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="begin()">
+              <div class="flex flex-col gap-1.5">
+                <label for="setupPassword" class="text-xs font-medium uppercase tracking-wide text-surface-500">
+                  {{ 'password.current' | translate }}
+                </label>
+                <p-password
+                  inputId="setupPassword"
+                  formControlName="currentPassword"
+                  [feedback]="false"
+                  [toggleMask]="true"
+                  autocomplete="current-password"
+                  styleClass="w-full"
+                  [inputStyleClass]="'w-full'" />
+                @if (passwordError(); as message) {
+                  <small role="alert" class="text-red-500">{{ message }}</small>
+                }
+              </div>
+              <p-button
+                type="submit"
+                styleClass="w-full"
+                [loading]="busy()"
+                [label]="'profile.twoFactor.setup.continue' | translate" />
+            </form>
           } @else {
             <div class="flex flex-col items-center gap-4">
               <p-skeleton width="12rem" height="12rem" />
@@ -121,10 +149,16 @@ import { SecurityPageHeaderComponent } from './security-page-header.component';
 })
 export class TwoFactorSetupComponent implements OnInit {
   private readonly api = inject(TwoFactorService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
 
+  protected readonly isSso = this.auth.isSso;
+  protected readonly form = new FormGroup({
+    currentPassword: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+  });
+  protected readonly passwordError = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly setup = signal<TwofactorSetup | null>(null);
   protected readonly recoveryCodes = signal<string[] | null>(null);
@@ -132,10 +166,33 @@ export class TwoFactorSetupComponent implements OnInit {
   protected readonly codeError = signal(false);
 
   ngOnInit(): void {
-    // A new secret each time the page opens: an abandoned setup stays unused.
-    this.api.beginTwoFactorSetup().subscribe({
-      next: (setup) => this.setup.set(setup),
+    if (this.isSso()) {
+      this.begin();
+    }
+  }
+
+  /** Asks for a new secret each time: an abandoned setup stays unused. */
+  protected begin(): void {
+    if (this.busy()) {
+      return;
+    }
+    if (!this.isSso() && !this.form.getRawValue().currentPassword) {
+      this.passwordError.set(this.translate.instant('validation.required'));
+      return;
+    }
+    this.busy.set(true);
+    this.passwordError.set(null);
+    this.api.beginTwoFactorSetup(this.form.getRawValue()).subscribe({
+      next: (setup) => {
+        this.busy.set(false);
+        this.setup.set(setup);
+      },
       error: (err: ApiError) => {
+        this.busy.set(false);
+        if (applyServerFieldError(this.form, err, this.translate)) {
+          this.passwordError.set(this.form.controls.currentPassword.getError('server'));
+          return;
+        }
         this.toast('error', apiErrorMessage(this.translate, err));
         this.leave();
       },

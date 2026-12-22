@@ -21,6 +21,8 @@ import { HandlersRecoveryCodesResponse } from '../model/handlersRecoveryCodesRes
 // @ts-ignore
 import { HandlersTwoFactorCodeRequest } from '../model/handlersTwoFactorCodeRequest';
 // @ts-ignore
+import { HandlersTwoFactorSetupRequest } from '../model/handlersTwoFactorSetupRequest';
+// @ts-ignore
 import { RenderErrorResponse } from '../model/renderErrorResponse';
 // @ts-ignore
 import { TwofactorSetup } from '../model/twofactorSetup';
@@ -45,16 +47,20 @@ export class TwoFactorService extends BaseService {
 
     /**
      * Start setting up two-factor authentication
-     * Generates a secret for an authenticator app, with its QR code. It replaces an unconfirmed one and stays unused until confirmed.
+     * Generates a secret for an authenticator app, with its QR code. Requires the current password, except for SSO accounts, which have none. It replaces an unconfirmed one and stays unused until confirmed.
      * @endpoint post /api/v1/user/me/2fa/setup
+     * @param body current password
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public beginTwoFactorSetup(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<TwofactorSetup>;
-    public beginTwoFactorSetup(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<TwofactorSetup>>;
-    public beginTwoFactorSetup(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<TwofactorSetup>>;
-    public beginTwoFactorSetup(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public beginTwoFactorSetup(body: HandlersTwoFactorSetupRequest, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<TwofactorSetup>;
+    public beginTwoFactorSetup(body: HandlersTwoFactorSetupRequest, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<TwofactorSetup>>;
+    public beginTwoFactorSetup(body: HandlersTwoFactorSetupRequest, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<TwofactorSetup>>;
+    public beginTwoFactorSetup(body: HandlersTwoFactorSetupRequest, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (body === null || body === undefined) {
+            throw new Error('Required parameter body was null or undefined when calling beginTwoFactorSetup.');
+        }
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -73,6 +79,15 @@ export class TwoFactorService extends BaseService {
         const localVarTransferCache: boolean = options?.transferCache ?? true;
 
 
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
         let responseType_: 'text' | 'json' | 'blob' = 'json';
         if (localVarHttpHeaderAcceptSelected) {
             if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
@@ -89,6 +104,7 @@ export class TwoFactorService extends BaseService {
         return this.httpClient.request<TwofactorSetup>('post', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                body: body,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

@@ -14,6 +14,10 @@ type twoFactorCodeRequest struct {
 	Code string `json:"code"`
 }
 
+type twoFactorSetupRequest struct {
+	CurrentPassword users.Password `json:"currentPassword"` // not used by SSO accounts
+}
+
 type recoveryCodesResponse struct {
 	RecoveryCodes []string `json:"recoveryCodes"`
 }
@@ -68,20 +72,47 @@ func GetTwoFactorStatus(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				BeginTwoFactorSetup
 //	@Summary		Start setting up two-factor authentication
-//	@Description	Generates a secret for an authenticator app, with its QR code. It replaces an unconfirmed one and stays unused until confirmed.
+//	@Description	Generates a secret for an authenticator app, with its QR code. Requires the current password, except for SSO accounts, which have none. It replaces an unconfirmed one and stays unused until confirmed.
 //	@Tags			TwoFactor
+//	@Accept			json
 //	@Produce		json
 //	@Security		Bearer
-//	@Success		200	{object}	twofactor.Setup
-//	@Failure		401	{string}	string					"Unauthorized"
-//	@Failure		409	{object}	render.ErrorResponse	"two-factor-already-enabled"
-//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
-//	@Failure		503	{object}	render.ErrorResponse	"encryption-key-missing"
+//	@Param			body	body		twoFactorSetupRequest	true	"current password"
+//	@Success		200		{object}	twofactor.Setup
+//	@Failure		400		{object}	render.ErrorResponse	"Bad Request / current-password-invalid"
+//	@Failure		401		{string}	string					"Unauthorized"
+//	@Failure		409		{object}	render.ErrorResponse	"two-factor-already-enabled"
+//	@Failure		429		{object}	render.ErrorResponse	"too-many-attempts / account-locked"
+//	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
+//	@Failure		503		{object}	render.ErrorResponse	"encryption-key-missing"
 //	@Router			/api/v1/user/me/2fa/setup [post]
 func BeginTwoFactorSetup(w http.ResponseWriter, r *http.Request) {
 	user, ok := GetUserFromContext(r)
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	var req twoFactorSetupRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		render.BadRequest(w, r, nil)
+		return
+	}
+	enabled, err := twofactor.Enabled(user.ID)
+	if err == nil && enabled {
+		err = twofactor.ErrAlreadyEnabled
+	}
+	if err != nil {
+		twofactor.RenderError(w, r, err)
+		return
+	}
+	isSSO, err := users.R().IsSSO(user.ID)
+	if err != nil {
+		render.Error(w, r, err, "BeginTwoFactorSetup")
+		return
+	}
+	// A stolen session must not lock the owner out. The confirmation needs no password: it
+	// needs the secret returned here.
+	if !isSSO && !reauthenticate(w, r, user.User, req.CurrentPassword, "", users.ErrSSOPasswordNotAllowed) {
 		return
 	}
 	setup, err := twofactor.BeginSetup(user.ID, user.Email)

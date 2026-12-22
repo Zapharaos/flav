@@ -134,7 +134,7 @@ export class AdminAuditComponent implements OnDestroy {
     this.page.set(1);
   }
 
-  protected goTo(view: AuditView, user = this.user()): void {
+  protected goTo(view: AuditView, user: string | null = this.user() ?? null): void {
     this.page.set(1);
     void this.router.navigate(['/admin/audit'], {
       queryParams: { view: view === 'history' ? undefined : view, user },

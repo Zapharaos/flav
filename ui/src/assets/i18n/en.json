@@ -406,6 +406,7 @@
       "disableTitle": "Disable two-factor authentication",
       "setup": {
         "pageTitle": "Enable two-factor authentication",
+        "continue": "Continue",
         "stepLink": "Link your app",
         "stepRecovery": "Recovery codes",
         "install": "Install an authenticator app on your phone.",

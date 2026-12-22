@@ -8,6 +8,11 @@ import (
 // superAdminRole is the Flav role given by RoleRules.AdminRoles.
 const superAdminRole = "super_admin"
 
+// configured reports whether a login depends on the provider roles.
+func (rr RoleRules) configured() bool {
+	return len(rr.AllowedRoles) > 0 || len(rr.AdminRoles) > 0 || len(rr.RoleMapping) > 0
+}
+
 // Allows reports whether the provider roles may log in.
 func (rr RoleRules) Allows(roles []string) bool {
 	return len(rr.AllowedRoles) == 0 || hasAny(roles, rr.AllowedRoles)

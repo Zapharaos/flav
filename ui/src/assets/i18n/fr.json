@@ -406,6 +406,7 @@
       "disableTitle": "Désactiver l'authentification à deux facteurs",
       "setup": {
         "pageTitle": "Activer l'authentification à deux facteurs",
+        "continue": "Continuer",
         "stepLink": "Associer votre application",
         "stepRecovery": "Codes de récupération",
         "install": "Installez une application d'authentification sur votre téléphone.",

@@ -182,7 +182,23 @@ func TestTwoFactorNeedsAnEncryptionKey(t *testing.T) {
 	user := newTestUser(t)
 	viper.Set("app.env", "production")
 	t.Cleanup(func() { viper.Set("app.env", "test") })
-	wantAnswer(t, call(BeginTwoFactorSetup, user, "", ""), 503, "encryption-key-missing")
+	wantAnswer(t, call(BeginTwoFactorSetup, user, "", `{"currentPassword":"`+testPassword+`"}`), 503, "encryption-key-missing")
+}
+
+func TestTwoFactorSetupRequiresThePassword(t *testing.T) {
+	newTestDB(t)
+	user, ssoUser := newTestUser(t), newTestUser(t)
+	right := `{"currentPassword":"` + testPassword + `"}`
+
+	wantAnswer(t, call(BeginTwoFactorSetup, user, "", `{}`), 400, "current-password-invalid")
+	wantAnswer(t, call(BeginTwoFactorSetup, user, "", `{"currentPassword":"wrong"}`), 400, "current-password-invalid")
+	wantAnswer(t, call(ConfirmTwoFactorSetup, user, "", `{"code":"123456"}`), 409, "two-factor-not-enabled")
+	wantAnswer(t, call(BeginTwoFactorSetup, user, "", right), 200, "otpauthUri")
+
+	if err := users.R().LinkIdentity(ssoUser.ID, "idp", uuid.NewString(), ssoUser.Email); err != nil {
+		t.Fatal(err)
+	}
+	wantAnswer(t, call(BeginTwoFactorSetup, ssoUser, "", `{}`), 200, "otpauthUri")
 }
 
 func TestSettingsPermissionsAndSignupEnforcement(t *testing.T) {

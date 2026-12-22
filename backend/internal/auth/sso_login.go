@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 	"github.com/Zapharaos/flav/backend/internal/auth/sso"
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
@@ -154,6 +156,12 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !challenged {
+		if !linked {
+			if err := dropCredentials(r.Context(), user.ID); err != nil {
+				render.Error(w, r, err, "SSO callback")
+				return
+			}
+		}
 		if err := grant.apply(user.ID); err != nil {
 			render.Error(w, r, err, "SSO callback")
 			return
@@ -210,6 +218,19 @@ type ssoGrant struct {
 	// them the user must have.
 	ManagedRoles []string `json:"managedRoles,omitempty"`
 	GrantedRoles []string `json:"grantedRoles,omitempty"`
+}
+
+// dropCredentials removes every local way into an account before its first SSO link. Emails
+// are not verified at registration: someone else may have created the account with the
+// email of the SSO user, and would share it (and its new roles) with them.
+func dropCredentials(ctx context.Context, userID uuid.UUID) error {
+	if err := users.R().ClearPassword(userID); err != nil {
+		return err
+	}
+	if err := InvalidateUserTokens(ctx, userID.String()); err != nil {
+		return err
+	}
+	return mcptokens.R().RevokeAll(userID)
 }
 
 // apply links the identity to the account (no-op when it already is) and synchronizes the

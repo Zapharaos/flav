@@ -121,6 +121,12 @@ func (r *PostgresRepository) LinkIdentity(userID uuid.UUID, provider, subject, e
 	return err
 }
 
+// ClearPassword removes the password of a user, who can then only log in with SSO.
+func (r *PostgresRepository) ClearPassword(userID uuid.UUID) error {
+	_, err := r.conn.Exec(`UPDATE users SET password = NULL, updated_at = $1 WHERE id = $2`, utils.GetNowTZ(), userID)
+	return err
+}
+
 // CreateSSOUser creates a password-less user from an OIDC identity and links the
 // identity in a single transaction. Role assignment is left to the caller.
 func (r *PostgresRepository) CreateSSOUser(u User, provider, subject string) (uuid.UUID, error) {

@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 	"github.com/Zapharaos/flav/backend/internal/auth/sso"
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
@@ -32,8 +34,9 @@ const panelSecret = "panel-client-secret"
 // fakeIDP is an OIDC provider answering the claims of the current test.
 type fakeIDP struct {
 	*httptest.Server
-	key    *rsa.PrivateKey
-	claims jwt.MapClaims
+	key          *rsa.PrivateKey
+	claims       jwt.MapClaims
+	userInfoDown bool
 }
 
 func newFakeIDP(t *testing.T) *fakeIDP {
@@ -51,13 +54,20 @@ func newFakeIDP(t *testing.T) *fakeIDP {
 	idp.Server = httptest.NewServer(mux)
 	t.Cleanup(idp.Close)
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, map[string]any{"issuer": idp.URL, "authorization_endpoint": idp.URL + "/auth", "token_endpoint": idp.URL + "/token",
+		reply(w, map[string]any{"issuer": idp.URL, "authorization_endpoint": idp.URL + "/auth", "token_endpoint": idp.URL + "/token", "userinfo_endpoint": idp.URL + "/userinfo",
 			"jwks_uri": idp.URL + "/keys", "id_token_signing_alg_values_supported": []string{"RS256"}})
 	})
 	mux.HandleFunc("/keys", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, map[string]any{"keys": []any{map[string]string{"kty": "RSA", "alg": "RS256", "use": "sig",
 			"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
 			"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes())}}})
+	})
+	mux.HandleFunc("/userinfo", func(w http.ResponseWriter, r *http.Request) {
+		if idp.userInfoDown {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		reply(w, map[string]any{"sub": idp.claims["sub"]})
 	})
 	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
 		_, secret, _ := r.BasicAuth()
@@ -213,10 +223,79 @@ func TestSSOPanelLogin(t *testing.T) {
 	if !isAdmin() {
 		t.Error("super_admin not granted")
 	}
+	// The roles are unknown, not empty: the login fails and changes nothing.
+	idp.userInfoDown = true
+	noRoles := maps.Clone(c)
+	delete(noRoles, "realm")
+	if got := idp.login(t, a, noRoles).Get("error"); got != "sso-failed" {
+		t.Errorf("userinfo down: error=%q", got)
+	}
+	if !isAdmin() {
+		t.Error("super_admin removed while the roles were unknown")
+	}
+	if got := idp.login(t, a, c).Get("error"); got != "" {
+		t.Errorf("userinfo down, roles in the ID token: error=%q", got)
+	}
+	idp.userInfoDown = false
 	c["realm"] = map[string]any{"groups": []string{"staff"}}
 	idp.login(t, a, c)
 	if isAdmin() {
 		t.Error("super_admin kept without the provider role")
+	}
+}
+
+// Whoever registered the email first must not keep an access to the account once linked.
+func TestFirstSSOLinkDropsTheLocalCredentials(t *testing.T) {
+	a, db, idp := newSSOTest(t)
+	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	email := uuid.NewString() + "@test.local"
+	id, err := users.R().Create(users.UserFormRegister{
+		User:      users.User{Email: email, FirstName: "Al", LastName: "Ice"},
+		Passwords: users.Passwords{Password: testPassword},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mcptokens.R().Create(mcptokens.MCPToken{ID: uuid.New(), UserID: id, Name: "t", TokenHash: uuid.NewString(), CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+
+	c := jwt.MapClaims{"sub": uuid.NewString(), "email": email}
+	if token := exchange(t, a, idp.login(t, a, c).Get("code")); token.Token == "" {
+		t.Fatal("no JWT")
+	}
+	if status, token, _ := post(t, a.GetToken, map[string]string{"email": email, "password": testPassword}); status == http.StatusOK || token.Token != "" {
+		t.Errorf("the password still logs in: %d", status)
+	}
+	if !isTokenInvalidated(context.Background(), id.String(), time.Now().Add(-time.Minute).Unix()) {
+		t.Error("previous sessions kept")
+	}
+	if n := count(t, db, `SELECT COUNT(*) FROM mcp_tokens WHERE user_id = $1 AND revoked_at IS NULL`, id); n != 0 {
+		t.Error("MCP token kept")
+	}
+
+	// Only the first link does it.
+	mcp := mcptokens.MCPToken{ID: uuid.New(), UserID: id, Name: "t", TokenHash: uuid.NewString(), CreatedAt: time.Now()}
+	if err := mcptokens.R().Create(mcp); err != nil {
+		t.Fatal(err)
+	}
+	idp.login(t, a, c)
+	if n := count(t, db, `SELECT COUNT(*) FROM mcp_tokens WHERE user_id = $1 AND revoked_at IS NULL`, id); n != 1 {
+		t.Error("MCP token revoked by a later login")
+	}
+}
+
+func TestSSOPanelKeepsTheIssuerSlash(t *testing.T) {
+	_, _, idp := newSSOTest(t)
+	s := idp.settings()
+	s.IssuerURL = " https://idp.example.com/application/o/flav/ "
+	if err := sso.SaveSettings(s, panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	if view, err := sso.GetSettings(); err != nil || view.IssuerURL != strings.TrimSpace(s.IssuerURL) {
+		t.Errorf("issuer=%q err=%v", view.IssuerURL, err)
 	}
 }
 

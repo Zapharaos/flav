@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/auth/events"
+	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 	"github.com/Zapharaos/flav/backend/internal/auth/sso"
 	"github.com/Zapharaos/flav/backend/internal/auth/twofactor"
@@ -49,6 +50,7 @@ func newTestDB(t *testing.T) (*Auth, *sqlx.DB) {
 	users.ReplaceGlobals(users.NewPostgresRepository(db))
 	roles.ReplaceGlobals(roles.NewPostgresRepository(db))
 	events.ReplaceGlobals(events.NewPostgresRepository(db))
+	mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db))
 	twofactor.ReplaceGlobals(twofactor.NewPostgresRepository(db))
 	kvstore.ReplaceGlobals(kvstore.NewMemoryStore())
 	return a, db

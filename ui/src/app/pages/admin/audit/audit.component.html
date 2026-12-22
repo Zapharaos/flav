@@ -94,7 +94,7 @@
     <div class="flex items-center gap-2 text-sm">
       <p-tag icon="pi pi-user" severity="secondary" [value]="'admin.audit.userFilter' | translate" />
       <span class="font-mono text-xs text-surface-500 truncate">{{ user() }}</span>
-      <p-button size="small" [text]="true" severity="secondary" icon="pi pi-times" [ariaLabel]="'admin.audit.clearUser' | translate" (onClick)="goTo(view(), undefined)" />
+      <p-button size="small" [text]="true" severity="secondary" icon="pi pi-times" [ariaLabel]="'admin.audit.clearUser' | translate" (onClick)="goTo(view(), null)" />
     </div>
   }
 

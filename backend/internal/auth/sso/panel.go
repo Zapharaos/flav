@@ -92,7 +92,8 @@ func GetSettings() (SettingsView, error) {
 // SaveSettings validates and stores the settings, effective at the next login. An empty
 // clientSecret keeps the stored one.
 func SaveSettings(in Settings, clientSecret string) error {
-	in.IssuerURL = strings.TrimRight(strings.TrimSpace(in.IssuerURL), "/")
+	// A trailing slash is part of the issuer: discovery compares it exactly.
+	in.IssuerURL = strings.TrimSpace(in.IssuerURL)
 	in.ClientID = strings.TrimSpace(in.ClientID)
 	in.RedirectURL = strings.TrimSpace(in.RedirectURL)
 	in.IconURL = strings.TrimSpace(in.IconURL)

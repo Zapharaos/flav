@@ -267,13 +267,29 @@ func (p *Provider) Exchange(ctx context.Context, code, verifier, nonce string) (
 		return Claims{}, fmt.Errorf("parse claims: %w", err)
 	}
 	// Some providers only put the email or the groups in the userinfo answer.
-	if info, err := p.oidc.UserInfo(ctx, oauth2.StaticTokenSource(tok)); err == nil {
-		extra := map[string]any{}
-		if info.Claims(&extra) == nil {
+	if p.oidc.UserInfoEndpoint() != "" {
+		if extra, err := p.userInfo(ctx, tok, idToken.Subject); err == nil {
 			mergeUserInfo(claims, extra)
+		} else if p.Roles.configured() && claimRoles(claims, p.Roles.RoleClaim) == nil {
+			// Unknown roles are not "no roles": going on would remove the managed ones.
+			return Claims{}, fmt.Errorf("userinfo, needed for the roles: %w", err)
+		} else {
+			zap.L().Warn("SSO userinfo failed, using the ID token alone", zap.String("provider", p.Key), zap.Error(err))
 		}
 	}
 	return readClaims(claims, p.Roles.RoleClaim), nil
+}
+
+func (p *Provider) userInfo(ctx context.Context, tok *oauth2.Token, subject string) (map[string]any, error) {
+	info, err := p.oidc.UserInfo(ctx, oauth2.StaticTokenSource(tok))
+	if err != nil {
+		return nil, err
+	}
+	if info.Subject != subject {
+		return nil, errors.New("userinfo is about another user")
+	}
+	extra := map[string]any{}
+	return extra, info.Claims(&extra)
 }
 
 // mergeUserInfo fills the claims missing from the ID token. The answer must be about the

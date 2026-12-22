@@ -35,6 +35,7 @@ export * from './handlersShoppingListGenerationResult';
 export * from './handlersShoppingListRemovalResult';
 export * from './handlersShoppingListReplaceResult';
 export * from './handlersTwoFactorCodeRequest';
+export * from './handlersTwoFactorSetupRequest';
 export * from './handlersUpdateSSORequest';
 export * from './handlersUpdateSignupRequest';
 export * from './handlersWishListResult';

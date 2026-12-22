@@ -60,9 +60,11 @@ only course and diet are controlled this way.
   `POST /auth/token/2fa`. Do not issue a JWT anywhere else.
 - SSO logins leave the second factor to the identity provider. The exception is the first
   link of an identity to an existing account with two-factor authentication, which asks for
-  its code before linking.
-- A change of email or password goes through `reauthenticate` (current password, then second
-  factor). `PUT /user/me` has no email on purpose. Answer 400, not 401, to a wrong code: the
+  its code before linking. Without one, that first link removes the password, sessions and
+  MCP tokens of the account: registration does not verify emails, so its creator may be
+  someone else.
+- A change of email or password, and the setup of two-factor authentication, go through
+  `reauthenticate` (current password, then second factor). `PUT /user/me` has no email on purpose. Answer 400, not 401, to a wrong code: the
   UI logs out on a 401.
 - **Secrets at rest** use `internal/secrets` (AES-GCM, `auth.encryption_key`). Production
   boots without a key, but the features storing a secret answer 503 `encryption-key-missing`.

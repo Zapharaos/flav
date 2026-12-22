@@ -615,6 +615,12 @@ definitions:
       code:
         type: string
     type: object
+  handlers.twoFactorSetupRequest:
+    properties:
+      currentPassword:
+        description: not used by SSO accounts
+        type: string
+    type: object
   handlers.updateSSORequest:
     properties:
       additionalScopes:
@@ -6917,9 +6923,19 @@ paths:
       - TwoFactor
   /api/v1/user/me/2fa/setup:
     post:
+      consumes:
+      - application/json
       description: Generates a secret for an authenticator app, with its QR code.
-        It replaces an unconfirmed one and stays unused until confirmed.
+        Requires the current password, except for SSO accounts, which have none. It
+        replaces an unconfirmed one and stays unused until confirmed.
       operationId: BeginTwoFactorSetup
+      parameters:
+      - description: current password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.twoFactorSetupRequest'
       produces:
       - application/json
       responses:
@@ -6927,12 +6943,20 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/twofactor.Setup'
+        "400":
+          description: Bad Request / current-password-invalid
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
             type: string
         "409":
           description: two-factor-already-enabled
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "429":
+          description: too-many-attempts / account-locked
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "500":

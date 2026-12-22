@@ -70,6 +70,7 @@ model/handlersShoppingListGenerationResult.ts
 model/handlersShoppingListRemovalResult.ts
 model/handlersShoppingListReplaceResult.ts
 model/handlersTwoFactorCodeRequest.ts
+model/handlersTwoFactorSetupRequest.ts
 model/handlersUpdateSSORequest.ts
 model/handlersUpdateSignupRequest.ts
 model/handlersWishListResult.ts

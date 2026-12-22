@@ -65,7 +65,8 @@ export class TwoFactorCodeComponent {
   /** Emits once the 6 digits are typed. */
   readonly completed = output<void>();
 
-  readonly recovery = signal(false);
+  private readonly recoveryChosen = signal(false);
+  readonly recovery = computed(() => this.allowRecovery() && this.recoveryChosen());
   readonly complete = computed(() =>
     this.recovery() ? this.code().length > 0 : /^\d{6}$/.test(this.code()),
   );
@@ -81,7 +82,7 @@ export class TwoFactorCodeComponent {
   }
 
   protected toggle(): void {
-    this.recovery.update((v) => !v);
+    this.recoveryChosen.update((v) => !v);
     this.code.set('');
   }
 }
