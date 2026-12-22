@@ -30,8 +30,9 @@ npm run build   # production build in dist/; there are no UI tests
 The backend issues a 12-hour JWT, without refresh token. `TokenStorage` keeps it in `localStorage`, and the interceptor
 in `src/app/core/auth` adds it to API requests. A 401 logs the user out and returns to `/login`.
 
-## Docker image
+## In production
 
-`Dockerfile` builds the app and serves it with nginx. `nginx.conf` holds the `/api` proxy, the app route fallback, the
-cache rules and the security headers. A new external script, font or API needs a change to its Content-Security-Policy.
+The [`Dockerfile`](../Dockerfile) at the root puts the build in the backend image, and the backend serves it.
+[`webapp.go`](../backend/internal/router/webapp.go) holds the app route fallback, the cache rules and the security headers.
+A new external script, font or API needs a change to its Content-Security-Policy.
 See [deploy/README.md](../deploy/README.md) to run it.

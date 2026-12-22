@@ -1,20 +1,16 @@
 # Self-hosting Flav
 
-Prebuilt images are published on GHCR (GitHub Container Registry). Nothing is built on your server: it runs fixed tags.
-
-| Image | Content |
-|---|---|
-| `ghcr.io/zapharaos/flav` | Backend: HTTP API, MCP server and database migrations, one process |
-| `ghcr.io/zapharaos/flav-ui` | Web app served by nginx, which also forwards `/api` to the backend |
+A prebuilt image, `ghcr.io/zapharaos/flav`, is published on GHCR (GitHub Container Registry). It holds the whole app in one
+process: web app, HTTP API, MCP server and database migrations. Nothing is built on your server: it runs fixed tags.
 
 Tags: `vX.Y.Z` for releases, `sha-<commit>` for every commit on `main`. There is no `latest`: always pin a version.
-Both images carry the same tags. They are built for `linux/amd64`.
+The image is built for `linux/amd64`.
 
 ## Install
 
 Requirements: Docker with Compose v2.24 or later, bash, and a reverse proxy with HTTPS in front of the app.
 
-**1. Log in to GHCR.** The repository is private, so its images are too. Create a GitHub token (classic) with the
+**1. Log in to GHCR.** The repository is private, so its image is too. Create a GitHub token (classic) with the
 `read:packages` scope only, then:
 
 ```sh
@@ -51,10 +47,9 @@ Check: `curl https://flav.example.com/api/v1/health` answers 200.
 ## How it starts
 
 1. `postgres` starts and becomes healthy.
-2. `flav` applies the migrations of its own version, then starts.
-3. `flav-ui` starts once `flav` is healthy, and serves the whole app (`/api` included) on one port.
+2. `flav` applies the migrations of its own version, then serves the whole app on one port.
 
-Only `flav-ui` publishes a port. The database sits on an internal network that only `flav` can reach.
+Only `flav` publishes a port. The database sits on an internal network that only `flav` can reach.
 
 ## Update
 
@@ -62,7 +57,7 @@ Only `flav-ui` publishes a port. The database sits on an internal network that o
 ./deploy.sh v0.4.2
 ```
 
-Each run pulls the images, dumps the database to `backups/` (the last 20 are kept), records the current tag, then restarts.
+Each run pulls the image, dumps the database to `backups/` (the last 20 are kept), records the current tag, then restarts.
 
 ## Roll back
 
@@ -102,8 +97,7 @@ is gone from the app, but stays in that last dump.
   administration. Set it to `true` to open sign-up, then close and reopen it with that switch. Single sign-on creates accounts
   at the first login either way, unless the switch is off.
 - The `admin` account is only created when the database has no user. Renaming or deleting it later does not bring it back.
-- Uploads: nginx accepts 210 MB, just above the 200 MB video limit (`storage.max_video_upload_mb`). To raise it, also raise
-  `client_max_body_size` in `ui/nginx.conf`, and the limit of your reverse proxy.
+- Uploads: videos can reach 200 MB (`storage.max_video_upload_mb`). Your reverse proxy must accept bodies of that size.
 - Session locations need a GeoLite2 country database: mount it on `flav` as `/root/data/geoip/ip-to-country.mmdb`.
 - Postgres is pinned to a major version. A new major needs a dump and a restore. If you run an image auto-updater, exclude
   this stack: the tag in `.env` is the source of truth.
@@ -111,7 +105,7 @@ is gone from the app, but stays in that last dump.
 
 ## Client IP
 
-The login rate limit, the session list and the audit log need the real client IP. nginx and your reverse proxy pass it in
+The login rate limit, the session list and the audit log need the real client IP. Your reverse proxy passes it in
 `X-Forwarded-For`, and the backend believes only the proxies in `FLAV_SERVER_TRUSTED_PROXIES`. By default these are
 loopback, `172.16.0.0/12` (Docker, this stack's fixed subnet included) and `100.64.0.0/10` (WireGuard overlays).
 
@@ -178,9 +172,9 @@ put there what only concerns your server. Example, to reach the app through the 
 
 ```yaml
 services:
-  flav-ui:
+  flav:
     ports: !reset []
-    networks: [default, proxy]
+    networks: [proxy]   # added to its other networks
 networks:
   proxy:
     external: true

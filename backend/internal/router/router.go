@@ -3,6 +3,7 @@ package router
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/auth"
@@ -31,6 +32,8 @@ func New(auth *auth.Auth) *Router {
 	r.Use(middleware.Recoverer)
 
 	r.Use(zapChiLogger(zap.L(), "router"))
+	r.Use(securityHeaders)
+	r.Use(middleware.Compress(5, "text/html", "text/css", "text/javascript", "application/json", "image/svg+xml"))
 
 	// Set a timeout value on the request context (ctx), that will signal
 	// through ctx.Done() that the request has timed out and further
@@ -59,15 +62,16 @@ func New(auth *auth.Auth) *Router {
 	}
 
 	r.Route("/api/v1", func(r chi.Router) {
+		// Upper bound for every body, uploads included; the upload handlers set lower ones
+		r.Use(mcpapi.LimitBody)
 
 		// Public routes
 		r.Group(router.buildPublic(auth))
 
 		// MCP endpoint — authenticated via MCP tokens (not the JWT middleware).
-		// RateLimiter throttles per token (protecting the token lookup too),
-		// LimitBody caps the request size (tool payloads may embed base64 images).
+		// RateLimiter throttles per token (protecting the token lookup too).
 		mcpHandler := mcpapi.NewHandler()
-		r.With(mcpapi.RateLimiter(), mcpapi.LimitBody, mcpapi.Middleware).Handle("/mcp", mcpHandler)
+		r.With(mcpapi.RateLimiter(), mcpapi.Middleware).Handle("/mcp", mcpHandler)
 
 		// Media download routes: JWT accepted via Authorization header OR ?token=
 		// query param so that <video src="...?token=..."> works in browsers
@@ -92,6 +96,13 @@ func New(auth *auth.Auth) *Router {
 		})
 
 	})
+
+	if _, err := os.Stat(webDir); err == nil {
+		r.Get("/*", serveWebApp(webDir))
+		r.Head("/*", serveWebApp(webDir))
+	} else {
+		zap.L().Info("Web app not found, serving the API only", zap.String("dir", webDir))
+	}
 
 	return router
 }

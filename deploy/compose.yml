@@ -1,5 +1,5 @@
 # Production stack: prebuilt images from GHCR, nothing is built here.
-# The whole app is served on one port (FLAV_PORT): the UI forwards /api to the backend.
+# One process serves the whole app on one port (FLAV_PORT): the web app, the API and the MCP server.
 # Put a reverse proxy with HTTPS in front of it. Host-specific settings go in compose.override.yml (not versioned).
 # Deploying = ./deploy.sh <tag> (backup, pull, restart). Rolling back = ./deploy.sh rollback.
 name: flav-prod   # not "flav": that is the development stack of backend/docker-compose.dev.yml
@@ -32,6 +32,8 @@ services:
   flav:
     image: ghcr.io/zapharaos/flav:${FLAV_TAG:?}
     restart: unless-stopped
+    ports:
+      - "${FLAV_PORT:-8080}:3000"
     env_file:
       - .env
     environment:
@@ -39,7 +41,7 @@ services:
       FLAV_APP_ENV: production
       FLAV_APP_BASE_URL: ${FLAV_PUBLIC_URL:?}
       FLAV_LOGGER_PRODUCTION: "true"
-      # The UI and the API share one origin
+      # The web app and the API share one origin
       FLAV_CORS_ENABLED: "false"
       FLAV_POSTGRES_HOSTNAME: postgres
       FLAV_POSTGRES_PORT: "5432"
@@ -58,16 +60,7 @@ services:
         condition: service_healthy
     networks:
       - backend
-      - default   # the UI, and outbound access (single sign-on)
-
-  flav-ui:
-    image: ghcr.io/zapharaos/flav-ui:${FLAV_TAG:?}
-    restart: unless-stopped
-    ports:
-      - "${FLAV_PORT:-8080}:80"
-    depends_on:
-      flav:
-        condition: service_healthy
+      - default   # published port, and outbound access (single sign-on)
 
 volumes:
   db-data:

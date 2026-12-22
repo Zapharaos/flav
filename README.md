@@ -19,7 +19,7 @@ wishes in one place, and lets you choose what you share. Your data stays on your
 
 ## Quick start (Docker)
 
-Requirements: Docker with Compose v2, and a reverse proxy with HTTPS in front of the app. The images are private: log in
+Requirements: Docker with Compose v2, and a reverse proxy with HTTPS in front of the app. The image is private: log in
 first with a GitHub token that has the `read:packages` scope.
 
 ```sh
@@ -38,7 +38,8 @@ The full guide (configuration, backups, upgrades, single sign-on) is in [deploy/
 |---|---|
 | [`backend/`](backend/README.md) | HTTP API and MCP server, one Go process, with its PostgreSQL migrations |
 | [`ui/`](ui/README.md) | Angular web app, user guide |
-| [`deploy/`](deploy/README.md) | Self-hosting with the prebuilt images: Docker Compose, deploy, backup and rollback script |
+| `Dockerfile` | The published image: web app and backend together |
+| [`deploy/`](deploy/README.md) | Self-hosting with the prebuilt image: Docker Compose, deploy, backup and rollback script |
 
 ## Local development
 

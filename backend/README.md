@@ -1,7 +1,7 @@
 # Flav Backend
 
 Go backend for **Flav**, a recipe manager: one process serving the HTTP API and the
-MCP server, on top of PostgreSQL.
+MCP server, on top of PostgreSQL. In production it also serves the web app.
 
 ## What's included
 
@@ -69,7 +69,7 @@ internal/
   storage/              # blob/file storage abstraction (local disk)
   handlers/             # http handlers
   mcp/                  # Model Context Protocol server
-  router/               # chi routing (public / admin / user)
+  router/               # chi routing (public / admin / user), web app in production
   ctxkeys/ utils/       # shared helpers
 ```
 

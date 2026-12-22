@@ -36,9 +36,7 @@ updates:
       interval: weekly
 
   - package-ecosystem: docker
-    directories:
-      - /backend
-      - /ui
+    directory: /
     schedule:
       interval: weekly
 
