@@ -12,21 +12,22 @@ import (
 // serverVersion is advertised to MCP clients during initialize.
 const serverVersion = "1.0.0"
 
-// NewHandler builds the MCP server, registers every recipes tool and returns a
-// stateless Streamable-HTTP handler ready to be mounted in the router. Stateless
-// mode means each HTTP request is self-contained, so the per-request user injected
-// by Middleware is the one seen by the tool handlers.
+// NewHandler builds the MCP servers and returns a stateless Streamable-HTTP handler
+// ready to be mounted in the router. Stateless mode means each HTTP request is
+// self-contained, so the per-request user injected by Middleware is the one seen by the
+// tool handlers.
+//
+// Read-only tokens get a server of their own, on which the tools that write do not exist.
 func NewHandler() http.Handler {
-	server := mcpsdk.NewServer(&mcpsdk.Implementation{
-		Name:    "flav",
-		Title:   "Flav — recipe manager",
-		Version: serverVersion,
-	}, nil)
-
-	registerTools(server)
+	full, restricted := newServer(false), newServer(true)
 
 	return mcpsdk.NewStreamableHTTPHandler(
-		func(*http.Request) *mcpsdk.Server { return server },
+		func(r *http.Request) *mcpsdk.Server {
+			if onlyReads, _ := r.Context().Value(readOnlyKey{}).(bool); onlyReads {
+				return restricted
+			}
+			return full
+		},
 		&mcpsdk.StreamableHTTPOptions{
 			Stateless:    true,
 			JSONResponse: true,
@@ -34,7 +35,25 @@ func NewHandler() http.Handler {
 	)
 }
 
+func newServer(onlyReads bool) *mcpsdk.Server {
+	server := mcpsdk.NewServer(&mcpsdk.Implementation{
+		Name:    "flav",
+		Title:   "Flav — recipe manager",
+		Version: serverVersion,
+	}, nil)
+	registerTools(toolRegistry{server: server, onlyReads: onlyReads})
+	return server
+}
+
+// toolRegistry is a server being filled with its tools.
+type toolRegistry struct {
+	server *mcpsdk.Server
+	// onlyReads leaves out every tool not marked as readOnly.
+	onlyReads bool
+}
+
 // Hints given to MCP clients, which use them to decide when to ask the user for confirmation.
+// ReadOnlyHint also decides which tools a read-only token gets.
 var (
 	no = false
 
@@ -50,7 +69,10 @@ var (
 // addTool registers a tool with an output schema that describes ids as strings. By default
 // the SDK describes a uuid.UUID as the array of bytes it is in Go, then rejects the tool's
 // own answer, after the tool has done its work.
-func addTool[In, Out any](s *mcpsdk.Server, t *mcpsdk.Tool, h mcpsdk.ToolHandlerFor[In, Out]) {
+func addTool[In, Out any](s toolRegistry, t *mcpsdk.Tool, h mcpsdk.ToolHandlerFor[In, Out]) {
+	if s.onlyReads && (t.Annotations == nil || !t.Annotations.ReadOnlyHint) {
+		return
+	}
 	schema, err := jsonschema.For[Out](&jsonschema.ForOptions{TypeSchemas: map[reflect.Type]*jsonschema.Schema{
 		reflect.TypeFor[uuid.UUID](): {Type: "string", Format: "uuid"},
 	}})
@@ -58,13 +80,13 @@ func addTool[In, Out any](s *mcpsdk.Server, t *mcpsdk.Tool, h mcpsdk.ToolHandler
 		panic(err) // same as mcpsdk.AddTool on an unsupported type
 	}
 	t.OutputSchema = schema
-	mcpsdk.AddTool(s, t, h)
+	mcpsdk.AddTool(s.server, t, h)
 }
 
 // registerTools wires every tool onto the server. Descriptions are written for an
 // LLM: they state what the tool does and the important conventions (minutes,
 // per-serving nutrition, references by name, shared ingredient/utensil libraries).
-func registerTools(s *mcpsdk.Server) {
+func registerTools(s toolRegistry) {
 	// Recipes
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_list",

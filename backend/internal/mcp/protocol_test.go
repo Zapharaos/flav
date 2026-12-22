@@ -29,8 +29,13 @@ func (token bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) 
 // connect opens a client session authenticated with a new token of the user.
 func connect(t *testing.T, userID uuid.UUID) *mcpsdk.ClientSession {
 	t.Helper()
+	return connectWith(t, mcptokens.MCPToken{UserID: userID})
+}
+
+func connectWith(t *testing.T, token mcptokens.MCPToken) *mcpsdk.ClientSession {
+	t.Helper()
 	plaintext := mcptokens.NewPlaintextToken()
-	token := mcptokens.MCPToken{ID: uuid.New(), UserID: userID, Name: "test", TokenHash: mcptokens.HashToken(plaintext)}
+	token.ID, token.Name, token.TokenHash = uuid.New(), "test", mcptokens.HashToken(plaintext)
 	if err := mcptokens.R().Create(token); err != nil {
 		t.Fatalf("create token: %v", err)
 	}
@@ -186,4 +191,25 @@ func TestProtocolToolHints(t *testing.T) {
 			t.Errorf("%s is not marked destructive", tool.Name)
 		}
 	}
+}
+
+func TestProtocolReadOnlyToken(t *testing.T) {
+	_, userID := setupMCP(t)
+	id := mustCall[recipeOutput](t, connect(t, userID), "recipe_create", args{"title": "Soup"}).Recipe.ID
+	s := connectWith(t, mcptokens.MCPToken{UserID: userID, ReadOnly: true})
+
+	list, err := s.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Tools) != 9 {
+		t.Errorf("%d tools offered, want the 9 that only read", len(list.Tools))
+	}
+	mustCall[recipeOutput](t, s, "recipe_get", args{"id": id})
+
+	// Calling a tool that is not offered must fail as well.
+	if _, err := s.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "recipe_delete", Arguments: args{"id": id}}); err == nil {
+		t.Error("recipe_delete was accepted")
+	}
+	mustCall[recipeOutput](t, s, "recipe_get", args{"id": id})
 }

@@ -19,6 +19,9 @@ import (
 // In practice the Middleware guarantees one, so this is a defensive guard.
 var errUnauthenticated = errors.New("unauthenticated")
 
+// readOnlyKey marks in the context a request authenticated with a read-only token.
+type readOnlyKey struct{}
+
 // userFromCtx extracts the authenticated user injected by Middleware.
 func userFromCtx(ctx context.Context) (users.UserWithRoles, bool) {
 	v := ctx.Value(app.ContextKeyUser)

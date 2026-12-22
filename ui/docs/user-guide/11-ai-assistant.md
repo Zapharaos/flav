@@ -9,7 +9,8 @@ This is optional, and the setup is a little technical: ask for help if needed.
 1. Open your profile, then the **MCP** tab.
 2. Click **New token** and give it a name you will recognize, for example "Claude on my computer".
 3. Choose an expiration in days: 90 is suggested, 365 is the maximum by default. Empty the field for a token that never expires.
-4. **Copy the token right away**: it will not be shown again.
+4. Turn on **Read-only** if the assistant only needs to look things up: it will not be able to add, edit or delete anything.
+5. **Copy the token right away**: it will not be shown again.
 
 > A token gives access to your recipes without a password. Do not share it, and create one per assistant.
 

@@ -9,7 +9,8 @@ C'est facultatif et l'installation est un peu technique : n'hésitez pas à vous
 1. Ouvrez votre profil, puis l'onglet **MCP**.
 2. Cliquez sur **Nouveau jeton** et donnez-lui un nom que vous reconnaîtrez, par exemple « Claude sur mon ordinateur ».
 3. Choisissez une expiration en jours : 90 est proposé, 365 est le maximum par défaut. Videz le champ pour un jeton sans expiration.
-4. **Copiez le jeton tout de suite** : il ne sera plus affiché.
+4. Activez **Lecture seule** si l'assistant doit seulement consulter : il ne pourra rien ajouter, modifier ni supprimer.
+5. **Copiez le jeton tout de suite** : il ne sera plus affiché.
 
 > Un jeton donne accès à vos recettes sans mot de passe. Ne le communiquez à personne et créez-en un par assistant.
 
