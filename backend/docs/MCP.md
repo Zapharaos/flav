@@ -330,6 +330,9 @@ image_upload {
 - Tool-level problems (unknown id, invalid status, recipe not found, file too
   large…) are returned as MCP tool errors so the agent can read the message and
   self-correct.
+- Every call of a tool that writes is recorded in the audit trail: tool, id of the element, token, result, and
+  the IP address like any other event. Never the arguments, and not the calls refused because they do not match
+  the schema of the tool. Administrators read it in **Audit > AI assistants**, users in **Profile > MCP > Activity**.
 - Tokens are stored only as HMAC hashes; rotate `mcp.token_secret` to invalidate
   every existing token at once.
 - An MCP token never changes the recipes, references or images of another user, and reads

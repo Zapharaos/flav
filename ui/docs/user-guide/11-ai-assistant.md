@@ -53,6 +53,10 @@ A new menu, shopping list or collection is shared with all your families, unless
 
 > A recipe added to a shared collection becomes visible to everyone who has access to that collection.
 
+## See what the assistant did
+
+In the **MCP** tab, click **Activity** next to a token: the list shows the last 50 changes made with it, including those that failed. What the assistant only read is not listed, and a change cannot be undone from there. Administrators see these changes in the audit too.
+
 ## Remove access
 
 In the **MCP** tab, click **Revoke** next to the token. The assistant loses access immediately. The list also shows when each token was last used.

@@ -68,7 +68,8 @@ Providers set in the server configuration are listed at the top of the page and 
 
 The audit keeps track of sign-ins, account security changes, administration and a few recipe and family changes.
 
-- **History**: every event, with filters by text, event type, status and date.
+- **History**: what was done in the app, with filters by text, event type, status and date.
+- **AI assistants**: what [AI assistants](11-ai-assistant.md) added, edited or deleted for the users, with the token used, the element concerned and the result. What they read and the content they sent are not recorded.
 - **Suspicious logins**: sign-ins from a different country than the previous one of the same user.
 - **Countries**: the number of sign-ins per country.
 
