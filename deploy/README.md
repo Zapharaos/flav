@@ -81,7 +81,7 @@ is gone from the app, but stays in that last dump.
 
 - `backups/`: run a deployment of the current tag, or dump at any time with
   `docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' | gzip > flav.sql.gz`
-- **Uploaded photos and videos**, in the `flav_attachments` volume. No dump contains them:
+- **Uploaded photos and videos**, in the `flav-prod_attachments` volume. No dump contains them:
 
   ```sh
   docker compose exec -T flav tar -cz -C /root/data attachments > attachments.tar.gz    # back up

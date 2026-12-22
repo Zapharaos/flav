@@ -2,7 +2,7 @@
 # The whole app is served on one port (FLAV_PORT): the UI forwards /api to the backend.
 # Put a reverse proxy with HTTPS in front of it. Host-specific settings go in compose.override.yml (not versioned).
 # Deploying = ./deploy.sh <tag> (backup, pull, restart). Rolling back = ./deploy.sh rollback.
-name: flav
+name: flav-prod   # not "flav": that is the development stack of backend/docker-compose.dev.yml
 
 services:
 
