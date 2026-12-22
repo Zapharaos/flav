@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/app"
 	"github.com/Zapharaos/flav/backend/internal/auth"
@@ -52,9 +51,8 @@ func main() {
 	serverAddr := fmt.Sprintf("%s:%d", host, port)
 
 	srv := &http.Server{
-		Addr:              serverAddr,
-		Handler:           r.Router,
-		ReadHeaderTimeout: 10 * time.Second,
+		Addr:    serverAddr,
+		Handler: r.Router,
 	}
 
 	done := make(chan os.Signal, 1)

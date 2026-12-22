@@ -3,7 +3,6 @@ package router
 import (
 	"fmt"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/auth"
@@ -32,8 +31,7 @@ func New(auth *auth.Auth) *Router {
 	r.Use(middleware.Recoverer)
 
 	r.Use(zapChiLogger(zap.L(), "router"))
-	r.Use(securityHeaders)
-	r.Use(middleware.Compress(5, "text/html", "text/css", "text/javascript", "application/json", "image/svg+xml"))
+	r.Use(middleware.Compress(5, "application/json"))
 
 	// Set a timeout value on the request context (ctx), that will signal
 	// through ctx.Done() that the request has timed out and further
@@ -96,13 +94,6 @@ func New(auth *auth.Auth) *Router {
 		})
 
 	})
-
-	if _, err := os.Stat(webDir); err == nil {
-		r.Get("/*", serveWebApp(webDir))
-		r.Head("/*", serveWebApp(webDir))
-	} else {
-		zap.L().Info("Web app not found, serving the API only", zap.String("dir", webDir))
-	}
 
 	return router
 }

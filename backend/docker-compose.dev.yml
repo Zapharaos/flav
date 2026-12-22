@@ -4,7 +4,7 @@ services:
 
   app:
     build:
-      context: ..
+      context: .
     restart: unless-stopped
     ports:
       - "${BACKEND_PORT:-3000}:3000"

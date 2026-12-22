@@ -10,7 +10,8 @@ Requires Node 24 or later, and the [backend](../backend/README.md) on `http://lo
 ```bash
 npm ci
 npm start       # http://localhost:4200, proxies /api to the backend (proxy.conf.json)
-npm run build   # production build in dist/; there are no UI tests
+npm run build   # production build in dist/
+npm test        # tests of server.mjs, after a build; there are no UI tests
 ```
 
 `apiUrl` in `src/environments` is empty in development and in production: the app calls `/api` on its own origin.
@@ -30,9 +31,8 @@ npm run build   # production build in dist/; there are no UI tests
 The backend issues a 12-hour JWT, without refresh token. `TokenStorage` keeps it in `localStorage`, and the interceptor
 in `src/app/core/auth` adds it to API requests. A 401 logs the user out and returns to `/login`.
 
-## In production
+## Docker image
 
-The [`Dockerfile`](../Dockerfile) at the root puts the build in the backend image, and the backend serves it.
-[`webapp.go`](../backend/internal/router/webapp.go) holds the app route fallback, the cache rules and the security headers.
-A new external script, font or API needs a change to its Content-Security-Policy.
+`Dockerfile` builds the app and serves it with `server.mjs`, a small Express server. It holds the `/api` proxy, the app
+route fallback, the cache rules and the security headers. `API_PROXY_TARGET` is the address of the backend. A new external script, font or API needs a change to its Content-Security-Policy.
 See [deploy/README.md](../deploy/README.md) to run it.

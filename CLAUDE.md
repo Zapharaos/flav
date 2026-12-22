@@ -6,9 +6,8 @@ Flav is a self-hosted recipe manager. It is a monolith: one backend process, no 
 |---|---|---|
 | `backend/` | Go API + MCP server, PostgreSQL migrations | `backend/` (`go ...`, `make ...`) |
 | `ui/` | Angular 21 app, user guide in `ui/docs/user-guide` | `ui/` (`npm ...`) |
-| `Dockerfile` | The one published image: the Go process also serves the built UI (`internal/router/webapp.go`) | root |
-| `deploy/` | Self-hosting with the prebuilt GHCR image (`compose.yml`, `deploy.sh`) | `deploy/` |
-| `.github/` | `ci.yml` (checks), `release.yml` (image), Dependabot | n/a |
+| `deploy/` | Self-hosting with the prebuilt GHCR images (`compose.yml`, `deploy.sh`) | `deploy/` |
+| `.github/` | `ci.yml` (checks), `release.yml` (images), Dependabot | n/a |
 
 Read `backend/CLAUDE.md` before changing the backend; it holds the domain rules.
 
@@ -31,7 +30,8 @@ go build ./... && go vet ./... && gofmt -l . && go test ./...
 
 # ui/
 npm start         # :4200, proxies /api to :3000
-npm run build     # the only UI check; there are no UI tests
+npm run build     # the UI check; there are no UI tests
+npm test          # server.mjs (production server: /api proxy, headers), after a build
 ```
 
 DB integration tests need `FLAV_TEST_DB_DSN`. Use a separate database, not `flav`,

@@ -31,7 +31,7 @@ dump() {
 # Runs before anything changes: a wrong tag stops the script here
 pull() {
   echo "==> Pull $1"
-  FLAV_TAG=$1 docker compose pull flav
+  FLAV_TAG=$1 docker compose pull flav flav-ui
 }
 
 up() {
@@ -58,7 +58,7 @@ case "${1:-}" in
     echo "==> Load $file"
     in_postgres 'dropdb -U "$POSTGRES_USER" --if-exists flav_restore; createdb -U "$POSTGRES_USER" flav_restore'
     gunzip -c "$file" | in_postgres 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d flav_restore > /dev/null'
-    docker compose stop flav
+    docker compose stop flav-ui flav
     dump
     echo "==> Replace the database"
     in_postgres 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB"
