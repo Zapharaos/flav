@@ -11,7 +11,6 @@ import { Skeleton } from 'primeng/skeleton';
 import { PermissionsPermission } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
-import { SecurityTabsComponent } from './security-tabs.component';
 
 @Component({
   selector: 'app-admin-permissions-list',
@@ -23,7 +22,6 @@ import { SecurityTabsComponent } from './security-tabs.component';
     Dialog,
     InputText,
     Skeleton,
-    SecurityTabsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './permissions-list.component.html',

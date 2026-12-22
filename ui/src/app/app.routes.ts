@@ -242,10 +242,6 @@ export const routes: Routes = [
           },
           {
             path: 'security',
-            loadComponent: () =>
-              import('@pages/admin/security/security-layout.component').then(
-                (m) => m.SecurityLayoutComponent,
-              ),
             children: [
               {
                 path: 'roles',
@@ -271,7 +267,22 @@ export const routes: Routes = [
               { path: '', pathMatch: 'full', redirectTo: 'roles' },
             ],
           },
-          { path: '', pathMatch: 'full', redirectTo: 'users' },
+          {
+            path: 'sso',
+            loadComponent: () =>
+              import('@pages/admin/sso/sso.component').then((m) => m.AdminSsoComponent),
+          },
+          {
+            path: 'audit',
+            loadComponent: () =>
+              import('@pages/admin/audit/audit.component').then((m) => m.AdminAuditComponent),
+          },
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('@pages/admin/overview/overview.component').then((m) => m.AdminOverviewComponent),
+          },
         ],
       },
       { path: '', pathMatch: 'full', redirectTo: 'app/dashboard' },

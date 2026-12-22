@@ -9,6 +9,7 @@ import {
   RoleService,
   RolesRole,
   RolesRoleWithPermissions,
+  TwofactorStatus,
   UsersService,
   UsersUser,
   UsersUserSession,
@@ -63,6 +64,12 @@ export class AdminApiService {
   }
   resetPassword(id: string, password: string): Observable<unknown> {
     return this.usersApi.resetUserPassword(id, { password });
+  }
+  getUserTwoFactor(id: string): Observable<TwofactorStatus> {
+    return this.usersApi.getAdminUserTwoFactor(id);
+  }
+  disableUserTwoFactor(id: string): Observable<unknown> {
+    return this.usersApi.disableAdminUserTwoFactor(id);
   }
   getUserRoles(id: string): Observable<RolesRoleWithPermissions[]> {
     return this.usersApi.getUserRoles(id);

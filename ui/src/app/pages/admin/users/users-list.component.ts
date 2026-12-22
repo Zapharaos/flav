@@ -12,11 +12,12 @@ import { Skeleton } from 'primeng/skeleton';
 import { UsersUser } from '@core/api';
 import { AdminApiService, PERM } from '@core/admin';
 import { AuthService } from '@core/auth';
+import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { isLocked, lockedUntil } from '@shared/utils/user-lock';
 
 @Component({
   selector: 'app-admin-users-list',
-  imports: [DatePipe, ReactiveFormsModule, TranslatePipe, TableModule, InputText, Skeleton],
+  imports: [DatePipe, ReactiveFormsModule, TranslatePipe, TableModule, InputText, Skeleton, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-list.component.html',
 })

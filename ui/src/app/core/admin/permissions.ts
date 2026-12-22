@@ -42,4 +42,8 @@ export const PERM = {
   audit: {
     read: 'admin.audit.read',
   },
+  settings: {
+    read: 'admin.settings.read',
+    update: 'admin.settings.update',
+  },
 } as const;

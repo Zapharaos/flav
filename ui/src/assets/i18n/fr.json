@@ -266,7 +266,14 @@
     "own-account-use-profile": "Pour votre propre compte, utilisez la page Sécurité de votre profil.",
     "sso-failed": "La connexion unique a échoué. Veuillez réessayer.",
     "email-not-verified": "Votre e-mail est absent ou n'est pas vérifié par le fournisseur d'identité.",
-    "sso-role-not-allowed": "Votre compte n'a aucun des rôles autorisés à se connecter."
+    "sso-role-not-allowed": "Votre compte n'a aucun des rôles autorisés à se connecter.",
+    "signup-locked-by-config": "Les inscriptions sont fermées par la configuration du serveur.",
+    "sso-settings-incomplete": "URL de l'émetteur, ID client et URL de redirection sont requis pour activer l'authentification unique.",
+    "sso-url-invalid": "Les URL de l'émetteur et de redirection doivent être en https (http accepté pour localhost uniquement).",
+    "sso-icon-url-invalid": "L'icône doit être une URL https ou data:image.",
+    "sso-role-mapping-invalid": "Chaque ligne de correspondance doit être « rôle fournisseur:rôle Flav ».",
+    "sso-role-unknown": "La correspondance des rôles cite un rôle Flav qui n'existe pas.",
+    "sso-client-secret-required": "Saisissez à nouveau le secret client quand vous changez d'émetteur."
   },
   "auth": {
     "login": {
@@ -477,14 +484,7 @@
   },
   "admin": {
     "title": "Administration",
-    "subtitle": "Gérez les utilisateurs, les rôles et les permissions.",
-    "tabs": {
-      "users": "Utilisateurs",
-      "security": "Sécurité",
-      "ingredients": "Ingrédients",
-      "utensils": "Ustensiles",
-      "imageFetchEvents": "Récupérations d'images"
-    },
+    "subtitle": "Gérez les utilisateurs, les accès, les données partagées et les réglages.",
     "common": {
       "create": "Créer",
       "save": "Enregistrer",
@@ -540,7 +540,14 @@
       "allSessionsRevoked": "Toutes les sessions ont été révoquées.",
       "revokeAllConfirm": "Révoquer toutes les sessions de cet utilisateur ?",
       "noSessions": "Aucune session active.",
-      "unknown": "Inconnu"
+      "unknown": "Inconnu",
+      "twoFactor": {
+        "title": "Authentification à deux facteurs",
+        "desc": "Activée. À désactiver si l'utilisateur a perdu son application d'authentification et ses codes de secours.",
+        "disable": "Désactiver l'authentification à deux facteurs",
+        "confirm": "L'utilisateur se connectera avec son seul mot de passe jusqu'à ce qu'il la réactive. Vérifiez d'abord qui fait la demande.",
+        "disabled": "Authentification à deux facteurs désactivée."
+      }
     },
     "roles": {
       "title": "Rôles",
@@ -586,12 +593,6 @@
       "deleteConfirmHeader": "Supprimer la permission",
       "deleted": "Permission supprimée.",
       "empty": "Aucune permission."
-    },
-    "security": {
-      "tabs": {
-        "roles": "Rôles",
-        "permissions": "Permissions"
-      }
     },
     "library": {
       "count": "{{ count }} au total",
@@ -682,6 +683,137 @@
         "autofetch": "Auto",
         "admin_refetch": "Manuel"
       }
+    },
+    "nav": {
+      "general": "Général",
+      "access": "Accès",
+      "data": "Données",
+      "system": "Système"
+    },
+    "overview": {
+      "title": "Vue d'ensemble",
+      "viewAll": "Tout voir",
+      "tiles": {
+        "manage": "Gérer",
+        "usersHint": "+{{ count }} sur les 30 derniers jours"
+      },
+      "signup": {
+        "title": "Inscriptions",
+        "hint": "Autoriser les nouveaux comptes (inscription par e-mail et première connexion unique).",
+        "locked": "L'inscription par e-mail est fermée par la configuration du serveur (FLAV_AUTH_REGISTRATION_ENABLED).",
+        "saved": "Réglage des inscriptions enregistré."
+      },
+      "activity": {
+        "title": "Activité récente",
+        "description": "Les derniers événements du journal d'audit.",
+        "suspicious": "{{ count }} connexion(s) suspecte(s) sur les 7 derniers jours"
+      },
+      "signups": {
+        "title": "Nouveaux utilisateurs",
+        "description": "Comptes créés sur les 30 derniers jours.",
+        "empty": "Aucun nouvel utilisateur sur les 30 derniers jours."
+      },
+      "config": {
+        "title": "Configuration",
+        "description": "Inscriptions et authentification unique.",
+        "on": "Activé",
+        "off": "Désactivé"
+      }
+    },
+    "audit": {
+      "title": "Audit",
+      "views": {
+        "history": "Historique",
+        "suspicious": "Connexions suspectes",
+        "countries": "Pays"
+      },
+      "historyDesc": "Connexions, sécurité des comptes, administration et quelques changements de recettes et de familles. Les adresses IP sont supprimées après 7 jours.",
+      "suspiciousDesc": "Connexions depuis un pays différent de la connexion précédente de l'utilisateur.",
+      "countriesDesc": "Connexions par pays, d'après l'adresse IP.",
+      "search": "Recherche",
+      "searchPlaceholder": "E-mail, IP, ressource…",
+      "all": "Tous",
+      "types": {
+        "label": "Types d'événement",
+        "login_success": "Connexion",
+        "login_failure": "Connexion échouée",
+        "login_suspicious": "Connexion suspecte",
+        "logout": "Déconnexion",
+        "session_revoke": "Session révoquée",
+        "password_change": "Changement de mot de passe",
+        "password_reset": "Réinitialisation du mot de passe",
+        "email_change": "Changement d'e-mail",
+        "two_factor_enable": "Deux facteurs activés",
+        "two_factor_disable": "Deux facteurs désactivés",
+        "recovery_codes_regenerate": "Codes de secours régénérés",
+        "mcp_token_create": "Jeton MCP créé",
+        "mcp_token_revoke": "Jeton MCP révoqué",
+        "user_register": "Inscription",
+        "user_update": "Utilisateur modifié",
+        "user_delete": "Utilisateur supprimé",
+        "user_roles_change": "Changement des rôles d'un utilisateur",
+        "role_change": "Changement de rôle",
+        "permission_change": "Changement de permission",
+        "settings_change": "Changement de réglage",
+        "ingredient_change": "Changement d'ingrédient",
+        "utensil_change": "Changement d'ustensile",
+        "recipe_delete": "Recette supprimée",
+        "family_change": "Changement de famille",
+        "other": "Autre"
+      },
+      "status": {
+        "label": "Statut",
+        "success": "Succès",
+        "failure": "Échec"
+      },
+      "from": "Du",
+      "to": "Au",
+      "date": "Date",
+      "event": "Événement",
+      "user": "Utilisateur",
+      "userFilter": "Filtré sur un utilisateur",
+      "clearUser": "Retirer le filtre utilisateur",
+      "country": "Pays",
+      "device": "Appareil",
+      "ip": "Adresse IP",
+      "eventsCount": "{{ count }} événement(s)",
+      "empty": "Aucun événement ne correspond à ces filtres.",
+      "suspiciousEmpty": "Aucune connexion suspecte.",
+      "viewHistory": "Historique",
+      "countriesEmpty": "Aucune connexion enregistrée pour le moment.",
+      "totalLogins": "Connexions",
+      "totalSuspicious": "Connexions suspectes",
+      "totalCountries": "Pays",
+      "logins": "Connexions",
+      "suspicious": "Suspectes",
+      "share": "Part"
+    },
+    "sso": {
+      "title": "Authentification unique",
+      "configTitle": "Fournisseurs de la configuration du serveur",
+      "configHint": "Définis dans config.yaml ou l'environnement, en lecture seule ici. Le fournisseur ci-dessous s'ajoute à eux sur la page de connexion.",
+      "enabled": "Activer l'authentification unique",
+      "enabledHint": "Affiche un bouton de connexion pour le fournisseur OpenID Connect ci-dessous.",
+      "providerName": "Nom du fournisseur (bouton de connexion)",
+      "iconUrl": "URL de l'icône (bouton de connexion)",
+      "issuerUrl": "URL de l'émetteur",
+      "clientId": "ID client",
+      "clientSecret": "Secret client",
+      "clientSecretSet": "Enregistré : laisser vide pour le garder",
+      "redirectUrl": "URL de redirection",
+      "redirectUrlHint": "Le callback de l'API (…/api/v1/auth/sso/panel/callback), à déclarer aussi chez le fournisseur.",
+      "additionalScopes": "Scopes supplémentaires",
+      "additionalScopesHint": "Un par ligne, demandés avec openid, email et profile (ex. groups).",
+      "rolesTitle": "Rôles",
+      "roleClaim": "Claim des rôles",
+      "roleClaimHint": "Chemin des rôles dans la réponse du fournisseur : groups (Authelia, tinyauth), realm_access.roles (Keycloak). \\. pour un point littéral. Par défaut : groups.",
+      "allowedRoles": "Rôles autorisés",
+      "allowedRolesHint": "Un par ligne. Il en faut un pour se connecter. Vide : aucune vérification.",
+      "adminRoles": "Rôles administrateur",
+      "adminRolesHint": "Un par ligne. L'un d'eux donne le rôle super_admin, retiré sinon. Vide : les droits admin ne sont pas gérés.",
+      "roleMapping": "Correspondance des rôles",
+      "roleMappingHint": "Un « rôle fournisseur:rôle Flav » par ligne, synchronisé à chaque connexion. Les autres rôles ne sont pas modifiés.",
+      "saved": "Réglages de l'authentification unique enregistrés."
     }
   },
   "vocab": {
@@ -1460,6 +1592,18 @@
     "admin-utensils": {
       "label": "Ustensiles (admin)",
       "keywords": "administration librairie matériel"
+    },
+    "admin-overview": {
+      "label": "Vue d'ensemble de l'administration",
+      "keywords": "administration tableau de bord inscriptions statistiques"
+    },
+    "admin-sso": {
+      "label": "Authentification unique",
+      "keywords": "administration sso oidc openid connexion fournisseur"
+    },
+    "admin-audit": {
+      "label": "Audit",
+      "keywords": "administration historique événements connexions suspectes pays sécurité"
     }
   }
 }
