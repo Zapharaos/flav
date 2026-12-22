@@ -28,6 +28,7 @@ services:
       - flav-network
 
   postgres:
+    # Behind production (deploy/compose.yml) on purpose: a newer major cannot read an existing ./data/postgres.
     image: postgres:17-bookworm
     restart: unless-stopped
     ports:
@@ -51,7 +52,7 @@ services:
   # Optional: only needed when redis.enabled=true in config (multi-instance setups).
   # By default the backend uses an in-process key-value store and this can be removed.
   redis:
-    image: redis:latest
+    image: redis:8-alpine
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"
