@@ -12,6 +12,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
 	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/storage"
 	"github.com/Zapharaos/flav/backend/internal/wishes"
 	"github.com/Zapharaos/flav/backend/migrations"
 	"github.com/google/uuid"
@@ -49,6 +50,7 @@ func setupMCP(t *testing.T) (context.Context, uuid.UUID) {
 		recipes.ReplaceGlobals(recipes.NewPostgresRepository(db)),
 		planning.ReplaceGlobals(planning.NewPostgresRepository(db)),
 		wishes.ReplaceGlobals(wishes.NewPostgresRepository(db)),
+		storage.ReplaceGlobals(storage.NewLocalStorage(t.TempDir())),
 	}
 	t.Cleanup(func() {
 		for _, restore := range restores {

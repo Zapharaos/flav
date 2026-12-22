@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/zap"
@@ -154,7 +155,17 @@ func toolImageUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageUpl
 	img, err := imagesvc.UploadRecipeImage(user.ID, recipeID, stepID, role, in.FileName, in.MimeType, bytes.NewReader(data))
 	if err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
+			if stepID != nil {
+				return nil, imageOutput{}, errors.New("recipe not found, or the step is not one of its steps")
+			}
 			return nil, imageOutput{}, errors.New("recipe not found")
+		}
+		if errors.Is(err, recipes.ErrMIMENotAllowed) {
+			allowed := imagesvc.AllowedImageMIMEs()
+			if isVideo {
+				allowed = imagesvc.AllowedVideoMIMEs()
+			}
+			return nil, imageOutput{}, fmt.Errorf("%w, accepted: %s", recipes.ErrMIMENotAllowed, strings.Join(allowed, ", "))
 		}
 		return nil, imageOutput{}, toolErr(err, "image_upload")
 	}

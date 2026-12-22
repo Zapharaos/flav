@@ -2,9 +2,11 @@ package mcp
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
@@ -47,6 +49,9 @@ func connect(t *testing.T, userID uuid.UUID) *mcpsdk.ClientSession {
 	t.Cleanup(func() { _ = session.Close() })
 	return session
 }
+
+// pngBase64 is an image of one pixel.
+const pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
 type args = map[string]any
 
@@ -134,6 +139,29 @@ func TestProtocolRecipePatchNutrition(t *testing.T) {
 	for i, want := range []float64{250.5, 1, 2, 3, 4, 5, 6, 2} { // salt was not sent: unchanged
 		if got[i] == nil || *got[i] != want {
 			t.Errorf("nutrition value %d = %v, want %v", i, got[i], want)
+		}
+	}
+}
+
+func TestProtocolErrorsGuideTheAgent(t *testing.T) {
+	_, userID := setupMCP(t)
+	s := connect(t, userID)
+	recipeID := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Soup"}).Recipe.ID
+	wishID := mustCall[wishOutput](t, s, "wish_create", args{"label": "sushi"}).Wish.ID.String()
+	unknown := uuid.NewString()
+	text := base64.StdEncoding.EncodeToString([]byte("not an image"))
+
+	for _, tc := range []struct {
+		tool, want string
+		in         args
+	}{
+		{"image_upload", "accepted: image/jpeg", args{"recipeId": recipeID, "fileName": "a.png", "contentBase64": text}},
+		{"image_upload", "recipe not found", args{"recipeId": unknown, "fileName": "a.png", "contentBase64": pngBase64}},
+		{"image_upload", "not one of its steps", args{"recipeId": recipeID, "role": "step", "stepId": unknown, "fileName": "a.png", "contentBase64": pngBase64}},
+		{"wish_to_meal_plan", "meal-plan-not-found", args{"id": wishID, "mealPlanId": unknown}},
+	} {
+		if _, got := call[args](t, s, tc.tool, tc.in); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: error = %q, want it to contain %q", tc.tool, got, tc.want)
 		}
 	}
 }
