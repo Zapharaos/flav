@@ -96,6 +96,7 @@ func CreateCollection(w http.ResponseWriter, r *http.Request) {
 //	@Param			q		query		string	false	"free-text search (name, description)"
 //	@Param			familyIds	query		string	false	"comma-separated family group ids; implies source=family"
 //	@Param			authorIds	query		string	false	"comma-separated author (owner) ids"
+//	@Param			sharing	query		string	false	"sharing state: private = reachable by nobody, shared = reachable by someone"	Enums(private, shared)
 //	@Param			limit	query		integer	false	"page size (default 25, max 200)"
 //	@Param			offset	query		integer	false	"page offset"
 //	@Success		200	{object}	collectionListResult	"collections page"
@@ -125,6 +126,13 @@ func ListCollections(w http.ResponseWriter, r *http.Request) {
 		AuthorIDs: authorIDs,
 	}
 	q := r.URL.Query()
+	switch s := q.Get("sharing"); s {
+	case "", recipes.SharingStatePrivate, recipes.SharingStateShared:
+		filter.SharingState = s
+	default:
+		render.BadRequest(w, r, errors.New("invalid sharing"))
+		return
+	}
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.ParseUint(v, 10, 64)
 		if err != nil {

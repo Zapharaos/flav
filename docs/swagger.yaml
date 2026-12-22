@@ -277,6 +277,27 @@ definitions:
           $ref: '#/definitions/wishes.Wish'
         type: array
     type: object
+  handlers.bulkShareRequest:
+    properties:
+      collectionIds:
+        items:
+          type: string
+        type: array
+      familyIds:
+        items:
+          type: string
+        type: array
+      permission:
+        type: string
+      recipeIds:
+        items:
+          type: string
+        type: array
+      userIds:
+        items:
+          type: string
+        type: array
+    type: object
   handlers.changePasswordRequest:
     properties:
       confirmation:
@@ -1163,6 +1184,13 @@ definitions:
       servings:
         type: integer
     type: object
+  recipes.BulkShareResult:
+    properties:
+      applied:
+        type: integer
+      skipped:
+        type: integer
+    type: object
   recipes.Collection:
     properties:
       createdAt:
@@ -1260,6 +1288,17 @@ definitions:
         type: string
       updatedAt:
         type: string
+    type: object
+  recipes.FamilySharingDetail:
+    properties:
+      collections:
+        items:
+          $ref: '#/definitions/recipes.SharingItem'
+        type: array
+      recipes:
+        items:
+          $ref: '#/definitions/recipes.SharingItem'
+        type: array
     type: object
   recipes.Ingredient:
     properties:
@@ -1771,6 +1810,54 @@ definitions:
       userId:
         type: string
     type: object
+  recipes.SharingFamily:
+    properties:
+      collectionCount:
+        type: integer
+      familyId:
+        type: string
+      name:
+        type: string
+      recipeCount:
+        type: integer
+    type: object
+  recipes.SharingItem:
+    properties:
+      id:
+        type: string
+      permission:
+        type: string
+      title:
+        type: string
+    type: object
+  recipes.SharingOverview:
+    properties:
+      families:
+        items:
+          $ref: '#/definitions/recipes.SharingFamily'
+        type: array
+      recipients:
+        items:
+          $ref: '#/definitions/recipes.SharingRecipient'
+        type: array
+    type: object
+  recipes.SharingRecipient:
+    properties:
+      collectionCount:
+        type: integer
+      email:
+        type: string
+      name:
+        type: string
+      notebookShared:
+        type: boolean
+      permission:
+        type: string
+      recipeCount:
+        type: integer
+      userId:
+        type: string
+    type: object
   recipes.SourceCounts:
     properties:
       family:
@@ -1914,6 +2001,21 @@ definitions:
       utensils:
         items:
           $ref: '#/definitions/recipes.RecipeUtensil'
+        type: array
+    type: object
+  recipes.UserSharingDetail:
+    properties:
+      collections:
+        items:
+          $ref: '#/definitions/recipes.SharingItem'
+        type: array
+      notebookPermission:
+        type: string
+      notebookShared:
+        type: boolean
+      recipes:
+        items:
+          $ref: '#/definitions/recipes.SharingItem'
         type: array
     type: object
   recipes.Utensil:
@@ -4339,6 +4441,14 @@ paths:
         in: query
         name: authorIds
         type: string
+      - description: 'sharing state: private = reachable by nobody, shared = reachable
+          by someone'
+        enum:
+        - private
+        - shared
+        in: query
+        name: sharing
+        type: string
       - description: page size (default 25, max 200)
         in: query
         name: limit
@@ -5018,6 +5128,83 @@ paths:
       security:
       - Bearer: []
       summary: List the authors of the collections you can access
+      tags:
+      - Recipe Collections
+  /api/v1/user/collections/shares/bulk:
+    delete:
+      consumes:
+      - application/json
+      description: Revokes the given users' and family groups' access to every listed
+        collection in one call. Idempotent. Collections the caller does not own are
+        ignored.
+      operationId: BulkUnshareCollections
+      parameters:
+      - description: collectionIds + userIds/familyIds
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.bulkShareRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: applied tally
+          schema:
+            $ref: '#/definitions/recipes.BulkShareResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke many collections from many recipients
+      tags:
+      - Recipe Collections
+    post:
+      consumes:
+      - application/json
+      description: Grants the given users (at the given permission) and family groups
+        access to every listed collection in one call. Collections the caller does
+        not own are skipped. The caller must belong to each family group.
+      operationId: BulkShareCollections
+      parameters:
+      - description: collectionIds + userIds/familyIds + permission
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.bulkShareRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: applied/skipped tally
+          schema:
+            $ref: '#/definitions/recipes.BulkShareResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share many collections with many recipients
       tags:
       - Recipe Collections
   /api/v1/user/dashboard:
@@ -7467,6 +7654,14 @@ paths:
         in: query
         name: familyPrivate
         type: boolean
+      - description: 'sharing state: private = reachable by nobody, shared = reachable
+          by someone (any channel)'
+        enum:
+        - private
+        - shared
+        in: query
+        name: sharing
+        type: string
       - description: free-text search (title, description, note)
         in: query
         name: q
@@ -8774,6 +8969,84 @@ paths:
       summary: Draw a random accessible recipe
       tags:
       - Recipes
+  /api/v1/user/recipes/shares/bulk:
+    delete:
+      consumes:
+      - application/json
+      description: 'Revokes the given users'' and family groups'' access to every
+        listed recipe in one call. Idempotent: a missing grant is a no-op. Recipes
+        the caller does not own are ignored.'
+      operationId: BulkUnshareRecipes
+      parameters:
+      - description: recipeIds + userIds/familyIds
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.bulkShareRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: applied tally
+          schema:
+            $ref: '#/definitions/recipes.BulkShareResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Revoke many recipes from many recipients
+      tags:
+      - Recipe Sharing
+    post:
+      consumes:
+      - application/json
+      description: Grants the given users (at the given permission) and family groups
+        access to every listed recipe in one call. Recipes the caller does not own
+        are skipped. Family grants are always edit-strength; the caller must belong
+        to each family group.
+      operationId: BulkShareRecipes
+      parameters:
+      - description: recipeIds + userIds/familyIds + permission
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.bulkShareRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: applied/skipped tally
+          schema:
+            $ref: '#/definitions/recipes.BulkShareResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Share many recipes with many recipients
+      tags:
+      - Recipe Sharing
   /api/v1/user/recipes/suggestions:
     get:
       description: 'Ranks recipes the authenticated user can access (owned + shared)
@@ -9140,6 +9413,102 @@ paths:
       tags:
       - Recipes
       - References
+  /api/v1/user/sharing/families/{familyId}:
+    get:
+      description: Lists every recipe and collection the authenticated user has granted
+        to a given family group. Family grants are always edit-strength, so no permission
+        is reported.
+      operationId: GetSharingWithFamily
+      parameters:
+      - description: family group id
+        format: uuid
+        in: path
+        name: familyId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: detail
+          schema:
+            $ref: '#/definitions/recipes.FamilySharingDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: What one family reaches of yours
+      tags:
+      - Recipe Sharing
+  /api/v1/user/sharing/overview:
+    get:
+      description: 'Recipient-axis view of the authenticated user''s recipe & collection
+        sharing: every user and family group that reaches at least one of their recipes
+        or collections, each with a tally of how many recipes/collections they reach,
+        whether the whole notebook is shared, and the strongest permission held. Drill
+        into a recipient with the /recipients/{userId} and /families/{familyId} sub-routes.'
+      operationId: GetSharingOverview
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: overview
+          schema:
+            $ref: '#/definitions/recipes.SharingOverview'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Sharing supervision overview
+      tags:
+      - Recipe Sharing
+  /api/v1/user/sharing/recipients/{userId}:
+    get:
+      description: 'Lists every recipe and collection a given user reaches through
+        the authenticated user''s user-to-user grants, each tagged with the granting
+        permission, plus whether the whole notebook is shared. Recipes reached only
+        via the notebook grant are not enumerated: the notebook flag stands for all
+        of them (revoke it via DELETE /user/notebook/shares/{userId}).'
+      operationId: GetSharingWithUser
+      parameters:
+      - description: recipient user id
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: detail
+          schema:
+            $ref: '#/definitions/recipes.UserSharingDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: What one user reaches of yours
+      tags:
+      - Recipe Sharing
   /api/v1/user/shopping-lists:
     get:
       description: 'Lists shopping lists accessible to the authenticated user (own,

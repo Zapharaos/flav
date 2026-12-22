@@ -9,7 +9,7 @@ go build ./...                 # compile everything
 go vet ./...                   # static checks
 gofmt -l internal/             # list unformatted files (should be empty)
 go test ./...                  # unit tests; DB integration tests skip without a DSN
-FLAV_TEST_DB_DSN="postgres://postgres:postgres@localhost:5432/flav?sslmode=disable" \
+FLAV_TEST_DB_DSN="postgres://postgres:postgres@localhost:5434/flav?sslmode=disable" \
   go test ./...                # run integration tests too
 swag init -ot yaml             # regenerate docs/swagger.yaml after HTTP/DTO changes
 ```
@@ -62,6 +62,72 @@ only course and diet are controlled this way.
   of recipes (many-to-many via `recipe_collection_items`); sharing a collection
   grants access to every recipe currently in it. NB: "notebook" = the whole book;
   "collection" = a named folder (these were disambiguated on 2026-07-05).
+- **Listing share summary.** The unified listings of the four shareable entities
+  (collections, meal plans, shopping lists, wishes) embed *who has access* without an
+  N+1: two `LEFT JOIN LATERAL`s built by `dbutils.FamilySharesLateral` /
+  `dbutils.SharedWithLateral` (`internal/utils/dbutils/share_summary.go`) aggregate a
+  `familyShares [{id,name}]` and a `sharedWith [{userId,name,email,permission}]` column,
+  decoded into typed slices by each domain's `decode…ShareSummary` (the raw `[]byte`
+  fields are `json:"-"` and cleared right after).
+  - `familyShares` lists the granted groups **the viewer belongs to**. Since a grant only
+    ever targets one of the *owner's* groups, and the owner is a member of them, this one
+    predicate reads as "every family" for the owner and "the families through which I have
+    access" for anyone else. It can never name a group the viewer is not in.
+  - `sharedWith` is **owner-only** (`AND owner = viewer` inside the lateral — a recipient
+    must not enumerate the other recipients) and capped at `dbutils.SharedWithPreviewLimit`
+    (5); pair it with the row's `shareCount` for the untruncated total. Two integration
+    tests pin the leak (`TestListCollectionsShareSummary`, `TestListShareSummaryOwnerVsMember`).
+  - Wishes carry `familyShares` + `sharedWithFamily` but **no `shareCount`**: there is no
+    `wish_shares` table, family grants are their only sharing mechanism, so it would always
+    be 0.
+- **Family sharing is a per-family grant, not a boolean.** The old all-or-nothing
+  `family_private` column (and the wishes' `private`) was dropped on 2026-07-10
+  (`20260710110000_family_shares_per_group.sql`) because, once a user could belong to
+  several families, `family_private = false` meant "share with *every* one of my
+  families" with no way to pick. Each shareable entity now has a grant table —
+  `recipe_family_shares`, `collection_family_shares`, `meal_plan_family_shares`,
+  `shopping_list_family_shares`, `wish_family_shares` — keyed `(entity_id,
+  family_group_id)`. **No row = family-private.** Unlike the per-user share tables a
+  family grant carries no `permission` (always edit).
+  - Written two ways: declaratively via the entity's create/update `familyIds`, or one
+    group at a time via the `/{id}/family-shares` sub-resource (`GET`, `PUT` to replace
+    the set, `PUT`/`DELETE /{familyId}` to toggle one). Wishes only get `GET`/`PUT`.
+  - `familyIds` is a **pointer**: `null`/omitted = "default" on create (every family the
+    owner belongs to, preserving the old `family_private = false`) and "leave unchanged"
+    on update; `[]` = private. Handlers reject ids the caller does not belong to
+    (`validateFamilyIDs`); `PatchShared` additionally rejects `familyIds` from a non-owner
+    edit-recipient, since who to share with is an owner-only decision.
+  - Consequence: joining a family no longer retroactively shares recipes created before
+    you joined — grants are written at create/update time, not resolved at read time.
+  - Reading: `familyScope` (recipes) and the `fam.ok IS NOT NULL` lateral joins
+    (collections, plans, lists) test *"is this granted to a group I'm in"*; the grant only
+    exists between an entity and one of its owner's groups, so viewer membership is the
+    whole test — this replaced the old `fm_viewer`/`fm_owner` self-joins. The
+    transversal `?familyId=` filter is now just an extra `AND family_group_id = $n`.
+  - `recipes.RecipeAccessibleSQL(idExpr, ownerExpr, viewerExpr)` is the SQL mirror of
+    `recipeAccess` (owner OR family grant OR recipe/notebook/collection share). `planning`
+    and `wishes` use it to blank the titles of recipes the viewer cannot reach. Do NOT
+    substitute a family-grant-only check there: an explicitly shared recipe must still
+    resolve its title.
+- **Transversal listing filters: `?familyIds=` and `?authorIds=`** (both comma-separated
+  uuid lists), on the recipes / collections / meal-plans / shopping-lists / wishes
+  listings, the recipe discovery routes and the dashboard.
+  - **`familyIds` IMPLIES the family source.** Naming the groups you want already says
+    "only what those families share with me", so it supersedes `source=` (the mine/shared
+    branches are dropped) and excludes the viewer's own rows. There is deliberately NO
+    "familyIds requires source=family" 400 any more — that rule existed when the parameter
+    was the singular `familyId`. Ids the viewer does not belong to → 400
+    (`queryFamilyIDs` → `validateFamilyIDs`).
+  - **`authorIds` is NOT validated.** An author you cannot see simply matches no accessible
+    row, so an unknown id yields an empty page rather than an error — no existence oracle.
+  - Each domain exposes `GET …/authors` (`internal/handlers/authors.go`) returning
+    `dbutils.Author{userId,name,email,count}` for the entities THAT viewer can reach in
+    THAT domain, counted with the same scope as the listing. A per-domain route, not a
+    shared `?domain=` one: the accessible set is defined by each domain's own share rules.
+  - `ListAccessibleRecipeAuthors` evaluates `accessScope` **inside a subquery**: the scope
+    emits unqualified `id`/`user_id` (built for the unaliased recipes table), so joining
+    `users` in the same scope makes `id` ambiguous. `TestListAccessibleRecipeAuthors`
+    caught exactly that.
 - Favorites (`recipe_favorites`, a flat `user_id`/`recipe_id` membership table) are a
   personal per-user marker on the user's **own** recipes — no naming, no sharing (owner-
   scoped, like collections but simpler). Toggle with `PUT`/`DELETE
@@ -70,11 +136,21 @@ only course and diet are controlled this way.
   reads (`Get`/`List`/favorites) carry an `isFavorite` flag on `RecipeWithRelations`,
   populated by `markFavorites`; other read paths (shared, collection) leave it false.
   HTTP-only, no MCP tools (parity with collections).
-- A recipe's `note` field is private by default: every share/notebook/collection
-  grant carries an `include_note` flag (default false) and the note is blanked in all
-  recipient-facing reads (`GetSharedRecipe`, `ListSharedWithMe`, `GetSharedCollection`)
-  and in `CopyRecipe` unless a grant opted in. Note visibility is the OR of the
-  viewer's matching grants; the owner always sees their own note.
+- **A recipe's `note` follows access: whoever can read the recipe reads its note.** The
+  per-grant `include_note` opt-in was dropped on 2026-07-10
+  (`20260710130000_drop_share_include_note.sql`, three columns). It only ever applied to
+  user-to-user grants — family grants always exposed the note — and the asymmetry cost a
+  `noteVisible` value threaded through `recipeAccess` / `collectionAccess` /
+  `GetSharedRecipe` / `ListSharedWithMe` / `CopyRecipe`, plus a boolean on every share
+  endpoint, all to gate one string. There is now **no note blanking anywhere**: not in the
+  discovery feed, not in favorites, not in a copy. A note you do not want shared belongs
+  in a recipe you do not share. Do not reintroduce a per-grant flag.
+- `ListCollections` is **paginated** (`limit`/`offset`, `DefaultLimit`/`MaxLimit`) and
+  returns `(page, total)`; the handler wraps it in `{collections, total}`. Both the
+  `source=` filter (`collectionSourceExpr`) and the pagination run **in SQL** — this is
+  not a style choice: a `LIMIT` applied before a Go-side source filter returns short
+  pages, and a total computed after it is wrong. `TestListCollectionsPagination` pins it
+  with names ordered so a naive implementation yields an empty page.
 - Meal plans & shopping lists live in the `planning` domain (`internal/planning`),
   separate from `recipes` (which it depends on read-only). A **meal plan** is a named
   list of entries, each either a recipe **accessible to the plan owner** (their own OR
@@ -145,20 +221,74 @@ only course and diet are controlled this way.
   `from-recipe` takes an optional `?servings=`, and `from-meal-plan`/`from-meal-plan/{id}`
   scale each entry by its own `servings` override; the scaled quantity is what the item
   snapshot stores, so aggregation is unchanged. `ScaleFactor` guards div-by-zero (recipe
-  servings 0 → factor 1).
-- Recipe **discovery** for the planning UIs (randomizer + suggestion feed) lives in the
-  `recipes` domain: `recipes.R().ListAccessibleRecipes(viewer, filter, excludeIDs)` unions
-  the viewer's own AND shared recipes (dedup, reusing `sharedScope` + `pageRecipesWhere`),
-  blanks other owners' notes, honors the usual filters + an `exclude` list, and accepts a
-  `recipes.SortRandom` sort (`ORDER BY random()`). Exposed as `GET /recipes/accessible`
-  (paginated feed) and `GET /recipes/random` (one random accessible recipe, `sortBy=random`
-  + `limit=1`, 404 when the filtered set is empty). Adding a drawn/suggested recipe reuses
-  the existing add endpoints (meal-plan entry, `from-recipe`).
+  servings 0 → factor 1). Changing a recipe's persons **after** it is in a list is a
+  `PUT .../items/from-recipe/{recipeId}?servings=` (`ReplaceShoppingListItemsFromRecipe`):
+  remove + re-add in one call, resetting only that recipe's checked state. An in-place
+  re-scale is deliberately NOT offered — it cannot reconcile already-checked items; instead
+  the `RemainingQuantity` above is the source of truth while shopping.
+- Recipe **discovery** for the planning UIs lives in the `recipes` domain, in three
+  flavors over the same "accessible" scope. `recipes.R().ListAccessibleRecipes(viewer,
+  filter, excludeIDs)` unions the viewer's own AND shared recipes (dedup, reusing
+  `sharedScope` + `pageRecipesWhere`), blanks other owners' notes, flags the viewer's own
+  favorites, honors the usual filters + an `exclude` list, and accepts a `recipes.SortRandom`
+  sort (`ORDER BY random()`). Exposed as:
+  - `GET /recipes/accessible` — raw paginated feed.
+  - `GET /recipes/random` — one random accessible recipe (`sortBy=random` + `limit=1`, 404
+    when the filtered set is empty).
+  - `GET /recipes/suggestions` — a **ranked** feed (real discovery, not a listing). The
+    pure/DB-free scorer `recipes.SuggestRecipes` (in `internal/recipes/suggest.go`) ranks a
+    randomized candidate pool by **novelty** (never cooked > cooked long ago > cooked
+    recently, half-life decay), a small **favorite** nudge, then greedily re-ranks for
+    **diversity** — an MMR-style penalty on ingredient-set Jaccard + same course + same
+    cuisine, measured against both the already-picked batch AND the recipes already in the
+    target plan/list (`?mealPlanId=` / `?shoppingListId=`, whose recipes are also excluded).
+    Selection is **stochastic** (softmax over the top-K marginals, seeded per request) so
+    repeated calls surface different — but still strong — recipes instead of the same batch;
+    tests pin the deterministic argmax path (nil `Rand`).
+    The novelty signal comes from `planning.R().LastCookedByRecipe(userID, ids)` (MAX date of
+    the user's own `cooked=true` entries; the handler wires it in — `recipes` never depends
+    on `planning`). Each result carries a `reason` code (`never_cooked`/`long_ago`/`recent`)
+    + `lastCookedAt` for the UI to localize.
+  Adding a drawn/suggested recipe reuses the existing add endpoints (meal-plan entry,
+  `from-recipe`).
 - In-app notifications live in their own `notifications` domain/table (kept separate
   from `auth_events`, which is a security/audit log). Sharing emits one to the
   recipient, best-effort, from the share handlers (never fails the share) — recipe,
   notebook, collection, meal-plan and shopping-list shares all do. The system is
   **in-app only — there is deliberately no email/SMTP code anywhere; do not add any.**
+- The **dashboard** (`GET /user/dashboard`, `handlers.GetDashboard` in
+  `internal/handlers/dashboard.go`) is a **read-only aggregation** with no table of its
+  own: one handler fans out to the recipes, planning, wishes and notifications domains'
+  `R()` (the pattern `handlers.SuggestRecipes` already uses) and returns a single
+  `DashboardResponse`. Sections: newest shared/family recipes (`ListAccessibleRecipes` with
+  `Sources=[family,shared]`, `createdAt desc`), the most-recently-updated active meal plan
+  and shopping list (picked in Go — the list queries sort by name), `cookingSoon` (new
+  `planning.UpcomingEntries` — nearest dated, uncooked entries across accessible active
+  plans), a random recipe, a short ranked `computeSuggestions` feed (extracted from
+  `SuggestRecipes`), active meal wishes and the unread-notification count. **Every section is
+  best-effort**: a sub-call error logs and leaves that section empty/nil, never failing the
+  whole response (only 401 short-circuits). HTTP-only, no MCP tool.
+- **Wishes** (`internal/wishes`) are a single flat, **family-shared pool** of meal wishes —
+  there is deliberately **no list container** (an earlier named-list model was dropped on
+  2026-07-09). Each `wish` is owned by its author and is EITHER a recipe accessible to them
+  OR free text (`label`), with an optional `note`. It is visible to the family groups it is
+  granted to via `wish_family_shares` (no grant = author-only; this replaced the `private`
+  boolean on 2026-07-10). `ListWishes` unifies the viewer's own + the wishes granted to one
+  of their groups (`Source` mine/family), filterable by source and `fulfilled`, paginated.
+  **Visibility implies mutability**: anyone who can see a wish can edit/delete/fulfill it.
+  Because the editor may not be the author, `setWishFamilyGrantsTx` filters `familyIds`
+  against the **author's** memberships in SQL rather than the caller's (invalid ids are
+  silently dropped) — the other entities validate in the handler, where actor == owner.
+  The `wish_create`/`wish_update` MCP tools keep an LLM-friendly `private` bool (mapped to
+  an empty `familyIds`) alongside an optional `familyIds`. `fulfilled_at`
+  (+ `fulfilled_by_id`) marks a wish done — cockable by any family member so an idea does not
+  linger when the cook is not the author. The `fulfilled` filter is **tri-state** (`WishFilter.Fulfilled *bool`):
+  omit `?fulfilled=` for ALL wishes, `?fulfilled=false` for active (not-yet-done), `?fulfilled=true`
+  for done. (NB: the default with no param is ALL, not active — the frontend's active view must send
+  `fulfilled=false`; the dashboard's wishes section does so explicitly.) The `/wishes/{id}/to-meal-plan/{mealPlanId}` and
+  `/to-shopping-list/{shoppingListId}` gateways turn a wish into a plan entry / shopping items
+  (handler-orchestrated via `planning.R()`; `wishes` never depends on `planning`), with
+  `?fulfill=true` marking it done. Exposed over MCP as `wish_*` tools.
 - Ingredients & utensils are a global shared library; admins supervise/merge them.
   Names are normalized on create/resolve/rename (`recipes.NormalizeLibraryName`: trim,
   collapse whitespace, sentence case — e.g. "BANANE" → "Banane"); uniqueness stays

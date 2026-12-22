@@ -70,6 +70,66 @@ func (mr *MockRepositoryMockRecorder) AddRecipeToCollection(userID, collectionID
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddRecipeToCollection", reflect.TypeOf((*MockRepository)(nil).AddRecipeToCollection), userID, collectionID, recipeID)
 }
 
+// BulkShareCollections mocks base method.
+func (m *MockRepository) BulkShareCollections(ownerID uuid.UUID, collectionIDs, userIDs, familyIDs []uuid.UUID, permission string) (recipes.BulkShareResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BulkShareCollections", ownerID, collectionIDs, userIDs, familyIDs, permission)
+	ret0, _ := ret[0].(recipes.BulkShareResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BulkShareCollections indicates an expected call of BulkShareCollections.
+func (mr *MockRepositoryMockRecorder) BulkShareCollections(ownerID, collectionIDs, userIDs, familyIDs, permission any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BulkShareCollections", reflect.TypeOf((*MockRepository)(nil).BulkShareCollections), ownerID, collectionIDs, userIDs, familyIDs, permission)
+}
+
+// BulkShareRecipes mocks base method.
+func (m *MockRepository) BulkShareRecipes(ownerID uuid.UUID, recipeIDs, userIDs, familyIDs []uuid.UUID, permission string) (recipes.BulkShareResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BulkShareRecipes", ownerID, recipeIDs, userIDs, familyIDs, permission)
+	ret0, _ := ret[0].(recipes.BulkShareResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BulkShareRecipes indicates an expected call of BulkShareRecipes.
+func (mr *MockRepositoryMockRecorder) BulkShareRecipes(ownerID, recipeIDs, userIDs, familyIDs, permission any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BulkShareRecipes", reflect.TypeOf((*MockRepository)(nil).BulkShareRecipes), ownerID, recipeIDs, userIDs, familyIDs, permission)
+}
+
+// BulkUnshareCollections mocks base method.
+func (m *MockRepository) BulkUnshareCollections(ownerID uuid.UUID, collectionIDs, userIDs, familyIDs []uuid.UUID) (recipes.BulkShareResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BulkUnshareCollections", ownerID, collectionIDs, userIDs, familyIDs)
+	ret0, _ := ret[0].(recipes.BulkShareResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BulkUnshareCollections indicates an expected call of BulkUnshareCollections.
+func (mr *MockRepositoryMockRecorder) BulkUnshareCollections(ownerID, collectionIDs, userIDs, familyIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BulkUnshareCollections", reflect.TypeOf((*MockRepository)(nil).BulkUnshareCollections), ownerID, collectionIDs, userIDs, familyIDs)
+}
+
+// BulkUnshareRecipes mocks base method.
+func (m *MockRepository) BulkUnshareRecipes(ownerID uuid.UUID, recipeIDs, userIDs, familyIDs []uuid.UUID) (recipes.BulkShareResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BulkUnshareRecipes", ownerID, recipeIDs, userIDs, familyIDs)
+	ret0, _ := ret[0].(recipes.BulkShareResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BulkUnshareRecipes indicates an expected call of BulkUnshareRecipes.
+func (mr *MockRepositoryMockRecorder) BulkUnshareRecipes(ownerID, recipeIDs, userIDs, familyIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BulkUnshareRecipes", reflect.TypeOf((*MockRepository)(nil).BulkUnshareRecipes), ownerID, recipeIDs, userIDs, familyIDs)
+}
+
 // CopyRecipe mocks base method.
 func (m *MockRepository) CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -1136,6 +1196,51 @@ func (m *MockRepository) ShareRecipeWithFamily(ownerID, recipeID, familyGroupID 
 func (mr *MockRepositoryMockRecorder) ShareRecipeWithFamily(ownerID, recipeID, familyGroupID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShareRecipeWithFamily", reflect.TypeOf((*MockRepository)(nil).ShareRecipeWithFamily), ownerID, recipeID, familyGroupID)
+}
+
+// SharingOverview mocks base method.
+func (m *MockRepository) SharingOverview(ownerID uuid.UUID) (recipes.SharingOverview, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SharingOverview", ownerID)
+	ret0, _ := ret[0].(recipes.SharingOverview)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SharingOverview indicates an expected call of SharingOverview.
+func (mr *MockRepositoryMockRecorder) SharingOverview(ownerID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SharingOverview", reflect.TypeOf((*MockRepository)(nil).SharingOverview), ownerID)
+}
+
+// SharingWithFamily mocks base method.
+func (m *MockRepository) SharingWithFamily(ownerID, familyID uuid.UUID) (recipes.FamilySharingDetail, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SharingWithFamily", ownerID, familyID)
+	ret0, _ := ret[0].(recipes.FamilySharingDetail)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SharingWithFamily indicates an expected call of SharingWithFamily.
+func (mr *MockRepositoryMockRecorder) SharingWithFamily(ownerID, familyID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SharingWithFamily", reflect.TypeOf((*MockRepository)(nil).SharingWithFamily), ownerID, familyID)
+}
+
+// SharingWithUser mocks base method.
+func (m *MockRepository) SharingWithUser(ownerID, recipientID uuid.UUID) (recipes.UserSharingDetail, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SharingWithUser", ownerID, recipientID)
+	ret0, _ := ret[0].(recipes.UserSharingDetail)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SharingWithUser indicates an expected call of SharingWithUser.
+func (mr *MockRepositoryMockRecorder) SharingWithUser(ownerID, recipientID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SharingWithUser", reflect.TypeOf((*MockRepository)(nil).SharingWithUser), ownerID, recipientID)
 }
 
 // TotalUserStorageBytes mocks base method.

@@ -189,6 +189,7 @@ func GetRecipePreview(w http.ResponseWriter, r *http.Request) {
 //	@Param			minCalories		query		number	false	"minimum calories (kcal) per serving"
 //	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
 //	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
+//	@Param			sharing			query		string	false	"sharing state: private = reachable by nobody, shared = reachable by someone (any channel)"	Enums(private, shared)
 //	@Param			q				query		string	false	"free-text search (title, description, note)"
 //	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status"
 //	@Param			sortDir			query		string	false	"asc or desc"
@@ -589,6 +590,12 @@ func parseRecipeFilter(r *http.Request) (recipes.ListFilter, error) {
 	}
 	if f.FamilyPrivate, err = parseOptBool(q.Get("familyPrivate")); err != nil {
 		return f, err
+	}
+	switch s := q.Get("sharing"); s {
+	case "", recipes.SharingStatePrivate, recipes.SharingStateShared:
+		f.SharingState = s
+	default:
+		return f, errors.New("invalid sharing")
 	}
 
 	f.Search = q.Get("q")

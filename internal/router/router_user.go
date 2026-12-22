@@ -36,6 +36,16 @@ func (router *Router) buildUser() func(r chi.Router) {
 			r.Delete("/{userId}", handlers.UnshareNotebook)
 		})
 
+		// ── Sharing supervision ────────────────────────────────────────────────────
+		// Recipient-axis, read-only view of recipe & collection sharing: "who reaches
+		// what of mine, and through which grant". Overview lists every user & family;
+		// the sub-routes drill into one recipient with the grant that reaches each item.
+		r.Route("/sharing", func(r chi.Router) {
+			r.Get("/overview", handlers.GetSharingOverview)
+			r.Get("/recipients/{userId}", handlers.GetSharingWithUser)
+			r.Get("/families/{familyId}", handlers.GetSharingWithFamily)
+		})
+
 		// ── Collections ───────────────────────────────────────────────────────────
 		// Named recipe folders. GET / is a unified listing (own + family + shared,
 		// filterable with ?source=). Detail, mutations and sharing are all on the
@@ -156,6 +166,10 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 		r.Get("/suggestions", handlers.SuggestRecipes)
 		r.Get("/random", handlers.RandomRecipe)
 
+		// Bulk sharing over a selection (owner side). Static — before "/{id}".
+		r.Post("/shares/bulk", handlers.BulkShareRecipes)
+		r.Delete("/shares/bulk", handlers.BulkUnshareRecipes)
+
 		r.Route("/{id}", func(r chi.Router) {
 			r.Group(router.buildRecipeDetails())
 		})
@@ -223,6 +237,10 @@ func (router *Router) buildCollections() func(r chi.Router) {
 
 		// Static route — registered before "/{id}" to avoid param capture.
 		r.Get("/authors", handlers.ListCollectionAuthors)
+
+		// Bulk sharing over a selection (owner side). Static — before "/{id}".
+		r.Post("/shares/bulk", handlers.BulkShareCollections)
+		r.Delete("/shares/bulk", handlers.BulkUnshareCollections)
 
 		r.Route("/{id}", func(r chi.Router) {
 			// Per-collection CRUD (owner only).

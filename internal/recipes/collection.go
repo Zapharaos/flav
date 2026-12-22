@@ -89,6 +89,10 @@ type CollectionListFilter struct {
 	FamilyIDs []uuid.UUID
 	// AuthorIDs narrows the result to collections owned by these users.
 	AuthorIDs []uuid.UUID
+	// SharingState filters the owner's own collections on whether anyone else can reach them
+	// (a user share or a family grant): "" = no filter, "private" = reachable by nobody,
+	// "shared" = reachable by someone. Meaningful only on the owner's own rows.
+	SharingState string
 	// Limit/Offset paginate the result. Limit 0 means DefaultLimit; values above
 	// MaxLimit are clamped. Both are applied in SQL, after the Sources filter.
 	Limit  uint64

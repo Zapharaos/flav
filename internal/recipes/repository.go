@@ -166,6 +166,32 @@ type Repository interface {
 	// ListNotebookShares lists the recipients the owner's notebook is shared with.
 	ListNotebookShares(ownerID uuid.UUID) ([]NotebookShare, error)
 
+	// --- Sharing supervision (recipient-axis view) ---
+
+	// SharingOverview aggregates every user and family group that reaches at least one of
+	// the owner's recipes or collections, with per-recipient tallies. The recipient-axis
+	// mirror of the per-entity share lists.
+	SharingOverview(ownerID uuid.UUID) (SharingOverview, error)
+	// SharingWithUser drills into one recipient: the recipes and collections they reach via
+	// user-to-user grants, plus the whole-notebook flag.
+	SharingWithUser(ownerID, recipientID uuid.UUID) (UserSharingDetail, error)
+	// SharingWithFamily drills into one family group: the recipes and collections granted to it.
+	SharingWithFamily(ownerID, familyID uuid.UUID) (FamilySharingDetail, error)
+
+	// --- Bulk sharing (act on a selection) ---
+	//
+	// Each grants/revokes many entities × many recipients in one call. Entities the caller
+	// does not own are skipped, not errors. The caller must have validated familyID membership.
+
+	// BulkShareRecipes shares every recipe in recipeIDs with userIDs (at permission) and familyIDs.
+	BulkShareRecipes(ownerID uuid.UUID, recipeIDs, userIDs, familyIDs []uuid.UUID, permission string) (BulkShareResult, error)
+	// BulkUnshareRecipes revokes userIDs' and familyIDs' access to every recipe in recipeIDs.
+	BulkUnshareRecipes(ownerID uuid.UUID, recipeIDs, userIDs, familyIDs []uuid.UUID) (BulkShareResult, error)
+	// BulkShareCollections is the collections mirror of BulkShareRecipes.
+	BulkShareCollections(ownerID uuid.UUID, collectionIDs, userIDs, familyIDs []uuid.UUID, permission string) (BulkShareResult, error)
+	// BulkUnshareCollections is the collections mirror of BulkUnshareRecipes.
+	BulkUnshareCollections(ownerID uuid.UUID, collectionIDs, userIDs, familyIDs []uuid.UUID) (BulkShareResult, error)
+
 	// GetSharedRecipe returns a recipe the viewer can access (owner or shared) with
 	// the viewer's effective permission. found is false when there is no access.
 	GetSharedRecipe(viewerID, recipeID uuid.UUID) (RecipeWithRelations, string, bool, error)

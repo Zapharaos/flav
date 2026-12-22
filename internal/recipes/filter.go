@@ -18,6 +18,15 @@ const (
 // It is used by the randomizer to draw an arbitrary accessible recipe.
 const SortRandom = "random"
 
+// Sharing-state filter values for the owner's own list (?sharing=): "private" keeps only
+// recipes NObody else can reach (no user share, no notebook share, no shared collection, no
+// family grant) — the "did I forget to share this?" view — and "shared" keeps only the ones
+// reachable by at least one other person, through any channel. Empty = no filter.
+const (
+	SharingStatePrivate = "private"
+	SharingStateShared  = "shared"
+)
+
 // sortableColumns whitelists the columns a client may sort by, guarding against
 // SQL injection through the sort parameter.
 var sortableColumns = map[string]string{
@@ -58,6 +67,11 @@ type ListFilter struct {
 	// only recipes granted to at least one. Most meaningful on the owner's own list
 	// (others' private recipes are already excluded from the accessible scope).
 	FamilyPrivate *bool
+	// SharingState filters the owner's own list on whether the recipe is reachable by anyone
+	// else at all, across every channel (user share, notebook share, shared collection, family
+	// grant): "" = no filter, "private" = reachable by nobody, "shared" = reachable by someone.
+	// Meaningful only on the owner's own list; ignored by the accessible/shared listings.
+	SharingState string
 	// Sources restricts ListAccessibleRecipes to one or more origins: "mine", "family",
 	// "shared". Nil/empty means all. Ignored by other listing methods.
 	Sources []string
@@ -171,6 +185,25 @@ func (f ListFilter) predicates() []sq.Sqlizer {
 			conds = append(conds, sq.Expr("NOT "+exists))
 		} else {
 			conds = append(conds, sq.Expr(exists))
+		}
+	}
+	if f.SharingState == SharingStatePrivate || f.SharingState == SharingStateShared {
+		// "reachable by someone else" = any of: a single-recipe share, the owner's whole
+		// notebook shared, this recipe living in a shared collection, a recipe family grant,
+		// or this recipe living in a collection granted to a family.
+		reachable := "(" +
+			"EXISTS (SELECT 1 FROM " + shareTable + " rs WHERE rs.recipe_id = recipes.id)" +
+			" OR EXISTS (SELECT 1 FROM " + notebookShareTable + " ns WHERE ns.owner_id = recipes.user_id)" +
+			" OR EXISTS (SELECT 1 FROM " + recipeFamilyShareTable + " rfs WHERE rfs.recipe_id = recipes.id)" +
+			" OR EXISTS (SELECT 1 FROM " + collectionItemTable + " ci JOIN " + collectionShareTable + " cs" +
+			" ON cs.collection_id = ci.collection_id WHERE ci.recipe_id = recipes.id)" +
+			" OR EXISTS (SELECT 1 FROM " + collectionItemTable + " ci JOIN " + collectionFamilyShareTable + " cfs" +
+			" ON cfs.collection_id = ci.collection_id WHERE ci.recipe_id = recipes.id)" +
+			")"
+		if f.SharingState == SharingStatePrivate {
+			conds = append(conds, sq.Expr("NOT "+reachable))
+		} else {
+			conds = append(conds, sq.Expr(reachable))
 		}
 	}
 	if len(f.AuthorIDs) > 0 {

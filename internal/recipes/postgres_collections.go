@@ -247,6 +247,18 @@ func (r *PostgresRepository) ListCollections(viewerID uuid.UUID, filter Collecti
 		args = append(args, pq.Array(filter.AuthorIDs))
 		where += fmt.Sprintf(` AND c.user_id = ANY($%d)`, len(args))
 	}
+	// "reachable by someone else" = a user share or a family grant on this collection. Only
+	// meaningful for the owner's own rows (a listed collection you don't own is, by
+	// definition, already shared with you).
+	if filter.SharingState == SharingStatePrivate || filter.SharingState == SharingStateShared {
+		reachable := `(EXISTS (SELECT 1 FROM ` + collectionShareTable + ` cs2 WHERE cs2.collection_id = c.id)` +
+			` OR EXISTS (SELECT 1 FROM ` + collectionFamilyShareTable + ` cfs3 WHERE cfs3.collection_id = c.id))`
+		if filter.SharingState == SharingStatePrivate {
+			where += ` AND NOT ` + reachable
+		} else {
+			where += ` AND ` + reachable
+		}
+	}
 
 	// The joins the WHERE clause depends on (the share summary laterals are only needed
 	// by the SELECT list, so the count query skips them).
