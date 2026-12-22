@@ -1,7 +1,7 @@
 # MCP server
 
 Flav ships a [Model Context Protocol](https://modelcontextprotocol.io) server that
-exposes recipes, wishes, meal plans and shopping lists to LLM agents (Claude Desktop,
+exposes recipes, collections, wishes, meal plans and shopping lists to LLM agents (Claude Desktop,
 the MCP Inspector, or any MCP-capable client). An agent can create, read, search, update
 and delete recipes, manage their references (cuisine / tag), add to the shared
 ingredient & utensil libraries, read & write recipe images, plan meals and prepare the
@@ -9,8 +9,7 @@ shopping.
 
 A token acts as the user who owns it, with the same access as in the app, except that it
 only **reads** the recipes of other users (family or shared). It cannot change the shares of
-an existing item, manage families or the account, nor use the admin features. Collections,
-favorites and suggestions are HTTP-only. The ingredient and utensil
+an existing item, manage families or the account, nor use the admin features. The ingredient and utensil
 libraries are **shared by all users** — a token can list and add entries, but
 editing/deleting library entries is reserved to admins (HTTP API only).
 
@@ -53,7 +52,7 @@ Management endpoints (JWT-authenticated):
 `expiresDays` defaults to `mcp.default_expiry_days` (90) and is clamped to
 `mcp.max_expiry_days` (365, see `config/config.yaml`). `0` means no expiry.
 
-A token created with `readOnly: true` is only offered the tools that change nothing (`*_list`, `*_get`,
+A token created with `readOnly: true` is only offered the tools that change nothing (`*_list`, `*_get`, `recipe_suggest`,
 `recipe_vocabulary`, `image_read`). The others do not exist for it.
 
 ---
@@ -141,11 +140,13 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `recipe_list` | Search/list with filters, sort, pagination | `source` (`mine` by default, `family`, `shared`, `all`), `statuses[]`, `difficulties[]`, `priceLevels[]`, `courses[]`, `diets[]`, `nutriScores[]`, `greenScores[]`, `cuisine`, `tags[]`, `utensils[]`, `maxPrepTime`, `maxTotalTime`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
+| `recipe_list` | Search/list with filters, sort, pagination | `source` (`mine` by default, `family`, `shared`, `all`), `favorites` (searches `all` by default) or `collectionId`, `statuses[]`, `difficulties[]`, `priceLevels[]`, `courses[]`, `diets[]`, `nutriScores[]`, `greenScores[]`, `cuisine`, `tags[]`, `utensils[]`, `maxPrepTime`, `maxTotalTime`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
+| `recipe_suggest` | Suggest what to cook: not cooked recently, varied, changes at each call | the filters of `recipe_list` (`source` is `all` by default), `count` (10 by default), `mealPlanId?`, `shoppingListId?`, `excludeIds[]` |
 | `recipe_get` | Fetch one recipe the user can read, with all relations. `owned: false` = read-only here | `id` |
 | `recipe_create` | Create a recipe | `title` (required), `description`, `cuisine`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `restTimeMinutes`, `difficulty`, `priceLevel`, `course`, `nutriScore`, `greenScore`, nutrition fields, `status`, `sourceLink`, `note`, `ingredients[]`, `utensils[]`, `steps[]`, `tags[]`, `diets[]` |
 | `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course; collections (incl. `diets`) replace the whole set. Send existing `steps[]` with their `id`: a step without it is new, and one with images cannot be dropped by accident |
 | `recipe_delete` | Soft-delete | `id` |
+| `recipe_favorite_set` | Add a readable recipe to the user's favorites, or remove it | `id`, `favorite` |
 | `recipe_vocabulary` | List valid statuses / difficulties / price levels / courses / diets / units / scores / kinds / roles / sort fields | — |
 
 **Status workflow:** `draft → published → archived`. A draft is visible to its owner only,
@@ -209,6 +210,20 @@ A wish can be **fulfilled** (made / no longer wanted) by any family member via
 not the one who added it. The `wish_list` `fulfilled` filter is tri-state: omit it for ALL
 wishes, `fulfilled: false` for active (not-yet-done) ones, `fulfilled: true` for the done
 ones.
+
+### Collections
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `collection_list` | List the visible collections; `recipe_list` with `collectionId` gives the recipes of one | `source?`, `query?`, `limit?`, `offset?` |
+| `collection_create` | Create an empty collection | `name`, `description?`, `private?`, `familyIds?` |
+| `collection_update` | Rename or describe (owner) | `id`, `name?`, `description?` |
+| `collection_delete` | Delete, the recipes are kept (owner) | `id` |
+| `collection_add_recipes` | Add own recipes (owner) | `collectionId`, `recipeIds[]` |
+| `collection_remove_recipes` | Take recipes out (owner) | `collectionId`, `recipeIds[]` |
+
+**A recipe added to a shared collection becomes readable by everyone the collection is shared
+with.** On create, omitting both `private` and `familyIds` shares with **all** the user's families.
 
 ### Meal plans
 

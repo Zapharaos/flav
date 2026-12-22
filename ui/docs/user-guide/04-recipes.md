@@ -39,7 +39,7 @@ By default, a recipe accepts 20 images (JPEG, PNG, WebP or GIF, 10 MB each) and 
 ## Do more with a recipe
 
 - **Add to a menu** or **Add to a shopping list**: choose the target and the number of people.
-- **Star**: adds one of your recipes to your favorites.
+- **Star**: adds the recipe to your favorites.
 - **Export PDF**: downloads a file to print, with the recipe's original quantities.
 - **Share**: see [Family and sharing](06-family-and-sharing.md). Only the author can share a recipe.
 - **Duplicate** (⋮ menu): creates a copy in your own recipes, with its photos. Handy for making your own version of someone else's recipe. Your changes do not affect the original, and the copy is shared with all your families until you decide otherwise.

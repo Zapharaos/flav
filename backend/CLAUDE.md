@@ -93,7 +93,8 @@ only course and diet are controlled this way.
 - Named collections (`recipe_collections`) are user-owned folders grouping a subset
   of recipes (many-to-many via `recipe_collection_items`); sharing a collection
   grants access to every recipe currently in it. NB: "notebook" = the whole book;
-  "collection" = a named folder (these were disambiguated on 2026-07-05).
+  "collection" = a named folder (these were disambiguated on 2026-07-05). Exposed over MCP
+  as `collection_*` tools, except changing the shares.
 - **Listing share summary.** The unified listings of the four shareable entities
   (collections, meal plans, shopping lists, wishes) embed *who has access* without an
   N+1: two `LEFT JOIN LATERAL`s built by `dbutils.FamilySharesLateral` /
@@ -161,13 +162,12 @@ only course and diet are controlled this way.
     `users` in the same scope makes `id` ambiguous. `TestListAccessibleRecipeAuthors`
     caught exactly that.
 - Favorites (`recipe_favorites`, a flat `user_id`/`recipe_id` membership table) are a
-  personal per-user marker on the user's **own** recipes — no naming, no sharing (owner-
-  scoped, like collections but simpler). Toggle with `PUT`/`DELETE
+  personal per-user marker on any recipe the user can access — no naming, no sharing. Toggle with `PUT`/`DELETE
   /recipes/{id}/favorite` (idempotent add / no-op remove); list with `GET
-  /recipes/favorites` (same filters/sort/pagination as `GET /recipes`). The owner's own
-  reads (`Get`/`List`/favorites) carry an `isFavorite` flag on `RecipeWithRelations`,
-  populated by `markFavorites`; other read paths (shared, collection) leave it false.
-  HTTP-only, no MCP tools (parity with collections).
+  /recipes/favorites` (same filters/sort/pagination as `GET /recipes`). Every
+  read carries an `isFavorite` flag on `RecipeWithRelations`, populated by `markFavorites`
+  for the **reader** (`GetSharedRecipe` reads as the owner, then sets it again).
+  Exposed over MCP as `recipe_favorite_set` and the `favorites` filter of `recipe_list`.
 - **A recipe's `note` follows access: whoever can read the recipe reads its note.** The
   per-grant `include_note` opt-in was dropped on 2026-07-10
   (`20260710130000_drop_share_include_note.sql`, three columns). It only ever applied to
@@ -278,8 +278,8 @@ only course and diet are controlled this way.
     repeated calls surface different — but still strong — recipes instead of the same batch;
     tests pin the deterministic argmax path (nil `Rand`).
     The novelty signal comes from `planning.R().LastCookedByRecipe(userID, ids)` (MAX date of
-    the user's own `cooked=true` entries; the handler wires it in — `recipes` never depends
-    on `planning`). Each result carries a `reason` code (`never_cooked`/`long_ago`/`recent`)
+    the user's own `cooked=true` entries; `internal/suggestions`, shared with the `recipe_suggest`
+    MCP tool, wires it in — `recipes` never depends on `planning`). Each result carries a `reason` code (`never_cooked`/`long_ago`/`recent`)
     + `lastCookedAt` for the UI to localize.
   Adding a drawn/suggested recipe reuses the existing add endpoints (meal-plan entry,
   `from-recipe`).

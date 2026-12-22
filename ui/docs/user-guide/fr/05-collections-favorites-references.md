@@ -4,7 +4,7 @@ Trois façons d'organiser vos recettes.
 
 ## Favoris
 
-Cliquez sur l'étoile d'une de vos recettes pour la retrouver dans la page **Favoris**. Vos favoris sont personnels : personne d'autre ne les voit. Seules vos propres recettes peuvent recevoir une étoile ; pour celle de quelqu'un d'autre, commencez par **Dupliquer**.
+Cliquez sur l'étoile d'une recette, la vôtre ou celle de quelqu'un d'autre, pour la retrouver dans la page **Favoris**. Vos favoris sont personnels : personne d'autre ne les voit.
 
 ## Collections
 

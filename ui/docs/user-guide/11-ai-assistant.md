@@ -46,8 +46,12 @@ For Claude Desktop, install [Node.js](https://nodejs.org), then add this to the 
 - Read, add and edit wishes, yours and your family's, and add them to a menu.
 - Read the recipes of your family and those shared with you, without changing them.
 - Create, fill and edit menus and shopping lists: yours, and those you are allowed to edit. It can delete yours only.
+- Suggest what to cook: Flav favors the recipes you have not cooked recently.
+- Add recipes to your favorites, and sort your recipes into collections.
 
-A new menu or shopping list is shared with all your families, unless you ask the assistant to keep it private. The assistant cannot change who an existing recipe, menu or list is shared with, manage your families or change your account.
+A new menu, shopping list or collection is shared with all your families, unless you ask the assistant to keep it private. The assistant cannot change who an existing recipe, menu, list or collection is shared with, manage your families or change your account.
+
+> A recipe added to a shared collection becomes visible to everyone who has access to that collection.
 
 ## Remove access
 

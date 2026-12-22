@@ -39,7 +39,7 @@ Par défaut, une recette accepte 20 images (JPEG, PNG, WebP ou GIF, 10 Mo chacun
 ## Aller plus loin
 
 - **Ajouter à un menu** ou **Ajouter à une liste de courses** : choisissez la destination et le nombre de personnes.
-- **Étoile** : ajoute l'une de vos recettes à vos favoris.
+- **Étoile** : ajoute la recette à vos favoris.
 - **Exporter en PDF** : télécharge un fichier à imprimer, avec les quantités d'origine de la recette.
 - **Partager** : voir [Famille et partage](06-family-and-sharing.md). Seul l'auteur peut partager une recette.
 - **Dupliquer** (menu ⋮) : crée une copie dans vos recettes, photos comprises. Pratique pour faire votre propre version de la recette de quelqu'un d'autre. Vos modifications ne touchent pas l'originale, et la copie est partagée avec toutes vos familles tant que vous n'en décidez pas autrement.
