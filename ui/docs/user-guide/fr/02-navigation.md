@@ -4,7 +4,7 @@
 
 | Groupe | Page | À quoi elle sert |
 |---|---|---|
-| Accueil | Accueil | Les nouveautés et ce qui est prévu |
+| | Accueil | Les nouveautés et ce qui est prévu |
 | Recettes | Recettes | Toutes les recettes que vous pouvez voir : les vôtres, celles de votre famille et celles partagées avec vous |
 | | Favoris | Vos recettes marquées d'une étoile |
 | | Collections | Des recettes regroupées dans des dossiers |
@@ -12,8 +12,12 @@
 | Planification | Souhaits | Des idées de repas pour plus tard |
 | | Menus | Ce que vous allez cuisiner, et quand |
 | | Listes de courses | Ce qu'il faut acheter |
+| Famille | Famille | Vos familles et leurs membres |
+| | Partage | Qui peut voir vos recettes et vos collections |
 
-En dessous se trouvent les **Notifications** (avec le nombre de non lues), l'**Administration** si vous êtes administrateur, les **Paramètres** et l'**Aide**. Votre nom, tout en bas, ouvre votre profil, où vous retrouvez aussi vos familles et vos partages.
+Cliquez sur le nom d'un groupe pour le replier ou le déplier. Votre navigateur retient ce choix, et le groupe de la page où vous êtes reste toujours ouvert.
+
+En dessous se trouvent les **Notifications** (avec le nombre de non lues), l'**Administration** si vous êtes administrateur, les **Paramètres** et l'**Aide**. Votre nom, tout en bas, ouvre votre profil.
 
 ## Recherche rapide
 
@@ -25,7 +29,7 @@ Appuyez sur **Ctrl + K** (**Cmd + K** sur Mac) ou sur la touche **/**, ou clique
 
 ## Sur téléphone
 
-- La barre du bas donne accès à **Accueil**, **Recettes**, **Favoris**, **Courses** et **Recherche**.
+- La barre du bas donne accès à **Accueil**, **Recettes**, **Favoris**, **Courses**, **Alertes** (vos notifications, avec un point quand il y en a de non lues) et **Recherche**.
 - Le bouton en haut à droite ouvre le menu complet ; votre photo, juste à côté, ouvre votre profil.
 
 ## Éléments communs

@@ -4,7 +4,7 @@ Il y a deux façons de partager : avec une **famille**, pour les personnes qui v
 
 ## Créer votre famille
 
-1. Ouvrez votre profil, puis l'onglet **Famille**.
+1. Ouvrez **Famille** dans le menu.
 2. Cliquez sur **Créer une famille** et donnez-lui un nom.
 3. Ouvrez-la, saisissez l'adresse e-mail de la personne à inviter et cliquez sur **Inviter**.
 
@@ -51,4 +51,4 @@ Seul l'auteur peut partager ou supprimer un élément, ou choisir les recettes d
 
 ## Vérifier ce que vous partagez
 
-L'onglet **Partage** de votre profil liste les personnes et les familles qui accèdent à vos recettes et à vos collections. Cliquez sur un nom pour voir le détail et retirer des partages, un par un ou plusieurs à la fois.
+La page **Partage**, dans le groupe **Famille** du menu, liste les personnes et les familles qui accèdent à vos recettes et à vos collections. Cliquez sur un nom pour voir le détail et retirer des partages, un par un ou plusieurs à la fois.

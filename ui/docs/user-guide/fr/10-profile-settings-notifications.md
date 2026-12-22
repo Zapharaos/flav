@@ -13,23 +13,28 @@ Cliquez sur votre nom en bas du menu (ou sur votre photo, sur téléphone).
 
 ### Sécurité
 
-- **Adresse e-mail** : c'est celle qui vous sert à vous connecter, et celle que les autres utilisent pour partager avec vous. Flav vérifie que c'est bien vous, puis remplace l'adresse.
-- **Mot de passe** : saisissez l'actuel, puis le nouveau deux fois. Tous vos appareils sont déconnectés : reconnectez-vous avec le nouveau mot de passe.
+- **Adresse e-mail** : cliquez sur **Modifier**, saisissez la nouvelle adresse et votre mot de passe actuel, puis cliquez sur **Changer l'e-mail**. Cette adresse vous sert à vous connecter, et les autres l'utilisent pour partager avec vous. Flav n'envoie pas d'e-mail de confirmation : relisez-la avant de valider.
+- **Mot de passe** : cliquez sur **Modifier**, puis saisissez le mot de passe actuel et deux fois le nouveau. Vous êtes déconnecté de tous vos appareils : reconnectez-vous avec le nouveau mot de passe.
+- **Authentification à deux facteurs** et **Codes de récupération** : voir ci-dessous.
 
-Si vous vous connectez par un autre service, votre adresse e-mail et votre mot de passe y sont gérés et ne peuvent pas être modifiés dans Flav.
+Si l'authentification à deux facteurs est activée, il faut aussi un code pour changer votre adresse e-mail ou votre mot de passe.
+
+Si votre compte est géré par un autre service de connexion, votre adresse e-mail et votre mot de passe se changent là-bas, pas dans Flav. Ce service gère aussi le second facteur quand vous passez par lui pour vous connecter.
 
 #### Authentification à deux facteurs
 
 Elle protège votre compte même si quelqu'un découvre votre mot de passe. Pour vous connecter, il faut alors aussi un code fourni par une application sur votre téléphone : Google Authenticator, Microsoft Authenticator, Aegis, 1Password…
 
-1. Dans l'onglet **Sécurité**, activez l'authentification à deux facteurs.
+1. À côté de **Authentification à deux facteurs**, cliquez sur **Activer**.
 2. Scannez le QR code avec l'application, ou saisissez la clé affichée en dessous.
 3. Saisissez le code à 6 chiffres affiché par l'application.
-4. **Conservez les codes de récupération** en lieu sûr. Ils ne sont affichés qu'une seule fois.
+4. Copiez ou téléchargez les **codes de récupération**, conservez-les en lieu sûr, puis cliquez sur **Je les ai enregistrés**. Ils ne seront plus affichés.
 
-Chaque code de récupération permet de vous connecter une fois sans votre téléphone. Quand il vous en reste peu, générez-en de nouveaux : les anciens cessent de fonctionner.
+Chaque code de récupération remplace l'application une fois, par exemple si vous perdez votre téléphone. Quand il en reste peu, cliquez sur **Régénérer** et saisissez un code de l'application : les anciens codes de récupération cessent de fonctionner.
 
-Si vous perdez à la fois votre téléphone et vos codes de récupération, contactez un administrateur de votre Flav.
+Pour la désactiver, cliquez sur **Désactiver** et saisissez un code de l'application ou un code de récupération.
+
+Si vous perdez à la fois votre téléphone et vos codes de récupération, un administrateur peut désactiver l'authentification à deux facteurs pour vous.
 
 ### Sessions
 

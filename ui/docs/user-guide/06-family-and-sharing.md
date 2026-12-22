@@ -4,7 +4,7 @@ There are two ways to share: with a **family**, for the people you live with, or
 
 ## Create your family
 
-1. Open your profile, then the **Family** tab.
+1. Open **Family** in the menu.
 2. Click **Create a family** and give it a name.
 3. Open it, enter the email address of the person to invite and click **Invite**.
 
@@ -51,4 +51,4 @@ Only the author can share or delete an item, or choose which recipes a collectio
 
 ## Check what you share
 
-The **Sharing** tab of your profile lists the people and families that can reach your recipes and collections. Click a name to see the details and remove shares, one by one or several at once.
+The **Sharing** page, in the **Family** group of the menu, lists the people and families that can reach your recipes and collections. Click a name to see the details and remove shares, one by one or several at once.

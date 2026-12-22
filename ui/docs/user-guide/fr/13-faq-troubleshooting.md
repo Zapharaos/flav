@@ -6,7 +6,7 @@
 Vous l'avez sans doute créée avant de rejoindre la famille. Ouvrez-la, cliquez sur **Partager** et activez l'interrupteur de votre famille.
 
 **Je veux garder une recette pour moi.**
-Modifiez-la et retirez toutes les familles dans **Partagé avec**. Vérifiez aussi qu'elle ne se trouve pas dans une collection partagée et que vous ne partagez pas tout votre carnet : l'onglet **Partage** de votre profil montre tout cela.
+Modifiez-la et retirez toutes les familles dans **Partagé avec**. Vérifiez aussi qu'elle ne se trouve pas dans une collection partagée et que vous ne partagez pas tout votre carnet : la page **Partage** montre tout cela.
 
 **J'ai mis une recette en « Brouillon », mais les autres la voient toujours.**
 Le statut n'est qu'une étiquette. Ce qui compte, c'est avec qui la recette est partagée.
@@ -52,7 +52,7 @@ Il y a eu trop d'essais infructueux. Attendez le délai indiqué, puis réessaye
 Reconnectez-vous : rien de ce que vous avez enregistré n'est perdu.
 
 **J'ai perdu le téléphone qui me sert pour l'authentification à deux facteurs.**
-Connectez-vous avec un code de récupération, puis recommencez la configuration sur votre nouveau téléphone. Sans code de récupération, contactez un administrateur.
+Connectez-vous avec **Utiliser un code de récupération**. Dans l'onglet **Sécurité** de votre profil, cliquez sur **Désactiver** et saisissez un autre code de récupération, puis sur **Activer** avec votre nouveau téléphone. Sans code de récupération, demandez à un administrateur de la désactiver pour vous.
 
 **Comment installer Flav sur mon téléphone ?**
 Flav fonctionne dans le navigateur. Utilisez l'option « Ajouter à l'écran d'accueil » de votre navigateur pour l'ouvrir comme une application.

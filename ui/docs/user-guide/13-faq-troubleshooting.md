@@ -6,7 +6,7 @@
 You probably created it before joining the family. Open it, click **Share** and turn on the switch of your family.
 
 **I want to keep a recipe to myself.**
-Edit it and remove every family in **Shared with**. Also check that it is not in a shared collection, and that you do not share your whole notebook: the **Sharing** tab of your profile shows it all.
+Edit it and remove every family in **Shared with**. Also check that it is not in a shared collection, and that you do not share your whole notebook: the **Sharing** page shows it all.
 
 **I set a recipe to "Draft", but the others still see it.**
 The status is only a label. What counts is who the recipe is shared with.
@@ -52,7 +52,7 @@ There were too many failed attempts. Wait for the time shown, then try again.
 Sign in again: nothing you saved is lost.
 
 **I lost the phone I use for two-factor authentication.**
-Sign in with a recovery code, then set it up again on your new phone. Without a recovery code, contact an administrator.
+Sign in with **Use a recovery code**. In the **Security** tab of your profile, click **Disable** and enter another recovery code, then **Enable** it again with your new phone. Without recovery codes, ask an administrator to turn it off for you.
 
 **How do I install Flav on my phone?**
 Flav works in the browser. Use the "Add to home screen" option of your browser to open it like an application.

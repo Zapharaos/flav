@@ -13,23 +13,28 @@ Click your name at the bottom of the menu (or your picture, on a phone).
 
 ### Security
 
-- **Email address**: this is the one you sign in with, and the one others use to share with you. Flav asks you to confirm it is you, then replaces the address.
-- **Password**: enter the current one, then the new one twice. All your devices are signed out: sign in again with the new password.
+- **Email address**: click **Change**, enter the new address and your current password, then click **Change the email**. This is the address you sign in with, and the one others use to share with you. Flav sends no confirmation email: check the address before you confirm.
+- **Password**: click **Change**, then enter the current password and the new one twice. You are signed out of all your devices: sign in again with the new password.
+- **Two-factor authentication** and **Recovery codes**: see below.
 
-If you sign in through another service, your email address and password are managed there and cannot be changed in Flav.
+If two-factor authentication is on, changing your email address or your password also requires a code.
+
+If your account is managed by another sign-in service, your email address and password are changed there, not in Flav. That service also handles the second factor when you sign in with it.
 
 #### Two-factor authentication
 
 It protects your account even if someone finds your password. To sign in, you then also need a code from an app on your phone: Google Authenticator, Microsoft Authenticator, Aegis, 1Password…
 
-1. In the **Security** tab, turn on two-factor authentication.
+1. Next to **Two-factor authentication**, click **Enable**.
 2. Scan the QR code with the app, or type in the key shown below it.
 3. Enter the 6-digit code shown by the app.
-4. **Save the recovery codes** in a safe place. They are shown only once.
+4. Copy or download the **recovery codes**, keep them in a safe place, then click **I have saved them**. They will not be shown again.
 
-Each recovery code lets you sign in once without your phone. When you have few left, generate new ones: the old ones stop working.
+Each recovery code replaces the app once, for example if you lose your phone. When few are left, click **Regenerate** and enter a code from the app: the old recovery codes stop working.
 
-If you lose both your phone and your recovery codes, contact an administrator of your Flav.
+To turn it off, click **Disable** and enter a code from the app or a recovery code.
+
+If you lose both your phone and your recovery codes, an administrator can turn two-factor authentication off for you.
 
 ### Sessions
 
