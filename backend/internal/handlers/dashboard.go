@@ -7,6 +7,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/notifications"
 	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/suggestions"
 	"github.com/Zapharaos/flav/backend/internal/wishes"
 	"go.uber.org/zap"
 )
@@ -130,10 +131,10 @@ func GetDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Ranked suggestions (short feed).
-	if suggestions, err := computeSuggestions(userID, recipes.ListFilter{}, nil, nil, dashboardSuggestions); err != nil {
+	if ranked, err := suggestions.Rank(userID, recipes.ListFilter{}, nil, nil, dashboardSuggestions); err != nil {
 		zap.L().Warn("Dashboard: suggestions", zap.Error(err))
 	} else {
-		resp.Suggestions = suggestions
+		resp.Suggestions = ranked
 	}
 
 	// Active meal wishes (own + family), newest first. A familyId narrows to that
