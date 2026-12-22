@@ -44,7 +44,7 @@ The app listens on `FLAV_PORT` (default `8080`). Point your reverse proxy to it,
 `FLAV_AUTH_SUPERUSER_USERNAME` and `FLAV_AUTH_SUPERUSER_PASSWORD`.
 
 **Back up `FLAV_AUTH_ENCRYPTION_KEY` outside the server.** It encrypts two-factor secrets and the SSO client secret:
-losing it disables two-factor for enrolled users.
+without it, users with two-factor can only log in with a recovery code, or once an administrator turns it off for them.
 
 Check: `curl https://flav.example.com/api/v1/health` answers 200.
 
@@ -98,8 +98,9 @@ is gone from the app, but stays in that last dump.
 
 - Everything in [`backend/config/config.yaml`](../backend/config/config.yaml) can be overridden from `.env` with the
   `FLAV_` prefix: `logger.level` becomes `FLAV_LOGGER_LEVEL`. Lists are separated by spaces.
-- Sign-up is closed in `.env.example` (`FLAV_AUTH_REGISTRATION_ENABLED=false`). Open it for as long as your family needs to
-  create accounts, or use single sign-on, which creates them at the first login.
+- Sign-up is closed in `.env.example` (`FLAV_AUTH_REGISTRATION_ENABLED=false`), which also locks the **Signups** switch of the
+  administration. Set it to `true` to open sign-up, then close and reopen it with that switch. Single sign-on creates accounts
+  at the first login either way, unless the switch is off.
 - `FLAV_AUTH_SUPERUSER_PASSWORD` is only read when that account does not exist yet. Change the password in the app afterwards.
 - Uploads: nginx accepts 210 MB, just above the 200 MB video limit (`storage.max_video_upload_mb`). To raise it, also raise
   `client_max_body_size` in `ui/nginx.conf`, and the limit of your reverse proxy.
@@ -142,7 +143,8 @@ this redirect URI, where `authelia` is the key you choose below:
 https://flav.example.com/api/v1/auth/sso/authelia/callback
 ```
 
-Then create `config.prod.yml` next to `compose.yml`:
+Then either fill in **Administration > Single sign-on** in the app (its redirect URI ends with `/sso/panel/callback`), or keep
+the settings on the server: create `config.prod.yml` next to `compose.yml`:
 
 ```yaml
 auth:
