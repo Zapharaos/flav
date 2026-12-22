@@ -315,7 +315,8 @@
       "security": "Security",
       "sessions": "Sessions",
       "mcp": "MCP",
-      "family": "Family"
+      "family": "Family",
+      "sharing": "Sharing"
     },
     "avatar": "Profile picture",
     "avatarDesc": "Shown next to your name across the app and to people you share recipes with.",
@@ -728,7 +729,52 @@
       "read": "Read",
       "edit": "Edit",
       "owner": "Owner"
+    }
+  },
+  "sharing": {
+    "title": "Sharing",
+    "subtitle": "Audit and fix what you share: who reaches what, and through which channel.",
+    "emptyTitle": "You're not sharing anything yet",
+    "emptyDescription": "As soon as you share a recipe or a collection, the recipient person or family shows up here.",
+    "section": {
+      "people": "People",
+      "families": "Families"
     },
+    "summary": "{{recipes}} recipe(s) · {{collections}} collection(s)",
+    "badge": {
+      "notebook": "Whole notebook"
+    },
+    "notebook": {
+      "title": "You're sharing your whole notebook",
+      "description": "This person reaches every recipe you own, now and in the future. Recipes covered only by this share are not listed individually.",
+      "stop": "Stop sharing the notebook"
+    },
+    "detail": {
+      "recipes": "Recipes",
+      "collections": "Collections",
+      "empty": "No more direct shares with this recipient."
+    },
+    "filter": {
+      "all": "Sharing: all",
+      "private": "Sharing: private",
+      "shared": "Sharing: shared"
+    },
+    "action": {
+      "revoke": "Stop sharing",
+      "revokeSelection": "Remove sharing ({{count}})"
+    },
+    "confirm": {
+      "header": "Confirm removal",
+      "recipe": "Stop sharing the recipe \"{{title}}\" with this recipient?",
+      "collection": "Stop sharing the collection \"{{title}}\" with this recipient?",
+      "notebook": "Stop sharing your whole notebook with this person?",
+      "bulk": "Remove sharing for the {{count}} selected item(s)?"
+    },
+    "toast": {
+      "revoked": "Access revoked.",
+      "notebookStopped": "Notebook sharing stopped.",
+      "bulkResult": "{{applied}} share(s) removed, {{skipped}} skipped."
+    }
   },
   "notebook": {
     "share": "Share notebook",
@@ -947,7 +993,7 @@
       "nutriScore": "Nutritional rating from A (best) to E.",
       "greenScore": "Environmental impact rating from A (best) to E.",
       "diets": "Diets this recipe is compatible with. Filters require ALL selected diets to match.",
-      “cuisine”: "The cuisine or origin of the dish (e.g. Italian, Thai). Created automatically if new.",
+      "cuisine": "The cuisine or origin of the dish (e.g. Italian, Thai). Created automatically if new.",
       "servings": "Number of servings the ingredient quantities are for.",
       "prepTime": "Hands-on preparation time, in minutes.",
       "cookTime": "Cooking time, in minutes.",

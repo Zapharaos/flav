@@ -19,8 +19,19 @@
             class="w-full !pl-9" />
         </span>
 
-        @if (hasSharedCollections() || hasFamilies()) {
-          <div class="flex items-center gap-2 flex-wrap sm:justify-end">
+        <div class="flex items-center gap-2 flex-wrap sm:justify-end">
+          <!-- Sharing supervision filter: the entry point for "what have I forgotten to share". -->
+          <p-select
+            size="small"
+            appendTo="body"
+            [options]="vocab.sharingOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="sharingFilter()"
+            (ngModelChange)="onSharingChange($event)"
+            [placeholder]="'sharing.filter.all' | translate"
+            styleClass="w-40" />
+          @if (hasSharedCollections() || hasFamilies()) {
             <app-source-filter [value]="sourceFilter()" (valueChange)="onSourceChange($event)" />
             @if (hasFamilies() && (sourceFilter().length === 0 || sourceFilter().includes('family'))) {
               <app-family-filter [value]="familyIdsFilter()" (valueChange)="onFamilyIdsChange($event)" />
@@ -28,8 +39,8 @@
             @if (authorOptions().length > 1) {
               <app-author-filter [authors]="authorOptions()" [value]="authorIdsFilter()" (valueChange)="onAuthorIdsChange($event)" [placeholder]="'author.filter.placeholder' | translate" />
             }
-          </div>
-        }
+          }
+        </div>
       </div>
 
       @if (loading()) {

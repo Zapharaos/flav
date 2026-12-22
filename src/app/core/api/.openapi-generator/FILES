@@ -47,6 +47,7 @@ model/familyFamilyGroupDetail.ts
 model/familyFamilyInvitation.ts
 model/familyFamilyMember.ts
 model/familyGroupRef.ts
+model/handlersBulkShareRequest.ts
 model/handlersChangePasswordRequest.ts
 model/handlersCollectionListResult.ts
 model/handlersCreateMCPTokenRequest.ts
@@ -90,9 +91,11 @@ model/planningShoppingListItemInput.ts
 model/planningShoppingListItemPatch.ts
 model/planningShoppingListShare.ts
 model/planningUpcomingEntry.ts
+model/recipesBulkShareResult.ts
 model/recipesCollection.ts
 model/recipesCollectionInput.ts
 model/recipesCollectionShare.ts
+model/recipesFamilySharingDetail.ts
 model/recipesIngredient.ts
 model/recipesIngredientImage.ts
 model/recipesIngredientInput.ts
@@ -110,9 +113,14 @@ model/recipesRecipeStep.ts
 model/recipesRecipeUtensil.ts
 model/recipesRecipeWithRelations.ts
 model/recipesReference.ts
+model/recipesSharingFamily.ts
+model/recipesSharingItem.ts
+model/recipesSharingOverview.ts
+model/recipesSharingRecipient.ts
 model/recipesSourceCounts.ts
 model/recipesStepInput.ts
 model/recipesSuggestedRecipe.ts
+model/recipesUserSharingDetail.ts
 model/recipesUtensil.ts
 model/recipesUtensilImage.ts
 model/recipesUtensilInput.ts

@@ -158,7 +158,7 @@
     "notFound": "Ce groupe famille n'existe plus, ou vous n'en êtes pas membre.",
     "filter": {
       "all": "Toutes les familles",
-      "label": "Partagé par la famille"
+      "label": "Famille"
     },
     "avatarUpload": "Changer l'image",
     "avatarRemove": "Supprimer l'image",
@@ -315,7 +315,8 @@
       "security": "Sécurité",
       "sessions": "Sessions",
       "mcp": "MCP",
-      "family": "Famille"
+      "family": "Famille",
+      "sharing": "Partage"
     },
     "avatar": "Photo de profil",
     "avatarDesc": "Affichée à côté de votre nom dans l'application et pour les personnes avec qui vous partagez des recettes.",
@@ -728,6 +729,51 @@
       "read": "Lecture",
       "edit": "Édition",
       "owner": "Propriétaire"
+    }
+  },
+  "sharing": {
+    "title": "Partage",
+    "subtitle": "Auditez et corrigez ce que vous partagez : qui accède à quoi, et par quel canal.",
+    "emptyTitle": "Vous ne partagez rien pour l'instant",
+    "emptyDescription": "Dès que vous partagerez une recette ou une collection, la personne ou la famille destinataire apparaîtra ici.",
+    "section": {
+      "people": "Personnes",
+      "families": "Familles"
+    },
+    "summary": "{{recipes}} recette(s) · {{collections}} collection(s)",
+    "badge": {
+      "notebook": "Carnet entier"
+    },
+    "notebook": {
+      "title": "Vous partagez tout votre carnet",
+      "description": "Cette personne accède à toutes vos recettes, présentes et futures. Les recettes couvertes uniquement par ce partage ne sont pas listées individuellement.",
+      "stop": "Arrêter le partage du carnet"
+    },
+    "detail": {
+      "recipes": "Recettes",
+      "collections": "Collections",
+      "empty": "Plus aucun partage direct avec ce destinataire."
+    },
+    "filter": {
+      "all": "Partage : tout",
+      "private": "Partage : privé",
+      "shared": "Partage : partagé"
+    },
+    "action": {
+      "revoke": "Ne plus partager",
+      "revokeSelection": "Retirer le partage ({{count}})"
+    },
+    "confirm": {
+      "header": "Confirmer le retrait",
+      "recipe": "Ne plus partager la recette « {{title}} » avec ce destinataire ?",
+      "collection": "Ne plus partager la collection « {{title}} » avec ce destinataire ?",
+      "notebook": "Arrêter de partager tout votre carnet avec cette personne ?",
+      "bulk": "Retirer le partage des {{count}} élément(s) sélectionné(s) ?"
+    },
+    "toast": {
+      "revoked": "Accès révoqué.",
+      "notebookStopped": "Partage du carnet arrêté.",
+      "bulkResult": "{{applied}} partage(s) retiré(s), {{skipped}} ignoré(s)."
     }
   },
   "notebook": {

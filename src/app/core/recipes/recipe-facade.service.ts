@@ -9,7 +9,14 @@ import {
   RecipesSuggestedRecipe,
 } from '@core/api';
 
-import { accessibleArgs, listArgs, randomArgs, RecipeQuery, suggestArgs } from './recipe-query';
+import {
+  accessibleArgs,
+  listArgs,
+  ownedListArgs,
+  randomArgs,
+  RecipeQuery,
+  suggestArgs,
+} from './recipe-query';
 
 /**
  * Thin facade converting the object-form {@link RecipeQuery} into the positional
@@ -22,7 +29,7 @@ export class RecipeFacade {
   private readonly collections = inject(RecipeCollectionsService);
 
   list(q: RecipeQuery): Observable<RecipesListResult> {
-    return this.recipes.listRecipes(...listArgs(q));
+    return this.recipes.listRecipes(...ownedListArgs(q));
   }
 
   /**

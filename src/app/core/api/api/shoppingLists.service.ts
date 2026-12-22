@@ -777,16 +777,14 @@ export class ShoppingListsService extends BaseService {
      * @endpoint get /api/v1/user/shopping-lists
      * @param archived list archived lists instead of active ones
      * @param source comma-separated source filter: mine,family,shared
-     * @param familyIds comma-separated family group ids
-     * @param authorIds comma-separated author user ids
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listShoppingLists(archived?: boolean, source?: string, familyIds?: string, authorIds?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<PlanningShoppingList>>;
-    public listShoppingLists(archived?: boolean, source?: string, familyIds?: string, authorIds?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<PlanningShoppingList>>>;
-    public listShoppingLists(archived?: boolean, source?: string, familyIds?: string, authorIds?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<PlanningShoppingList>>>;
-    public listShoppingLists(archived?: boolean, source?: string, familyIds?: string, authorIds?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listShoppingLists(archived?: boolean, source?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<PlanningShoppingList>>;
+    public listShoppingLists(archived?: boolean, source?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<PlanningShoppingList>>>;
+    public listShoppingLists(archived?: boolean, source?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<PlanningShoppingList>>>;
+    public listShoppingLists(archived?: boolean, source?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -803,24 +801,6 @@ export class ShoppingListsService extends BaseService {
             localVarQueryParameters,
             'source',
             <any>source,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'familyIds',
-            <any>familyIds,
-            QueryParamStyle.Form,
-            false,
-        );
-
-
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'authorIds',
-            <any>authorIds,
             QueryParamStyle.Form,
             false,
         );

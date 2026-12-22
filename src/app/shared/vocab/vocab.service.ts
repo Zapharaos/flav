@@ -89,6 +89,15 @@ export class VocabService {
   }
 
   readonly permissionOptions = computed(() => this.options('share.permission.', ['read', 'edit']));
+  /** Sharing supervision filter options; value null = no filter (everything). */
+  readonly sharingOptions = computed<{ label: string; value: 'private' | 'shared' | null }[]>(() => {
+    this.lang();
+    return [
+      { label: this.translate.instant('sharing.filter.all'), value: null },
+      { label: this.translate.instant('sharing.filter.private'), value: 'private' },
+      { label: this.translate.instant('sharing.filter.shared'), value: 'shared' },
+    ];
+  });
   readonly statusOptions = computed(() =>
     this.options('vocab.status.', this.codes((v) => v.statuses, STATUSES)),
   );

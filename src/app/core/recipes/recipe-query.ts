@@ -20,6 +20,11 @@ export interface RecipeQuery {
   maxCalories?: number;
   /** true = only family-private recipes, false = only non-private, undefined = both. */
   familyPrivate?: boolean;
+  /**
+   * Sharing supervision filter (owned feed only): 'private' = reachable by nobody,
+   * 'shared' = reachable by at least one person or family. undefined = both.
+   */
+  sharing?: 'private' | 'shared';
   /** Origin filter for the unified accessible/random feeds: CSV of mine,family,shared. */
   source?: string;
   /** Restricts results to entities shared with one or more family groups. Independent of source. */
@@ -70,6 +75,15 @@ function baseFilters(q: RecipeQuery) {
 /** Full argument tuple for the list endpoints (filters + q + sort + pagination). */
 export function listArgs(q: RecipeQuery) {
   return [...baseFilters(q), q.q, q.sortBy, q.sortDir, q.limit, q.offset] as const;
+}
+
+/**
+ * Argument tuple for the owned-recipes feed (`listRecipes`): identical to
+ * {@link listArgs} but with the sharing-supervision filter slotted before `q`.
+ * The favorites and collection-recipe feeds do not expose this param.
+ */
+export function ownedListArgs(q: RecipeQuery) {
+  return [...baseFilters(q), q.sharing, q.q, q.sortBy, q.sortDir, q.limit, q.offset] as const;
 }
 
 /**

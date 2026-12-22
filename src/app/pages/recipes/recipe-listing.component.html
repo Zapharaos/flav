@@ -47,16 +47,18 @@
         styleClass="!w-[24rem] !max-w-full filter-drawer">
         <div class="flex flex-col h-full min-h-0">
           <div class="flex-1 overflow-y-auto flex flex-col gap-4 px-4 py-4">
-          <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'source.filter.label' | translate }}</label>
-            <app-source-filter [value]="sourceFilter()" (valueChange)="onSourceChange($event)" styleClass="w-full" />
-          </div>
-          @if (showFamilyFilter()) {
+          <div [class]="showFamilyFilter() ? 'grid grid-cols-2 gap-2' : 'flex flex-col gap-1.5'">
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.filter.label' | translate }}</label>
-              <app-family-filter [value]="familyIdsFilter()" (valueChange)="onFamilyIdsChange($event)" styleClass="w-full" />
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'source.filter.label' | translate }}</label>
+              <app-source-filter [value]="sourceFilter()" (valueChange)="onSourceChange($event)" styleClass="w-full" />
             </div>
-          }
+            @if (showFamilyFilter()) {
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.filter.label' | translate }}</label>
+                <app-family-filter [value]="familyIdsFilter()" (valueChange)="onFamilyIdsChange($event)" styleClass="w-full" />
+              </div>
+            }
+          </div>
           @if (showAuthorFilter() && authorOptions().length > 1) {
             <div class="flex flex-col gap-1.5">
               <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'author.filter.label' | translate }}</label>
@@ -83,13 +85,15 @@
             <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.tags' | translate }}</label>
             <p-multiselect size="small" appendTo="body" scrollHeight="15rem" [filter]="true" [options]="tagOptions()" optionLabel="name" optionValue="id" [(ngModel)]="tagFilter" (ngModelChange)="applyFilters()" [placeholder]="'recipes.field.tags' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(24rem-3rem)]" />
           </div>
-          <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.difficulty' | translate }}</label>
-            <p-multiselect size="small" appendTo="body" [options]="vocab.difficultyOptions()" optionLabel="label" optionValue="value" [(ngModel)]="difficultyFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.difficulty' | translate" styleClass="w-full" />
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.priceLevel' | translate }}</label>
-            <p-multiselect size="small" appendTo="body" scrollHeight="15rem" [options]="vocab.priceLevelOptions()" optionLabel="label" optionValue="value" [(ngModel)]="priceLevelFilter" (ngModelChange)="applyFilters()" [placeholder]="'recipes.field.priceLevel' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(24rem-3rem)]" />
+          <div class="grid grid-cols-2 gap-2">
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'vocab.field.difficulty' | translate }}</label>
+              <p-multiselect size="small" appendTo="body" [options]="vocab.difficultyOptions()" optionLabel="label" optionValue="value" [(ngModel)]="difficultyFilter" (ngModelChange)="applyFilters()" [placeholder]="'vocab.field.difficulty' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(12rem-1.5rem)]" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.priceLevel' | translate }}</label>
+              <p-multiselect size="small" appendTo="body" scrollHeight="15rem" [options]="vocab.priceLevelOptions()" optionLabel="label" optionValue="value" [(ngModel)]="priceLevelFilter" (ngModelChange)="applyFilters()" [placeholder]="'recipes.field.priceLevel' | translate" styleClass="w-full" panelStyleClass="!max-w-[calc(12rem-1.5rem)]" />
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div class="flex flex-col gap-1.5">

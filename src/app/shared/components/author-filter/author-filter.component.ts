@@ -22,6 +22,7 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
       optionLabel="label"
       optionValue="value"
       [showClear]="true"
+      [showToggleAll]="false"
       [filter]="authors().length > 6"
       [placeholder]="placeholder()"
       [styleClass]="'text-sm ' + styleClass()"

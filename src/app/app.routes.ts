@@ -68,6 +68,13 @@ export const routes: Routes = [
               import('@pages/family/family-page.component').then((m) => m.FamilyPageComponent),
           },
           {
+            path: 'sharing',
+            loadComponent: () =>
+              import('@pages/sharing/sharing-overview.component').then(
+                (m) => m.SharingOverviewComponent,
+              ),
+          },
+          {
             path: 'family/:groupId',
             loadComponent: () =>
               import('@pages/family/family-detail.component').then((m) => m.FamilyDetailComponent),

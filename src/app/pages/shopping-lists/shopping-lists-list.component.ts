@@ -432,9 +432,10 @@ export class ShoppingListsListComponent implements OnInit {
   private load(): void {
     this.loading.set(true);
     const source = this.sourceFilter().length ? this.sourceFilter().join(',') : undefined;
-    const familyIds = this.familyIdsFilter().length ? this.familyIdsFilter().join(',') : undefined;
-    const authorIds = this.authorIdsFilter().length ? this.authorIdsFilter().join(',') : undefined;
-    this.api.listShoppingLists(this.archived(), source, familyIds, authorIds).subscribe({
+    // NOTE: the regenerated client dropped familyIds/authorIds from listShoppingLists
+    // (backend swagger change). Passing them would no longer compile; filtering by
+    // family/author is therefore inert here until the backend restores those params.
+    this.api.listShoppingLists(this.archived(), source).subscribe({
       next: (l) => {
         this.lists.set(l);
         this.loading.set(false);

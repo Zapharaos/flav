@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -8,6 +8,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
+import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { Textarea } from 'primeng/textarea';
 
@@ -25,6 +26,7 @@ import { ShareDialogComponent } from '@shared/components/share-dialog/share-dial
 import { ShareEntry, ShareRequest } from '@shared/components/share-dialog/share-types';
 import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
 import { SourceFilterComponent, SourceFilterValue } from '@shared/components/source-filter/source-filter.component';
+import { VocabService } from '@shared/vocab/vocab.service';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.directive';
 import { absoluteUrl } from '@shared/utils/url';
@@ -36,10 +38,12 @@ const PAGE_SIZE = 25;
   selector: 'app-collections-list',
   imports: [
     ReactiveFormsModule,
+    FormsModule,
     TranslatePipe,
     ButtonModule,
     Dialog,
     InputText,
+    Select,
     Skeleton,
     Textarea,
     AccessCellComponent,
@@ -65,6 +69,7 @@ export class CollectionsListComponent implements OnInit {
   private readonly confirmation = inject(ConfirmationService);
   private readonly language = inject(LanguageService);
   private readonly auth = inject(AuthService);
+  protected readonly vocab = inject(VocabService);
 
   protected readonly myId = computed(() => this.auth.currentUser()?.id);
 
@@ -88,6 +93,7 @@ export class CollectionsListComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly dialogOpen = signal(false);
   protected readonly sourceFilter = signal<SourceFilterValue[]>([]);
+  protected readonly sharingFilter = signal<'private' | 'shared' | null>(null);
   protected readonly familyIdsFilter = signal<string[]>([]);
   protected readonly authorIdsFilter = signal<string[]>([]);
   protected readonly authorOptions = signal<DbutilsAuthor[]>([]);
@@ -172,6 +178,12 @@ export class CollectionsListComponent implements OnInit {
     this.applyFilters();
   }
 
+  /** Sharing supervision filter: null = all, 'private' = nobody sees, 'shared' = someone sees. */
+  protected onSharingChange(v: 'private' | 'shared' | null): void {
+    this.sharingFilter.set(v);
+    this.applyFilters();
+  }
+
   /** Reset to page 1 and reload — also after mutations. */
   private applyFilters(): void {
     this.offset.set(0);
@@ -195,8 +207,9 @@ export class CollectionsListComponent implements OnInit {
     const source = this.sourceFilter().length ? this.sourceFilter().join(',') : undefined;
     const familyIds = this.familyIdsFilter().length ? this.familyIdsFilter().join(',') : undefined;
     const authorIds = this.authorIdsFilter().length ? this.authorIdsFilter().join(',') : undefined;
+    const sharing = this.sharingFilter() ?? undefined;
     this.api
-      .listCollections(source, this.search.value.trim() || undefined, familyIds, authorIds, PAGE_SIZE, this.offset())
+      .listCollections(source, this.search.value.trim() || undefined, familyIds, authorIds, sharing, PAGE_SIZE, this.offset())
       .subscribe({
         next: (res) => {
           const items = res.collections ?? [];
