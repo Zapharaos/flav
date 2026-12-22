@@ -74,7 +74,7 @@ export class AdminOverviewComponent implements OnInit {
     load(PERM.settings.read, () => this.auth.config()).subscribe((c) => this.authConfig.set(c));
     load(PERM.settings.read, () => this.settingsApi.getSSOSettings()).subscribe((s) => this.sso.set(s));
     load(PERM.audit.read, () =>
-      this.auditApi.listAuditEventsAdmin(undefined, undefined, undefined, undefined, undefined, undefined, 1, 8),
+      this.auditApi.listAuditEventsAdmin(undefined, undefined, undefined, 'app', undefined, undefined, undefined, 1, 8),
     ).subscribe((page) => this.events.set(page && (page.items ?? [])));
     load(PERM.audit.read, () =>
       this.auditApi.listSuspiciousLoginsAdmin(weekAgo, undefined, 1, 1),

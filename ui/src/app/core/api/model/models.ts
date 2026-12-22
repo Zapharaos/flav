@@ -26,6 +26,7 @@ export * from './handlersFamilyInviteRequest';
 export * from './handlersFamilyNameRequest';
 export * from './handlersFamilyRoleRequest';
 export * from './handlersFamilySharesRequest';
+export * from './handlersMcpTokenAction';
 export * from './handlersMergeInput';
 export * from './handlersNameInput';
 export * from './handlersRecoveryCodesResponse';

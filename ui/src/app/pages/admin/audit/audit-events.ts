@@ -1,10 +1,17 @@
 import { EventsAuthEvent, EventsEventType } from '@core/api';
 
-export const AUDIT_EVENT_TYPES = Object.values(EventsEventType);
+/** Event types of the history. The changes of the AI assistants have their own view. */
+export const AUDIT_EVENT_TYPES = Object.values(EventsEventType).filter((t) => t !== EventsEventType.EventMCPTool);
 
 /** Translation key of an event type. */
 export function auditTypeKey(type: string | undefined): string {
   return `admin.audit.types.${AUDIT_EVENT_TYPES.some((t) => t === type) ? type : 'other'}`;
+}
+
+/** Translation key of an event: what the AI assistant did, or its type. */
+export function auditEventKey(e: EventsAuthEvent): string {
+  const tool = e.metadata?.['mcpTool'];
+  return tool ? `mcp.tools.${tool}` : auditTypeKey(e.eventType);
 }
 
 /** Tag color of an event. */

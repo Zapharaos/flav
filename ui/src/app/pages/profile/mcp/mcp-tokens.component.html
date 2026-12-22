@@ -55,13 +55,13 @@
       } @else {
         <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
           @for (t of view(); track t.id) {
-            <li class="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
+            <li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
               <span
                 class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-surface-100 dark:bg-surface-800 text-surface-500 shrink-0">
                 <i class="pi pi-key text-sm"></i>
               </span>
 
-              <div class="flex flex-col min-w-0 flex-1">
+              <div class="flex flex-col min-w-48 flex-1">
                 <div class="flex items-center gap-2">
                   <span class="text-sm font-medium truncate">{{ t.name }}</span>
                   @switch (t.status) {
@@ -104,16 +104,27 @@
                 </span>
               </div>
 
-              @if (t.status !== 'revoked') {
-                <p-button
-                  size="small"
-                  severity="danger"
-                  [text]="true"
-                  icon="pi pi-times"
-                  [label]="'mcp.revoke' | translate"
-                  [loading]="revoking() === t.id"
-                  (onClick)="confirmRevoke(t)" />
-              }
+              <div class="flex items-center ml-auto">
+                @if (!t.readOnly) {
+                  <p-button
+                    size="small"
+                    severity="secondary"
+                    [text]="true"
+                    icon="pi pi-history"
+                    [label]="'mcp.activity' | translate"
+                    (onClick)="openActivity(t)" />
+                }
+                @if (t.status !== 'revoked') {
+                  <p-button
+                    size="small"
+                    severity="danger"
+                    [text]="true"
+                    icon="pi pi-times"
+                    [label]="'mcp.revoke' | translate"
+                    [loading]="revoking() === t.id"
+                    (onClick)="confirmRevoke(t)" />
+                }
+              </div>
             </li>
           } @empty {
             <li class="py-8 text-center text-sm text-surface-500">
@@ -174,4 +185,33 @@
             [disabled]="saving() || form.invalid" />
         </div>
       </form>
+    </p-dialog>
+
+    <p-dialog [draggable]="false" [dismissableMask]="true"
+      [visible]="!!activityOf()"
+      (visibleChange)="activityOf.set(null)"
+      [modal]="true"
+      [style]="{ width: '32rem' }"
+      [breakpoints]="{ '640px': '95vw' }"
+      [header]="('mcp.activity' | translate) + ' · ' + (activityOf()?.name ?? '')">
+      <p class="text-xs text-surface-500 dark:text-surface-400 m-0 mb-4">{{ 'mcp.activityDesc' | translate }}</p>
+      @if (activity(); as actions) {
+        <ul class="list-none m-0 p-0 flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+          @for (a of actions; track $index) {
+            <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <span>
+                {{ 'mcp.tools.' + a.tool | translate }}
+                @if (a.status === 'failure') {
+                  <span class="text-red-500">· {{ 'admin.audit.status.failure' | translate }}</span>
+                }
+              </span>
+              <span class="text-xs text-surface-500 whitespace-nowrap">{{ a.occurredAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+            </li>
+          } @empty {
+            <li class="py-6 text-center text-sm text-surface-500">{{ 'mcp.activityEmpty' | translate }}</li>
+          }
+        </ul>
+      } @else {
+        <p-skeleton height="6rem" />
+      }
     </p-dialog>

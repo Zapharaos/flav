@@ -18,10 +18,16 @@ export interface EventsAuthEvent {
     id?: string;
     iphash?: string;
     ipraw?: string;
+    mcpTokenId?: string;
+    /**
+     * Joined from mcp_tokens.
+     */
+    mcpTokenName?: string;
     metadata?: { [key: string]: object; };
     occurredAt?: string;
     resourceId?: string;
     resourceType?: string;
+    source?: EventsAuthEvent.SourceEnum;
     status?: EventsAuthEvent.StatusEnum;
     userAgent?: string;
     /**
@@ -32,6 +38,11 @@ export interface EventsAuthEvent {
     userName?: string;
 }
 export namespace EventsAuthEvent {
+    export const SourceEnum = {
+        App: 'app',
+        Mcp: 'mcp'
+    } as const;
+    export type SourceEnum = typeof SourceEnum[keyof typeof SourceEnum];
     export const StatusEnum = {
         Success: 'success',
         Failure: 'failure'
