@@ -564,22 +564,26 @@ export class RecipesService extends BaseService {
 
     /**
      * Export a recipe as PDF
-     * Renders a recipe the authenticated user can access (owned or shared with them) to a print-ready PDF (ingredients, steps, nutrition, notes). The private note is omitted unless a matching grant opted in. Returns 501 when no PDF rendering engine is available on the server.
+     * Renders a recipe the authenticated user can access (owned or shared with them) to a print-ready PDF (ingredients, steps, nutrition, notes). Returns 501 when no PDF rendering engine is available on the server.
      * @endpoint get /api/v1/user/recipes/{id}/export/pdf
      * @param id recipe id
+     * @param acceptLanguage language of the document labels: French when it is the first choice, English otherwise
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public exportRecipePDF(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/pdf', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
-    public exportRecipePDF(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/pdf', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
-    public exportRecipePDF(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/pdf', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
-    public exportRecipePDF(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/pdf', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public exportRecipePDF(id: string, acceptLanguage?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/pdf', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
+    public exportRecipePDF(id: string, acceptLanguage?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/pdf', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
+    public exportRecipePDF(id: string, acceptLanguage?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/pdf', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
+    public exportRecipePDF(id: string, acceptLanguage?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/pdf', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling exportRecipePDF.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (acceptLanguage !== undefined && acceptLanguage !== null) {
+            localVarHeaders = localVarHeaders.set('Accept-Language', String(acceptLanguage));
+        }
 
         // authentication (Bearer) required
         localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);

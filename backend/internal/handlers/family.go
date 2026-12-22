@@ -18,7 +18,7 @@ import (
 
 const familyInvitationTTL = 7 * 24 * time.Hour
 
-// emitFamilyNotification is a best-effort helper â€” it logs failures but never
+// emitFamilyNotification is a best-effort helper — it logs failures but never
 // fails the caller.
 func emitFamilyNotification(actorID, recipientID uuid.UUID, ntype string, groupID, invitationID *uuid.UUID) {
 	if notifications.R() == nil {
@@ -283,12 +283,12 @@ func DeleteFamily(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				LeaveFamily
 //	@Summary		Leave your family group
-//	@Description	Removes the authenticated user from their family group. Returns 400 when the user is the last admin and other members remain â€” promote someone else first. Deletes the group if the user was the last member.
+//	@Description	Removes the authenticated user from their family group. Returns 400 when the user is the last admin and other members remain — promote someone else first. Deletes the group if the user was the last member.
 //	@Tags			Family
 //	@Security		Bearer
 //	@Param			groupId	path	string	true	"family group ID"
 //	@Success		204	"No Content"
-//	@Failure		400	{object}	render.ErrorResponse	"Bad Request â€” last admin"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request — last admin"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{object}	render.ErrorResponse	"Not Found"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -332,7 +332,7 @@ func LeaveFamily(w http.ResponseWriter, r *http.Request) {
 //	@Param			groupId	path	string	true	"family group ID"
 //	@Success		200	{array}		family.FamilyMember		"members"
 //	@Failure		401	{string}	string					"Unauthorized"
-//	@Failure		404	{object}	render.ErrorResponse	"Not Found â€” not in a group"
+//	@Failure		404	{object}	render.ErrorResponse	"Not Found — not in a group"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/families/{groupId}/members [get]
 func ListFamilyMembers(w http.ResponseWriter, r *http.Request) {
@@ -547,7 +547,7 @@ type familyInviteRequest struct {
 //	@Failure		400	{object}	render.ErrorResponse		"Bad Request"
 //	@Failure		401	{string}	string						"Unauthorized"
 //	@Failure		403	{object}	render.ErrorResponse		"Forbidden"
-//	@Failure		404	{object}	render.ErrorResponse		"Not Found â€” email not registered"
+//	@Failure		404	{object}	render.ErrorResponse		"Not Found — email not registered"
 //	@Failure		409	{object}	render.ErrorResponse		"Conflict"
 //	@Failure		500	{object}	render.ErrorResponse		"Internal Server Error"
 //	@Router			/api/v1/user/families/{groupId}/invitations [post]
@@ -685,8 +685,8 @@ func CancelInvitation(w http.ResponseWriter, r *http.Request) {
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		403	{object}	render.ErrorResponse	"Forbidden"
 //	@Failure		404	{object}	render.ErrorResponse	"Not Found"
-//	@Failure		409	{object}	render.ErrorResponse	"Conflict â€” already in a group"
-//	@Failure		410	{object}	render.ErrorResponse	"Gone â€” invitation expired"
+//	@Failure		409	{object}	render.ErrorResponse	"Conflict — already in a group"
+//	@Failure		410	{object}	render.ErrorResponse	"Gone — invitation expired"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
 //	@Router			/api/v1/user/invitations/{id}/accept [post]
 func AcceptInvitation(w http.ResponseWriter, r *http.Request) {

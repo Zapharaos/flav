@@ -128,41 +128,6 @@ storage:
     - video/mp4
     - video/webm
 
-# Automatic web image lookup for shared ingredients & utensils.
-images:
-  # Image search provider used to illustrate shared library entries.
-  # Supported: "wikimedia" (no API key, Creative-Commons/public-domain images).
-  # Set to "" to disable image search entirely (no autofetch, no manual refetch).
-  # Default value: "wikimedia"
-  provider: "wikimedia"
-
-  # Wikipedia language edition queried by the wikimedia provider.
-  # Default value: "en"
-  wikimedia_lang: "en"
-
-  # Per-request timeout (seconds) for the provider search and image download.
-  # Default value: 8
-  timeout_seconds: 8
-
-  # Minimum match confidence (0..1) required to accept a found image. The candidate
-  # is scored on how well the article title matches the name, plus a bonus when its
-  # description/qualifier fits the domain (food for ingredients, kitchen tools for
-  # utensils). Disambiguation pages are always rejected. Below this threshold no
-  # image is stored — so an ambiguous name yields nothing rather than a wrong image.
-  # Default value: 0.6
-  min_match: 0.6
-
-  # When true, a new shared ingredient/utensil triggers a best-effort, asynchronous
-  # image fetch as soon as it is created (including when auto-created while saving a
-  # recipe). When false, images are only fetched via the admin "refetch" endpoint.
-  # Default value: false
-  autofetch_on_create: false
-
-  # Background worker pool size and queue capacity for autofetch.
-  # Default values: 2 / 256
-  autofetch_workers: 2
-  autofetch_queue_size: 256
-
 # Document export (recipe PDF).
 export:
   pdf:
@@ -338,7 +303,7 @@ auth:
   # This user will have all permissions and can manage other users
   superuser:
 
-    # Specify whether the superuser should be created automatically on startup
+    # Specify whether the superuser should be created on startup, when there is no user yet
     # Default value: true
     create_on_startup: true
 

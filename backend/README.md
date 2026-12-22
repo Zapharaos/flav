@@ -1,12 +1,12 @@
 # Flav Backend
 
-Go backend for **Flav**, a recipe manager. It reuses a common **auth + config**
-skeleton and adds a full recipe domain on top.
+Go backend for **Flav**, a recipe manager: one process serving the HTTP API and the
+MCP server, on top of PostgreSQL.
 
 ## What's included
 
-- **Config** — Viper-based config (`config/config.yaml`, `config.prod.yml`) with
-  `FLAV_`-prefixed env overrides.
+- **Config** — Viper-based config (`config/config.yaml`, plus an optional
+  `config.prod.yml` when `APP_ENV=prod`) with `FLAV_`-prefixed env overrides.
 - **App bootstrap** — logger, Postgres init and health monitoring, an in-process
   (or optional Redis-backed) key-value store, GeoIP.
 - **Auth** — email/password login issuing a JWT, per-session tracking &
@@ -28,19 +28,24 @@ skeleton and adds a full recipe domain on top.
   rename or delete them. Ingredients can carry images.
 - **Sharing** — recipes are private by default; sharing is **opt-in** and comes in
   three granularities, resolved as the strongest matching grant (read/edit): a
-  single recipe, the owner's whole **notebook**, or a named **collection**. A
-  recipe's `note` stays private unless a grant sets `includeNote`.
+  single recipe, the owner's whole **notebook**, or a named **collection**. Recipes,
+  collections, meal plans, shopping lists and wishes can also be granted to **family
+  groups**. Whoever can read a recipe reads its `note`.
 - **Collections** — user-owned named folders grouping a subset of recipes
   (many-to-many); CRUD, membership management, and collection-level sharing.
-- **Meal plans & shopping lists** (`planning`) — a **meal plan** is a named, ordered
-  list of recipe/free-text entries; a **shopping list** is a list of free-form items
+- **Meal plans & shopping lists** (`planning`) — a **meal plan** is a named list of
+  recipe/free-text entries, ordered by date; a **shopping list** is a list of free-form items
   (name/quantity/unit/checked) that can also be generated from a recipe or a whole
   meal plan. Both are user-owned and shareable read/edit, so a recipient (e.g. a
   spouse) can tick items off.
+- **Wishes** — a flat, family-shared pool of meal wishes (a recipe or free text), which
+  can be turned into a meal-plan entry or shopping items.
+- **PDF export** — recipes rendered by headless Chromium, with labels in English or
+  French (`Accept-Language`).
 - **Notifications** — in-app only (deliberately no email/SMTP): sharing a recipe,
   notebook, collection, meal plan or shopping list emits a best-effort notification
   to the recipient. List / unread-count / mark-read / delete.
-- **MCP** — a Model Context Protocol server exposing the recipes domain to LLM
+- **MCP** — a Model Context Protocol server exposing recipes and wishes to LLM
   agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
 
 ## Layout
@@ -56,11 +61,13 @@ internal/
   kvstore/              # ephemeral key-value store (in-memory or redis)
   recipes/              # recipe domain (recipes, references, libraries, sharing, collections)
   planning/             # meal plans & shopping lists (+ sharing)
+  wishes/               # family-shared meal wishes
+  family/               # family groups, members and invitations
   notifications/        # in-app notifications
-  imagesvc/             # recipe/ingredient/utensil image orchestration + web autofetch
-  imagesearch/          # web image lookup providers (Wikimedia) for library autofetch
+  imagesvc/             # recipe/ingredient/utensil image orchestration
+  recipeexport/         # recipe to PDF
   storage/              # blob/file storage abstraction (local disk)
-  handlers/             # http handlers (auth, users, recipes, sharing, collections, planning, notifications, images)
+  handlers/             # http handlers
   mcp/                  # Model Context Protocol server
   router/               # chi routing (public / admin / user)
   ctxkeys/ utils/       # shared helpers
@@ -82,12 +89,13 @@ Swagger, filters) follows automatically. See `CLAUDE.md` for the checklist.
 ## Run
 
 ```bash
-go build ./...
-make run        # or: go run .
+docker compose -f docker-compose.dev.yml up -d postgres   # host port 5434
+go run .                                                  # http://localhost:3000
 ```
 
 Requires Postgres (see `docker-compose.dev.yml`). Migrations and seeds run on
-startup when enabled in config.
+startup when enabled in config. To run it in production, see
+[deploy/README.md](../deploy/README.md).
 
 **Redis is optional.** The ephemeral key-value store (JWT revocation, SSO login
 flow state, failed-login throttle) uses an in-process backend by default — no Redis
@@ -95,129 +103,7 @@ needed, lighter to run on a small host. Set `redis.enabled: true` to use Redis
 instead; that's only required when running multiple backend instances behind a load
 balancer (the in-process store isn't shared across replicas and is lost on restart).
 
-## HTTP surface
+## HTTP API
 
-```
-GET    /api/v1/health
-POST   /api/v1/auth/token                    # login → JWT
-POST   /api/v1/auth/register                 # if auth.registration.enabled
-
-# SSO / OIDC (if auth.sso.enabled)
-GET    /api/v1/auth/sso/{provider}/login     # → redirect to the IdP
-GET    /api/v1/auth/sso/{provider}/callback  # IdP redirect → front (?code=ticket)
-POST   /api/v1/auth/sso/exchange             # {code} → {token}
-
-# authenticated (Bearer)
-GET    /api/v1/user/me
-PUT    /api/v1/user/me
-DELETE /api/v1/user/me
-POST   /api/v1/user/me/logout
-PUT    /api/v1/user/me/password
-GET    /api/v1/user/me/sessions
-DELETE /api/v1/user/me/sessions/{jti}
-
-# recipes (Bearer, scoped to the current user)
-GET    /api/v1/user/recipes                   # filtered / paginated list
-POST   /api/v1/user/recipes
-GET    /api/v1/user/recipes/stats
-GET    /api/v1/user/recipes/{id}
-PATCH  /api/v1/user/recipes/{id}
-DELETE /api/v1/user/recipes/{id}
-GET    /api/v1/user/recipes/{id}/images
-POST   /api/v1/user/recipes/{id}/images        # multipart: file, role, stepId?
-GET    /api/v1/user/recipes/{id}/images/{imageId}   # download
-DELETE /api/v1/user/recipes/{id}/images/{imageId}
-GET    /api/v1/user/references/{kind}         # cuisine|tag
-POST   /api/v1/user/references/{kind}
-PUT    /api/v1/user/references/{kind}/{id}
-DELETE /api/v1/user/references/{kind}/{id}
-
-# sharing (Bearer) — opt-in, read/edit; strongest matching grant wins
-GET    /api/v1/user/recipes/{id}/shares        # per-recipe grants
-POST   /api/v1/user/recipes/{id}/shares        # {email, permission, includeNote?}
-DELETE /api/v1/user/recipes/{id}/shares/{userId}
-GET    /api/v1/user/notebook/shares            # whole-notebook grants
-POST   /api/v1/user/notebook/shares
-DELETE /api/v1/user/notebook/shares/{userId}
-GET    /api/v1/user/shared/recipes             # recipes shared with me
-GET    /api/v1/user/shared/recipes/{id}
-PATCH  /api/v1/user/shared/recipes/{id}        # if granted edit
-POST   /api/v1/user/shared/recipes/{id}/copy   # copy into my notebook
-
-# collections (Bearer) — named folders of recipes, shareable
-GET    /api/v1/user/collections
-POST   /api/v1/user/collections
-GET    /api/v1/user/collections/{id}
-PUT    /api/v1/user/collections/{id}
-DELETE /api/v1/user/collections/{id}
-GET    /api/v1/user/collections/{id}/recipes
-PUT    /api/v1/user/collections/{id}/recipes/{recipeId}
-DELETE /api/v1/user/collections/{id}/recipes/{recipeId}
-GET    /api/v1/user/collections/{id}/shares
-POST   /api/v1/user/collections/{id}/shares
-DELETE /api/v1/user/collections/{id}/shares/{userId}
-GET    /api/v1/user/shared/collections         # collections shared with me
-GET    /api/v1/user/shared/collections/{id}
-
-# meal plans (Bearer) — owner or edit-recipient
-GET    /api/v1/user/meal-plans
-POST   /api/v1/user/meal-plans
-GET    /api/v1/user/meal-plans/{id}
-PUT    /api/v1/user/meal-plans/{id}
-DELETE /api/v1/user/meal-plans/{id}
-POST   /api/v1/user/meal-plans/{id}/entries
-PUT    /api/v1/user/meal-plans/{id}/entries/{entryId}
-DELETE /api/v1/user/meal-plans/{id}/entries/{entryId}
-GET    /api/v1/user/meal-plans/{id}/shares
-POST   /api/v1/user/meal-plans/{id}/shares
-DELETE /api/v1/user/meal-plans/{id}/shares/{userId}
-GET    /api/v1/user/shared/meal-plans          # meal plans shared with me
-
-# shopping lists (Bearer) — owner or edit-recipient
-GET    /api/v1/user/shopping-lists
-POST   /api/v1/user/shopping-lists
-GET    /api/v1/user/shopping-lists/{id}
-PUT    /api/v1/user/shopping-lists/{id}
-DELETE /api/v1/user/shopping-lists/{id}
-POST   /api/v1/user/shopping-lists/{id}/items
-POST   /api/v1/user/shopping-lists/{id}/items/from-recipe/{recipeId}
-POST   /api/v1/user/shopping-lists/{id}/items/from-meal-plan/{mealPlanId}
-PUT    /api/v1/user/shopping-lists/{id}/items/{itemId}
-DELETE /api/v1/user/shopping-lists/{id}/items/{itemId}
-GET    /api/v1/user/shopping-lists/{id}/shares
-POST   /api/v1/user/shopping-lists/{id}/shares
-DELETE /api/v1/user/shopping-lists/{id}/shares/{userId}
-GET    /api/v1/user/shared/shopping-lists      # lists shared with me
-
-# in-app notifications (Bearer)
-GET    /api/v1/user/notifications
-GET    /api/v1/user/notifications/unread-count
-POST   /api/v1/user/notifications/read-all
-POST   /api/v1/user/notifications/{id}/read
-DELETE /api/v1/user/notifications/{id}
-
-# shared libraries (Bearer) — list & add for everyone
-GET    /api/v1/user/ingredients               # search shared library
-POST   /api/v1/user/ingredients               # add (deduplicated by name)
-GET    /api/v1/user/ingredients/{id}/images
-GET    /api/v1/user/ingredients/{id}/images/{imageId}   # download
-GET    /api/v1/user/utensils
-POST   /api/v1/user/utensils
-
-# MCP tokens (Bearer) + MCP endpoint (MCP token)
-GET    /api/v1/user/mcp/tokens
-POST   /api/v1/user/mcp/tokens                # returns the plaintext token once
-DELETE /api/v1/user/mcp/tokens/{id}
-POST   /api/v1/mcp                            # Model Context Protocol — see docs/MCP.md
-
-# admin (Bearer + permissions)
-/api/v1/admin/users/...
-/api/v1/admin/security/role/...
-/api/v1/admin/security/permission/...
-PUT    /api/v1/admin/ingredients/{id}                       # admin.ingredients.update
-DELETE /api/v1/admin/ingredients/{id}                       # admin.ingredients.delete
-POST   /api/v1/admin/ingredients/{id}/images               # admin.ingredients.update
-DELETE /api/v1/admin/ingredients/{id}/images/{imageId}     # admin.ingredients.update
-PUT    /api/v1/admin/utensils/{id}                          # admin.utensils.update
-DELETE /api/v1/admin/utensils/{id}                          # admin.utensils.delete
-```
+Every endpoint is described in [docs/swagger.yaml](docs/swagger.yaml), generated from the handler annotations
+(`make swagger-init`). `make swagger-ui` serves it on http://localhost:80.

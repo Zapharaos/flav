@@ -890,7 +890,7 @@ func TestListShareSummaryOwnerVsMember(t *testing.T) {
 		t.Errorf("outsider must not enumerate recipients, got %+v", got.SharedWith)
 	}
 	if got.Source != recipes.SourceShared {
-		t.Errorf("outsider source = %q, want shared (the UI's 'partagé' tag)", got.Source)
+		t.Errorf("outsider source = %q, want shared (the UI's 'shared' tag)", got.Source)
 	}
 
 	// The raw json buffers must never leak into the payload.

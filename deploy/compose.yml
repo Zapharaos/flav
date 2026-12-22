@@ -1,0 +1,86 @@
+# Production stack: prebuilt images from GHCR, nothing is built here.
+# The whole app is served on one port (FLAV_PORT): the UI forwards /api to the backend.
+# Put a reverse proxy with HTTPS in front of it. Host-specific settings go in compose.override.yml (not versioned).
+# Deploying = ./deploy.sh <tag> (backup, pull, restart). Rolling back = ./deploy.sh rollback.
+name: flav-prod   # not "flav": that is the development stack of backend/docker-compose.dev.yml
+
+services:
+
+  postgres:
+    # Fixed major version: a major upgrade needs a dump/restore, never an implicit pull.
+    # Debian and not Alpine: Alpine has no locale support, so accented names would sort after "z".
+    image: postgres:19-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes:
+      # Postgres 18+ images keep their data under /var/lib/postgresql/<major>/docker
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: the first start runs a temporary server that only listens on the socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - backend
+
+  # Applies its own database migrations on startup
+  flav:
+    image: ghcr.io/zapharaos/flav:${FLAV_TAG:?}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_ENV: prod
+      FLAV_APP_ENV: production
+      FLAV_APP_BASE_URL: ${FLAV_PUBLIC_URL:?}
+      FLAV_LOGGER_PRODUCTION: "true"
+      # The UI and the API share one origin
+      FLAV_CORS_ENABLED: "false"
+      FLAV_POSTGRES_HOSTNAME: postgres
+      FLAV_POSTGRES_PORT: "5432"
+      FLAV_POSTGRES_DBNAME: ${POSTGRES_DB}
+      FLAV_POSTGRES_USERNAME: ${POSTGRES_USER}
+      FLAV_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      FLAV_AUTH_JWT_SIGNING_KEY: ${FLAV_AUTH_JWT_SIGNING_KEY:?}
+      FLAV_AUTH_ENCRYPTION_KEY: ${FLAV_AUTH_ENCRYPTION_KEY:?}
+      FLAV_AUTH_SSO_POST_LOGIN_REDIRECT: ${FLAV_PUBLIC_URL}/auth/callback
+      FLAV_MCP_TOKEN_SECRET: ${FLAV_MCP_TOKEN_SECRET:?}
+    volumes:
+      - attachments:/root/data/attachments
+      - logs:/root/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+      - default   # the UI, and outbound access (single sign-on)
+
+  flav-ui:
+    image: ghcr.io/zapharaos/flav-ui:${FLAV_TAG:?}
+    restart: unless-stopped
+    ports:
+      - "${FLAV_PORT:-8080}:4000"
+    depends_on:
+      flav:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  attachments:
+  logs:
+
+networks:
+  # Database only, no outside access
+  backend:
+    internal: true
+  default:
+    ipam:
+      config:
+        # Fixed, and inside server.trusted_proxies: the backend only reads the client IP from proxies it trusts.
+        # Docker never picks 172.16.x by itself, so it does not clash with your other stacks.
+        - subnet: 172.16.42.0/24

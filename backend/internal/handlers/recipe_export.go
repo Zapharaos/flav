@@ -21,11 +21,12 @@ const maxCoverImageBytes = 8 << 20 // 8 MiB
 //
 //	@ID				ExportRecipePDF
 //	@Summary		Export a recipe as PDF
-//	@Description	Renders a recipe the authenticated user can access (owned or shared with them) to a print-ready PDF (ingredients, steps, nutrition, notes). The private note is omitted unless a matching grant opted in. Returns 501 when no PDF rendering engine is available on the server.
+//	@Description	Renders a recipe the authenticated user can access (owned or shared with them) to a print-ready PDF (ingredients, steps, nutrition, notes). Returns 501 when no PDF rendering engine is available on the server.
 //	@Tags			Recipes
 //	@Produce		application/pdf
 //	@Security		Bearer
-//	@Param			id	path		string	true	"recipe id"	format(uuid)
+//	@Param			id				path		string	true	"recipe id"	format(uuid)
+//	@Param			Accept-Language	header		string	false	"language of the document labels: French when it is the first choice, English otherwise"
 //	@Success		200	{file}		binary					"pdf"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
@@ -61,7 +62,7 @@ func ExportRecipePDF(w http.ResponseWriter, r *http.Request) {
 func writeRecipePDF(w http.ResponseWriter, r *http.Request, recipe recipes.RecipeWithRelations) {
 	cover := loadCoverImage(recipe)
 
-	pdfPath, cleanup, err := recipeexport.RecipePDF(recipe, cover)
+	pdfPath, cleanup, err := recipeexport.RecipePDF(recipe, cover, recipeexport.Language(r.Header.Get("Accept-Language")))
 	if err != nil {
 		if errors.Is(err, recipeexport.ErrNoBrowser) {
 			render.NotImplemented(w, r)

@@ -8,14 +8,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// Difficulty levels ("facilité").
+// Difficulty levels.
 const (
 	DifficultyEasy   = "easy"
 	DifficultyMedium = "medium"
 	DifficultyHard   = "hard"
 )
 
-// Price levels ("indicatif de prix").
+// Price levels.
 const (
 	PriceLow    = "low"
 	PriceMedium = "medium"
@@ -29,7 +29,7 @@ const (
 	StatusArchived  = "archived"
 )
 
-// Courses ("type de plat"). A single, closed classification; empty means unset.
+// Courses are meal roles. A single, closed classification; empty means unset.
 const (
 	CourseAperitif  = "aperitif"
 	CourseStarter   = "starter"

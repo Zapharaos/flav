@@ -104,7 +104,7 @@ func initPostgresRepositories() {
 
 func createSuperUser() {
 	if viper.GetBool("auth.superuser.create_on_startup") {
-		zap.L().Info("Creating superuser if not exists")
+		zap.L().Info("Creating superuser if there is no user yet")
 
 		username := viper.GetString("auth.superuser.username")
 
@@ -114,14 +114,15 @@ func createSuperUser() {
 			return
 		}
 
-		// Check if superuser exists before creating
-		exists, err := users.R().Exists(username)
+		// Only on an empty instance: looking for the username would bring the default
+		// credentials back once the administrator has changed their email.
+		count, err := users.R().GetCount()
 		if err != nil {
-			zap.L().Error("Error checking if superuser exists", zap.Error(err))
+			zap.L().Error("Error counting users", zap.Error(err))
 			return
 		}
-		if exists {
-			zap.L().Info("Superuser already exists, skipping creation", zap.String("username", username))
+		if count > 0 {
+			zap.L().Info("Users already exist, skipping superuser creation")
 			return
 		}
 

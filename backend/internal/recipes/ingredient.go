@@ -54,7 +54,7 @@ type IngredientImage struct {
 // recipe_ingredients.unit column stays free-form (varchar) with NO DB CHECK, so an
 // unusual or imported unit still round-trips, and the empty unit ("" — e.g. "3 eggs")
 // is always valid. Values are locale-independent codes; clients localize them for
-// display (e.g. "tsp" → "c. à café"). The MCP recipe_vocabulary tool exposes this
+// display (e.g. "tsp" → "teaspoon"). The MCP recipe_vocabulary tool exposes this
 // slice; any client-side list (e.g. ui's unitOptions) mirrors it.
 var Units = []string{
 	// Mass / weight

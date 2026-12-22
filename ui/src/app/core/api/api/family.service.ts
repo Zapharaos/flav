@@ -608,7 +608,7 @@ export class FamilyService extends BaseService {
 
     /**
      * Leave your family group
-     * Removes the authenticated user from their family group. Returns 400 when the user is the last admin and other members remain â€” promote someone else first. Deletes the group if the user was the last member.
+     * Removes the authenticated user from their family group. Returns 400 when the user is the last admin and other members remain — promote someone else first. Deletes the group if the user was the last member.
      * @endpoint post /api/v1/user/families/{groupId}/leave
      * @param groupId family group ID
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

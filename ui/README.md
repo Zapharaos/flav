@@ -1,53 +1,38 @@
-# flav-ui
+# Flav UI
 
-Authentication SPA for the Flav API — Angular 21 (standalone, zoneless, signals), PrimeNG (Aura preset, amber theme), TailwindCSS, and `@ngx-translate` for runtime i18n.
+The Flav web app: Angular 21 (standalone, zoneless, signals), PrimeNG (Aura preset, amber theme), Tailwind CSS and
+`@ngx-translate`.
 
-## Scope
+## Run
 
-This project currently implements **authentication only**: login (password + SSO),
-registration, SSO callback, profile view/edit, account deletion, password change,
-and session listing/revocation. No admin / recipes / MCP features yet.
-
-## Requirements
-
-- Node 20+ / npm 10+
-- The backend (`../backend`) running on `http://localhost:3000` (see the proxy below).
-
-## Getting started
+Requires Node 24 or later, and the [backend](../backend/README.md) on `http://localhost:3000`.
 
 ```bash
-npm install
-npm start          # ng serve with proxy.conf.json, http://localhost:4200
+npm ci
+npm start       # http://localhost:4200, proxies /api to the backend (proxy.conf.json)
+npm run build   # production build in dist/
+npm test        # tests of server.mjs, after a build; there are no UI tests
 ```
 
-`npm start` proxies every `/api` request to `http://localhost:3000` (see
-`proxy.conf.json`), so in development the app talks to a relative `/api/v1/...`
-base path. For production, set `apiUrl` (host only, no `/api/v1`) in
-`src/environments/environment.ts`.
+`apiUrl` in `src/environments` is empty in development and in production: the app calls `/api` on its own origin.
 
-## Architecture
+## Layout
 
-- `src/app/core/api` — generated OpenAPI client (do not edit by hand).
-- `src/app/core/auth` — `AuthService` (signals source of truth), `TokenStorage`
-  (localStorage by default, swappable for in-memory), functional `authInterceptor`
-  (Bearer header + 401 → forceLogout + `ApiError` normalization), and the
-  `authGuard` / `guestGuard` functional guards.
-- `src/app/core/i18n` — `LanguageService` (persistent fr/en switch) and the
-  `errorMessage(code)` helper mapping backend codes to `errors.<code>`.
-- `src/app/pages` — standalone, `OnPush` pages (login, register, sso-callback,
-  shell, profile, security = change-password + sessions).
-- `src/assets/i18n/{fr,en}.json` — translations, including every backend error code.
+| Folder | Content |
+|---|---|
+| `src/app/core/api` | Client generated from `backend/docs/swagger.yaml`, never edited by hand (steps in [CLAUDE.md](../CLAUDE.md)) |
+| `src/app/core` | Authentication, language, theme, command palette, and the facade services pages use over the client |
+| `src/app/shared` | Components and helpers used by several pages |
+| `src/app/pages` | One folder per screen: dashboard, recipes, collections, meal plans, shopping lists, wishes, family, profile, admin... |
+| `src/assets/i18n` | Translations, English and French, including every backend error code |
 
-## Auth model
+## Authentication
 
-Single HS256 JWT (12 h), no refresh token, sent as `Authorization: Bearer`.
-The token is injected by `authInterceptor` for API requests only. A `401` on an
-authenticated call, a password change, or an account deletion all trigger a local
-logout + redirect to `/login`.
+The backend issues a 12-hour JWT, without refresh token. `TokenStorage` keeps it in `localStorage`, and the interceptor
+in `src/app/core/auth` adds it to API requests. A 401 logs the user out and returns to `/login`.
 
-## Build
+## Docker image
 
-```bash
-npm run build            # production
-npm run build -- -c development
-```
+`Dockerfile` builds the app and serves it with `server.mjs`, a small Express server. It holds the `/api` proxy, the app
+route fallback, the cache rules and the security headers. `API_PROXY_TARGET` is the address of the backend. A new external script, font or API needs a change to its Content-Security-Policy.
+See [deploy/README.md](../deploy/README.md) to run it.

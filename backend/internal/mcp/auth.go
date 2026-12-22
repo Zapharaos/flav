@@ -44,8 +44,8 @@ func rateLimitKey(r *http.Request) (string, error) {
 // touchSem bounds the fire-and-forget TouchLastUsed goroutines.
 var touchSem = make(chan struct{}, touchConcurrency)
 
-// LimitBody caps the size of an MCP request body before it is read, mirroring the
-// http.MaxBytesReader guard on the HTTP upload handlers. Tool payloads can embed
+// LimitBody caps the size of a request body before it is read. It covers the whole API;
+// the HTTP upload handlers set their own lower limit. MCP tool payloads can embed
 // base64 image bytes, so the cap is derived from the per-file upload limit with room
 // for base64 (~33%) inflation and JSON envelope overhead.
 func LimitBody(next http.Handler) http.Handler {
