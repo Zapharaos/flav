@@ -1,6 +1,6 @@
 # Connecting an AI assistant
 
-An AI assistant such as Claude can read and write your recipes for you: "add this recipe from the photo", "which desserts take less than 30 minutes?". The connection uses a standard called MCP and a personal key, the **token**.
+An AI assistant such as Claude can read and write your recipes for you: "add this recipe from the photo", "plan our dinners for the week and make the shopping list". The connection uses a standard called MCP and a personal key, the **token**.
 
 This is optional, and the setup is a little technical: ask for help if needed.
 
@@ -12,7 +12,7 @@ This is optional, and the setup is a little technical: ask for help if needed.
 4. Turn on **Read-only** if the assistant only needs to look things up: it will not be able to add, edit or delete anything.
 5. **Copy the token right away**: it will not be shown again.
 
-> A token gives access to your recipes without a password. Do not share it, and create one per assistant.
+> A token gives access to your recipes, menus and shopping lists, and to what your family shares with you, without a password. Do not share it, and create one per assistant.
 
 ## Set up the assistant
 
@@ -44,8 +44,10 @@ For Claude Desktop, install [Node.js](https://nodejs.org), then add this to the 
 - Search, read, create, edit and delete **your own** recipes, with their photos, cuisine types and tags.
 - Add ingredients and utensils to the common list.
 - Read, add and edit wishes, yours and your family's, and add them to a menu.
+- Read the recipes of your family and those shared with you, without changing them.
+- Create, fill and edit menus and shopping lists: yours, and those you are allowed to edit. It can delete yours only.
 
-It does not see the recipes of your family or those shared with you, nor your shopping lists.
+A new menu or shopping list is shared with all your families, unless you ask the assistant to keep it private. The assistant cannot change who an existing recipe, menu or list is shared with, manage your families or change your account.
 
 ## Remove access
 

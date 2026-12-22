@@ -45,8 +45,8 @@ MCP server, on top of PostgreSQL.
 - **Notifications** — in-app only (deliberately no email/SMTP): sharing a recipe,
   notebook, collection, meal plan or shopping list emits a best-effort notification
   to the recipient. List / unread-count / mark-read / delete.
-- **MCP** — a Model Context Protocol server exposing recipes and wishes to LLM
-  agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
+- **MCP** — a Model Context Protocol server exposing recipes, wishes, meal
+  plans and shopping lists to LLM agents, authenticated with dedicated MCP tokens. See [docs/MCP.md](docs/MCP.md).
 
 ## Layout
 
@@ -64,6 +64,7 @@ internal/
   wishes/               # family-shared meal wishes
   family/               # family groups, members and invitations
   notifications/        # in-app notifications
+  shopping/             # shopping-list items from recipes and meal plans
   imagesvc/             # recipe/ingredient/utensil image orchestration
   recipeexport/         # recipe to PDF
   storage/              # blob/file storage abstraction (local disk)

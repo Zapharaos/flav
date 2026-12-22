@@ -13,7 +13,7 @@ wishes in one place, and lets you choose what you share. Your data stays on your
 - **Shopping lists**: generated from a recipe or a whole meal plan, with quantities added up per ingredient.
 - **Meal wishes**: a pool of ideas for the family, turned into a meal plan entry or a shopping list in one click.
 - **Sharing**: everything can be shared with a family group or, for most things, with one person, read-only or editable.
-- **AI agents**: an [MCP server](backend/docs/MCP.md) lets Claude and other clients read and write your recipes.
+- **AI agents**: an [MCP server](backend/docs/MCP.md) lets Claude and other clients read and write your recipes, meal plans and shopping lists.
 - **Security**: single sign-on (OpenID Connect), sessions, roles and permissions, audit log.
 - **Languages**: English and French.
 

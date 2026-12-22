@@ -193,16 +193,16 @@ only course and diet are controlled this way.
   `created_at`). A
   **shopping list** is a named list of free-form items
   (`shopping_list_items`; name/quantity/unit/checked) that can also be generated from a
-  recipe or a whole meal plan (orchestrated in the handler layer via
-  `recipes.R().GetSharedRecipe`, never coupling `planning` to the recipe schema). Both
+  recipe or a whole meal plan (`internal/shopping`, used by the handlers and the MCP tools,
+  never coupling `planning` to the recipe schema). Both
   are user-owned and shareable read/edit (`meal_plan_shares` / `shopping_list_shares`);
   unlike recipes there is one share table per entity, so the effective permission is
   the single matching grant. Access is resolved per request (owner or grant) by
   `mealPlanAccess` / `shoppingListAccess`; mutations require an edit-strength
   permission (`canEdit`), which is what lets a shared recipient (e.g. a spouse) check
   items off. One endpoint tree per entity serves both owners and edit-recipients; the
-  `/shared/...` routes only *list* what has been shared with you. No MCP tools yet
-  (parity with named collections, which are HTTP-only).
+  `/shared/...` routes only *list* what has been shared with you. Exposed over
+  MCP as `meal_plan_*` and `shopping_list_*` tools, except changing the shares.
 - Both meal plans and shopping lists can be **archived** (`archived_at timestamptz`, NULL
   = active): owner-only, idempotent, via `PUT`/`DELETE .../{id}/archive`
   (`SetMealPlanArchived` / `SetShoppingListArchived`). `List{MealPlans,ShoppingLists}` take
