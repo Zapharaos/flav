@@ -38,8 +38,9 @@ func TestCopyRecipeWithImages(t *testing.T) {
 
 	// A recipe with two steps.
 	in := recipes.RecipeInput{
-		Title: "Cake",
-		Steps: []recipes.StepInput{{Instruction: "Mix"}, {Instruction: "Bake"}},
+		Title:  "Cake",
+		Status: recipes.StatusPublished,
+		Steps:  []recipes.StepInput{{Instruction: "Mix"}, {Instruction: "Bake"}},
 	}
 	in.Normalize()
 	recipeID, err := recipes.R().Create(owner, in)

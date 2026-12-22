@@ -212,14 +212,16 @@ func (r *PostgresRepository) SetRecipeFamilyShares(ownerID, recipeID uuid.UUID, 
 // recipeAccess resolves the owner and the viewer's effective permission on a non-deleted
 // recipe. found is false when the recipe does not exist or the viewer has no access to it.
 // The owner always gets permOwner; a recipient gets the strongest of their grants
-// (single-recipe, whole-notebook, named-collection, family).
+// (single-recipe, whole-notebook, named-collection, family). A draft is private to its
+// owner: grants on it stay dormant until it is published.
 //
 // The recipe's note is NOT gated here: whoever can read the recipe reads its note. The
 // old per-grant `include_note` opt-in was dropped on 2026-07-10.
 func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID uuid.UUID, perm string, found bool, err error) {
+	var status string
 	err = r.conn.QueryRow(
-		`SELECT user_id FROM `+table+` WHERE id = $1 AND deleted_at IS NULL`, recipeID,
-	).Scan(&ownerID)
+		`SELECT user_id, status FROM `+table+` WHERE id = $1 AND deleted_at IS NULL`, recipeID,
+	).Scan(&ownerID, &status)
 	if err == sql.ErrNoRows {
 		return uuid.Nil, "", false, nil
 	}
@@ -228,6 +230,9 @@ func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID
 	}
 	if ownerID == viewerID {
 		return ownerID, permOwner, true, nil
+	}
+	if status == StatusDraft {
+		return ownerID, "", false, nil
 	}
 
 	// A family grant is always edit-strength.
@@ -291,31 +296,33 @@ func (r *PostgresRepository) GetSharedRecipe(viewerID, recipeID uuid.UUID) (Reci
 
 // explicitShareScope restricts the unaliased `recipes` table to rows the viewer can
 // access through an explicit grant — single-recipe, whole-notebook or named-collection.
+// Drafts are excluded: they are private to their owner.
 func explicitShareScope(viewerID uuid.UUID) sq.Sqlizer {
-	return sq.Or{
+	return sq.And{sq.NotEq{"status": StatusDraft}, sq.Or{
 		sq.Expr("id IN (SELECT recipe_id FROM "+shareTable+" WHERE shared_with_id = ?)", viewerID),
 		sq.Expr("user_id IN (SELECT owner_id FROM "+notebookShareTable+" WHERE shared_with_id = ?)", viewerID),
 		sq.Expr("id IN (SELECT ci.recipe_id FROM "+collectionItemTable+" ci"+
 			" JOIN "+collectionShareTable+" cs ON cs.collection_id = ci.collection_id"+
 			" WHERE cs.shared_with_id = ?)", viewerID),
-	}
+	}}
 }
 
 // familyScope restricts the unaliased `recipes` table to rows another user has granted
 // to one of the viewer's family groups (recipe_family_shares). The owner's own rows are
-// excluded so the "mine" and "family" sources stay disjoint. An empty familyIDs spans
+// excluded so the "mine" and "family" sources stay disjoint, and drafts because they are
+// private to their owner. An empty familyIDs spans
 // every group the viewer belongs to; otherwise the scope is restricted to those groups
 // (the join on family_members enforces that the viewer is a member of each).
 func familyScope(viewerID uuid.UUID, familyIDs []uuid.UUID) sq.Sqlizer {
 	if len(familyIDs) > 0 {
-		return sq.Expr(`(user_id <> ? AND id IN (
+		return sq.Expr(`(user_id <> ? AND status <> '`+StatusDraft+`' AND id IN (
 			SELECT rfs.recipe_id
 			FROM `+recipeFamilyShareTable+` rfs
 			JOIN family_members fm ON fm.family_group_id = rfs.family_group_id
 			WHERE fm.user_id = ? AND rfs.family_group_id = ANY(?)
 		))`, viewerID, viewerID, pq.Array(familyIDs))
 	}
-	return sq.Expr(`(user_id <> ? AND id IN (
+	return sq.Expr(`(user_id <> ? AND status <> '`+StatusDraft+`' AND id IN (
 		SELECT rfs.recipe_id
 		FROM `+recipeFamilyShareTable+` rfs
 		JOIN family_members fm ON fm.family_group_id = rfs.family_group_id
@@ -325,7 +332,7 @@ func familyScope(viewerID uuid.UUID, familyIDs []uuid.UUID) sq.Sqlizer {
 
 // RecipeAccessibleSQL renders a boolean SQL predicate: "the viewer may see this recipe".
 // It is the SQL mirror of recipeAccess — owner, family grant, single-recipe share,
-// whole-notebook share, or named-collection share — and lets the planning and wishes
+// whole-notebook share, or named-collection share, drafts being owner-only — and lets the planning and wishes
 // packages blank the titles of recipes the viewer cannot reach, without hand-rolling the
 // share schema.
 //
@@ -335,7 +342,8 @@ func familyScope(viewerID uuid.UUID, familyIDs []uuid.UUID) sq.Sqlizer {
 func RecipeAccessibleSQL(recipeIDExpr, ownerExpr, viewerExpr string) string {
 	return fmt.Sprintf(`(
 	%[2]s = %[3]s
-	OR EXISTS (SELECT 1 FROM `+recipeFamilyShareTable+` rfs
+	OR (NOT EXISTS (SELECT 1 FROM `+table+` d WHERE d.id = %[1]s AND d.status = '`+StatusDraft+`') AND (
+	EXISTS (SELECT 1 FROM `+recipeFamilyShareTable+` rfs
 	           JOIN family_members fm ON fm.family_group_id = rfs.family_group_id
 	           WHERE rfs.recipe_id = %[1]s AND fm.user_id = %[3]s)
 	OR EXISTS (SELECT 1 FROM `+shareTable+` rs
@@ -345,6 +353,7 @@ func RecipeAccessibleSQL(recipeIDExpr, ownerExpr, viewerExpr string) string {
 	OR EXISTS (SELECT 1 FROM `+collectionItemTable+` ci
 	           JOIN `+collectionShareTable+` cs ON cs.collection_id = ci.collection_id
 	           WHERE ci.recipe_id = %[1]s AND cs.shared_with_id = %[3]s)
+	))
 )`, recipeIDExpr, ownerExpr, viewerExpr)
 }
 
@@ -734,9 +743,10 @@ func (r *PostgresRepository) PatchShared(editorID, recipeID uuid.UUID, patch Rec
 	if perm != permOwner && perm != SharePermEdit {
 		return ErrShareForbidden
 	}
-	// Family grants are an owner-only concern: an edit-recipient may change the recipe's
-	// content but not who the owner shares it with.
-	if patch.FamilyIDs.Present && ownerID != editorID {
+	// Who can see the recipe is an owner-only concern: an edit-recipient may change its
+	// content, but neither its family grants nor turn it back into a (private) draft.
+	hidesRecipe := patch.Status.Present && patch.Status.Value == StatusDraft
+	if (patch.FamilyIDs.Present || hidesRecipe) && ownerID != editorID {
 		return ErrShareForbidden
 	}
 	return r.Patch(ownerID, recipeID, patch)

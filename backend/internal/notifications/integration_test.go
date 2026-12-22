@@ -47,7 +47,7 @@ func TestRepoNotificationFlow(t *testing.T) {
 
 	// A real recipe (owned by the actor) so the recipe_title join is exercised.
 	rrepo := recipes.NewPostgresRepository(repo.conn)
-	in := recipes.RecipeInput{Title: "Chocolate mousse"}
+	in := recipes.RecipeInput{Title: "Chocolate mousse", Status: recipes.StatusPublished}
 	in.Normalize()
 	recipeID, err := rrepo.Create(actor, in)
 	if err != nil {
@@ -81,6 +81,16 @@ func TestRepoNotificationFlow(t *testing.T) {
 	}
 	if n.ActorName != "Al Ice" || n.ActorEmail == "" || n.RecipeTitle != "Chocolate mousse" {
 		t.Errorf("joined fields: name=%q email=%q title=%q", n.ActorName, n.ActorEmail, n.RecipeTitle)
+	}
+
+	// Back to draft: the recipe is private again, so its title must not leak here.
+	var toDraft recipes.RecipePatch
+	toDraft.Status.Present, toDraft.Status.Value = true, recipes.StatusDraft
+	if err := rrepo.Patch(actor, recipeID, toDraft); err != nil {
+		t.Fatalf("Patch to draft: %v", err)
+	}
+	if res, err := repo.List(recipient, false, 0, 0); err != nil || len(res.Items) != 1 || res.Items[0].RecipeTitle != "" {
+		t.Errorf("draft title must be blank: %+v err=%v", res, err)
 	}
 
 	if c, _ := repo.CountUnread(recipient); c != 1 {

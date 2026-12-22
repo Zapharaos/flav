@@ -25,10 +25,12 @@ const (
 )
 
 // collectionSelect is the SELECT list for a collection row plus its non-deleted
-// recipe count. Prefix "c" for the collection table.
+// recipe count (drafts count for the owner only). Prefix "c" for the collection table;
+// $1 = viewerID.
 const collectionSelect = `c.id, c.user_id, c.name, c.description, c.updated_at, c.created_at,
 	(SELECT count(*) FROM ` + collectionItemTable + ` ci
 	   JOIN ` + table + ` rr ON rr.id = ci.recipe_id AND rr.deleted_at IS NULL
+	       AND (rr.status <> '` + StatusDraft + `' OR rr.user_id = $1)
 	   WHERE ci.collection_id = c.id) AS recipe_count`
 
 // collectionFamilyJoin resolves, in one lateral, whether the collection is granted to
@@ -459,8 +461,8 @@ func collectionScope(collectionID uuid.UUID) sq.Sqlizer {
 
 // ListCollectionRecipes returns a filtered, sorted, paginated page of the recipes in
 // a collection accessible to viewerID (owner, family member, or explicit share
-// recipient) and the total match count. Notes travel with the recipes: access is the
-// only gate.
+// recipient) and the total match count. Drafts are listed for their owner only. Notes
+// travel with the recipes: access is the only gate.
 func (r *PostgresRepository) ListCollectionRecipes(viewerID, collectionID uuid.UUID, filter ListFilter) ([]RecipeWithRelations, int64, error) {
 	found, err := r.collectionAccess(viewerID, collectionID)
 	if err != nil {
@@ -470,7 +472,11 @@ func (r *PostgresRepository) ListCollectionRecipes(viewerID, collectionID uuid.U
 		return nil, 0, ErrCollectionNotFound
 	}
 	filter.Normalize()
-	where := append(sq.And{sq.Eq{"deleted_at": nil}, collectionScope(collectionID)}, filter.predicates()...)
+	where := append(sq.And{
+		sq.Eq{"deleted_at": nil},
+		collectionScope(collectionID),
+		sq.Or{sq.NotEq{"status": StatusDraft}, sq.Eq{"user_id": viewerID}},
+	}, filter.predicates()...)
 	list, total, err := r.pageRecipesWhere(where, filter)
 	if err != nil {
 		return nil, 0, err

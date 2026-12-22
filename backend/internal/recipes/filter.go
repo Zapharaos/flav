@@ -190,8 +190,8 @@ func (f ListFilter) predicates() []sq.Sqlizer {
 	if f.SharingState == SharingStatePrivate || f.SharingState == SharingStateShared {
 		// "reachable by someone else" = any of: a single-recipe share, the owner's whole
 		// notebook shared, this recipe living in a shared collection, a recipe family grant,
-		// or this recipe living in a collection granted to a family.
-		reachable := "(" +
+		// or this recipe living in a collection granted to a family. Never a draft.
+		reachable := "(status <> '" + StatusDraft + "' AND (" +
 			"EXISTS (SELECT 1 FROM " + shareTable + " rs WHERE rs.recipe_id = recipes.id)" +
 			" OR EXISTS (SELECT 1 FROM " + notebookShareTable + " ns WHERE ns.owner_id = recipes.user_id)" +
 			" OR EXISTS (SELECT 1 FROM " + recipeFamilyShareTable + " rfs WHERE rfs.recipe_id = recipes.id)" +
@@ -199,7 +199,7 @@ func (f ListFilter) predicates() []sq.Sqlizer {
 			" ON cs.collection_id = ci.collection_id WHERE ci.recipe_id = recipes.id)" +
 			" OR EXISTS (SELECT 1 FROM " + collectionItemTable + " ci JOIN " + collectionFamilyShareTable + " cfs" +
 			" ON cfs.collection_id = ci.collection_id WHERE ci.recipe_id = recipes.id)" +
-			")"
+			"))"
 		if f.SharingState == SharingStatePrivate {
 			conds = append(conds, sq.Expr("NOT "+reachable))
 		} else {
