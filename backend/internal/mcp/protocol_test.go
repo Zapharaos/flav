@@ -242,6 +242,51 @@ func TestProtocolImages(t *testing.T) {
 	}
 }
 
+func TestProtocolImageUpdate(t *testing.T) {
+	_, userID := setupMCP(t)
+	_, strangerID := setupMCP(t)
+	s, stranger := connect(t, userID), connect(t, strangerID)
+	r := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Soup", "steps": []args{{"instruction": "boil"}}}).Recipe
+	upload := func(in args) string {
+		in["recipeId"], in["fileName"], in["contentBase64"] = r.ID, "a.png", pngBase64
+		return mustCall[imageOutput](t, s, "image_upload", in).Image.ID
+	}
+	a, b, step := upload(args{"role": "cover"}), upload(args{}), upload(args{"role": "step", "stepId": r.Steps[0].ID})
+	names := map[string]string{a: "a", b: "b", step: "step"}
+	update := func(in args) (got []string) {
+		for _, img := range mustCall[imageListOutput](t, s, "image_update", in).Images {
+			got = append(got, names[img.ID]+":"+img.Role)
+		}
+		return got
+	}
+
+	if got := update(args{"imageId": b, "role": "cover"}); !slices.Equal(got, []string{"a:gallery", "b:cover", "step:step"}) {
+		t.Errorf("after the change of cover: %v", got)
+	}
+	if got := update(args{"imageId": step, "position": 0}); !slices.Equal(got, []string{"step:step", "a:gallery", "b:cover"}) {
+		t.Errorf("after the move to the front: %v", got)
+	}
+	if got := update(args{"imageId": step, "position": 2}); !slices.Equal(got, []string{"a:gallery", "b:cover", "step:step"}) {
+		t.Errorf("after the move to the end: %v", got)
+	}
+
+	for _, tc := range []struct {
+		s    *mcpsdk.ClientSession
+		want string
+		in   args
+	}{
+		{stranger, "image not found", args{"imageId": a, "role": "cover"}},
+		{s, "nothing to change", args{"imageId": a}},
+		{s, "only become cover or gallery", args{"imageId": a, "role": "step"}},
+		{s, "role of a step file", args{"imageId": step, "role": "cover"}},
+		{s, "between 0 and 2", args{"imageId": a, "position": 3}},
+	} {
+		if _, got := call[args](t, tc.s, "image_update", tc.in); !strings.Contains(got, tc.want) {
+			t.Errorf("error = %q, want it to contain %q", got, tc.want)
+		}
+	}
+}
+
 func TestProtocolOtherUserIsRefused(t *testing.T) {
 	_, ownerID := setupMCP(t)
 	owner := connect(t, ownerID)

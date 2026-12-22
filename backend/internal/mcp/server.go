@@ -365,6 +365,11 @@ func registerTools(s toolRegistry) {
 		Annotations: additive,
 	}, toolImageUpload)
 	addTool(s, &mcpsdk.Tool{
+		Name:        "image_update",
+		Description: "Make an image of one of the user's recipes its cover, send it back to the gallery, or move it among the images. Returns the images in their new order. To replace the picture itself, upload the new one and delete the old one.",
+		Annotations: destructive,
+	}, toolImageUpdate)
+	addTool(s, &mcpsdk.Tool{
 		Name:        "image_delete",
 		Description: "Delete a recipe image (metadata and stored file) by image id.",
 		Annotations: destructive,
