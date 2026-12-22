@@ -46,13 +46,19 @@ app.use('/api', (req, res) => {
       headers: { ...req.headers, 'x-forwarded-for': forwardedFor },
     },
     (answer) => {
-      res.writeHead(answer.statusCode, answer.headers);
+      const { connection, ...headers } = answer.headers; // about the backend's connection, not the client's
+      res.writeHead(answer.statusCode, headers);
       answer.on('error', () => res.destroy());
       answer.pipe(res);
     },
   );
+  // The backend may answer (413...) and close before it has read the whole body. Read the rest: closing on a
+  // client that is still sending would make it lose the answer.
+  upstream.on('close', () => {
+    req.unpipe(upstream);
+    req.resume();
+  });
   upstream.on('error', (err) => {
-    // The backend may answer (413...) and close before it has read the whole body: keep that answer
     if (res.headersSent) return;
     console.error(`API proxy: ${err.message}`);
     res.status(502).end();

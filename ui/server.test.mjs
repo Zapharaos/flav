@@ -7,8 +7,9 @@ import { after, test } from 'node:test';
 
 const backend = createServer((req, res) => {
   if (req.url === '/api/too-large') {
-    // Like the backend: answers without reading the body, then closes
-    res.writeHead(413, { Connection: 'close' }).end('too large');
+    // Like Go's http.Server: answers without reading the body, and closes a little later
+    req.socket.write('HTTP/1.1 413 Too Large\r\nConnection: close\r\nContent-Length: 9\r\n\r\ntoo large');
+    setTimeout(() => req.socket.destroy(), 200);
     return;
   }
   res.setHeader('Content-Type', 'application/json');
@@ -65,6 +66,7 @@ test('answers 502 when the backend is down', async () => {
 });
 
 test('passes on an answer sent before the end of the body', async () => {
-  const res = await fetch(`${url}/api/too-large`, { method: 'POST', body: new Uint8Array(1_000_000) });
+  const res = await fetch(`${url}/api/too-large`, { method: 'POST', body: new Uint8Array(20_000_000) });
   assert.equal(res.status, 413);
+  assert.equal(await res.text(), 'too large');
 });
