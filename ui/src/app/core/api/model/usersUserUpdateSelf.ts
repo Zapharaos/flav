@@ -10,7 +10,6 @@
 
 
 export interface UsersUserUpdateSelf { 
-    email?: string;
     firstName?: string;
     lastName?: string;
 }

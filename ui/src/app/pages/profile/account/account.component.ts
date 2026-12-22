@@ -1,20 +1,19 @@
 ﻿import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { InputText } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 
-import { UsersUserUpdateSelf } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
-import { apiErrorMessage, errorMessage } from '@core/i18n/error-message';
+import { apiErrorMessage } from '@core/i18n/error-message';
 import { applyServerFieldError } from '@shared/utils/server-errors';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
 @Component({
   selector: 'app-account',
-  imports: [ReactiveFormsModule, TranslatePipe, InputText, ButtonModule, UserAvatarComponent],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, InputText, ButtonModule, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account.component.html',
 })
@@ -33,16 +32,9 @@ export class AccountComponent {
 
   protected readonly user = this.auth.currentUser;
   protected readonly avatarVersion = this.auth.avatarVersion;
-  /** Email is read-only for SSO users (proactively via isSso, or after a sso-email-read-only error). */
-  protected readonly emailReadonly = signal(this.auth.isSso());
-
-  private originalEmail = '';
+  protected readonly isSso = this.auth.isSso;
 
   protected readonly form = new FormGroup({
-    email: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.email],
-    }),
     firstName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     lastName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
@@ -50,9 +42,7 @@ export class AccountComponent {
   constructor() {
     const user = this.auth.currentUser();
     if (user) {
-      this.originalEmail = user.email ?? '';
       this.form.setValue({
-        email: user.email ?? '',
         firstName: user.firstName ?? '',
         lastName: user.lastName ?? '',
       });
@@ -60,20 +50,9 @@ export class AccountComponent {
     }
   }
 
-  protected isInvalid(control: 'email' | 'firstName' | 'lastName'): boolean {
+  protected isInvalid(control: 'firstName' | 'lastName'): boolean {
     const c = this.form.controls[control];
     return c.invalid && (c.touched || c.dirty);
-  }
-
-  protected emailError(): string {
-    const c = this.form.controls.email;
-    if (c.hasError('server')) {
-      return c.getError('server') as string;
-    }
-    if (c.hasError('required')) {
-      return this.translate.instant('validation.required');
-    }
-    return this.translate.instant('validation.email');
   }
 
   protected save(): void {
@@ -82,20 +61,9 @@ export class AccountComponent {
       return;
     }
     this.saving.set(true);
-    const raw = this.form.getRawValue();
-    const update: UsersUserUpdateSelf = {
-      firstName: raw.firstName,
-      lastName: raw.lastName,
-    };
-    // Never send the email for SSO users — their email is managed by the IdP.
-    if (!this.emailReadonly()) {
-      update.email = raw.email;
-    }
-
-    this.auth.updateProfile(update).subscribe({
+    this.auth.updateProfile(this.form.getRawValue()).subscribe({
       next: () => {
         this.saving.set(false);
-        this.originalEmail = raw.email;
         this.form.markAsPristine();
         this.messages.add({
           severity: 'success',
@@ -105,17 +73,6 @@ export class AccountComponent {
       },
       error: (err: ApiError) => {
         this.saving.set(false);
-        // SSO users cannot change their email: lock the field and revert.
-        if (err.code === 'sso-email-read-only') {
-          this.emailReadonly.set(true);
-          this.form.controls.email.setValue(this.originalEmail);
-          this.messages.add({
-            severity: 'warn',
-            summary: this.translate.instant('toast.info'),
-            detail: errorMessage(this.translate, err.code),
-          });
-          return;
-        }
         if (!applyServerFieldError(this.form, err, this.translate)) {
           this.messages.add({
             severity: 'error',

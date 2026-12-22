@@ -49,6 +49,27 @@ export const routes: Routes = [
               ),
           },
           {
+            path: 'security/email',
+            loadComponent: () =>
+              import('@pages/profile/security/change-email.component').then(
+                (m) => m.ChangeEmailComponent,
+              ),
+          },
+          {
+            path: 'security/password',
+            loadComponent: () =>
+              import('@pages/profile/security/change-password.component').then(
+                (m) => m.ChangePasswordComponent,
+              ),
+          },
+          {
+            path: 'security/two-factor',
+            loadComponent: () =>
+              import('@pages/profile/security/two-factor-setup.component').then(
+                (m) => m.TwoFactorSetupComponent,
+              ),
+          },
+          {
             path: 'sessions',
             loadComponent: () =>
               import('@pages/profile/sessions/sessions.component').then(

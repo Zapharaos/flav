@@ -253,7 +253,20 @@
     "MIME_NOT_ALLOWED": "This file type is not accepted.",
     "COUNT_EXCEEDED": "You have reached the maximum number of media files for this recipe.",
     "QUOTA_EXCEEDED": "Your storage quota is full.",
-    "wish-invalid": "Provide either a recipe or a free-text label."
+    "wish-invalid": "Provide either a recipe or a free-text label.",
+    "two-factor-code-required": "Enter your authentication code.",
+    "two-factor-code-invalid": "Invalid code. Please try again.",
+    "two-factor-too-many-attempts": "Too many invalid codes. Please try again in 15 minutes.",
+    "two-factor-challenge-expired": "Your verification expired. Please sign in again.",
+    "two-factor-already-enabled": "Two-factor authentication is already enabled.",
+    "two-factor-not-enabled": "Two-factor authentication is not enabled.",
+    "too-many-attempts": "Too many attempts. Please try again in 15 minutes.",
+    "encryption-key-missing": "This feature is not available: the server has no encryption key (FLAV_AUTH_ENCRYPTION_KEY).",
+    "signup-disabled": "Registrations are currently closed.",
+    "own-account-use-profile": "For your own account, use the Security page of your profile.",
+    "sso-failed": "Single sign-on failed. Please try again.",
+    "email-not-verified": "Your email is missing or not verified by the identity provider.",
+    "sso-role-not-allowed": "Your account has none of the roles allowed to sign in."
   },
   "auth": {
     "login": {
@@ -288,6 +301,17 @@
       "loading": "Signing you in…",
       "error": "SSO sign-in failed.",
       "retry": "Back to sign in"
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "description": "Enter the 6-digit code from your authenticator app.",
+      "recoveryDescription": "Enter one of the recovery codes you saved when enabling two-factor authentication. Each code can be used once.",
+      "codeLabel": "Authentication code",
+      "recoveryLabel": "Recovery code",
+      "submit": "Verify",
+      "useRecovery": "Use a recovery code",
+      "useApp": "Use the authenticator app",
+      "back": "Back to sign in"
     }
   },
   "settings": {
@@ -339,7 +363,72 @@
     "deleteAccount": "Delete account",
     "deleteConfirm": "This action is irreversible and will permanently delete your account.",
     "deleteConfirmHeader": "Delete account",
-    "deleted": "Your account has been deleted."
+    "deleted": "Your account has been deleted.",
+    "emailManaged": "Change it from the Security page.",
+    "security": {
+      "change": "Change",
+      "email": {
+        "title": "Email address",
+        "pageTitle": "Change your email address",
+        "pageDescription": "Confirm it's you with your password, then enter the new address. You will sign in with it.",
+        "current": "Current address: {{ email }}",
+        "new": "New email address",
+        "submit": "Change the email",
+        "changed": "Your email address has been changed."
+      },
+      "password": {
+        "title": "Password",
+        "description": "Change the password you use to sign in."
+      },
+      "recovery": {
+        "title": "Recovery codes",
+        "action": "Regenerate",
+        "description": "Single-use codes to sign in if you no longer have your authenticator app (lost or new phone). Keep them somewhere safe."
+      },
+      "ssoManaged": "Managed by your identity provider (SSO)."
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "description": "Protect your account with a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Aegis, 1Password...) in addition to your password.",
+      "ssoNote": "When you sign in through your identity provider, that provider handles the second factor.",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "enable": "Enable",
+      "disable": "Disable",
+      "enabledSince": "Enabled since {{ date }}",
+      "disableTitle": "Disable two-factor authentication",
+      "setup": {
+        "pageTitle": "Enable two-factor authentication",
+        "stepLink": "Link your app",
+        "stepRecovery": "Recovery codes",
+        "install": "Install an authenticator app on your phone.",
+        "scan": "Scan this QR code with the app.",
+        "code": "Enter the 6-digit code displayed by the app.",
+        "qrAlt": "Two-factor authentication QR code",
+        "manual": "Cannot scan? Enter this key manually:",
+        "copySecret": "Copy the key",
+        "confirm": "Enable"
+      },
+      "recovery": {
+        "saveWarning": "Save these recovery codes in a safe place. Each one lets you sign in once if you lose access to your authenticator app. They will not be shown again.",
+        "copy": "Copy",
+        "download": "Download",
+        "saved": "I have saved them",
+        "remaining": "{{ count }} recovery code(s) left",
+        "low": "Few recovery codes left: generate new ones.",
+        "regenerate": "Regenerate recovery codes"
+      },
+      "prompt": {
+        "disable": "Enter a code from your authenticator app, or a recovery code, to disable two-factor authentication.",
+        "regenerate": "Enter a code from your authenticator app. Your current recovery codes will stop working."
+      },
+      "messages": {
+        "enabled": "Two-factor authentication enabled.",
+        "disabled": "Two-factor authentication disabled.",
+        "copied": "Copied to clipboard.",
+        "copyFailed": "Copy failed. Select the text and copy it yourself."
+      }
+    }
   },
   "password": {
     "title": "Password",
@@ -350,7 +439,8 @@
     "submit": "Update",
     "success": "Password changed. Please sign in again.",
     "ssoBlockedTitle": "Signed in via SSO",
-    "ssoBlockedDesc": "Your password is managed by your identity provider. There's nothing to change here."
+    "ssoBlockedDesc": "Your password is managed by your identity provider. There's nothing to change here.",
+    "pageTitle": "Change your password"
   },
   "sessions": {
     "title": "Active sessions",
