@@ -59,12 +59,13 @@
     "references": "References",
     "notifications": "Notifications",
     "family": "Family",
+    "sharing": "Sharing",
     "more": "More",
     "menu": "Menu",
     "group": {
-      "home": "Home",
       "recipes": "Recipes",
-      "planning": "Planning"
+      "planning": "Planning",
+      "family": "Family"
     },
     "short": {
       "dashboard": "Home",
@@ -72,6 +73,7 @@
       "favorites": "Favorites",
       "wishes": "Wishes",
       "shoppingLists": "Shopping",
+      "notifications": "Alerts",
       "search": "Search"
     }
   },
