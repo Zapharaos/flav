@@ -213,3 +213,59 @@ func TestProtocolReadOnlyToken(t *testing.T) {
 	}
 	mustCall[recipeOutput](t, s, "recipe_get", args{"id": id})
 }
+
+func TestProtocolImages(t *testing.T) {
+	_, userID := setupMCP(t)
+	s := connect(t, userID)
+	recipeID := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Soup"}).Recipe.ID
+
+	image := mustCall[imageOutput](t, s, "image_upload",
+		args{"recipeId": recipeID, "role": "cover", "fileName": "a.png", "contentBase64": pngBase64}).Image
+	if image.Role != "cover" || image.MimeType != "image/png" {
+		t.Fatalf("image = %+v", image)
+	}
+	if list := mustCall[imageListOutput](t, s, "image_list", args{"recipeId": recipeID}); len(list.Images) != 1 || list.Images[0].ID != image.ID {
+		t.Fatalf("image_list = %+v", list)
+	}
+	if got := mustCall[imageReadOutput](t, s, "image_read", args{"imageId": image.ID}); got.ContentBase64 != pngBase64 {
+		t.Fatal("image_read does not return the bytes sent")
+	}
+
+	mustCall[deleteOutput](t, s, "image_delete", args{"imageId": image.ID})
+	if list := mustCall[imageListOutput](t, s, "image_list", args{"recipeId": recipeID}); len(list.Images) != 0 {
+		t.Fatalf("after delete: image_list = %+v", list)
+	}
+}
+
+func TestProtocolOtherUserIsRefused(t *testing.T) {
+	_, ownerID := setupMCP(t)
+	owner := connect(t, ownerID)
+	recipeID := mustCall[recipeOutput](t, owner, "recipe_create", args{"title": "Soup", "status": "published"}).Recipe.ID
+	imageID := mustCall[imageOutput](t, owner, "image_upload",
+		args{"recipeId": recipeID, "fileName": "a.png", "contentBase64": pngBase64}).Image.ID
+	wishID := mustCall[wishOutput](t, owner, "wish_create", args{"label": "sushi"}).Wish.ID.String()
+
+	_, strangerID := setupMCP(t)
+	stranger := connect(t, strangerID)
+	for _, tc := range []struct {
+		tool string
+		in   args
+	}{
+		{"recipe_get", args{"id": recipeID}},
+		{"recipe_patch", args{"id": recipeID, "title": "Mine"}},
+		{"recipe_delete", args{"id": recipeID}},
+		{"image_read", args{"imageId": imageID}},
+		{"image_upload", args{"recipeId": recipeID, "fileName": "a.png", "contentBase64": pngBase64}},
+		{"image_delete", args{"imageId": imageID}},
+		{"wish_update", args{"id": wishID, "label": "mine"}},
+		{"wish_fulfill", args{"id": wishID, "fulfilled": true}},
+		{"wish_delete", args{"id": wishID}},
+	} {
+		if _, got := call[args](t, stranger, tc.tool, tc.in); !strings.Contains(got, "not found") {
+			t.Errorf("%s: error = %q, want a not found", tc.tool, got)
+		}
+	}
+	if list := mustCall[imageListOutput](t, stranger, "image_list", args{"recipeId": recipeID}); len(list.Images) != 0 {
+		t.Errorf("image_list shows %d images of another user", len(list.Images))
+	}
+}
