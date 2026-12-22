@@ -1,0 +1,54 @@
+# Family and sharing
+
+There are two ways to share: with a **family**, for the people you live with, or with **one person**, for an occasional share.
+
+## Create your family
+
+1. Open **Family** in the menu.
+2. Click **Create a family** and give it a name.
+3. Open it, enter the email address of the person to invite and click **Invite**.
+
+The person must already have a Flav account. They receive the invitation in their **Notifications** and have 7 days to click **Accept**. You can belong to several families, for example your home and your parents' one.
+
+| Role | Rights |
+|---|---|
+| Owner | Created the family; same rights as an admin, and nobody can remove or demote them |
+| Admin | Renames the family, changes its picture, invites and removes members, names admins, disbands the family |
+| Member | Sees and edits what is shared with the family |
+
+## What a family can see
+
+**What you create is shared with all your families by default**: recipes, collections, menus, shopping lists and wishes. Everyone in the family can see **and edit** them.
+
+- To choose, use **Shared with** when creating or editing. With no family selected, the item is private.
+- What you created before joining a family is not shared with it. Open the item and share it if you wish.
+- **When you leave a family**, you no longer see what the others shared with it, but they keep access to what you shared. Remove those shares first if you do not want that. If you are the only one managing the family, name another admin before leaving.
+
+## Share with one person
+
+1. Open a recipe, a collection, a menu or a shopping list of yours and click **Share**.
+2. Enter the email address of the person's Flav account, then **Share**.
+3. They start with **Read**. Choose **Edit** in the list if they may make changes.
+
+The button next to a name stops the sharing. The switches above the names do the same for your families.
+
+The **link** shown in this window grants no access on its own: it only opens the page for people who already have access.
+
+### Share your whole notebook
+
+**Share notebook**, on the **Recipes** page, gives a person access to every recipe you created, now and in the future. Recipes from your family are not included.
+
+## What each level allows
+
+| | Read | Edit | Family |
+|---|---|---|---|
+| See it, including the note of a recipe | Yes | Yes | Yes |
+| Duplicate a recipe, export it, plan it | Yes | Yes | Yes |
+| Change its content, tick items | No | Yes | Yes |
+| Share it, delete it | No | No | No |
+
+Only the author can share or delete an item, or choose which recipes a collection holds: for a collection, **Edit** applies to the recipes in it. Wishes are the exception: everyone who sees a wish can edit and delete it.
+
+## Check what you share
+
+The **Sharing** page, in the **Family** group of the menu, lists the people and families that can reach your recipes and collections. Click a name to see the details and remove shares, one by one or several at once.

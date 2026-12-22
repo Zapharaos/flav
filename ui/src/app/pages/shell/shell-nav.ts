@@ -88,6 +88,7 @@ export const NOTIFICATIONS_NAV: NavItem = {
 export const BOTTOM_NAV: readonly NavItem[] = [
   { path: '/admin', icon: 'pi pi-shield', labelKey: 'nav.admin', adminOnly: true },
   { path: '/app/settings', icon: 'pi pi-cog', labelKey: 'nav.settings' },
+  { path: '/app/help', icon: 'pi pi-question-circle', labelKey: 'nav.help' },
 ];
 
 /**

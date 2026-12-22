@@ -49,6 +49,7 @@
     "profile": "Profile",
     "admin": "Administration",
     "settings": "Settings",
+    "help": "Help",
     "recipes": "Recipes",
     "favorites": "Favorites",
     "shared": "Shared with me",
@@ -1243,6 +1244,28 @@
       "family_member_removed": "removed you from the family"
     }
   },
+  "help": {
+    "toc": "Contents",
+    "previous": "Previous",
+    "next": "Next",
+    "error": "Unable to load this help page.",
+    "chapters": {
+      "contents": "Contents",
+      "getting-started": "Getting started",
+      "navigation": "Finding your way around",
+      "dashboard": "Home",
+      "recipes": "Recipes",
+      "collections-favorites-references": "Collections, favorites and references",
+      "family-and-sharing": "Family and sharing",
+      "meal-plans": "Menus",
+      "shopping-lists": "Shopping lists",
+      "wishes": "Wishes",
+      "profile-settings-notifications": "Profile, settings and notifications",
+      "ai-assistant": "Connecting an AI assistant",
+      "administration": "Administration",
+      "faq-troubleshooting": "FAQ and troubleshooting"
+    }
+  },
   "combobox": {
     "create": "Create “{{name}}”"
   },
@@ -1336,6 +1359,10 @@
     "settings": {
       "label": "Settings",
       "keywords": "preferences options language theme"
+    },
+    "help": {
+      "label": "Help",
+      "keywords": "guide documentation manual faq support how to"
     },
     "logout": {
       "label": "Sign out",
