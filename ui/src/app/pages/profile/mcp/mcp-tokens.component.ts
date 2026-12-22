@@ -8,6 +8,7 @@ import { Dialog } from 'primeng/dialog';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Skeleton } from 'primeng/skeleton';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import { HandlersCreateMCPTokenRequest, McptokensMCPToken, MCPService } from '@core/api';
 import { ApiError } from '@core/auth';
@@ -19,6 +20,7 @@ interface TokenView {
   id: string;
   name: string;
   status: TokenStatus;
+  readOnly: boolean;
   createdAt?: string;
   lastUsedAt?: string;
   expiresAt?: string;
@@ -35,6 +37,7 @@ interface TokenView {
     InputText,
     InputNumber,
     Skeleton,
+    ToggleSwitch,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mcp-tokens.component.html',
@@ -56,7 +59,9 @@ export class ProfileMcpTokensComponent implements OnInit {
 
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    expiresDays: new FormControl<number | null>(null),
+    // Emptied by the user = a token that never expires
+    expiresDays: new FormControl<number | null>(90, { nonNullable: true }),
+    readOnly: new FormControl(false, { nonNullable: true }),
   });
 
   protected readonly view = computed<TokenView[]>(() =>
@@ -64,6 +69,7 @@ export class ProfileMcpTokensComponent implements OnInit {
       id: t.id ?? '',
       name: t.name ?? '',
       status: this.statusOf(t),
+      readOnly: t.readOnly ?? false,
       createdAt: t.createdAt,
       lastUsedAt: t.lastUsedAt,
       expiresAt: t.expiresAt,
@@ -75,7 +81,7 @@ export class ProfileMcpTokensComponent implements OnInit {
   }
 
   protected openCreate(): void {
-    this.form.reset({ name: '', expiresDays: null });
+    this.form.reset();
     this.dialogOpen.set(true);
   }
 
@@ -85,11 +91,8 @@ export class ProfileMcpTokensComponent implements OnInit {
       return;
     }
     this.saving.set(true);
-    const { name, expiresDays } = this.form.getRawValue();
-    const body: HandlersCreateMCPTokenRequest = { name };
-    if (expiresDays != null) {
-      body.expiresDays = expiresDays;
-    }
+    const { name, expiresDays, readOnly } = this.form.getRawValue();
+    const body: HandlersCreateMCPTokenRequest = { name, expiresDays: expiresDays ?? 0, readOnly };
 
     this.mcp.createMCPToken(body).subscribe({
       next: (res) => {

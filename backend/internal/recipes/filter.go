@@ -53,7 +53,7 @@ type ListFilter struct {
 	// cuisineIDs is an internal, family-expanded set of cuisine reference ids. When
 	// non-empty it supersedes CuisineID in the predicates (matching ANY of them), so a
 	// family member's homonym cuisine also matches. Populated only by
-	// ListAccessibleRecipes via expandFamilyReferenceFilter; left nil elsewhere.
+	// the listings beyond the own recipes via expandFamilyReferenceFilter; left nil elsewhere.
 	cuisineIDs   []uuid.UUID
 	NutriScores  []string
 	GreenScores  []string

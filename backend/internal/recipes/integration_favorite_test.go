@@ -71,6 +71,44 @@ func TestRepoFavorites(t *testing.T) {
 	}
 }
 
+// TestRepoFavoriteIsPersonal: a shared recipe carries the flag of its reader, not of its owner.
+func TestRepoFavoriteIsPersonal(t *testing.T) {
+	repo, owner := newTestRepo(t)
+	viewer := insertUser(t, repo.conn)
+	input := sampleInput()
+	input.Status = StatusPublished
+	rid, err := repo.Create(owner, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.ShareRecipe(owner, rid, viewer, SharePermRead); err != nil {
+		t.Fatal(err)
+	}
+	flag := func() bool {
+		rec, _, found, err := repo.GetSharedRecipe(viewer, rid)
+		if err != nil || !found {
+			t.Fatalf("GetSharedRecipe: found=%v err=%v", found, err)
+		}
+		return rec.IsFavorite
+	}
+
+	if err := repo.AddFavorite(owner, rid); err != nil {
+		t.Fatal(err)
+	}
+	if flag() {
+		t.Error("the viewer sees the favorite of the owner")
+	}
+	if err := repo.RemoveFavorite(owner, rid); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.AddFavorite(viewer, rid); err != nil {
+		t.Fatal(err)
+	}
+	if !flag() {
+		t.Error("the viewer does not see their own favorite")
+	}
+}
+
 // favoriteFlag reports whether the recipe with id in list is marked IsFavorite.
 func favoriteFlag(list []RecipeWithRelations, id uuid.UUID) bool {
 	for i := range list {

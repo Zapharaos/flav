@@ -6,15 +6,23 @@ import (
 	"testing"
 
 	"github.com/Zapharaos/flav/backend/internal/app"
+	"github.com/Zapharaos/flav/backend/internal/auth/events"
+	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
+	"github.com/Zapharaos/flav/backend/internal/auth/permissions"
+	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
+	"github.com/Zapharaos/flav/backend/internal/family"
+	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/Zapharaos/flav/backend/internal/storage"
+	"github.com/Zapharaos/flav/backend/internal/wishes"
 	"github.com/Zapharaos/flav/backend/migrations"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
 )
 
-// setupMCP wires the global recipes repository to the Postgres pointed to by
+// setupMCP wires the global repositories to the Postgres pointed to by
 // FLAV_TEST_DB_DSN and returns a context carrying an authenticated user, so the MCP
 // tool handlers can be driven end-to-end. Skips when no DSN is configured.
 func setupMCP(t *testing.T) (context.Context, uuid.UUID) {
@@ -36,8 +44,24 @@ func setupMCP(t *testing.T) (context.Context, uuid.UUID) {
 	db.MustExec(`INSERT INTO users (id, email, first_name, last_name, updated_at)
 	             VALUES ($1, $2, 'T', 'U', now())`, uid, uid.String()+"@test.local")
 
-	restore := recipes.ReplaceGlobals(recipes.NewPostgresRepository(db))
-	t.Cleanup(func() { restore(); _ = db.Close() })
+	restores := []func(){
+		permissions.ReplaceGlobals(permissions.NewPostgresRepository(db)),
+		roles.ReplaceGlobals(roles.NewPostgresRepository(db)),
+		users.ReplaceGlobals(users.NewPostgresRepository(db)),
+		events.ReplaceGlobals(events.NewPostgresRepository(db)),
+		mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db)),
+		recipes.ReplaceGlobals(recipes.NewPostgresRepository(db)),
+		family.ReplaceGlobals(family.NewPostgresRepository(db)),
+		planning.ReplaceGlobals(planning.NewPostgresRepository(db)),
+		wishes.ReplaceGlobals(wishes.NewPostgresRepository(db)),
+		storage.ReplaceGlobals(storage.NewLocalStorage(t.TempDir())),
+	}
+	t.Cleanup(func() {
+		for _, restore := range restores {
+			restore()
+		}
+		_ = db.Close()
+	})
 
 	ctx := context.WithValue(context.Background(), app.ContextKeyUser,
 		users.UserWithRoles{User: users.User{ID: uid}})
@@ -89,7 +113,7 @@ func TestMCPRecipeToolFlow(t *testing.T) {
 	}
 
 	// list filtered by status
-	_, list, err := toolRecipeList(ctx, nil, recipeListInput{Statuses: []string{"published"}})
+	_, list, err := toolRecipeList(ctx, nil, recipeListInput{recipeFilterInput: recipeFilterInput{Statuses: []string{"published"}}})
 	if err != nil || list.Total < 1 || len(list.Items) < 1 {
 		t.Fatalf("list: total=%d err=%v", list.Total, err)
 	}

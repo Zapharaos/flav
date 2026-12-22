@@ -1,6 +1,6 @@
 # Connecter un assistant IA
 
-Un assistant IA comme Claude peut lire et écrire vos recettes à votre place : « ajoute la recette de cette photo », « quels desserts prennent moins de 30 minutes ? ». La connexion s'appuie sur un standard appelé MCP et sur une clé personnelle, le **jeton**.
+Un assistant IA comme Claude peut lire et écrire vos recettes à votre place : « ajoute la recette de cette photo », « prévois nos dîners de la semaine et prépare la liste de courses ». La connexion s'appuie sur un standard appelé MCP et sur une clé personnelle, le **jeton**.
 
 C'est facultatif et l'installation est un peu technique : n'hésitez pas à vous faire aider.
 
@@ -8,10 +8,11 @@ C'est facultatif et l'installation est un peu technique : n'hésitez pas à vous
 
 1. Ouvrez votre profil, puis l'onglet **MCP**.
 2. Cliquez sur **Nouveau jeton** et donnez-lui un nom que vous reconnaîtrez, par exemple « Claude sur mon ordinateur ».
-3. Choisissez une expiration en jours, 365 au maximum par défaut, ou laissez vide pour un jeton sans expiration.
-4. **Copiez le jeton tout de suite** : il ne sera plus affiché.
+3. Choisissez une expiration en jours : 90 est proposé, 365 est le maximum par défaut. Videz le champ pour un jeton sans expiration.
+4. Activez **Lecture seule** si l'assistant doit seulement consulter : il ne pourra rien ajouter, modifier ni supprimer.
+5. **Copiez le jeton tout de suite** : il ne sera plus affiché.
 
-> Un jeton donne accès à vos recettes sans mot de passe. Ne le communiquez à personne et créez-en un par assistant.
+> Un jeton donne accès sans mot de passe à vos recettes, menus et listes de courses, et à ce que votre famille partage avec vous. Ne le communiquez à personne et créez-en un par assistant.
 
 ## Configurer l'assistant
 
@@ -42,9 +43,15 @@ Pour Claude Desktop, installez [Node.js](https://nodejs.org), puis ajoutez ceci 
 
 - Chercher, lire, créer, modifier et supprimer **vos propres** recettes, avec leurs photos, types de cuisine et tags.
 - Ajouter des ingrédients et des ustensiles à la liste commune.
-- Lire, ajouter et modifier des souhaits, les vôtres et ceux de votre famille, et les mettre au menu.
+- Lire, ajouter et modifier des souhaits, les vôtres et ceux de votre famille, et les ajouter à un menu ou à une liste de courses.
+- Lire les recettes de votre famille et celles partagées avec vous, sans les modifier. Il peut en dupliquer une, photos comprises, pour en faire la vôtre.
+- Créer, remplir et modifier des menus et des listes de courses : les vôtres, et ceux que vous avez le droit de modifier. Il ne peut supprimer que les vôtres.
+- Suggérer quoi cuisiner : Flav privilégie les recettes que vous n'avez pas faites récemment.
+- Ajouter des recettes à vos favoris et ranger vos recettes dans des collections.
 
-Il ne voit ni les recettes de votre famille, ni celles partagées avec vous, ni vos listes de courses.
+Un nouveau menu, une nouvelle liste de courses ou une nouvelle collection est partagé avec toutes vos familles, sauf si vous demandez à l'assistant de garder l'élément privé. L'assistant ne peut pas changer avec qui une recette, un menu, une liste ou une collection existante est partagé, ni gérer vos familles ou votre compte.
+
+> Une recette ajoutée à une collection partagée devient visible pour toutes les personnes qui ont accès à cette collection.
 
 ## Retirer l'accès
 

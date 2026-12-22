@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/zap"
@@ -23,6 +25,11 @@ type imageListInput struct {
 
 type imageListOutput struct {
 	Images []recipeImageDTO `json:"images"`
+}
+
+type imageReadInput struct {
+	ImageID  string `json:"imageId" jsonschema:"The image id (UUID)"`
+	RecipeID string `json:"recipeId,omitempty" jsonschema:"The recipe id (UUID); required when the recipe is not the user's own"`
 }
 
 type imageIDInput struct {
@@ -45,6 +52,12 @@ type imageUploadInput struct {
 	ContentBase64 string `json:"contentBase64" jsonschema:"Base64-encoded image or video bytes"`
 }
 
+type imageUpdateInput struct {
+	ImageID  string `json:"imageId" jsonschema:"The image id (UUID)"`
+	Role     string `json:"role,omitempty" jsonschema:"cover or gallery; the previous cover goes back to the gallery"`
+	Position *int   `json:"position,omitempty" jsonschema:"New rank among the images of the recipe, 0 being the first; the others shift"`
+}
+
 type imageOutput struct {
 	Image recipeImageDTO `json:"image"`
 }
@@ -58,7 +71,11 @@ func toolImageList(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageListI
 	if err != nil {
 		return nil, imageListOutput{}, fmt.Errorf("invalid recipeId %q", in.RecipeID)
 	}
-	list, err := recipes.R().ListRecipeImages(user.ID, recipeID)
+	ownerID, err := recipeOwner(user.ID, recipeID, "image_list")
+	if err != nil {
+		return nil, imageListOutput{}, err
+	}
+	list, err := recipes.R().ListRecipeImages(ownerID, recipeID)
 	if err != nil {
 		return nil, imageListOutput{}, toolErr(err, "image_list")
 	}
@@ -69,7 +86,19 @@ func toolImageList(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageListI
 	return nil, imageListOutput{Images: dtos}, nil
 }
 
-func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInput) (*mcpsdk.CallToolResult, imageReadOutput, error) {
+// recipeOwner returns the owner of a recipe the user can read. The images are stored under it.
+func recipeOwner(userID, recipeID uuid.UUID, op string) (uuid.UUID, error) {
+	rec, _, found, err := recipes.R().GetSharedRecipe(userID, recipeID)
+	if err != nil {
+		return uuid.Nil, toolErr(err, op)
+	}
+	if !found {
+		return uuid.Nil, errors.New("recipe not found")
+	}
+	return rec.UserID, nil
+}
+
+func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageReadInput) (*mcpsdk.CallToolResult, imageReadOutput, error) {
 	user, ok := userFromCtx(ctx)
 	if !ok {
 		return nil, imageReadOutput{}, errUnauthenticated
@@ -79,7 +108,17 @@ func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInp
 		return nil, imageReadOutput{}, fmt.Errorf("invalid imageId %q", in.ImageID)
 	}
 
-	img, rc, err := imagesvc.OpenRecipeImage(user.ID, imageID)
+	ownerID, recipeID := user.ID, uuid.Nil
+	if in.RecipeID != "" {
+		if recipeID, err = uuid.Parse(in.RecipeID); err != nil {
+			return nil, imageReadOutput{}, fmt.Errorf("invalid recipeId %q", in.RecipeID)
+		}
+		if ownerID, err = recipeOwner(user.ID, recipeID, "image_read"); err != nil {
+			return nil, imageReadOutput{}, err
+		}
+	}
+
+	img, rc, err := imagesvc.OpenRecipeImage(ownerID, imageID)
 	if err != nil {
 		if errors.Is(err, recipes.ErrRecipeImageNotFound) {
 			return nil, imageReadOutput{}, errors.New("image not found")
@@ -87,6 +126,10 @@ func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInp
 		return nil, imageReadOutput{}, toolErr(err, "image_read")
 	}
 	defer rc.Close()
+	// Access was checked on this recipe only, not on the others of its owner.
+	if recipeID != uuid.Nil && img.RecipeID != recipeID {
+		return nil, imageReadOutput{}, errors.New("image not found")
+	}
 
 	maxRead := imagesvc.MaxImageBytes()
 	if img.Role == recipes.ImageVideo {
@@ -154,11 +197,91 @@ func toolImageUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageUpl
 	img, err := imagesvc.UploadRecipeImage(user.ID, recipeID, stepID, role, in.FileName, in.MimeType, bytes.NewReader(data))
 	if err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
+			if stepID != nil {
+				return nil, imageOutput{}, errors.New("recipe not found, or the step is not one of its steps")
+			}
 			return nil, imageOutput{}, errors.New("recipe not found")
+		}
+		if errors.Is(err, recipes.ErrMIMENotAllowed) {
+			allowed := imagesvc.AllowedImageMIMEs()
+			if isVideo {
+				allowed = imagesvc.AllowedVideoMIMEs()
+			}
+			return nil, imageOutput{}, fmt.Errorf("%w, accepted: %s", recipes.ErrMIMENotAllowed, strings.Join(allowed, ", "))
 		}
 		return nil, imageOutput{}, toolErr(err, "image_upload")
 	}
 	return nil, imageOutput{Image: toRecipeImageDTO(img)}, nil
+}
+
+func toolImageUpdate(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageUpdateInput) (*mcpsdk.CallToolResult, imageListOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, imageListOutput{}, errUnauthenticated
+	}
+	imageID, err := parseID("imageId", in.ImageID)
+	if err != nil {
+		return nil, imageListOutput{}, err
+	}
+	if in.Role == "" && in.Position == nil {
+		return nil, imageListOutput{}, errors.New("nothing to change: send role or position")
+	}
+	if in.Role != "" && in.Role != recipes.ImageCover && in.Role != recipes.ImageGallery {
+		return nil, imageListOutput{}, fmt.Errorf("invalid role %q: an image can only become cover or gallery", in.Role)
+	}
+
+	img, found, err := recipes.R().GetRecipeImage(user.ID, imageID)
+	if err != nil {
+		return nil, imageListOutput{}, toolErr(err, "image_update")
+	}
+	if !found {
+		return nil, imageListOutput{}, errors.New("image not found")
+	}
+	if in.Role != "" && (img.Role == recipes.ImageStep || img.Role == recipes.ImageVideo) {
+		return nil, imageListOutput{}, fmt.Errorf("the role of a %s file cannot change", img.Role)
+	}
+	list, err := recipes.R().ListRecipeImages(user.ID, img.RecipeID)
+	if err != nil {
+		return nil, imageListOutput{}, toolErr(err, "image_update")
+	}
+	if in.Position != nil && (*in.Position < 0 || *in.Position >= len(list)) {
+		return nil, imageListOutput{}, fmt.Errorf("position must be between 0 and %d", len(list)-1)
+	}
+
+	patch := func(id uuid.UUID, p recipes.RecipeImagePatch) error {
+		if _, err := recipes.R().PatchRecipeImage(user.ID, id, p); err != nil {
+			return toolErr(err, "image_update")
+		}
+		return nil
+	}
+	if in.Role == recipes.ImageCover {
+		gallery := recipes.ImageGallery
+		for _, other := range list {
+			if other.ID != imageID && other.Role == recipes.ImageCover {
+				if err := patch(other.ID, recipes.RecipeImagePatch{Role: &gallery}); err != nil {
+					return nil, imageListOutput{}, err
+				}
+			}
+		}
+	}
+	if in.Role != "" {
+		if err := patch(imageID, recipes.RecipeImagePatch{Role: &in.Role}); err != nil {
+			return nil, imageListOutput{}, err
+		}
+	}
+	if in.Position != nil {
+		// Uploads all get position 0: number the whole list.
+		list = slices.DeleteFunc(list, func(other recipes.RecipeImage) bool { return other.ID == imageID })
+		for i, moved := range slices.Insert(list, *in.Position, img) {
+			if moved.Position == i {
+				continue
+			}
+			if err := patch(moved.ID, recipes.RecipeImagePatch{Position: &i}); err != nil {
+				return nil, imageListOutput{}, err
+			}
+		}
+	}
+	return toolImageList(ctx, nil, imageListInput{RecipeID: img.RecipeID.String()})
 }
 
 func toolImageDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInput) (*mcpsdk.CallToolResult, deleteOutput, error) {

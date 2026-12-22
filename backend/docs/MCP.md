@@ -1,13 +1,15 @@
-# MCP server — recipes
+# MCP server
 
 Flav ships a [Model Context Protocol](https://modelcontextprotocol.io) server that
-exposes the **recipes** domain to LLM agents (Claude Desktop, the MCP Inspector,
-or any MCP-capable client). An agent can create, read, search, update and delete
-recipes, manage their references (cuisine / tag), add to the shared
-ingredient & utensil libraries, and read & write recipe images.
+exposes recipes, collections, wishes, meal plans and shopping lists to LLM agents (Claude Desktop,
+the MCP Inspector, or any MCP-capable client). An agent can create, read, search, update
+and delete recipes, manage their references (cuisine / tag), add to the shared
+ingredient & utensil libraries, read & write recipe images, plan meals and prepare the
+shopping.
 
-Recipes and references are scoped to the user who owns the MCP token: a token can
-only ever see and modify that user's own recipes. The ingredient and utensil
+A token acts as the user who owns it, with the same access as in the app, except that it
+only **reads** the recipes of other users (family or shared). It cannot change the shares of
+an existing item, manage families or the account, nor use the admin features. The ingredient and utensil
 libraries are **shared by all users** — a token can list and add entries, but
 editing/deleting library entries is reserved to admins (HTTP API only).
 
@@ -43,12 +45,15 @@ Management endpoints (JWT-authenticated):
 
 | Method & path | Purpose |
 |---|---|
-| `POST /api/v1/user/mcp/tokens` | Create a token. Body: `{ "name": string, "expiresDays"?: number }`. Returns the plaintext once. |
+| `POST /api/v1/user/mcp/tokens` | Create a token. Body: `{ "name": string, "expiresDays"?: number, "readOnly"?: boolean }`. Returns the plaintext once. |
 | `GET /api/v1/user/mcp/tokens` | List your tokens (metadata only). |
 | `DELETE /api/v1/user/mcp/tokens/{id}` | Revoke a token. |
 
-`expiresDays` defaults to `mcp.default_expiry_days` and is clamped to
-`mcp.max_expiry_days` (see `config/config.yaml`). `0` means no expiry.
+`expiresDays` defaults to `mcp.default_expiry_days` (90) and is clamped to
+`mcp.max_expiry_days` (365, see `config/config.yaml`). `0` means no expiry.
+
+A token created with `readOnly: true` is only offered the tools that change nothing (`*_list`, `*_get`, `recipe_suggest`,
+`recipe_vocabulary`, `image_read`). The others do not exist for it.
 
 ---
 
@@ -135,11 +140,14 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 
 | Tool | Description | Key arguments |
 |---|---|---|
-| `recipe_list` | Search/list with filters, sort, pagination | `statuses[]`, `difficulties[]`, `priceLevels[]`, `courses[]`, `diets[]`, `nutriScores[]`, `greenScores[]`, `cuisine`, `tags[]`, `utensils[]`, `maxPrepTime`, `maxTotalTime`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
-| `recipe_get` | Fetch one recipe with all relations | `id` |
+| `recipe_list` | Search/list with filters, sort, pagination | `source` (`mine` by default, `family`, `shared`, `all`), `favorites` (searches `all` by default) or `collectionId`, `statuses[]`, `difficulties[]`, `priceLevels[]`, `courses[]`, `diets[]`, `nutriScores[]`, `greenScores[]`, `cuisine`, `tags[]`, `utensils[]`, `maxPrepTime`, `maxTotalTime`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
+| `recipe_suggest` | Suggest what to cook: not cooked recently, varied, changes at each call | the filters of `recipe_list` (`source` is `all` by default), `count` (10 by default), `mealPlanId?`, `shoppingListId?`, `excludeIds[]` |
+| `recipe_get` | Fetch one recipe the user can read, with all relations. `owned: false` = read-only here | `id` |
 | `recipe_create` | Create a recipe | `title` (required), `description`, `cuisine`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `restTimeMinutes`, `difficulty`, `priceLevel`, `course`, `nutriScore`, `greenScore`, nutrition fields, `status`, `sourceLink`, `note`, `ingredients[]`, `utensils[]`, `steps[]`, `tags[]`, `diets[]` |
-| `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course; collections (incl. `diets`) replace the whole set |
+| `recipe_copy` | Duplicate a readable recipe with its images, into the user's own | `id` |
+| `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course, `null` clears a nutritional value; collections (incl. `diets`) replace the whole set. Send existing `steps[]` with their `id`: a step without it is new, and one with images cannot be dropped by accident |
 | `recipe_delete` | Soft-delete | `id` |
+| `recipe_favorite_set` | Add a readable recipe to the user's favorites, or remove it | `id`, `favorite` |
 | `recipe_vocabulary` | List valid statuses / difficulties / price levels / courses / diets / units / scores / kinds / roles / sort fields | — |
 
 **Status workflow:** `draft → published → archived`. A draft is visible to its owner only,
@@ -172,6 +180,12 @@ even when it is shared; publish it to let families and recipients see it.
 Editing and deleting library entries (and managing ingredient images) is admin-only
 via the HTTP API.
 
+### Families
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `family_list` | The user's families: ids (for `familyIds`), names, members | — |
+
 ### Wishes
 
 A single flat, **family-shared pool** of meal wishes (a recipe reference or free text) —
@@ -182,11 +196,12 @@ fulfill, delete).
 | Tool | Description | Key arguments |
 |---|---|---|
 | `wish_list` | List the pool (own + family) | `source?`, `fulfilled?`, `limit?`, `offset?` |
-| `wish_create` | Add a wish (recipe **or** free text) | `recipeId?`, `label?`, `note?`, `private?` |
-| `wish_update` | Edit a visible wish | `id`, `recipeId?`, `label?`, `note?`, `private?` |
+| `wish_create` | Add a wish (recipe **or** free text) | `recipeId?`, `label?`, `note?`, `private?`, `familyIds?` |
+| `wish_update` | Edit a visible wish | `id`, `recipeId?`, `label?`, `note?`, `private?`, `familyIds?` |
 | `wish_delete` | Remove a visible wish | `id` |
 | `wish_fulfill` | Mark a wish done / active again | `id`, `fulfilled` |
 | `wish_to_meal_plan` | Turn a wish into a meal-plan entry | `id`, `mealPlanId`, `fulfill?` |
+| `wish_to_shopping_list` | Add the ingredients of a wished recipe to a list | `id`, `shoppingListId`, `servings?`, `fulfill?` |
 
 A wish carries **exactly one** of `recipeId` (must be accessible to its author) or `label`
 (free text). `wish_to_meal_plan` requires access to both the wish and the target meal
@@ -198,13 +213,66 @@ not the one who added it. The `wish_list` `fulfilled` filter is tri-state: omit 
 wishes, `fulfilled: false` for active (not-yet-done) ones, `fulfilled: true` for the done
 ones.
 
+### Collections
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `collection_list` | List the visible collections; `recipe_list` with `collectionId` gives the recipes of one | `source?`, `query?`, `limit?`, `offset?` |
+| `collection_create` | Create an empty collection | `name`, `description?`, `private?`, `familyIds?` |
+| `collection_update` | Rename or describe (owner) | `id`, `name?`, `description?` |
+| `collection_delete` | Delete, the recipes are kept (owner) | `id` |
+| `collection_add_recipes` | Add own recipes (owner) | `collectionId`, `recipeIds[]` |
+| `collection_remove_recipes` | Take recipes out (owner) | `collectionId`, `recipeIds[]` |
+
+**A recipe added to a shared collection becomes readable by everyone the collection is shared
+with.** On create, omitting both `private` and `familyIds` shares with **all** the user's families.
+
+### Meal plans
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `meal_plan_list` | List the visible plans, without entries | `source?`, `archived?` |
+| `meal_plan_get` | One plan with its entries | `id` |
+| `meal_plan_create` | Create an empty plan | `name`, `description?`, `private?`, `familyIds?` |
+| `meal_plan_update` | Rename, describe, archive or restore (owner) | `id`, `name?`, `description?`, `archived?` |
+| `meal_plan_delete` | Delete with its entries (owner) | `id` |
+| `meal_plan_entry_add` | Add a recipe or free text | `mealPlanId`, `recipeId?`, `label?`, `scheduledAt?`, `servings?` |
+| `meal_plan_entry_update` | Change only what is sent | `mealPlanId`, `entryId`, `recipeId?`, `label?`, `scheduledAt?`, `servings?`, `cooked?` |
+| `meal_plan_entry_remove` | Remove an entry | `mealPlanId`, `entryId` |
+
+`scheduledAt` is RFC 3339 with its offset (`2026-12-24T19:00:00+01:00`). In
+`meal_plan_entry_update`, an empty string clears it and `servings: 0` goes back to the
+servings of the recipe.
+
+### Shopping lists
+
+| Tool | Description | Key arguments |
+|---|---|---|
+| `shopping_list_list` | List the visible lists, without items | `source?`, `archived?` |
+| `shopping_list_get` | One list with its items | `id` |
+| `shopping_list_create` | Create a list, empty or from a meal plan | `name?`, `description?`, `mealPlanId?`, `private?`, `familyIds?` |
+| `shopping_list_update` | Rename, describe, archive or restore (owner) | `id`, `name?`, `description?`, `archived?` |
+| `shopping_list_delete` | Delete with its items (owner) | `id` |
+| `shopping_list_items_add` | Add free items | `shoppingListId`, `items[]` (`name`, `quantity?`, `unit?`) |
+| `shopping_list_item_update` | Tick or change an item | `shoppingListId`, `itemId`, `name?`, `quantity?`, `unit?`, `checked?` |
+| `shopping_list_item_remove` | Remove an item | `shoppingListId`, `itemId` |
+| `shopping_list_add_recipe` | Add the ingredients of a recipe | `shoppingListId`, `recipeId`, `servings?` |
+| `shopping_list_remove_recipe` | Remove the items of a recipe | `shoppingListId`, `recipeId` |
+| `shopping_list_add_meal_plan` | Add the ingredients of a plan | `shoppingListId`, `mealPlanId` |
+
+Meal plans and shopping lists are visible to the user, to the families they are shared with
+(which can edit them) and to the users they are shared with (`permission`: `read` or `edit`).
+On create, omitting both `private` and `familyIds` shares with **all** the user's families, as
+in the app. Adding the same recipe or plan twice adds its ingredients twice.
+
 ### Recipe images
 
 | Tool | Description | Key arguments |
 |---|---|---|
 | `image_list` | List a recipe's images | `recipeId` |
-| `image_read` | Read bytes (base64) + metadata | `imageId` |
+| `image_read` | Read bytes (base64) + metadata | `imageId`, `recipeId?` (required for a recipe of someone else) |
 | `image_upload` | Attach a base64 image | `recipeId`, `fileName`, `contentBase64`, `role?`, `stepId?`, `mimeType?` |
+| `image_update` | Make an image the cover, send it back to the gallery, or move it. Returns the images in order | `imageId`, `role?` (`cover`, `gallery`), `position?` (rank from 0) |
 | `image_delete` | Delete an image | `imageId` |
 
 `role` ∈ `cover`, `gallery`, `step` (default `gallery`). Use `role: "step"` with a
@@ -257,11 +325,13 @@ image_upload {
 ## 6. Errors & security
 
 - Bad token / revoked / expired → **401** at the HTTP layer.
+- Database unavailable while checking the token → **503**: the token may be valid, retry later.
+- More than 120 requests per minute with a token, or 600 from an IP address → **429**.
 - Tool-level problems (unknown id, invalid status, recipe not found, file too
   large…) are returned as MCP tool errors so the agent can read the message and
   self-correct.
 - Tokens are stored only as HMAC hashes; rotate `mcp.token_secret` to invalidate
   every existing token at once.
-- Recipes, references and images are user-scoped: an MCP token can never reach
-  another user's recipes. The ingredient/utensil libraries are shared, but the
+- An MCP token never changes the recipes, references or images of another user, and reads
+  only the recipes the user can read in the app (drafts stay private to their owner). The ingredient/utensil libraries are shared, but the
   token can only *add* to them — never edit or delete.

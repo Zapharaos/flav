@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/recipes"
+	"github.com/google/uuid"
 )
 
 // The DTOs below are the stable, agent-facing shapes returned by the tools. They
@@ -58,7 +59,11 @@ type recipeImageDTO struct {
 }
 
 type recipeDTO struct {
-	ID          string `json:"id"`
+	ID string `json:"id"`
+	// Owned is false for a recipe of someone else, which the tools can only read.
+	Owned       bool   `json:"owned"`
+	OwnerName   string `json:"ownerName,omitempty"`
+	Favorite    bool   `json:"favorite"`
 	Title       string `json:"title"`
 	Description string `json:"description,omitempty"`
 	Cuisine     string `json:"cuisine,omitempty"`
@@ -129,7 +134,7 @@ func toUtensilDTOs(items []recipes.Utensil) []utensilDTO {
 	return out
 }
 
-func toRecipeDTO(rec recipes.RecipeWithRelations) recipeDTO {
+func toRecipeDTO(rec recipes.RecipeWithRelations, viewerID uuid.UUID) recipeDTO {
 	cuisine := ""
 	if rec.Cuisine != nil {
 		cuisine = rec.Cuisine.Name
@@ -171,6 +176,9 @@ func toRecipeDTO(rec recipes.RecipeWithRelations) recipeDTO {
 
 	return recipeDTO{
 		ID:               rec.ID.String(),
+		Owned:            rec.UserID == viewerID,
+		OwnerName:        rec.OwnerName,
+		Favorite:         rec.IsFavorite,
 		Title:            rec.Title,
 		Description:      rec.Description,
 		Cuisine:          cuisine,

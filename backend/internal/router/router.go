@@ -68,7 +68,7 @@ func New(auth *auth.Auth) *Router {
 		r.Group(router.buildPublic(auth))
 
 		// MCP endpoint — authenticated via MCP tokens (not the JWT middleware).
-		// RateLimiter throttles per token (protecting the token lookup too).
+		// RateLimiter throttles per client IP and per token (protecting the token lookup too).
 		mcpHandler := mcpapi.NewHandler()
 		r.With(mcpapi.RateLimiter(), mcpapi.Middleware).Handle("/mcp", mcpHandler)
 

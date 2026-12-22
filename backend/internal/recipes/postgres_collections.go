@@ -472,6 +472,9 @@ func (r *PostgresRepository) ListCollectionRecipes(viewerID, collectionID uuid.U
 		return nil, 0, ErrCollectionNotFound
 	}
 	filter.Normalize()
+	if err := r.expandFamilyReferenceFilter(viewerID, &filter); err != nil {
+		return nil, 0, err
+	}
 	where := append(sq.And{
 		sq.Eq{"deleted_at": nil},
 		collectionScope(collectionID),

@@ -1,7 +1,6 @@
-package handlers
+package shopping
 
 import (
-	"net/http/httptest"
 	"testing"
 
 	"github.com/Zapharaos/flav/backend/internal/planning"
@@ -28,9 +27,9 @@ func TestMealPlanItemsSkipsOthersDrafts(t *testing.T) {
 	plan.Entries = []planning.MealPlanEntry{{RecipeID: &recipeID}}
 
 	for actor, want := range map[uuid.UUID]int{owner: 1, member: 0} {
-		items, ok := mealPlanItems(httptest.NewRecorder(), httptest.NewRequest("POST", "/", nil), actor, plan)
-		if !ok || len(items) != want {
-			t.Errorf("owner=%v: ok=%v items=%d, want %d", actor == owner, ok, len(items), want)
+		items, err := MealPlanItems(actor, plan)
+		if err != nil || len(items) != want {
+			t.Errorf("owner=%v: err=%v items=%d, want %d", actor == owner, err, len(items), want)
 		}
 	}
 }

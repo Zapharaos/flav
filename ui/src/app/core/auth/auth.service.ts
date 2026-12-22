@@ -17,6 +17,7 @@ import {
 } from '@core/api';
 import { environment } from '@environments/environment';
 
+import { isApiError } from './api-error';
 import { TokenStorage } from './token-storage.service';
 
 /**
@@ -268,13 +269,16 @@ export class AuthService {
 
 /**
  * Shared guard helper: hydrate the user from an existing token.
- * Resolves to true on success, false if the token is invalid (and clears it).
+ * Resolves to true on success, false on failure. The token is only cleared when the
+ * server refuses it: it is still valid if the server is merely unavailable.
  */
 export function hydrateFromToken(auth: AuthService): Observable<boolean> {
   return auth.loadMe().pipe(
     map(() => true),
-    catchError(() => {
-      auth.invalidateSession();
+    catchError((err: unknown) => {
+      if (isApiError(err) && err.status === 401) {
+        auth.invalidateSession();
+      }
       return of(false);
     }),
   );

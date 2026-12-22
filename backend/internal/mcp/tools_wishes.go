@@ -42,29 +42,6 @@ type wishUpdateInput struct {
 	FamilyIDs []string `json:"familyIds,omitempty" jsonschema:"Family group ids (UUIDs) to share this wish with; omit to leave the current sharing unchanged, ignored when private is true"`
 }
 
-// wishFamilyIDs maps the MCP-facing (private, familyIds) pair onto WishInput.FamilyIDs:
-// private wins and yields an empty slice (no family sees it); an explicit familyIds list
-// is used as-is; otherwise nil, meaning "default" on create (all the author's families)
-// and "leave unchanged" on update.
-func wishFamilyIDs(private bool, familyIDs []string) (*[]uuid.UUID, error) {
-	if private {
-		empty := []uuid.UUID{}
-		return &empty, nil
-	}
-	if len(familyIDs) == 0 {
-		return nil, nil
-	}
-	ids := make([]uuid.UUID, 0, len(familyIDs))
-	for _, raw := range familyIDs {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			return nil, errors.New("invalid familyIds entry: " + raw)
-		}
-		ids = append(ids, id)
-	}
-	return &ids, nil
-}
-
 type wishIDInput struct {
 	ID string `json:"id" jsonschema:"The wish id (UUID)"`
 }
@@ -78,6 +55,13 @@ type wishToMealPlanInput struct {
 	ID         string `json:"id" jsonschema:"The wish id (UUID)"`
 	MealPlanID string `json:"mealPlanId" jsonschema:"The target meal plan id (UUID) you can edit"`
 	Fulfill    bool   `json:"fulfill,omitempty" jsonschema:"Also mark the wish done (kept as history, not deleted)"`
+}
+
+type wishToShoppingListInput struct {
+	ID             string `json:"id" jsonschema:"The wish id (UUID)"`
+	ShoppingListID string `json:"shoppingListId" jsonschema:"The target shopping list id (UUID) you can edit"`
+	Servings       *int   `json:"servings,omitempty" jsonschema:"Number of persons to scale the quantities to; omit to use the servings of the recipe"`
+	Fulfill        bool   `json:"fulfill,omitempty" jsonschema:"Also mark the wish done (kept as history, not deleted)"`
 }
 
 type wishOutput struct {
@@ -112,7 +96,7 @@ func toolWishCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishCreat
 	if !ok {
 		return nil, wishOutput{}, errUnauthenticated
 	}
-	familyIDs, err := wishFamilyIDs(in.Private, in.FamilyIDs)
+	familyIDs, err := parseFamilyIDs(user.ID, in.Private, in.FamilyIDs)
 	if err != nil {
 		return nil, wishOutput{}, err
 	}
@@ -144,7 +128,7 @@ func toolWishUpdate(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishUpdat
 	if err != nil {
 		return nil, wishOutput{}, errors.New("invalid wish id")
 	}
-	familyIDs, err := wishFamilyIDs(in.Private, in.FamilyIDs)
+	familyIDs, err := parseFamilyIDs(user.ID, in.Private, in.FamilyIDs)
 	if err != nil {
 		return nil, wishOutput{}, err
 	}
@@ -220,7 +204,7 @@ func toolWishToMealPlan(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishT
 
 	entry := planning.MealPlanEntryInput{RecipeID: wish.RecipeID, Label: wish.Label}
 	if _, err := planning.R().AddMealPlanEntry(user.ID, mealPlanID, entry); err != nil {
-		return nil, wishToMealPlanOutput{}, toolErr(err, "wish_to_meal_plan")
+		return nil, wishToMealPlanOutput{}, mealPlanRecipeErr(err, "wish_to_meal_plan")
 	}
 
 	fulfilled := false
@@ -236,6 +220,36 @@ func toolWishToMealPlan(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishT
 		return nil, wishToMealPlanOutput{}, toolErr(err, "wish_to_meal_plan")
 	}
 	return nil, wishToMealPlanOutput{Fulfilled: fulfilled, MealPlan: plan}, nil
+}
+
+func toolWishToShoppingList(ctx context.Context, _ *mcpsdk.CallToolRequest, in wishToShoppingListInput) (*mcpsdk.CallToolResult, shoppingListOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, shoppingListOutput{}, errUnauthenticated
+	}
+	id, err := parseID("id", in.ID)
+	if err != nil {
+		return nil, shoppingListOutput{}, err
+	}
+	_, wish, err := getWishOutput(user.ID, id)
+	if err != nil {
+		return nil, shoppingListOutput{}, err
+	}
+	if wish.Wish.RecipeID == nil {
+		return nil, shoppingListOutput{}, errors.New("this wish is free text, without ingredients: use shopping_list_items_add")
+	}
+	_, list, err := toolShoppingRecipeAdd(ctx, nil, shoppingRecipeAddInput{
+		ShoppingListID: in.ShoppingListID, RecipeID: wish.Wish.RecipeID.String(), Servings: in.Servings,
+	})
+	if err != nil {
+		return nil, shoppingListOutput{}, err
+	}
+	if in.Fulfill {
+		if err := wishes.R().SetWishFulfilled(user.ID, id, true); err != nil {
+			return nil, shoppingListOutput{}, wishToolErr(err, "wish_to_shopping_list")
+		}
+	}
+	return nil, list, nil
 }
 
 // --- helpers -------------------------------------------------------------------

@@ -8,6 +8,8 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/Zapharaos/flav/backend/internal/auth/events"
+	"github.com/Zapharaos/flav/backend/internal/imagesvc"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
 	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/google/uuid"
@@ -23,7 +25,9 @@ type recipeOutput struct {
 	Recipe recipeDTO `json:"recipe"`
 }
 
-type recipeListInput struct {
+// recipeFilterInput holds the filters shared by recipe_list and recipe_suggest.
+type recipeFilterInput struct {
+	Source       string   `json:"source,omitempty" jsonschema:"Whose recipes: mine, family, shared (by another user) or all. Default: mine in recipe_list (all with favorites), all in recipe_suggest. Not with collectionId"`
 	Statuses     []string `json:"statuses,omitempty" jsonschema:"Filter by status: draft, published, archived"`
 	Difficulties []string `json:"difficulties,omitempty" jsonschema:"Filter by difficulty: easy, medium, hard"`
 	PriceLevels  []string `json:"priceLevels,omitempty" jsonschema:"Filter by price level: low, medium, high"`
@@ -37,10 +41,16 @@ type recipeListInput struct {
 	MaxPrepTime  *int     `json:"maxPrepTime,omitempty" jsonschema:"Maximum prep time in minutes"`
 	MaxTotalTime *int     `json:"maxTotalTime,omitempty" jsonschema:"Maximum total time (prep+cook+rest) in minutes"`
 	Query        string   `json:"query,omitempty" jsonschema:"Free-text search over title, description and note"`
-	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course (default createdAt)"`
-	SortDir      string   `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
-	Limit        uint64   `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
-	Offset       uint64   `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
+}
+
+type recipeListInput struct {
+	recipeFilterInput
+	Favorites    bool   `json:"favorites,omitempty" jsonschema:"true to list only the favorites of the user"`
+	CollectionID string `json:"collectionId,omitempty" jsonschema:"List the recipes of this collection (UUID, see collection_list), whoever owns it. Not with source or favorites"`
+	SortBy       string `json:"sortBy,omitempty" jsonschema:"Sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course (default createdAt)"`
+	SortDir      string `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
+	Limit        uint64 `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
+	Offset       uint64 `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
 }
 
 type recipeListOutput struct {
@@ -63,6 +73,7 @@ type recipeUtensilInput struct {
 }
 
 type recipeStepInput struct {
+	ID              string `json:"id,omitempty" jsonschema:"recipe_patch only: id of an existing step, which keeps its images; omit it for a new step"`
 	Title           string `json:"title,omitempty" jsonschema:"Optional short step title"`
 	Instruction     string `json:"instruction" jsonschema:"The step instruction text"`
 	DurationMinutes int    `json:"durationMinutes,omitempty" jsonschema:"Optional duration of this step in minutes"`
@@ -123,15 +134,29 @@ type recipePatchInput struct {
 	NutriScore *string `json:"nutriScore,omitempty"`
 	GreenScore *string `json:"greenScore,omitempty"`
 
+	CaloriesKcal  utils.Optional[*float64] `json:"caloriesKcal,omitzero" jsonschema:"Per serving; null clears it"`
+	ProteinG      utils.Optional[*float64] `json:"proteinG,omitzero" jsonschema:"Per serving; null clears it"`
+	CarbsG        utils.Optional[*float64] `json:"carbsG,omitzero" jsonschema:"Per serving; null clears it"`
+	FatG          utils.Optional[*float64] `json:"fatG,omitzero" jsonschema:"Per serving; null clears it"`
+	SaturatedFatG utils.Optional[*float64] `json:"saturatedFatG,omitzero" jsonschema:"Per serving; null clears it"`
+	SugarG        utils.Optional[*float64] `json:"sugarG,omitzero" jsonschema:"Per serving; null clears it"`
+	FiberG        utils.Optional[*float64] `json:"fiberG,omitzero" jsonschema:"Per serving; null clears it"`
+	SaltG         utils.Optional[*float64] `json:"saltG,omitzero" jsonschema:"Per serving; null clears it"`
+
 	Status     *string `json:"status,omitempty"`
 	SourceLink *string `json:"sourceLink,omitempty"`
 	Note       *string `json:"note,omitempty"`
 
 	Ingredients *[]recipeIngredientInput `json:"ingredients,omitempty" jsonschema:"Replace the whole ingredient list"`
 	Utensils    *[]recipeUtensilInput    `json:"utensils,omitempty" jsonschema:"Replace the whole utensil list"`
-	Steps       *[]recipeStepInput       `json:"steps,omitempty" jsonschema:"Replace the whole step list"`
+	Steps       *[]recipeStepInput       `json:"steps,omitempty" jsonschema:"Replace the whole step list. Send the id of every step to keep: a step left out is deleted"`
 	Tags        *[]string                `json:"tags,omitempty" jsonschema:"Replace the whole tag set"`
 	Diets       *[]string                `json:"diets,omitempty" jsonschema:"Replace the whole diet set: vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free"`
+}
+
+type recipeFavoriteInput struct {
+	ID       string `json:"id" jsonschema:"The recipe id (UUID)"`
+	Favorite bool   `json:"favorite" jsonschema:"true to add it to the favorites, false to remove it"`
 }
 
 type deleteOutput struct {
@@ -152,6 +177,9 @@ type vocabularyOutput struct {
 	Notes          string   `json:"notes"`
 }
 
+// errRecipeNotOwned refuses a change to a recipe that is not the user's, readable or not.
+var errRecipeNotOwned = errors.New("recipe not found among the user's own recipes, the only ones that can be changed here")
+
 // --- handlers ----------------------------------------------------------------
 
 func toolRecipeList(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeListInput) (*mcpsdk.CallToolResult, recipeListOutput, error) {
@@ -160,22 +188,44 @@ func toolRecipeList(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLis
 		return nil, recipeListOutput{}, errUnauthenticated
 	}
 
+	collectionID, err := parseOptID("collectionId", in.CollectionID)
+	if err != nil {
+		return nil, recipeListOutput{}, err
+	}
+	if collectionID != nil && (in.Source != "" || in.Favorites) {
+		return nil, recipeListOutput{}, errors.New("collectionId cannot be combined with source or favorites")
+	}
+	if in.Source == "" && (in.Favorites || collectionID != nil) {
+		in.Source = "all"
+	}
 	filter, matchable, err := in.toFilter(user.ID)
 	if err != nil {
 		return nil, recipeListOutput{}, err
 	}
+	filter.SortBy, filter.SortDir, filter.Limit, filter.Offset = in.SortBy, in.SortDir, in.Limit, in.Offset
 	filter.Normalize()
 	if !matchable {
 		return nil, recipeListOutput{Items: []recipeDTO{}, Total: 0, Limit: filter.Limit, Offset: filter.Offset}, nil
 	}
 
-	items, total, err := recipes.R().List(user.ID, filter)
+	var items []recipes.RecipeWithRelations
+	var total int64
+	switch {
+	case collectionID != nil:
+		items, total, err = recipes.R().ListCollectionRecipes(user.ID, *collectionID, filter)
+	case in.Favorites:
+		items, total, err = recipes.R().ListFavoriteRecipes(user.ID, filter)
+	case in.onlyMine():
+		items, total, err = recipes.R().List(user.ID, filter)
+	default:
+		items, total, err = recipes.R().ListAccessibleRecipes(user.ID, filter, nil)
+	}
 	if err != nil {
 		return nil, recipeListOutput{}, toolErr(err, "recipe_list")
 	}
 	dtos := make([]recipeDTO, 0, len(items))
 	for _, rec := range items {
-		dtos = append(dtos, toRecipeDTO(rec))
+		dtos = append(dtos, toRecipeDTO(rec, user.ID))
 	}
 	return nil, recipeListOutput{Items: dtos, Total: total, Limit: filter.Limit, Offset: filter.Offset}, nil
 }
@@ -188,6 +238,27 @@ func toolRecipeGet(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeIDIn
 	id, err := uuid.Parse(in.ID)
 	if err != nil {
 		return nil, recipeOutput{}, fmt.Errorf("invalid id %q", in.ID)
+	}
+	return getRecipeOutput(user.ID, id)
+}
+
+func toolRecipeFavoriteSet(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeFavoriteInput) (*mcpsdk.CallToolResult, recipeOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, recipeOutput{}, errUnauthenticated
+	}
+	id, err := parseID("id", in.ID)
+	if err != nil {
+		return nil, recipeOutput{}, err
+	}
+	set := recipes.R().RemoveFavorite
+	if in.Favorite {
+		set = recipes.R().AddFavorite
+	}
+	if err := set(user.ID, id); errors.Is(err, recipes.ErrNotFound) {
+		return nil, recipeOutput{}, errors.New("recipe not found")
+	} else if err != nil {
+		return nil, recipeOutput{}, toolErr(err, "recipe_favorite_set")
 	}
 	return getRecipeOutput(user.ID, id)
 }
@@ -237,6 +308,25 @@ func toolRecipeCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeC
 	return getRecipeOutput(user.ID, id)
 }
 
+func toolRecipeCopy(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeIDInput) (*mcpsdk.CallToolResult, recipeOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, recipeOutput{}, errUnauthenticated
+	}
+	id, err := parseID("id", in.ID)
+	if err != nil {
+		return nil, recipeOutput{}, err
+	}
+	copyID, err := imagesvc.CopyRecipe(user.ID, id)
+	if errors.Is(err, recipes.ErrNotFound) {
+		return nil, recipeOutput{}, errors.New("recipe not found")
+	}
+	if err != nil {
+		return nil, recipeOutput{}, toolErr(err, "recipe_copy")
+	}
+	return getRecipeOutput(user.ID, copyID)
+}
+
 func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePatchInput) (*mcpsdk.CallToolResult, recipeOutput, error) {
 	user, ok := userFromCtx(ctx)
 	if !ok {
@@ -260,6 +350,14 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 	patchOptString(in.Course, &patch.Course)
 	patchOptString(in.NutriScore, &patch.NutriScore)
 	patchOptString(in.GreenScore, &patch.GreenScore)
+	patch.CaloriesKcal = in.CaloriesKcal
+	patch.ProteinG = in.ProteinG
+	patch.CarbsG = in.CarbsG
+	patch.FatG = in.FatG
+	patch.SaturatedFatG = in.SaturatedFatG
+	patch.SugarG = in.SugarG
+	patch.FiberG = in.FiberG
+	patch.SaltG = in.SaltG
 	patchOptString(in.Status, &patch.Status)
 	patchOptString(in.SourceLink, &patch.SourceLink)
 	patchOptString(in.Note, &patch.Note)
@@ -271,7 +369,11 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 		patch.Utensils = utils.Optional[[]recipes.UtensilInput]{Present: true, Value: toUtensilInputs(*in.Utensils)}
 	}
 	if in.Steps != nil {
-		patch.Steps = utils.Optional[[]recipes.StepInput]{Present: true, Value: toStepInputs(*in.Steps)}
+		steps, err := toStepPatch(user.ID, id, *in.Steps)
+		if err != nil {
+			return nil, recipeOutput{}, err
+		}
+		patch.Steps = utils.Optional[[]recipes.StepInput]{Present: true, Value: steps}
 	}
 	if in.Tags != nil {
 		patch.Tags = utils.Optional[[]string]{Present: true, Value: *in.Tags}
@@ -285,7 +387,7 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 	}
 	if err := recipes.R().Patch(user.ID, id, patch); err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
-			return nil, recipeOutput{}, errors.New("recipe not found")
+			return nil, recipeOutput{}, errRecipeNotOwned
 		}
 		return nil, recipeOutput{}, toolErr(err, "recipe_patch")
 	}
@@ -301,9 +403,11 @@ func toolRecipeDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeI
 	if err != nil {
 		return nil, deleteOutput{}, fmt.Errorf("invalid id %q", in.ID)
 	}
-	if err := recipes.R().Delete(user.ID, id); err != nil {
+	err = recipes.R().Delete(user.ID, id)
+	record(ctx, user, "recipe_delete", events.Action{Type: events.EventRecipeDelete, ResourceType: "recipe", ResourceID: id.String()}, err)
+	if err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
-			return nil, deleteOutput{}, errors.New("recipe not found")
+			return nil, deleteOutput{}, errRecipeNotOwned
 		}
 		return nil, deleteOutput{}, toolErr(err, "recipe_delete")
 	}
@@ -330,14 +434,14 @@ func toolRecipeVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ struct
 // --- helpers -----------------------------------------------------------------
 
 func getRecipeOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, recipeOutput, error) {
-	rec, found, err := recipes.R().Get(userID, id)
+	rec, _, found, err := recipes.R().GetSharedRecipe(userID, id)
 	if err != nil {
 		return nil, recipeOutput{}, toolErr(err, "recipe_get")
 	}
 	if !found {
 		return nil, recipeOutput{}, errors.New("recipe not found")
 	}
-	return nil, recipeOutput{Recipe: toRecipeDTO(rec)}, nil
+	return nil, recipeOutput{Recipe: toRecipeDTO(rec, userID)}, nil
 }
 
 func toIngredientInputs(in []recipeIngredientInput) []recipes.IngredientInput {
@@ -364,10 +468,48 @@ func toStepInputs(in []recipeStepInput) []recipes.StepInput {
 	return out
 }
 
+// toStepPatch is toStepInputs for an existing recipe, whose steps are matched by id. It refuses
+// what the repository would do silently: skip a step with an unknown id, and delete the images
+// of a step sent back without its id.
+func toStepPatch(userID, recipeID uuid.UUID, in []recipeStepInput) ([]recipes.StepInput, error) {
+	rec, found, err := recipes.R().Get(userID, recipeID)
+	if err != nil {
+		return nil, toolErr(err, "recipe_patch")
+	}
+	if !found {
+		return nil, errRecipeNotOwned
+	}
+	existing := make(map[uuid.UUID]bool, len(rec.Steps))
+	for _, s := range rec.Steps {
+		existing[s.ID] = true
+	}
+
+	out := toStepInputs(in)
+	kept := make(map[uuid.UUID]bool, len(in))
+	for i, s := range in {
+		if s.ID == "" {
+			continue
+		}
+		id, err := uuid.Parse(s.ID)
+		if err != nil || !existing[id] || kept[id] {
+			return nil, fmt.Errorf("step id %q is repeated or is not a step of this recipe", s.ID)
+		}
+		out[i].ID, kept[id] = &id, true
+	}
+	for _, img := range rec.Images {
+		if img.StepID != nil && !kept[*img.StepID] {
+			return nil, fmt.Errorf("step %s has images that would be lost: send its id to keep it, or delete its images first", img.StepID)
+		}
+	}
+	return out, nil
+}
+
+func (in recipeFilterInput) onlyMine() bool { return in.Source == "" || in.Source == "mine" }
+
 // toFilter converts the tool input into a repository ListFilter. The bool result
 // is false when a name-based reference filter matches nothing that exists, in which
 // case the caller should short-circuit to an empty result.
-func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, error) {
+func (in recipeFilterInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, error) {
 	f := recipes.ListFilter{
 		Statuses:     in.Statuses,
 		Difficulties: in.Difficulties,
@@ -379,14 +521,24 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 		MaxPrepTime:  in.MaxPrepTime,
 		MaxTotalTime: in.MaxTotalTime,
 		Search:       in.Query,
-		SortBy:       in.SortBy,
-		SortDir:      in.SortDir,
-		Limit:        in.Limit,
-		Offset:       in.Offset,
 	}
 
+	source := in.Source
+	if source == "all" {
+		source = ""
+	}
+	var err error
+	if f.Sources, err = parseSource(source); err != nil {
+		return f, false, err
+	}
+
+	// The names of a relative's cuisines and tags only exist in the family's references.
+	listRefs := recipes.R().ListReferences
+	if !in.onlyMine() {
+		listRefs = recipes.R().ListAccessibleReferences
+	}
 	if in.Cuisine != "" {
-		id, found, err := resolveExistingRef(userID, recipes.KindCuisine, in.Cuisine)
+		id, found, err := resolveExistingRef(listRefs, userID, recipes.KindCuisine, in.Cuisine)
 		if err != nil {
 			return f, false, err
 		}
@@ -397,7 +549,7 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 		f.CuisineID = &idCopy
 	}
 	if len(in.Tags) > 0 {
-		ids, err := resolveExistingRefs(userID, recipes.KindTag, in.Tags)
+		ids, err := resolveExistingRefs(listRefs, userID, recipes.KindTag, in.Tags)
 		if err != nil {
 			return f, false, err
 		}
@@ -420,10 +572,13 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 	return f, true, nil
 }
 
+// refLister lists the references of a kind that a user can filter on.
+type refLister func(userID uuid.UUID, kind string) ([]recipes.Reference, error)
+
 // resolveExistingRef finds an existing reference id by name (case-insensitive)
 // WITHOUT creating it — used for filters, where a missing name means "no match".
-func resolveExistingRef(userID uuid.UUID, kind, name string) (uuid.UUID, bool, error) {
-	refs, err := recipes.R().ListReferences(userID, kind)
+func resolveExistingRef(listRefs refLister, userID uuid.UUID, kind, name string) (uuid.UUID, bool, error) {
+	refs, err := listRefs(userID, kind)
 	if err != nil {
 		return uuid.Nil, false, toolErr(err, "reference_list")
 	}
@@ -437,8 +592,8 @@ func resolveExistingRef(userID uuid.UUID, kind, name string) (uuid.UUID, bool, e
 
 // resolveExistingRefs maps a set of names to the ids that actually exist,
 // skipping unknown names.
-func resolveExistingRefs(userID uuid.UUID, kind string, names []string) ([]uuid.UUID, error) {
-	refs, err := recipes.R().ListReferences(userID, kind)
+func resolveExistingRefs(listRefs refLister, userID uuid.UUID, kind string, names []string) ([]uuid.UUID, error) {
+	refs, err := listRefs(userID, kind)
 	if err != nil {
 		return nil, toolErr(err, "reference_list")
 	}

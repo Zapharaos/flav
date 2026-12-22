@@ -237,8 +237,9 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 		// get the user from the repository
 		user, found, err := LoadFullUser(userId)
 		if err != nil {
+			// Not a 401: the UI logs out on it, and the token may be valid.
 			zap.L().Error("Cannot load full user", zap.Error(err))
-			w.WriteHeader(http.StatusUnauthorized)
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 		if !found {
@@ -321,6 +322,11 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 			}
 			w.Header().Set("Retry-After", fmt.Sprintf("%d", lockMinutes*60))
 			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		if err != nil && !errors.Is(err, users.ErrInvalidCredentials) {
+			// Not a wrong password: it must not count towards the lock of the account.
+			render.Error(w, r, err, "GetToken.Authenticate")
 			return
 		}
 		zap.L().Warn("Authentication failed", zap.Error(err))

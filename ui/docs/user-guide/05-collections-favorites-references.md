@@ -4,7 +4,7 @@ Three ways to organize your recipes.
 
 ## Favorites
 
-Click the star on one of your recipes to find it on the **Favorites** page. Favorites are personal: nobody else sees them. Only your own recipes can be starred; for someone else's, **Duplicate** it first.
+Click the star on a recipe, yours or someone else's, to find it in the **Favorites** page. Your favorites are personal: nobody else sees them.
 
 ## Collections
 
