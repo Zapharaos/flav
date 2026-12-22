@@ -62,15 +62,16 @@ export class LanguageService {
     if (!this.isSupported(code)) {
       return;
     }
+    // First: the plural rules read it while the new translations are applied.
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = code;
+    }
     this.translate.use(code);
     this._current.set(code);
     this.persist(code);
     const messages = PRIMENG_MESSAGES[code];
     if (messages) {
       this.primeng.setTranslation(messages);
-    }
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = code;
     }
   }
 

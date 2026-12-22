@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, HostListener, inject, input, OnInit, signal, WritableSignal } from '@angular/core';
 import {
   FormArray,
   FormControl,
@@ -27,6 +27,7 @@ import {
 } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
 import { LibraryImageService, LibraryLookupService, UploadLimitsService } from '@core/recipes';
+import { IMAGE_MEDIUM } from '@core/images/image-cache.service';
 import { environment } from '@environments/environment';
 import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
@@ -36,6 +37,7 @@ import { InfoHintComponent } from '@shared/components/info-hint/info-hint.compon
 import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
+import { UnsavedChanges } from '@shared/utils/unsaved-changes.guard';
 import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
 
 @Component({
@@ -62,7 +64,7 @@ import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
   templateUrl: './recipe-form.component.html',
   providers: [LibraryLookupService],
 })
-export class RecipeFormComponent implements OnInit {
+export class RecipeFormComponent implements OnInit, UnsavedChanges {
   private readonly recipesApi = inject(RecipesService);
   private readonly referencesApi = inject(ReferencesService);
   private readonly libraryLookup = inject(LibraryLookupService);
@@ -190,6 +192,33 @@ export class RecipeFormComponent implements OnInit {
     return this.form.controls.steps;
   }
 
+  /** What the form held when it was loaded or saved, to notice unsaved changes. */
+  private saved = '';
+
+  private snapshot(): string {
+    return JSON.stringify([
+      this.form.getRawValue(),
+      this.cuisineValue(),
+      this.tags(),
+      this.diets,
+      this.familyIdsSel(),
+      this.stagedFiles().map((s) => s.url),
+      [...this.stagedIngredientImages().values(), ...this.stagedUtensilImages().values()].map((s) => s.url),
+    ]);
+  }
+
+  hasUnsavedChanges(): boolean {
+    return !this.loading() && this.authService.isAuthenticated() && this.snapshot() !== this.saved;
+  }
+
+  /** Same question from the browser, when the tab is closed or reloaded. */
+  @HostListener('window:beforeunload', ['$event'])
+  protected onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+    }
+  }
+
   ngOnInit(): void {
     this.families.ensureLoaded();
     this.uploadLimits.load();
@@ -210,6 +239,7 @@ export class RecipeFormComponent implements OnInit {
       this.recipesApi.getRecipe(id).subscribe({
         next: (r) => {
           this.patchFrom(r);
+          this.saved = this.snapshot();
           this.loading.set(false);
         },
         error: () => this.loading.set(false),
@@ -217,6 +247,7 @@ export class RecipeFormComponent implements OnInit {
     } else {
       this.addIngredient();
       this.addStep();
+      this.saved = this.snapshot();
     }
   }
 
@@ -445,7 +476,7 @@ export class RecipeFormComponent implements OnInit {
     const imageId = img.id;
     let loader = this.imageLoaders.get(imageId);
     if (!loader) {
-      loader = (): Observable<Blob> => this.recipesApi.downloadRecipeImage(recipeId, imageId);
+      loader = (): Observable<Blob> => this.recipesApi.downloadRecipeImage(recipeId, imageId, IMAGE_MEDIUM);
       this.imageLoaders.set(imageId, loader);
     }
     return loader;
@@ -735,7 +766,9 @@ export class RecipeFormComponent implements OnInit {
         const finish = (): void => {
           this.saving.set(false);
           this.toast(id ? 'recipes.updated' : 'recipes.created');
-          void this.router.navigate(['/app/recipes', r.id]);
+          this.saved = this.snapshot();
+          // Replaced, so that Back does not return to the form.
+          void this.router.navigate(['/app/recipes', r.id], { replaceUrl: true });
         };
         // Post-save uploads: staged recipe images (create only) and staged library
         // images for newly-named ingredients (both modes) — the entries now exist.

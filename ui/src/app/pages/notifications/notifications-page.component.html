@@ -1,8 +1,8 @@
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-6 max-md:gap-4">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-col gap-1">
           <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'notifications.title' | translate }}</h1>
-          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'notifications.subtitle' | translate }}</p>
+          <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'notifications.subtitle' | translate }}</p>
         </div>
         <div class="flex items-center gap-4">
           <label class="flex items-center gap-2 text-sm text-surface-500">
@@ -43,14 +43,16 @@
                 <p-button size="small" severity="success" icon="pi pi-check" [label]="'family.accept' | translate" (onClick)="acceptInvite(n)" />
                 <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-times" [label]="'family.decline' | translate" (onClick)="declineInvite(n)" />
               } @else if (!n.readAt) {
-                <p-button size="small" [text]="true" icon="pi pi-check" (onClick)="markRead(n)" />
+                <p-button size="small" [text]="true" icon="pi pi-check" [ariaLabel]="'notifications.markRead' | translate" (onClick)="markRead(n)" />
               }
-              <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" (onClick)="remove(n)" />
+              <p-button size="small" severity="danger" [text]="true" icon="pi pi-trash" [ariaLabel]="'common.delete' | translate" (onClick)="remove(n)" />
             </li>
           } @empty {
             <li class="py-12 text-center text-sm text-surface-500">{{ 'notifications.empty' | translate }}</li>
           }
         </ul>
-        <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
+        @if (total() > pageSize) {
+          <p-paginator [rows]="pageSize" [totalRecords]="total()" [first]="offset()" (onPageChange)="onPage($event)" />
+        }
       }
     </div>

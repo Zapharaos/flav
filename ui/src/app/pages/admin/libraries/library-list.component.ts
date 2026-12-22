@@ -17,6 +17,7 @@ import { Skeleton } from 'primeng/skeleton';
 import { RecipesLibraryStat } from '@core/api';
 import { LibraryAdminService, LibraryKind } from '@core/admin';
 import { ApiError } from '@core/auth';
+import { LanguageService } from '@core/i18n/language.service';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { TranslateService } from '@ngx-translate/core';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
@@ -44,6 +45,7 @@ const PAGE_SIZE = 25;
   templateUrl: './library-list.component.html',
 })
 export class LibraryListComponent {
+  protected readonly language = inject(LanguageService);
   private readonly api = inject(LibraryAdminService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);

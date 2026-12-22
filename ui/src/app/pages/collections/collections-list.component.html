@@ -1,14 +1,14 @@
-    <div class="flex flex-col gap-6">
-      <header class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-col gap-6 max-md:gap-4">
+      <header class="flex sm:flex-wrap items-center justify-between gap-3">
         <div class="flex flex-col gap-1">
           <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'collections.title' | translate }}</h1>
-          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'collections.subtitle' | translate }}</p>
+          <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'collections.subtitle' | translate }}</p>
         </div>
-        <p-button icon="pi pi-plus" [label]="'collections.create' | translate" (onClick)="openCreate()" />
+        <p-button icon="pi pi-plus" [label]="'collections.create' | translate" [ariaLabel]="'collections.create' | translate" styleClass="max-sm:[&_.p-button-label]:hidden" (onClick)="openCreate()" />
       </header>
 
       <!-- Search (left) + filters (right) -->
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between -mt-2">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between md:-mt-2">
         <span class="relative w-full sm:w-72">
           <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
           <input
@@ -19,7 +19,8 @@
             class="w-full !pl-9" />
         </span>
 
-        <div class="flex items-center gap-2 flex-wrap sm:justify-end">
+        <!-- On a phone, a handful of collections needs no filters. -->
+        <div [class.max-sm:hidden]="!showFiltersOnPhone()" class="flex items-center gap-2 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0 sm:flex-wrap sm:justify-end">
           <!-- Sharing supervision filter: the entry point for "what have I forgotten to share". -->
           <p-select
             size="small"
@@ -32,120 +33,70 @@
             [placeholder]="'sharing.filter.all' | translate"
             styleClass="w-40" />
           @if (hasSharedCollections() || hasFamilies()) {
-            <app-source-filter [value]="sourceFilter()" (valueChange)="onSourceChange($event)" />
+            <app-source-filter class="sm:min-w-[9rem]" styleClass="w-44 sm:w-full" [value]="sourceFilter()" (valueChange)="onSourceChange($event)" />
             @if (hasFamilies() && (sourceFilter().length === 0 || sourceFilter().includes('family'))) {
-              <app-family-filter [value]="familyIdsFilter()" (valueChange)="onFamilyIdsChange($event)" />
+              <app-family-filter class="sm:min-w-[9rem]" styleClass="w-44 sm:w-full" [value]="familyIdsFilter()" (valueChange)="onFamilyIdsChange($event)" />
             }
             @if (authorOptions().length > 1) {
-              <app-author-filter [authors]="authorOptions()" [value]="authorIdsFilter()" (valueChange)="onAuthorIdsChange($event)" [placeholder]="'author.filter.placeholder' | translate" />
+              <app-author-filter class="sm:min-w-[9rem]" styleClass="w-44 sm:w-full" [authors]="authorOptions()" [value]="authorIdsFilter()" (valueChange)="onAuthorIdsChange($event)" [placeholder]="'author.filter.placeholder' | translate" />
             }
           }
         </div>
       </div>
 
       @if (loading()) {
-        <div class="overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
-          <div class="border-b border-surface-200 dark:border-surface-800 px-4 py-2.5">
-            <p-skeleton width="8rem" height="0.8rem" />
-          </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           @for (i of [1, 2, 3, 4, 5, 6]; track i) {
-            <div class="flex items-center gap-4 px-4 py-3.5 border-b last:border-0 border-surface-100 dark:border-surface-800/60">
-              <p-skeleton width="30%" height="0.85rem" />
-              <p-skeleton width="4rem" height="0.85rem" />
-              <p-skeleton width="3rem" height="1.2rem" borderRadius="9999px" />
-              <p-skeleton width="6rem" height="0.85rem" class="ml-auto" />
-              <p-skeleton shape="circle" size="1.5rem" />
+            <div class="flex flex-col gap-3">
+              <p-skeleton width="100%" height="9rem" borderRadius="0.75rem" />
+              <p-skeleton width="60%" height="1rem" />
             </div>
           }
         </div>
       } @else if (collections().length === 0) {
         <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ 'collections.empty' | translate }}</div>
       } @else {
-        <!-- Desktop table -->
-        <div class="hidden md:block overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
-          <table class="w-full text-sm">
-            <thead class="text-xs text-surface-500 border-b border-surface-200 dark:border-surface-800">
-              <tr>
-                <th class="text-left font-medium px-4 py-2.5">{{ 'collections.name' | translate }}</th>
-                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'collections.recipesHeader' | translate }}</th>
-                <th class="text-left font-medium px-4 py-2.5">{{ 'source.access' | translate }}</th>
-                <th class="text-left font-medium px-4 py-2.5">{{ 'source.author' | translate }}</th>
-                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'common.updated' | translate }}</th>
-                <th class="px-4 py-2.5 w-10"></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (c of collections(); track c.id) {
-                <tr class="border-b last:border-0 border-surface-100 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30 cursor-pointer" (click)="open(c)">
-                  <td class="px-4 py-2.5">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <i class="pi pi-folder text-primary-500 text-xs shrink-0"></i>
-                      <span class="font-medium truncate">{{ c.name }}</span>
-                    </div>
-                  </td>
-                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">
-                    {{ 'collections.recipeCount' | translate: { count: c.recipeCount ?? 0 } }}
-                  </td>
-                  <td class="px-4 py-2.5">
-                    <app-access-cell [source]="c.source" [familyShares]="c.familyShares" [sharedWith]="c.sharedWith" [shareCount]="c.shareCount" />
-                  </td>
-                  <td class="px-4 py-2.5">
+        <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 list-none p-0 m-0">
+          @for (c of collections(); track c.id) {
+            <li class="relative flex flex-col rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 overflow-hidden transition-colors hover:border-primary-300 dark:hover:border-primary-700 focus-within:ring-2 focus-within:ring-primary-400">
+              <!-- One cover fills the strip; several share it side by side. -->
+              <div class="flex gap-px h-36 bg-surface-100 dark:bg-surface-800" aria-hidden="true">
+                @for (cover of c.covers ?? []; track cover.imageId) {
+                  <app-recipe-cover class="flex-1 min-w-0" [recipeId]="cover.recipeId" [imageId]="cover.imageId" />
+                } @empty {
+                  <span class="flex-1 flex items-center justify-center text-surface-400">
+                    <i class="pi pi-folder text-3xl"></i>
+                  </span>
+                }
+              </div>
+              <div class="flex items-start gap-2 p-4">
+                <div class="flex-1 min-w-0 flex flex-col gap-1">
+                  <h2 class="text-base font-semibold m-0 break-words">
+                    <!-- The link covers the whole card. -->
+                    <a [routerLink]="['/app/collections', c.id]" class="no-underline text-inherit focus:outline-none after:absolute after:inset-0">{{ c.name }}</a>
+                  </h2>
+                  @if (c.description) {
+                    <p class="text-sm text-surface-500 m-0 line-clamp-2">{{ c.description }}</p>
+                  }
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-500">
+                    <span>{{ 'collections.recipeCount' | translate: { count: c.recipeCount ?? 0 } }}</span>
                     @if (c.source === 'family' || c.source === 'shared') {
-                      <span class="inline-flex items-center gap-1.5 text-surface-500">
+                      <span class="inline-flex items-center gap-1.5 min-w-0">
                         <app-user-avatar [userId]="c.userId" [name]="c.ownerName || c.ownerEmail || ''" sizeClass="w-5 h-5 text-[9px]" />
                         <span class="truncate max-w-[10rem]">{{ c.ownerName || c.ownerEmail }}</span>
                       </span>
+                      <app-source-badge [source]="c.source" />
                     } @else {
-                      <span class="inline-flex items-center gap-1.5 text-surface-500">
-                        <app-user-avatar [userId]="myId()" sizeClass="w-5 h-5 text-[9px]" />
-                        {{ 'source.me' | translate }}
-                      </span>
+                      @if (c.sharedWithFamily) { <app-source-badge source="family" /> }
+                      @if (c.shareCount) { <app-source-badge source="shared" /> }
                     }
-                  </td>
-                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">{{ formatDate(c.updatedAt) }}</td>
-                  <td class="px-4 py-2.5 text-right" (click)="$event.stopPropagation()">
-                    <app-card-menu [items]="menuItems(c)" />
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Mobile: stacked cards -->
-        <div class="md:hidden flex flex-col gap-2">
-          @for (c of collections(); track c.id) {
-            <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-3 flex items-start gap-3 active:bg-surface-50 dark:active:bg-surface-800/30 transition-colors cursor-pointer" (click)="open(c)">
-              <i class="pi pi-folder text-primary-500 mt-0.5 shrink-0"></i>
-              <div class="flex-1 min-w-0 flex flex-col gap-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="font-medium break-words">{{ c.name }}</span>
-                  @if (c.source === 'family' || c.source === 'shared') {
-                    <app-source-badge [source]="c.source" />
-                  } @else {
-                    @if (c.sharedWithFamily) { <app-source-badge source="family" /> }
-                    @if (c.shareCount) { <app-source-badge source="shared" /> }
-                  }
+                  </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-surface-500">
-                  <span>{{ 'collections.recipeCount' | translate: { count: c.recipeCount ?? 0 } }}</span>
-                  <span class="inline-flex items-center gap-1.5">
-                    @if (c.source === 'family' || c.source === 'shared') {
-                      <app-user-avatar [userId]="c.userId" [name]="c.ownerName || c.ownerEmail || ''" sizeClass="w-4 h-4 text-[8px]" />
-                      <span class="truncate max-w-[8rem]">{{ c.ownerName || c.ownerEmail }}</span>
-                    } @else {
-                      {{ 'source.me' | translate }}
-                    }
-                  </span>
-                  <span>{{ formatDate(c.updatedAt) }}</span>
-                </div>
+                <app-card-menu class="shrink-0" [items]="menuItems(c)" />
               </div>
-              <div (click)="$event.stopPropagation()" class="shrink-0">
-                <app-card-menu [items]="menuItems(c)" />
-              </div>
-            </div>
+            </li>
           }
-        </div>
+        </ul>
 
         <!-- Infinite scroll sentinel -->
         <div
@@ -165,12 +116,12 @@
     <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="dialogOpen()" (visibleChange)="dialogOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="(editingId() ? 'collections.edit' : 'collections.create') | translate">
       <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
         <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'collections.name' | translate }}</label>
-          <input pInputText formControlName="name" class="w-full" />
+          <label for="collections-list-name" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'collections.name' | translate }}</label>
+          <input id="collections-list-name" pInputText formControlName="name" class="w-full" />
         </div>
         <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'collections.description' | translate }}</label>
-          <textarea pTextarea formControlName="description" rows="2" class="w-full"></textarea>
+          <label for="collections-list-description" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'collections.description' | translate }}</label>
+          <textarea id="collections-list-description" pTextarea formControlName="description" rows="2" class="w-full"></textarea>
         </div>
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>

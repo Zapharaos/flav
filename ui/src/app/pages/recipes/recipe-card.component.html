@@ -2,12 +2,12 @@
   <div class="relative aspect-[4/3] w-full shrink-0 bg-surface-100 dark:bg-surface-800">
     <app-recipe-cover class="absolute inset-0" [recipe]="recipe()" [alt]="recipe().title ?? ''" iconClass="text-3xl" />
     @if (isNew()) {
-      <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500 text-white shadow-sm">
+      <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-600 text-white shadow-sm">
         {{ 'recipes.new' | translate }}
       </span>
     }
     @if (isForeign()) {
-      <app-source-badge class="absolute bottom-2 right-2 drop-shadow-sm" [source]="recipe().source" />
+      <app-source-badge class="absolute bottom-2 right-2 flex rounded-full bg-surface-0 dark:bg-surface-900 shadow-sm" [source]="recipe().source" />
     }
     @if (showFavorite()) {
       <span
@@ -16,9 +16,10 @@
         (click)="$event.stopPropagation(); $event.preventDefault(); favoriteToggle.emit(!recipe().isFavorite)"
         (keydown.enter)="$event.stopPropagation(); $event.preventDefault(); favoriteToggle.emit(!recipe().isFavorite)"
         (keydown.space)="$event.preventDefault(); $event.stopPropagation(); favoriteToggle.emit(!recipe().isFavorite)"
-        class="absolute top-2 right-2 inline-flex items-center justify-center w-8 h-8 rounded-full bg-black/45 hover:bg-black/60 text-white transition-opacity cursor-pointer focus:opacity-100"
-        [class.opacity-0]="!recipe().isFavorite"
-        [class.group-hover:opacity-100]="!recipe().isFavorite"
+        class="absolute top-2 right-2 inline-flex items-center justify-center w-8 h-8 rounded-full bg-black/55 hover:bg-black/70 text-white transition-opacity cursor-pointer focus:opacity-100 before:absolute before:-inset-2.5"
+        [class]="recipe().isFavorite ? '' : 'hover-reveal'"
+        [attr.aria-pressed]="!!recipe().isFavorite"
+        [attr.aria-label]="(recipe().isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate"
         [title]="(recipe().isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate">
         <i class="pi text-sm" [class.pi-star-fill]="recipe().isFavorite" [class.text-amber-300]="recipe().isFavorite" [class.pi-star]="!recipe().isFavorite"></i>
       </span>

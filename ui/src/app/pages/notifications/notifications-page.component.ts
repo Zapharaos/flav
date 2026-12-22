@@ -72,7 +72,7 @@ export class NotificationsPageComponent implements OnInit {
     }
     this.family.acceptInvitation(n.familyInvitationId).subscribe(() => {
       this.markRead(n);
-      void this.router.navigate(['/app/profile/family']);
+      void this.router.navigate(['/app/family']);
     });
   }
 

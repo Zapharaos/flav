@@ -103,12 +103,14 @@ model/planningShoppingListShare.ts
 model/planningUpcomingEntry.ts
 model/recipesBulkShareResult.ts
 model/recipesCollection.ts
+model/recipesCollectionCover.ts
 model/recipesCollectionInput.ts
 model/recipesCollectionShare.ts
 model/recipesFamilySharingDetail.ts
 model/recipesIngredient.ts
 model/recipesIngredientImage.ts
 model/recipesIngredientInput.ts
+model/recipesIngredientThumb.ts
 model/recipesLibraryStat.ts
 model/recipesLibraryStatList.ts
 model/recipesListResult.ts

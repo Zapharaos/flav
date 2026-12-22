@@ -10,6 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -18,6 +19,7 @@ import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
+import { Skeleton } from 'primeng/skeleton';
 import { Paginator, PaginatorState } from 'primeng/paginator';
 
 import { RecipesRecipeWithRelations, RecipesSuggestedRecipe } from '@core/api';
@@ -27,6 +29,7 @@ import { FamilySharesSelectComponent } from '@shared/components/family-shares-se
 import { VocabService } from '@shared/vocab/vocab.service';
 import { RecipeCardComponent } from './recipe-card.component';
 import { RecipeCardSkeletonComponent } from './recipe-card-skeleton.component';
+import { RecipeCoverComponent } from './recipe-cover.component';
 
 const PAGE_SIZE = 12;
 /** Batch size for the scored suggestions feed ("see more" re-fetches this many). */
@@ -54,8 +57,11 @@ const SORT_SUGGESTIONS = 'suggestions';
     Select,
     FamilySharesSelectComponent,
     Paginator,
+    NgTemplateOutlet,
+    Skeleton,
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
+    RecipeCoverComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-picker-dialog.component.html',
@@ -96,6 +102,9 @@ export class RecipePickerDialogComponent {
 
   readonly select = output<RecipesRecipeWithRelations>();
   readonly selectFreeText = output<string>();
+
+  /** Phone: lines instead of cards. */
+  protected readonly compact = signal(false);
 
   /** Collapsible filters panel + inline free-text entry visibility. */
   protected readonly filtersOpen = signal(false);
@@ -228,14 +237,10 @@ export class RecipePickerDialogComponent {
 
   /**
    * Add a recipe from the grid. The dialog stays open so several can be added in a
-   * row; in the scored feed the card is dropped in place, otherwise the parent's
-   * `addedIds` marks it.
+   * row; the parent's `addedIds` marks it, in place so nothing moves under the finger.
    */
   protected pick(r: RecipesRecipeWithRelations): void {
     this.select.emit(r);
-    if (this.usingSuggestions()) {
-      this.suggestions.update((list) => list.filter((s) => s.id !== r.id));
-    }
   }
 
   /** Fetch the next scored batch, excluding already-shown ids to keep results varied. */
@@ -258,7 +263,7 @@ export class RecipePickerDialogComponent {
   }
 
   /** Localized reason badge for a suggested recipe (combines with lastCookedAt). */
-  protected reasonLabel(s: RecipesSuggestedRecipe): string {
+  protected reasonLabel(s: Pick<RecipesSuggestedRecipe, 'reason' | 'lastCookedAt'>): string {
     switch (s.reason) {
       case 'never_cooked':
         return this.translate.instant('recipes.picker.reason.never_cooked');
@@ -344,6 +349,7 @@ export class RecipePickerDialogComponent {
   }
 
   private reset(): void {
+    this.compact.set(matchMedia('(max-width: 639.98px)').matches);
     this.offset.set(0);
     this.drawn.set(null);
     this.drawEmpty.set(false);

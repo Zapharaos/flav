@@ -515,20 +515,32 @@ export class RecipesService extends BaseService {
      * @endpoint get /api/v1/user/recipes/{id}/images/{imageId}
      * @param id recipe id
      * @param imageId image id
+     * @param size longest side wanted, in pixels; omit for the original
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public downloadRecipeImage(id: string, imageId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
-    public downloadRecipeImage(id: string, imageId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
-    public downloadRecipeImage(id: string, imageId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
-    public downloadRecipeImage(id: string, imageId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public downloadRecipeImage(id: string, imageId: string, size?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
+    public downloadRecipeImage(id: string, imageId: string, size?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
+    public downloadRecipeImage(id: string, imageId: string, size?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
+    public downloadRecipeImage(id: string, imageId: string, size?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling downloadRecipeImage.');
         }
         if (imageId === null || imageId === undefined) {
             throw new Error('Required parameter imageId was null or undefined when calling downloadRecipeImage.');
         }
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'size',
+            <any>size,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -552,6 +564,7 @@ export class RecipesService extends BaseService {
         return this.httpClient.request('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: "blob",
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
@@ -1133,6 +1146,9 @@ export class RecipesService extends BaseService {
      * @param minCalories minimum calories (kcal) per serving
      * @param maxCalories maximum calories (kcal) per serving
      * @param familyPrivate private flag: true &#x3D; only private, false &#x3D; only non-private
+     * @param source comma-separated source filter: mine, family, shared (default: all)
+     * @param familyIds comma-separated family group ids; implies source&#x3D;family
+     * @param authorIds comma-separated author (owner) ids
      * @param q free-text search (title, description, note)
      * @param sortBy sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course
      * @param sortDir asc or desc
@@ -1142,10 +1158,10 @@ export class RecipesService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listFavoriteRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, minTotalTime?: number, minCalories?: number, maxCalories?: number, familyPrivate?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesListResult>;
-    public listFavoriteRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, minTotalTime?: number, minCalories?: number, maxCalories?: number, familyPrivate?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesListResult>>;
-    public listFavoriteRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, minTotalTime?: number, minCalories?: number, maxCalories?: number, familyPrivate?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesListResult>>;
-    public listFavoriteRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, minTotalTime?: number, minCalories?: number, maxCalories?: number, familyPrivate?: boolean, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listFavoriteRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, minTotalTime?: number, minCalories?: number, maxCalories?: number, familyPrivate?: boolean, source?: string, familyIds?: string, authorIds?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesListResult>;
+    public listFavoriteRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, minTotalTime?: number, minCalories?: number, maxCalories?: number, familyPrivate?: boolean, source?: string, familyIds?: string, authorIds?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesListResult>>;
+    public listFavoriteRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, minTotalTime?: number, minCalories?: number, maxCalories?: number, familyPrivate?: boolean, source?: string, familyIds?: string, authorIds?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesListResult>>;
+    public listFavoriteRecipes(status?: string, difficulty?: string, priceLevel?: string, course?: string, diet?: string, nutriScore?: string, greenScore?: string, tagIds?: string, utensilIds?: string, cuisineId?: string, maxPrepTime?: number, maxTotalTime?: number, minTotalTime?: number, minCalories?: number, maxCalories?: number, familyPrivate?: boolean, source?: string, familyIds?: string, authorIds?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -1288,6 +1304,33 @@ export class RecipesService extends BaseService {
             localVarQueryParameters,
             'familyPrivate',
             <any>familyPrivate,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'source',
+            <any>source,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'familyIds',
+            <any>familyIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'authorIds',
+            <any>authorIds,
             QueryParamStyle.Form,
             false,
         );
@@ -1863,6 +1906,66 @@ export class RecipesService extends BaseService {
             {
                 context: localVarHttpContext,
                 params: localVarQueryParameters.toHttpParams(),
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Record that you just cooked a recipe
+     * Records that the authenticated user cooked an accessible recipe now, without going through a meal plan. Feeds the suggestions, which prefer recipes not cooked recently.
+     * @endpoint put /api/v1/user/recipes/{id}/cooked
+     * @param id recipe id
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public markRecipeCooked(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public markRecipeCooked(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public markRecipeCooked(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public markRecipeCooked(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling markRecipeCooked.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (Bearer) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('Bearer', 'Authorization', localVarHeaders);
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            '*/*'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/user/recipes/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/cooked`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<any>('put', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
@@ -16,8 +16,6 @@ import { CollectionsService, DbutilsAuthor, RecipeCollectionsService, RecipesCol
 import { ApiError, AuthService } from '@core/auth';
 import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
-import { LanguageService } from '@core/i18n/language.service';
-import { AccessCellComponent } from '@shared/components/access-cell/access-cell.component';
 import { AuthorFilterComponent } from '@shared/components/author-filter/author-filter.component';
 import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
 import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
@@ -31,6 +29,7 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
 import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.directive';
 import { absoluteUrl } from '@shared/utils/url';
 import { canEdit, isOwner } from '@shared/utils/permission';
+import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 
 const PAGE_SIZE = 25;
 
@@ -46,7 +45,8 @@ const PAGE_SIZE = 25;
     Select,
     Skeleton,
     Textarea,
-    AccessCellComponent,
+    RouterLink,
+    RecipeCoverComponent,
     AuthorFilterComponent,
     CardMenuComponent,
     FamilyFilterComponent,
@@ -67,21 +67,8 @@ export class CollectionsListComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
-  private readonly language = inject(LanguageService);
   private readonly auth = inject(AuthService);
   protected readonly vocab = inject(VocabService);
-
-  protected readonly myId = computed(() => this.auth.currentUser()?.id);
-
-  protected formatDate(iso?: string): string {
-    return iso
-      ? new Date(iso).toLocaleDateString(this.language.current(), {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        })
-      : '';
-  }
 
   protected readonly collections = signal<RecipesCollection[]>([]);
   protected readonly total = signal(0);
@@ -179,6 +166,14 @@ export class CollectionsListComponent implements OnInit {
   }
 
   /** Sharing supervision filter: null = all, 'private' = nobody sees, 'shared' = someone sees. */
+  protected showFiltersOnPhone(): boolean {
+    return (
+      this.total() > 5 ||
+      !!this.sharingFilter() ||
+      !!(this.sourceFilter().length || this.familyIdsFilter().length || this.authorIdsFilter().length)
+    );
+  }
+
   protected onSharingChange(v: 'private' | 'shared' | null): void {
     this.sharingFilter.set(v);
     this.applyFilters();
@@ -198,17 +193,22 @@ export class CollectionsListComponent implements OnInit {
     this.load(true);
   }
 
+  private request?: Subscription;
+
   private load(append: boolean): void {
+    // Drop the previous answer: it may arrive after this one.
+    this.request?.unsubscribe();
     if (append) {
       this.loadingMore.set(true);
     } else {
+      this.loadingMore.set(false);
       this.loading.set(true);
     }
     const source = this.sourceFilter().length ? this.sourceFilter().join(',') : undefined;
     const familyIds = this.familyIdsFilter().length ? this.familyIdsFilter().join(',') : undefined;
     const authorIds = this.authorIdsFilter().length ? this.authorIdsFilter().join(',') : undefined;
     const sharing = this.sharingFilter() ?? undefined;
-    this.api
+    this.request = this.api
       .listCollections(source, this.search.value.trim() || undefined, familyIds, authorIds, sharing, PAGE_SIZE, this.offset())
       .subscribe({
         next: (res) => {

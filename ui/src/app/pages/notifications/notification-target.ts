@@ -14,7 +14,7 @@ export function notificationLink(n: NotificationsNotification): unknown[] | null
     case 'shopping_list_shared':
       return n.shoppingListId ? ['/app/shopping-lists', n.shoppingListId] : ['/app/shopping-lists'];
     case 'family_invited':
-      return ['/app/profile/family'];
+      return ['/app/family'];
     default:
       return null;
   }

@@ -1,7 +1,7 @@
-﻿import { Location } from '@angular/common';
+﻿import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Observable } from 'rxjs';
+import { concatMap, from, Observable, reduce, switchMap } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -33,16 +33,22 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
 import { ShareSummaryComponent } from '@shared/components/share-summary/share-summary.component';
 import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
 import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
+import { SwipeAction, SwipeRowComponent } from '@shared/components/swipe-row/swipe-row.component';
 import { absoluteUrl } from '@shared/utils/url';
 import { canEdit, isOwner } from '@shared/utils/permission';
 import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.component';
+import { addDays, startOfWeek } from './week';
+
+/** Time given to a meal added straight to a day; the entry dialog changes it. */
+const DEFAULT_MEAL_HOUR = 19;
 
 @Component({
   selector: 'app-meal-plan-detail',
   imports: [
     FamilySharesSelectComponent,
     FormsModule,
+    NgTemplateOutlet,
     RouterLink,
     TranslatePipe,
     ButtonModule,
@@ -57,6 +63,7 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
     ShareDialogComponent,
     ShareSummaryComponent,
     UserAvatarComponent,
+    SwipeRowComponent,
     RecipeCoverComponent,
     RecipePickerDialogComponent,
   ],
@@ -68,16 +75,7 @@ export class MealPlanDetailComponent implements OnInit {
   private readonly shoppingListsApi = inject(ShoppingListsService);
   private readonly recipesApi = inject(RecipesService);
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
 
-  /** Go back to the previous in-app page, falling back to the meal-plan list. */
-  protected goBack(): void {
-    if (history.length > 1) {
-      this.location.back();
-    } else {
-      void this.router.navigate(['/app/meal-plans']);
-    }
-  }
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -159,25 +157,105 @@ export class MealPlanDetailComponent implements OnInit {
     });
   }
   protected readonly archived = computed(() => !!this.plan()?.archivedAt);
-  /**
-   * Entries ordered by their scheduled time (ascending); unscheduled entries
-   * sink to the bottom, ordered by creation. Ordering is date-driven now — the
-   * backend no longer relies on a manual position.
-   */
-  protected readonly entries = computed(() =>
-    [...(this.plan()?.entries ?? [])].sort((a, b) => {
-      if (a.scheduledAt && b.scheduledAt) {
-        return a.scheduledAt.localeCompare(b.scheduledAt);
-      }
-      if (a.scheduledAt) {
-        return -1;
-      }
-      if (b.scheduledAt) {
-        return 1;
-      }
-      return (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
-    }),
+  /** Entries with a date, in time order. */
+  private readonly scheduled = computed(() =>
+    (this.plan()?.entries ?? [])
+      .filter((e) => e.scheduledAt)
+      .map((entry) => ({ entry, date: new Date(entry.scheduledAt!) }))
+      .sort((a, b) => a.date.getTime() - b.date.getTime()),
   );
+  /** Entries without a date yet, oldest first. */
+  protected readonly unscheduled = computed(() =>
+    (this.plan()?.entries ?? [])
+      .filter((e) => !e.scheduledAt)
+      .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')),
+  );
+
+  // ── Week view ─────────────────────────────────────────────────────────────
+  /** Monday of the week on screen. */
+  protected readonly weekStart = signal(startOfWeek(new Date()));
+  protected readonly days = computed(() => {
+    const today = addDays(new Date(), 0).getTime();
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(this.weekStart(), i);
+      const end = addDays(date, 1);
+      return {
+        date,
+        today: date.getTime() === today,
+        entries: this.scheduled()
+          .filter((s) => s.date >= date && s.date < end)
+          .map((s) => s.entry),
+      };
+    });
+  });
+  /** Meals of the plan planned in another week. */
+  protected readonly elsewhere = computed(() => {
+    const end = addDays(this.weekStart(), 7);
+    return this.scheduled().filter((s) => s.date < this.weekStart() || s.date >= end);
+  });
+
+  protected moveWeek(weeks: number): void {
+    this.weekStart.set(addDays(this.weekStart(), weeks * 7));
+  }
+
+  protected goToday(): void {
+    this.weekStart.set(startOfWeek(new Date()));
+  }
+
+  /** Go to the next week with meals, else to the last one before. */
+  protected goElsewhere(): void {
+    const others = this.elsewhere();
+    const target = others.find((s) => s.date > this.weekStart()) ?? others.at(-1);
+    if (target) {
+      this.weekStart.set(startOfWeek(target.date));
+    }
+  }
+
+  /** Open on the current week, unless the plan only has meals in others. */
+  private showBestWeek(): void {
+    this.goToday();
+    if (this.elsewhere().length === this.scheduled().length) {
+      this.goElsewhere();
+    }
+  }
+
+  protected readonly onThisWeek = computed(
+    () => this.weekStart().getTime() === startOfWeek(new Date()).getTime(),
+  );
+
+  /** `short`: abbreviated month, and the year only when it is not the current one. */
+  protected weekLabel(short = false): string {
+    const thisYear = addDays(this.weekStart(), 6).getFullYear() === new Date().getFullYear();
+    return new Intl.DateTimeFormat(this.language.current(), {
+      day: 'numeric',
+      month: short ? 'short' : 'long',
+      year: short && thisYear ? undefined : 'numeric',
+    }).formatRange(this.weekStart(), addDays(this.weekStart(), 6));
+  }
+
+  protected dayLabel(date: Date, weekday: 'short' | 'long' = 'short'): string {
+    return date.toLocaleDateString(this.language.current(), {
+      weekday,
+      day: 'numeric',
+      ...(weekday === 'long' ? { month: 'long' as const } : {}),
+    });
+  }
+
+  /** Day the picker adds to; null adds without a date. */
+  private readonly pickDay = signal<Date | null>(null);
+
+  protected openPicker(day: Date | null): void {
+    this.pickDay.set(day);
+    this.pickerOpen.set(true);
+  }
+
+  private pickedDate(): { scheduledAt?: string } {
+    const day = this.pickDay();
+    return day
+      ? { scheduledAt: new Date(new Date(day).setHours(DEFAULT_MEAL_HOUR)).toISOString() }
+      : {};
+  }
+
   /** recipeId → full recipe, so entries (which only carry id/title) can show a cover. */
   protected readonly recipesById = this.entryRecipes.asReadonly();
   /** Recipe ids already in the plan — highlighted in the picker. */
@@ -228,7 +306,7 @@ export class MealPlanDetailComponent implements OnInit {
     if (!r.id) {
       return;
     }
-    this.mutate(this.api.addMealPlanEntry(this.id(), { recipeId: r.id }));
+    this.mutate(this.api.addMealPlanEntry(this.id(), { recipeId: r.id, ...this.pickedDate() }));
   }
 
   /** Add a free-text entry (offered by the picker when a search has no match). */
@@ -237,7 +315,7 @@ export class MealPlanDetailComponent implements OnInit {
     if (!text) {
       return;
     }
-    this.mutate(this.api.addMealPlanEntry(this.id(), { label: text }));
+    this.mutate(this.api.addMealPlanEntry(this.id(), { label: text, ...this.pickedDate() }));
   }
 
   /** The underlying recipe's own servings (shown as placeholder / fallback chip). */
@@ -276,16 +354,11 @@ export class MealPlanDetailComponent implements OnInit {
     }
   }
 
-  /** Locale-aware date+time for the entry chip. */
-  protected formatDateTime(iso?: string): string {
-    return iso
-      ? new Date(iso).toLocaleString(this.language.current(), {
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : '';
+  protected formatTime(iso: string): string {
+    return new Date(iso).toLocaleTimeString(this.language.current(), {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   }
 
   /** Entry ids with an in-flight cooked toggle (checkbox shows the target, disabled). */
@@ -486,10 +559,84 @@ export class MealPlanDetailComponent implements OnInit {
     });
   }
 
-  /** Open the "create shopping list" dialog, pre-filling the name with the plan's. */
-  protected openCreateList(): void {
+  protected swipeActions(e: PlanningMealPlanEntry): SwipeAction[] {
+    return this.editable()
+      ? [
+          {
+            label: this.translate.instant('common.delete'),
+            icon: 'pi pi-trash',
+            danger: true,
+            action: () => this.removeEntry(e),
+          },
+        ]
+      : [];
+  }
+
+  /**
+   * Put the ingredients on the current shopping list. Without one, or with several, on a new
+   * list named after the plan.
+   */
+  protected addToShopping(): void {
+    if (this.creatingList()) {
+      return;
+    }
     this.newListName = this.plan()?.name ?? '';
-    this.createListOpen.set(true);
+    this.creatingList.set(true);
+    this.shoppingListsApi.listShoppingLists(false).subscribe({
+      next: (lists) => {
+        const usable = lists.filter(
+          (l) => (l.source ?? 'mine') === 'mine' || canEdit(l.permission),
+        );
+        this.creatingList.set(false);
+        if (usable.length === 1 && usable[0].id) {
+          this.addMissingTo(usable[0].id);
+        } else {
+          this.createShoppingList();
+        }
+      },
+      error: (err: ApiError) => {
+        this.creatingList.set(false);
+        this.error(err);
+      },
+    });
+  }
+
+  /** Skips the recipes already on the list, so a second tap does not double the quantities. */
+  private addMissingTo(listId: string): void {
+    this.creatingList.set(true);
+    this.shoppingListsApi
+      .getShoppingList(listId)
+      .pipe(
+        switchMap((list) => {
+          const present = new Set((list.byRecipe ?? []).map((g) => g.recipeId));
+          const missing = (this.plan()?.entries ?? []).filter(
+            (e) => e.recipeId && e.recipeAccessible !== false && !e.cooked && !present.has(e.recipeId),
+          );
+          return from(missing).pipe(
+            concatMap((e) =>
+              this.shoppingListsApi.addShoppingListItemsFromRecipe(listId, e.recipeId!, e.servings),
+            ),
+            reduce((count, result) => count + (result.addedCount ?? 0), 0),
+          );
+        }),
+      )
+      .subscribe({
+        next: (count) => {
+          this.creatingList.set(false);
+          this.messages.add({
+            severity: count ? 'success' : 'info',
+            summary: this.translate.instant(count ? 'toast.success' : 'mealPlans.nothingToAdd'),
+            detail: count
+              ? this.translate.instant('shoppingLists.addedCount', { count })
+              : this.translate.instant('mealPlans.alreadyOnList'),
+          });
+          void this.router.navigate(['/app/shopping-lists', listId]);
+        },
+        error: (err: ApiError) => {
+          this.creatingList.set(false);
+          this.error(err);
+        },
+      });
   }
 
   /** Create a shopping list from this meal plan in a single call, then navigate to it. */
@@ -518,9 +665,11 @@ export class MealPlanDetailComponent implements OnInit {
           }
         },
         error: (err: ApiError) => {
-          // Name conflicts (400 shopping-list-name-conflict) keep the dialog open
-          // so the user can pick another name; apiErrorMessage localizes the code.
           this.creatingList.set(false);
+          // The name is taken: ask for another one.
+          if (err.code === 'shopping-list-name-conflict') {
+            this.createListOpen.set(true);
+          }
           this.error(err);
         },
       });
@@ -528,7 +677,10 @@ export class MealPlanDetailComponent implements OnInit {
 
   private mutate(obs: Observable<PlanningMealPlanDetail>): void {
     obs.subscribe({
-      next: (detail) => this.plan.set(detail),
+      next: (detail) => {
+        this.plan.set(detail);
+        this.loadEntryRecipes(detail);
+      },
       error: (err: ApiError) => this.error(err),
     });
   }
@@ -539,6 +691,7 @@ export class MealPlanDetailComponent implements OnInit {
       next: (p) => {
         this.plan.set(p);
         this.loadEntryRecipes(p);
+        this.showBestWeek();
         this.loading.set(false);
         // The header summarizes who has access, so the grants are page data now —
         // not something the share dialog fetches on open. Owner-only: recipients

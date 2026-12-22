@@ -4,18 +4,21 @@
   [modal]="true"
   [dismissableMask]="true"
   [style]="{ width: '68rem' }"
-  [breakpoints]="{ '1200px': '90vw', '640px': '96vw' }"
+  [breakpoints]="{ '1200px': '90vw', '640px': '100vw' }"
   [header]="header() || ('recipes.picker.title' | translate)"
   styleClass="recipe-picker-dialog">
   <div class="flex flex-col gap-4">
     <!-- Toolbar: search + sort + filters/random/free-text actions -->
-    <div class="flex flex-col gap-3">
+    <div class="flex flex-col gap-3 max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:pb-3 max-sm:bg-surface-0 max-sm:dark:bg-surface-900">
+      <!-- On a phone: the search, then one line of actions that scrolls sideways. -->
       <div class="flex flex-wrap items-center gap-2">
-        <span class="relative flex-1 min-w-[12rem]">
+        <span class="relative w-full sm:w-auto sm:flex-1 sm:min-w-[12rem]">
           <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
-          <input pInputText pSize="small" [formControl]="search" [placeholder]="'recipes.searchPlaceholder' | translate" class="w-full !pl-9" />
+          <input pInputText pSize="small" [formControl]="search" [placeholder]="'recipes.searchPlaceholder' | translate" [attr.aria-label]="'recipes.searchPlaceholder' | translate" class="w-full !pl-9" />
         </span>
+        <div class="flex items-center gap-2 max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0 sm:contents">
         <p-select
+          [ariaLabel]="'recipes.filters.sort' | translate"
           size="small"
           [options]="sortOptions()"
           optionLabel="label"
@@ -23,7 +26,7 @@
           [ngModel]="sort()"
           (ngModelChange)="onSort($event)"
           appendTo="body"
-          styleClass="w-44" />
+          styleClass="w-36 sm:w-44" />
         <p-button
           size="small"
           severity="secondary"
@@ -34,7 +37,7 @@
           [attr.aria-expanded]="filtersOpen()"
           (onClick)="filtersOpen.set(!filtersOpen())" />
         @if (usingSuggestions()) {
-          <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-refresh" [loading]="suggestLoading()" [label]="'recipes.picker.refresh' | translate" (onClick)="refreshSuggestions()" />
+          <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-refresh" [loading]="suggestLoading()" [ariaLabel]="'recipes.picker.refresh' | translate" styleClass="max-sm:[&_.p-button-label]:hidden" [label]="'recipes.picker.refresh' | translate" (onClick)="refreshSuggestions()" />
         }
         @if (enableRandom()) {
           <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-sync" [loading]="drawing()" [label]="'recipes.picker.random' | translate" (onClick)="draw()" />
@@ -42,6 +45,7 @@
         @if (allowFreeText()) {
           <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="'recipes.picker.freeText' | translate" (onClick)="openFreeText()" />
         }
+        </div>
       </div>
 
       <!-- Family-sharing toggle (wishes only): framed positively (default shared),
@@ -52,8 +56,8 @@
           <span class="text-sm text-surface-600 dark:text-surface-300 inline-flex items-center gap-1 shrink-0">
             <i class="pi pi-users text-xs"></i>{{ 'family.shares.label' | translate }}
           </span>
-          <app-family-shares-select [value]="familyIds()" (valueChange)="familyIds.set($event)"
-            styleClass="w-56" />
+          <app-family-shares-select [value]="familyIds()" (valueChange)="familyIds.set($event)" class="max-sm:flex-1 max-sm:min-w-0"
+            styleClass="w-full sm:w-56" />
         </div>
       }
 
@@ -95,7 +99,7 @@
           </div>
           <p-button size="small" severity="secondary" [text]="true" icon="pi pi-arrow-left" [label]="'recipes.picker.backToList' | translate" (onClick)="clearDrawn()" />
         } @else if (drawn(); as r) {
-          <p class="m-0 text-[11px] uppercase tracking-wide text-primary-600 dark:text-primary-400">{{ 'recipes.picker.drawnLabel' | translate }}</p>
+          <p class="m-0 text-xs uppercase tracking-wide text-primary-600 dark:text-primary-400">{{ 'recipes.picker.drawnLabel' | translate }}</p>
           <div class="w-full max-w-[16rem]">
             <app-recipe-card [recipe]="r" (open)="pickDrawn()" />
           </div>
@@ -113,29 +117,40 @@
     } @else if (usingSuggestions()) {
       <div class="min-h-[18rem]">
         @if (suggestLoading() && suggestions().length === 0) {
+          @if (compact()) {
+            <ng-container [ngTemplateOutlet]="rowsLoading" />
+          } @else {
           <div [class]="density.gridClass()">
             @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
               <app-recipe-card-skeleton />
             }
           </div>
+          }
         } @else if (suggestions().length === 0) {
           <div class="flex flex-col items-center justify-center gap-3 py-16 text-center text-surface-500">
             <i class="pi pi-sparkles text-2xl"></i>
             <p class="m-0">{{ 'recipes.picker.noSuggestions' | translate }}</p>
           </div>
         } @else {
+          @if (compact()) {
+            <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: suggestions() }" />
+          } @else {
           <div [class]="density.gridClass()">
             @for (s of suggestions(); track s.id) {
               <div class="relative">
                 <app-recipe-card [recipe]="s" (open)="pick(s)" />
+                @if (addedSet().has(s.id ?? '')) {
+                  <ng-container [ngTemplateOutlet]="added" />
+                }
                 @if (reasonLabel(s); as reason) {
-                  <span class="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-900/80 text-white shadow backdrop-blur-sm">
+                  <span class="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-900/80 text-white shadow backdrop-blur-sm">
                     <i class="pi pi-clock text-[9px]"></i>{{ reason }}
                   </span>
                 }
               </div>
             }
           </div>
+          }
         }
       </div>
 
@@ -147,11 +162,15 @@
     } @else {
       <div class="min-h-[18rem]">
         @if (loading()) {
+          @if (compact()) {
+            <ng-container [ngTemplateOutlet]="rowsLoading" />
+          } @else {
           <div [class]="density.gridClass()">
             @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
               <app-recipe-card-skeleton />
             }
           </div>
+          }
         } @else if (recipes().length === 0) {
           <div class="flex flex-col items-center justify-center gap-3 py-16 text-center text-surface-500">
             <p class="m-0">{{ 'recipes.empty' | translate }}</p>
@@ -160,18 +179,20 @@
             }
           </div>
         } @else {
+          @if (compact()) {
+            <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: recipes() }" />
+          } @else {
           <div [class]="density.gridClass()">
             @for (r of recipes(); track r.id) {
               <div class="relative">
                 <app-recipe-card [recipe]="r" (open)="pick(r)" />
                 @if (addedSet().has(r.id ?? '')) {
-                  <span class="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-500 text-white shadow">
-                    <i class="pi pi-check text-[9px]"></i>{{ 'recipes.picker.added' | translate }}
-                  </span>
+                  <ng-container [ngTemplateOutlet]="added" />
                 }
               </div>
             }
           </div>
+          }
         }
       </div>
 
@@ -181,3 +202,44 @@
     }
   </div>
 </p-dialog>
+
+<ng-template #added>
+  <span class="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary-500 text-surface-950 shadow">
+    <i class="pi pi-check text-[9px]"></i>{{ 'recipes.picker.added' | translate }}
+  </span>
+</ng-template>
+
+<!-- Phone: one line per recipe, the whole line adds it. -->
+<ng-template #rows let-items>
+  <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 list-none p-0 m-0">
+    @for (r of items; track r.id) {
+      <li>
+        <button type="button" class="w-full flex items-center gap-3 py-2 text-left active:bg-surface-100 dark:active:bg-surface-800" [disabled]="addedSet().has(r.id ?? '')" (click)="pick(r)">
+          <span class="w-14 h-14 rounded-lg overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0">
+            <app-recipe-cover [recipe]="r" alt="" iconClass="text-base" [size]="96" />
+          </span>
+          <span class="flex-1 min-w-0">
+            <span class="block font-medium line-clamp-2">{{ r.title }}</span>
+            @if (reasonLabel(r); as reason) {
+              <span class="block text-sm text-surface-500">{{ reason }}</span>
+            }
+          </span>
+          @if (addedSet().has(r.id ?? '')) {
+            <span class="shrink-0 inline-flex items-center gap-1.5 text-sm text-surface-500"><i class="pi pi-check"></i>{{ 'recipes.picker.added' | translate }}</span>
+          } @else {
+            <span class="shrink-0 w-10 h-10 rounded-full inline-flex items-center justify-center bg-surface-100 dark:bg-surface-800"><i class="pi pi-plus"></i></span>
+          }
+        </button>
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #rowsLoading>
+  @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+    <div class="flex items-center gap-3 py-2">
+      <p-skeleton width="3.5rem" height="3.5rem" borderRadius="0.5rem" />
+      <p-skeleton class="flex-1" width="60%" height="1rem" />
+    </div>
+  }
+</ng-template>

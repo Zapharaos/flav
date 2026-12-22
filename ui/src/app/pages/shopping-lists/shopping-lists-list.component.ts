@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -10,35 +10,37 @@ import { Textarea } from 'primeng/textarea';
 
 import { Observable } from 'rxjs';
 
-import { DbutilsAuthor, PlanningShoppingList, PlanningShoppingListShare, ShoppingListsService } from '@core/api';
+import { PlanningShoppingList, PlanningShoppingListShare, ShoppingListsService } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
 import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
+import { QuickCreateService } from '@core/planning/quick-create.service';
 import { Skeleton } from 'primeng/skeleton';
 
 import { AccessCellComponent } from '@shared/components/access-cell/access-cell.component';
-import { AuthorFilterComponent } from '@shared/components/author-filter/author-filter.component';
 import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
-import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
 import { absoluteUrl } from '@shared/utils/url';
 import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
 import { ShareEntry, ShareRequest } from '@shared/components/share-dialog/share-types';
 import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
 import { SourceFilterComponent, SourceFilterValue } from '@shared/components/source-filter/source-filter.component';
+import { SwipeAction, SwipeRowComponent } from '@shared/components/swipe-row/swipe-row.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { canEdit, isOwner } from '@shared/utils/permission';
 
 @Component({
   selector: 'app-shopping-lists-list',
-  imports: [ReactiveFormsModule, TranslatePipe, ButtonModule, Dialog, InputText, Textarea, Skeleton, AccessCellComponent, AuthorFilterComponent, CardMenuComponent, FamilyFilterComponent, FamilySharesSelectComponent, ShareDialogComponent, SourceBadgeComponent, SourceFilterComponent, UserAvatarComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, ButtonModule, Dialog, InputText, Textarea, Skeleton, AccessCellComponent, CardMenuComponent, FamilySharesSelectComponent, ShareDialogComponent, SourceBadgeComponent, SourceFilterComponent, SwipeRowComponent, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shopping-lists-list.component.html',
 })
 export class ShoppingListsListComponent implements OnInit {
   private readonly api = inject(ShoppingListsService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly quickCreate = inject(QuickCreateService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
@@ -66,10 +68,6 @@ export class ShoppingListsListComponent implements OnInit {
   /** Active vs archived tab; archived lists are a disjoint set fetched with ?archived=true. */
   protected readonly archived = signal(false);
   protected readonly sourceFilter = signal<SourceFilterValue[]>([]);
-  protected readonly familyIdsFilter = signal<string[]>([]);
-  protected readonly authorIdsFilter = signal<string[]>([]);
-  protected readonly authorOptions = signal<DbutilsAuthor[]>([]);
-  protected readonly hasFamilies = computed(() => this.families.families().length > 1);
 
   // ── Inline share dialog (opened from a card's quick actions) ──────────────
   protected readonly shareOpen = signal(false);
@@ -117,12 +115,6 @@ export class ShoppingListsListComponent implements OnInit {
   protected readonly canShareFamilies = computed(
     () => this.editingOwned() && this.families.families().length > 0,
   );
-  private allFamilyIds(): string[] {
-    return this.families
-      .families()
-      .map((f) => f.id)
-      .filter((id): id is string => !!id);
-  }
   protected onFormFamilyIdsChange(ids: string[]): void {
     this.familyIdsSel.set(ids);
   }
@@ -131,18 +123,21 @@ export class ShoppingListsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.families.ensureLoaded();
-    this.api.listShoppingListAuthors().subscribe((a) => this.authorOptions.set(a));
-    this.load();
+    this.load(this.route.snapshot.queryParamMap.get('all') !== '1');
   }
 
-  protected openCreate(): void {
-    this.editingId.set(null);
-    this.form.reset({ name: this.defaultName(), description: '' });
-    this.editingOwned.set(true);
-    this.familyIdsSel.set(null);
-    // Default to every group, matching the old `familyPrivate: false`.
-    this.loadedFamilyIds.set(this.allFamilyIds());
-    this.dialogOpen.set(true);
+  protected readonly creating = signal(false);
+
+  /** One tap: the name and the sharing have defaults, both can be changed on the page. */
+  protected create(): void {
+    this.creating.set(true);
+    this.quickCreate.list().subscribe({
+      next: (created) => this.open(created),
+      error: (err: ApiError) => {
+        this.creating.set(false);
+        this.error(err);
+      },
+    });
   }
 
   /** Open the dialog in edit mode, seeded from an existing list. */
@@ -167,16 +162,6 @@ export class ShoppingListsListComponent implements OnInit {
       });
     }
     this.dialogOpen.set(true);
-  }
-
-  /** Locale-aware default like "Shopping list – July 7, 2026". */
-  private defaultName(): string {
-    const date = new Date().toLocaleDateString(this.language.current(), {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-    return this.translate.instant('shoppingLists.defaultName', { date });
   }
 
   protected open(l: PlanningShoppingList): void {
@@ -204,7 +189,7 @@ export class ShoppingListsListComponent implements OnInit {
     if (this.owns(l)) {
       items.push({ label: this.translate.instant('share.title'), icon: 'pi pi-share-alt', action: () => this.openShareDialog(l) });
     }
-    if (this.mayEdit(l)) {
+    if (this.owns(l)) {
       items.push({
         label: this.translate.instant(this.archived() ? 'shoppingLists.restore' : 'shoppingLists.archive'),
         icon: this.archived() ? 'pi pi-undo' : 'pi pi-check-circle',
@@ -221,6 +206,25 @@ export class ShoppingListsListComponent implements OnInit {
       });
     }
     return items;
+  }
+
+  /** The two actions behind a card on a touch screen. */
+  protected swipeActions(l: PlanningShoppingList): SwipeAction[] {
+    return this.owns(l)
+      ? [
+          {
+            label: this.translate.instant(this.archived() ? 'shoppingLists.restore' : 'shoppingLists.archive'),
+            icon: this.archived() ? 'pi pi-undo' : 'pi pi-check',
+            action: () => this.quickArchive(l),
+          },
+          {
+            label: this.translate.instant('common.delete'),
+            icon: 'pi pi-trash',
+            danger: true,
+            action: () => this.confirmQuickDelete(l),
+          },
+        ]
+      : [];
   }
 
   /** Open the inline share dialog for a list, loading its current grants. */
@@ -380,27 +384,12 @@ export class ShoppingListsListComponent implements OnInit {
         ? { familyIds: this.familyIdsSel()! }
         : {}),
     };
-    const editId = this.editingId();
-    if (editId) {
-      this.api.updateShoppingList(editId, body).subscribe({
-        next: () => {
-          this.saving.set(false);
-          this.dialogOpen.set(false);
-          this.toast('shoppingLists.updated');
-          this.load();
-        },
-        error: (err: ApiError) => {
-          this.saving.set(false);
-          this.error(err);
-        },
-      });
-      return;
-    }
-    this.api.createShoppingList(body).subscribe({
-      next: (l) => {
+    this.api.updateShoppingList(this.editingId()!, body).subscribe({
+      next: () => {
         this.saving.set(false);
         this.dialogOpen.set(false);
-        void this.router.navigate(['/app/shopping-lists', l.id]);
+        this.toast('shoppingLists.updated');
+        this.load();
       },
       error: (err: ApiError) => {
         this.saving.set(false);
@@ -419,25 +408,17 @@ export class ShoppingListsListComponent implements OnInit {
     this.load();
   }
 
-  protected onFamilyIdsChange(ids: string[]): void {
-    this.familyIdsFilter.set(ids);
-    this.load();
-  }
-
-  protected onAuthorIdsChange(ids: string[]): void {
-    this.authorIdsFilter.set(ids);
-    this.load();
-  }
-
-  private load(): void {
+  /** With a single active one, which is the usual case, `skipSingle` opens it directly. */
+  private load(skipSingle = false): void {
     this.loading.set(true);
     const source = this.sourceFilter().length ? this.sourceFilter().join(',') : undefined;
-    // NOTE: the regenerated client dropped familyIds/authorIds from listShoppingLists
-    // (backend swagger change). Passing them would no longer compile; filtering by
-    // family/author is therefore inert here until the backend restores those params.
     this.api.listShoppingLists(this.archived(), source).subscribe({
-      next: (l) => {
-        this.lists.set(l);
+      next: (all) => {
+        if (skipSingle && all.length === 1) {
+          void this.router.navigate(['/app/shopping-lists', all[0].id], { replaceUrl: true });
+          return;
+        }
+        this.lists.set(all);
         this.loading.set(false);
       },
       error: () => this.loading.set(false),

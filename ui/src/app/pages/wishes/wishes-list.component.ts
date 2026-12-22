@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { debounceTime, distinctUntilChanged, Subscription } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
@@ -32,7 +34,7 @@ import { LanguageService } from '@core/i18n/language.service';
 import { AccessCellComponent } from '@shared/components/access-cell/access-cell.component';
 import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
 import { AuthorFilterComponent } from '@shared/components/author-filter/author-filter.component';
-import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
+import { SwipeAction, SwipeRowComponent } from '@shared/components/swipe-row/swipe-row.component';
 import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
@@ -41,8 +43,7 @@ import { RecipeCoverComponent, RecipeCoverData } from '../recipes/recipe-cover.c
 import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.component';
 
 type WishStatus = 'all' | 'pending' | 'done';
-type SourceValue = '' | 'mine' | 'family';
-type SortField = 'wish' | 'author' | 'created';
+type SortField = 'wish' | 'author' | 'createdAt';
 type SortDir = 'asc' | 'desc';
 
 const PAGE_SIZE = 24;
@@ -51,6 +52,7 @@ const PAGE_SIZE = 24;
   selector: 'app-wishes-list',
   imports: [
     FormsModule,
+    ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
     ButtonModule,
@@ -65,7 +67,7 @@ const PAGE_SIZE = 24;
     AccessCellComponent,
     AuthorFilterComponent,
     CardMenuComponent,
-    FamilyFilterComponent,
+    SwipeRowComponent,
     FamilySharesSelectComponent,
     SourceBadgeComponent,
     UserAvatarComponent,
@@ -98,13 +100,6 @@ export class WishesListComponent implements OnInit {
   );
   /** Gates the family sharing controls: one group is enough to share with it. */
   protected readonly hasFamilies = computed(() => this.allFamilyIds().length > 0);
-  /**
-   * Gates the family *filter*: a single group offers no choice, and the filter is
-   * meaningless once the origin filter excludes family content.
-   */
-  protected readonly showFamilyFilter = computed(
-    () => this.allFamilyIds().length > 1 && (this.source() === '' || this.source() === 'family'),
-  );
 
   protected readonly wishes = signal<WishesWish[]>([]);
   protected readonly total = signal(0);
@@ -114,33 +109,9 @@ export class WishesListComponent implements OnInit {
   /** Resolved recipe covers (id + images) keyed by recipeId; backend sends only ids. */
   protected readonly covers = signal<Record<string, RecipeCoverData>>({});
 
-  // ── Client-side sort of the current page ──────────────────────────────────
+  /** Column sort, done by the server. Null: its default order, newest first. */
   protected readonly sortField = signal<SortField | null>(null);
   protected readonly sortDir = signal<SortDir>('asc');
-  /** Sort key extractor per column (case-insensitive strings, epoch for dates). */
-  private sortKey(w: WishesWish, field: SortField): string | number {
-    switch (field) {
-      case 'wish':
-        return (w.recipeId ? w.recipeTitle || '' : w.label || '').toLowerCase();
-      case 'author':
-        return w.source === 'family' ? (w.ownerName || w.ownerEmail || '').toLowerCase() : '';
-      case 'created':
-        return w.createdAt ? new Date(w.createdAt).getTime() : 0;
-    }
-  }
-  protected readonly sortedWishes = computed(() => {
-    const field = this.sortField();
-    const list = this.wishes();
-    if (!field) {
-      return list;
-    }
-    const dir = this.sortDir() === 'asc' ? 1 : -1;
-    return [...list].sort((a, b) => {
-      const ka = this.sortKey(a, field);
-      const kb = this.sortKey(b, field);
-      return (ka < kb ? -1 : ka > kb ? 1 : 0) * dir;
-    });
-  });
   protected onSort(field: SortField): void {
     if (this.sortField() === field) {
       this.sortDir.set(this.sortDir() === 'asc' ? 'desc' : 'asc');
@@ -148,13 +119,15 @@ export class WishesListComponent implements OnInit {
       this.sortField.set(field);
       this.sortDir.set('asc');
     }
+    this.offset.set(0);
+    this.load();
   }
 
-  /** Status filter (pending "to do" is the default) and origin filter. */
+  protected readonly search = new FormControl('', { nonNullable: true });
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Status filter (pending "to do" is the default). */
   protected readonly status = signal<WishStatus>('pending');
-  protected readonly source = signal<SourceValue>('');
-  /** Filter by family group(s). Independent of source. */
-  protected readonly familyIds = signal<string[]>([]);
   /** Filter by author(s). */
   protected readonly authorIds = signal<string[]>([]);
   /** Author options loaded once at init. */
@@ -166,14 +139,6 @@ export class WishesListComponent implements OnInit {
       { label: this.translate.instant('wishes.statusAll'), value: 'all' as WishStatus },
       { label: this.translate.instant('wishes.statusPending'), value: 'pending' as WishStatus },
       { label: this.translate.instant('wishes.statusDone'), value: 'done' as WishStatus },
-    ];
-  });
-  protected readonly sourceOptions = computed(() => {
-    this.language.current();
-    return [
-      { label: this.translate.instant('source.filter.all'), value: '' as SourceValue },
-      { label: this.translate.instant('source.filter.mine'), value: 'mine' as SourceValue },
-      { label: this.translate.instant('source.filter.family'), value: 'family' as SourceValue },
     ];
   });
 
@@ -235,6 +200,12 @@ export class WishesListComponent implements OnInit {
   ngOnInit(): void {
     this.families.ensureLoaded();
     this.load();
+    this.search.valueChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.offset.set(0);
+        this.load();
+      });
     this.api.listWishAuthors().subscribe((a) => this.authorOptions.set(a));
   }
 
@@ -265,34 +236,46 @@ export class WishesListComponent implements OnInit {
 
   // ── Loading & filters ─────────────────────────────────────────────────────
   private fetch() {
-    const src = this.source() || undefined;
-    const fIds = this.familyIds().length ? this.familyIds().join(',') : undefined;
     const aIds = this.authorIds().length ? this.authorIds().join(',') : undefined;
-    return this.api.listWishes(this.fulfilledParam(), src, fIds, aIds, this.pageSize, this.offset());
+    const sortBy = this.sortField() ?? undefined;
+    return this.api.listWishes(
+      this.fulfilledParam(),
+      undefined,
+      undefined,
+      aIds,
+      this.search.value.trim() || undefined,
+      sortBy,
+      sortBy && this.sortDir(),
+      this.pageSize,
+      this.offset(),
+    );
   }
 
-  private load(): void {
+  private request?: Subscription;
+
+  /** Load the current page. Drops the previous answer: it may arrive after this one. */
+  private load(done?: () => void): void {
+    this.request?.unsubscribe();
     this.loading.set(true);
-    this.fetch().subscribe({
+    this.request = this.fetch().subscribe({
       next: (res) => {
         this.wishes.set(res.wishes ?? []);
         this.total.set(res.total ?? 0);
         this.loadCovers(res.wishes ?? []);
         this.loading.set(false);
+        // The last wish of the last page left: go back one page.
+        if (!res.wishes?.length && this.offset() > 0) {
+          this.offset.set(Math.max(0, this.offset() - this.pageSize));
+          this.load();
+        }
       },
-      error: () => this.loading.set(false),
-    });
-  }
-
-  /** Silent refetch of the current page after a mutation. */
-  private refresh(): void {
-    this.fetch().subscribe({
-      next: (res) => {
-        this.wishes.set(res.wishes ?? []);
-        this.total.set(res.total ?? 0);
-        this.loadCovers(res.wishes ?? []);
+      error: (err: ApiError) => {
+        this.loading.set(false);
+        this.error(err);
       },
     });
+    // Runs on the answer, and also when a newer request replaces this one.
+    this.request.add(done);
   }
 
   /**
@@ -318,16 +301,6 @@ export class WishesListComponent implements OnInit {
     this.offset.set(0);
     this.load();
   }
-  protected onSourceChange(s: SourceValue): void {
-    this.source.set(s);
-    this.offset.set(0);
-    this.load();
-  }
-  protected onFamilyIdsChange(ids: string[]): void {
-    this.familyIds.set(ids);
-    this.offset.set(0);
-    this.load();
-  }
   protected onAuthorIdsChange(ids: string[]): void {
     this.authorIds.set(ids);
     this.offset.set(0);
@@ -349,7 +322,7 @@ export class WishesListComponent implements OnInit {
       return;
     }
     this.api.createWish({ recipeId: r.id, ...this.newFamilyIdsPayload() }).subscribe({
-      next: () => this.refresh(),
+      next: () => this.load(),
       error: (err: ApiError) => this.error(err),
     });
   }
@@ -361,7 +334,7 @@ export class WishesListComponent implements OnInit {
       return;
     }
     this.api.createWish({ label: text, ...this.newFamilyIdsPayload() }).subscribe({
-      next: () => this.refresh(),
+      next: () => this.load(),
       error: (err: ApiError) => this.error(err),
     });
   }
@@ -391,10 +364,9 @@ export class WishesListComponent implements OnInit {
     this.setPending(id, true);
     const req = wasFulfilled ? this.api.unfulfillWish(id) : this.api.fulfillWish(id);
     req.subscribe({
-      // The wish leaves the current view, so refetch to sync the page + total.
+      // The checkbox keeps its new state until the fresh page is there.
       next: () => {
-        this.setPending(id, false);
-        this.refresh();
+        this.load(() => this.setPending(id, false));
         this.toast(wasFulfilled ? 'wishes.wishReactivated' : 'wishes.wishFulfilled');
       },
       error: (err: ApiError) => {
@@ -435,7 +407,7 @@ export class WishesListComponent implements OnInit {
       next: () => {
         this.savingItem.set(false);
         this.editOpen.set(false);
-        this.refresh();
+        this.load();
         this.toast('wishes.updated');
       },
       error: (err: ApiError) => {
@@ -460,7 +432,7 @@ export class WishesListComponent implements OnInit {
         this.api.deleteWish(wish.id!).subscribe({
           next: () => {
             this.toast('wishes.removed');
-            this.refresh();
+            this.load();
           },
           error: (err: ApiError) => this.error(err),
         }),
@@ -479,6 +451,26 @@ export class WishesListComponent implements OnInit {
     }
     menu.push({ label: this.translate.instant('common.delete'), icon: 'pi pi-trash', danger: true, separatorBefore: true, action: () => this.confirmDelete(wish) });
     return menu;
+  }
+
+  /** The two actions behind a card on a touch screen; the menu has them all. */
+  protected swipeActions(wish: WishesWish): SwipeAction[] {
+    const actions: SwipeAction[] = [
+      {
+        label: this.translate.instant('common.delete'),
+        icon: 'pi pi-trash',
+        danger: true,
+        action: () => this.confirmDelete(wish),
+      },
+    ];
+    if (wish.recipeId && wish.recipeAccessible !== false && !wish.fulfilledAt) {
+      actions.unshift({
+        label: this.translate.instant('mealPlans.short'),
+        icon: 'pi pi-calendar',
+        action: () => this.openMealPlanPicker(wish),
+      });
+    }
+    return actions;
   }
 
   // ── Gateways ──────────────────────────────────────────────────────────────
@@ -528,7 +520,7 @@ export class WishesListComponent implements OnInit {
       next: () => {
         this.mealPlanPickerOpen.set(false);
         this.toast('wishes.addedToMealPlan');
-        this.refresh();
+        this.load();
       },
       error: (err: ApiError) => this.error(err),
     });
@@ -548,7 +540,7 @@ export class WishesListComponent implements OnInit {
           summary: this.translate.instant('toast.success'),
           detail: this.translate.instant('wishes.addedToShoppingList', { count: res.addedCount ?? 0 }),
         });
-        this.refresh();
+        this.load();
       },
       error: (err: ApiError) => this.error(err),
     });

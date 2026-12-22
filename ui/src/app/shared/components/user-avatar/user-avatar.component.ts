@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
@@ -10,15 +9,13 @@ import {
 } from '@angular/core';
 
 import { UsersService } from '@core/api';
+import { AuthService } from '@core/auth';
+import { IMAGE_SMALL, ImageCache } from '@core/images/image-cache.service';
 
 /**
  * Round avatar for any user, fetched by id from the authenticated
  * `GET /user/users/{id}/avatar` endpoint (raw bytes behind a Bearer token, so
- * a plain `<img src>` can't carry the header — we fetch the blob and wrap it in
- * an object URL). Falls back to the user's initials, then a generic user icon.
- *
- * `version` is an escape hatch for the *current* user: bumping it (see
- * `AuthService.avatarVersion`) forces a re-fetch after an upload/removal.
+ * a plain `<img src>` can't carry the header), shared through {@link ImageCache}. Falls back to the user's initials, then a generic user icon.
  */
 @Component({
   selector: 'app-user-avatar',
@@ -43,15 +40,18 @@ import { UsersService } from '@core/api';
 })
 export class UserAvatarComponent {
   private readonly usersApi = inject(UsersService);
+  private readonly auth = inject(AuthService);
 
   readonly userId = input<string | undefined>();
   readonly name = input<string>('');
   /** When explicitly `false`, skip the fetch and go straight to the fallback. */
   readonly hasAvatar = input<boolean | undefined>();
   /** Tailwind sizing (dimensions + font size) for the circle. */
-  readonly sizeClass = input('w-7 h-7 text-[11px]');
-  /** Bump to force a re-fetch (used for the current user after upload/removal). */
-  readonly version = input(0);
+  readonly sizeClass = input('w-7 h-7 text-xs');
+  /** Changes when the current user replaces their own picture. */
+  private readonly version = computed(() =>
+    this.userId() === this.auth.currentUser()?.id ? this.auth.avatarVersion() : 0,
+  );
 
   protected readonly url = signal<string | null>(null);
 
@@ -66,35 +66,19 @@ export class UserAvatarComponent {
       .toUpperCase(),
   );
 
-  private currentObjectUrl: string | null = null;
-
   constructor() {
-    const destroyRef = inject(DestroyRef);
+    const cache = inject(ImageCache);
     effect((onCleanup) => {
       const id = this.userId();
-      this.version(); // dependency: re-fetch when bumped
-      this.revoke();
+      const version = this.version();
       this.url.set(null);
       if (!id || this.hasAvatar() === false) {
         return;
       }
-      const sub = this.usersApi.downloadUserAvatar(id).subscribe({
-        next: (blob) => {
-          this.revoke();
-          this.currentObjectUrl = URL.createObjectURL(blob);
-          this.url.set(this.currentObjectUrl);
-        },
-        error: () => this.url.set(null),
-      });
+      const sub = cache
+        .get(`user:${id}:${version}`, () => this.usersApi.downloadUserAvatar(id, IMAGE_SMALL))
+        .subscribe({ next: (url) => this.url.set(url), error: () => this.url.set(null) });
       onCleanup(() => sub.unsubscribe());
     });
-    destroyRef.onDestroy(() => this.revoke());
-  }
-
-  private revoke(): void {
-    if (this.currentObjectUrl) {
-      URL.revokeObjectURL(this.currentObjectUrl);
-      this.currentObjectUrl = null;
-    }
   }
 }

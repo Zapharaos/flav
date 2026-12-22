@@ -31,7 +31,6 @@ export class AccountComponent {
   protected readonly roles = signal<string[]>([]);
 
   protected readonly user = this.auth.currentUser;
-  protected readonly avatarVersion = this.auth.avatarVersion;
   protected readonly isSso = this.auth.isSso;
 
   protected readonly form = new FormGroup({

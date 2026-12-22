@@ -42,7 +42,7 @@ const MAX_AVATARS = 3;
         @for (f of shownFamilies(); track f.id) {
           <span
             [title]="f.name ?? ''"
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-300 max-w-[8rem]">
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary-50 dark:bg-primary-500/10 text-primary-600 dark:text-primary-300 max-w-[8rem]">
             <i class="pi pi-users !text-[9px] shrink-0"></i>
             <span class="truncate">{{ f.name }}</span>
           </span>

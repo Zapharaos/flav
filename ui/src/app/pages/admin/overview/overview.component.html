@@ -74,7 +74,7 @@
               @for (u of users; track u.id) {
                 <li class="flex items-center justify-between gap-3">
                   <div class="flex items-center gap-3 min-w-0">
-                    <app-user-avatar [userId]="u.id" [hasAvatar]="u.hasAvatar" [name]="u.firstName + ' ' + u.lastName" sizeClass="w-8 h-8 text-[11px]" />
+                    <app-user-avatar [userId]="u.id" [hasAvatar]="u.hasAvatar" [name]="u.firstName + ' ' + u.lastName" sizeClass="w-8 h-8 text-xs" />
                     <span class="text-sm truncate">{{ u.email }}</span>
                   </div>
                   <span class="text-xs text-surface-500 whitespace-nowrap">{{ u.createdAt | date: 'dd/MM/yyyy' }}</span>

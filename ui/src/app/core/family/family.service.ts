@@ -72,8 +72,8 @@ export class FamilyFacade {
   }
 
   /** Raw avatar bytes; readable by any member. 404 when the group has no avatar. */
-  downloadAvatar(groupId: string): Observable<Blob> {
-    return this.api.downloadFamilyAvatar(groupId);
+  downloadAvatar(groupId: string, size?: number): Observable<Blob> {
+    return this.api.downloadFamilyAvatar(groupId, size);
   }
 
   /** Replace the group's avatar. Admin/owner only. */

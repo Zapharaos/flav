@@ -11,6 +11,7 @@ import {
 
 import {
   accessibleArgs,
+  favoriteArgs,
   listArgs,
   ownedListArgs,
   randomArgs,
@@ -57,9 +58,9 @@ export class RecipeFacade {
     return this.recipes.suggestRecipes(...suggestArgs(q));
   }
 
-  /** Owned recipes flagged as favorite — same filters/sort/pagination as {@link list}. */
+  /** Accessible recipes flagged as favorite, with the same filters as {@link accessible}. */
   favorites(q: RecipeQuery): Observable<RecipesListResult> {
-    return this.recipes.listFavoriteRecipes(...listArgs(q));
+    return this.recipes.listFavoriteRecipes(...favoriteArgs(q));
   }
 
   /** Toggle a recipe's personal favorite flag (idempotent 204 on both paths). */

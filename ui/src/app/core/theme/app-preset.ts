@@ -23,5 +23,22 @@ export const AppPreset = definePreset(Aura, {
       900: '#78350f',
       950: '#451a03',
     },
+    // White on amber is hard to read (about 2:1): dark text, as in the dark scheme.
+    colorScheme: {
+      light: { primary: { contrastColor: '{primary.950}' } },
+    },
+  },
+  // Aura's amber, red and grey texts are too pale on a light background.
+  components: {
+    button: {
+      colorScheme: {
+        light: {
+          outlined: { primary: { color: '{primary.700}' }, danger: { color: '{red.600}' } },
+          text: { primary: { color: '{primary.700}' }, danger: { color: '{red.600}' } },
+        },
+      },
+    },
+    tabs: { tab: { activeColor: 'var(--text-accent)' } },
+    togglebutton: { colorScheme: { light: { root: { color: '{surface.600}' } } } },
   },
 });

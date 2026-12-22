@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
 
 import {
@@ -37,13 +37,16 @@ export class AuthService {
   private readonly _currentUser = signal<UsersUserWithRoles | null>(null);
   private readonly _loaded = signal(false);
   private readonly _avatarVersion = signal(0);
+  private readonly _sessionEnded = new Subject<void>();
+
+  /** Emits when the session ends: services that outlive it must forget the user's data. */
+  readonly sessionEnded$ = this._sessionEnded.asObservable();
 
   /** The authenticated user, or null when logged out. */
   readonly currentUser = this._currentUser.asReadonly();
   /**
    * Monotonic counter bumped whenever the current user's avatar changes
-   * (upload/removal). Bind it to `<app-user-avatar [version]>` so the picture
-   * re-fetches immediately instead of showing a stale cached blob.
+   * (upload/removal), so `<app-user-avatar>` fetches the new picture at once.
    */
   readonly avatarVersion = this._avatarVersion.asReadonly();
   /** True once a user object has been resolved into memory. */
@@ -264,6 +267,7 @@ export class AuthService {
     this.tokenStorage.clear();
     this._currentUser.set(null);
     this._loaded.set(true);
+    this._sessionEnded.next();
   }
 }
 

@@ -27,8 +27,7 @@ export class RecipesListComponent implements OnInit {
   protected readonly initialSource = signal<SourceFilterValue[]>([]);
 
   /**
-   * Fetcher passed to the shared listing: the favorites feed (client-side origin
-   * filter) or the unified accessible feed (server-side origin filter).
+   * Fetcher passed to the shared listing: the favorites or everything accessible.
    */
   protected readonly fetchRecipes = (q: RecipeQuery): Observable<RecipesListResult> =>
     this.favorites() ? this.facade.favorites(q) : this.facade.accessible(q);

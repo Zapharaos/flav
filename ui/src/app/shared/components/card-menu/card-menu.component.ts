@@ -28,9 +28,16 @@ export interface CardMenuItem {
       <button
         type="button"
         (click)="toggle($event)"
-        class="inline-flex items-center justify-center w-6 h-6 rounded text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-        [title]="'common.actions' | translate">
-        <i class="pi pi-ellipsis-v text-xs"></i>
+        class="touch-target inline-flex items-center justify-center h-8 rounded text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+        [class]="label() ? 'gap-2 px-3 text-sm font-medium' : 'w-8'"
+        [title]="label() || ('common.actions' | translate)"
+        [attr.aria-label]="label() || ('common.actions' | translate)"
+        [attr.aria-expanded]="open()">
+        @if (label()) {
+          {{ label() }}<i class="pi pi-chevron-down !text-xs"></i>
+        } @else {
+          <i class="pi pi-ellipsis-v text-xs"></i>
+        }
       </button>
       @if (open()) {
         <div
@@ -44,9 +51,9 @@ export interface CardMenuItem {
             <button
               type="button"
               (click)="run(it, $event)"
-              class="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-left text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+              class="flex items-center gap-2 w-full px-3 py-2 text-sm text-left text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
               [class.!text-red-500]="it.danger">
-              <i class="pi text-[11px] w-3.5" [class]="it.icon"></i>{{ it.label }}
+              <i class="pi text-xs w-3.5" [class]="it.icon"></i>{{ it.label }}
             </button>
           }
         </div>
@@ -56,6 +63,8 @@ export interface CardMenuItem {
 })
 export class CardMenuComponent {
   readonly items = input<CardMenuItem[]>([]);
+  /** Text of the trigger; without it, the three dots. */
+  readonly label = input('');
   protected readonly open = signal(false);
   /** Fixed-position anchor (viewport coords), computed from the trigger on open. */
   protected readonly pos = signal<{ top: number; right: number }>({ top: 0, right: 0 });

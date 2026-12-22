@@ -1,7 +1,7 @@
     <p-button
       severity="secondary"
       icon="pi pi-book"
-      [label]="'notebook.share' | translate"
+      [label]="'notebook.share' | translate" [ariaLabel]="'notebook.share' | translate" styleClass="max-sm:[&_.p-button-label]:hidden"
       (onClick)="open()" />
 
     <!-- The notebook is a whole-library grant: it has no per-family sharing. -->

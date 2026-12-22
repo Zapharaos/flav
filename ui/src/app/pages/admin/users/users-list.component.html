@@ -44,7 +44,7 @@
               <tr class="cursor-pointer" (click)="open(user)">
                 <td>
                   <div class="flex items-center gap-3 min-w-0">
-                    <app-user-avatar [userId]="user.id" [hasAvatar]="user.hasAvatar" [name]="user.firstName + ' ' + user.lastName" sizeClass="w-8 h-8 text-[11px]" />
+                    <app-user-avatar [userId]="user.id" [hasAvatar]="user.hasAvatar" [name]="user.firstName + ' ' + user.lastName" sizeClass="w-8 h-8 text-xs" />
                     <span class="font-medium truncate">{{ user.firstName }} {{ user.lastName }}</span>
                   </div>
                 </td>

@@ -1,38 +1,28 @@
-    <div class="flex flex-col gap-6">
-      <header class="flex flex-col gap-1">
+    <div class="flex flex-col gap-6 max-md:gap-4">
+      <header class="flex items-center justify-between gap-3">
+        <div class="flex flex-col gap-1">
         <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'wishes.title' | translate }}</h1>
-        <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'wishes.subtitle' | translate }}</p>
+        <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'wishes.subtitle' | translate }}</p>
+        </div>
+        <p-button class="sm:hidden" icon="pi pi-plus" [ariaLabel]="'wishes.addWish' | translate" (onClick)="openRecipePicker()" />
       </header>
 
-      <!-- Toolbar: filters (left) · add button (right) -->
-      <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
-        <div class="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end sm:gap-4">
-          <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishes.filterStatus' | translate }}</label>
-            <p-select size="small" [options]="statusOptions()" [ngModel]="status()" (ngModelChange)="onStatusChange($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="!w-full sm:w-40" />
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishes.filterSource' | translate }}</label>
-            <p-select size="small" [options]="sourceOptions()" [ngModel]="source()" (ngModelChange)="onSourceChange($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="!w-full sm:w-40" />
-          </div>
-          @if (showFamilyFilter()) {
-            <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.filter.label' | translate }}</label>
-              <app-family-filter [value]="familyIds()" (valueChange)="onFamilyIdsChange($event)" styleClass="!w-full sm:w-40" />
-            </div>
-          }
-          @if (authorOptions().length > 1) {
-            <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'author.filter.label' | translate }}</label>
-              <app-author-filter [authors]="authorOptions()" [value]="authorIds()" (valueChange)="onAuthorIdsChange($event)" [placeholder]="'author.filter.placeholder' | translate" styleClass="!w-full sm:w-40" />
-            </div>
-          }
-        </div>
-        <p-button class="w-full sm:w-auto" styleClass="!w-full sm:!w-auto" icon="pi pi-plus" [label]="'wishes.addWish' | translate" (onClick)="openRecipePicker()" />
+      <!-- Toolbar -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <span class="relative flex-1 min-w-[10rem] sm:flex-none sm:w-72">
+          <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+          <input pInputText pSize="small" type="search" [formControl]="search" class="w-full !pl-9 text-ellipsis"
+            [placeholder]="'wishes.searchPlaceholder' | translate" [attr.aria-label]="'wishes.searchPlaceholder' | translate" />
+        </span>
+        <p-select class="shrink-0" [ariaLabel]="'wishes.filterStatus' | translate" size="small" [options]="statusOptions()" [ngModel]="status()" (ngModelChange)="onStatusChange($event)" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-32 sm:w-40" />
+        @if (authorOptions().length > 1) {
+          <app-author-filter class="flex-1 min-w-0 sm:flex-none" [authors]="authorOptions()" [value]="authorIds()" (valueChange)="onAuthorIdsChange($event)" [placeholder]="'author.filter.placeholder' | translate" styleClass="w-full sm:w-40" />
+        }
+        <p-button class="hidden sm:block ml-auto" icon="pi pi-plus" [label]="'wishes.addWish' | translate" (onClick)="openRecipePicker()" />
       </div>
 
       <!-- Wishes table -->
-      @if (loading()) {
+      @if (loading() && !wishes().length) {
         <div class="overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
           <div class="border-b border-surface-200 dark:border-surface-800 px-4 py-2.5">
             <p-skeleton width="8rem" height="0.8rem" />
@@ -49,9 +39,9 @@
           }
         </div>
       } @else if (wishes().length === 0) {
-        <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ (status() === 'done' ? 'wishes.emptyDone' : 'wishes.empty') | translate }}</div>
+        <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ (search.value.trim() ? 'wishes.emptySearch' : status() === 'done' ? 'wishes.emptyDone' : 'wishes.empty') | translate }}</div>
       } @else {
-        <div class="hidden md:block overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
+        <div [attr.aria-busy]="loading()" class="hidden md:block overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
           <table class="w-full text-sm">
             <thead class="text-xs text-surface-500 border-b border-surface-200 dark:border-surface-800">
               <tr>
@@ -70,25 +60,25 @@
                 </th>
                 <th class="text-left font-medium px-4 py-2.5">{{ 'source.access' | translate }}</th>
                 <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">
-                  <button type="button" class="inline-flex items-center gap-1 hover:text-surface-800 dark:hover:text-surface-200 transition-colors" (click)="onSort('created')">
+                  <button type="button" class="inline-flex items-center gap-1 hover:text-surface-800 dark:hover:text-surface-200 transition-colors" (click)="onSort('createdAt')">
                     {{ 'wishes.colCreated' | translate }}
-                    <i class="pi !text-[10px]" [class.pi-sort]="sortField() !== 'created'" [class.pi-sort-up]="sortField() === 'created' && sortDir() === 'asc'" [class.pi-sort-down]="sortField() === 'created' && sortDir() === 'desc'" [class.text-surface-300]="sortField() !== 'created'"></i>
+                    <i class="pi !text-[10px]" [class.pi-sort]="sortField() !== 'createdAt'" [class.pi-sort-up]="sortField() === 'createdAt' && sortDir() === 'asc'" [class.pi-sort-down]="sortField() === 'createdAt' && sortDir() === 'desc'" [class.text-surface-300]="sortField() !== 'createdAt'"></i>
                   </button>
                 </th>
                 <th class="px-4 py-2.5 w-10"></th>
               </tr>
             </thead>
             <tbody>
-              @for (w of sortedWishes(); track w.id) {
+              @for (w of wishes(); track w.id) {
                 <tr class="border-b last:border-0 border-surface-100 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30">
                   <td class="px-4 py-2.5" (click)="$event.stopPropagation()">
-                    <p-checkbox [ngModel]="fulfillChecked(w)" [binary]="true" [disabled]="fulfillPending(w)" (onChange)="toggleFulfill(w)" [title]="(w.fulfilledAt ? 'wishes.reactivate' : 'wishes.markFulfilled') | translate" />
+                    <p-checkbox [ngModel]="fulfillChecked(w)" [binary]="true" [disabled]="fulfillPending(w)" (onChange)="toggleFulfill(w)" [title]="(w.fulfilledAt ? 'wishes.reactivate' : 'wishes.markFulfilled') | translate" [ariaLabel]="(w.fulfilledAt ? 'wishes.reactivate' : 'wishes.markFulfilled') | translate" />
                   </td>
                   <td class="px-4 py-2.5">
                     <div class="flex items-center gap-3 min-w-0">
                       <span class="w-9 h-9 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0 flex items-center justify-center">
                         @if (w.recipeId && w.recipeAccessible !== false) {
-                          <app-recipe-cover [recipe]="covers()[w.recipeId]" [alt]="w.recipeTitle ?? ''" iconClass="text-sm" />
+                          <app-recipe-cover [recipe]="covers()[w.recipeId]" [alt]="w.recipeTitle ?? ''" iconClass="text-sm" [size]="96" />
                         } @else {
                           <i class="pi text-sm" [class.pi-lock]="!!w.recipeId" [class.pi-heart]="!w.recipeId" [class.text-primary-500]="!w.fulfilledAt" [class.text-surface-400]="!!w.fulfilledAt"></i>
                         }
@@ -107,7 +97,7 @@
                           <p class="text-[12px] text-surface-500 dark:text-surface-400 m-0 mt-0.5 break-words">{{ w.note }}</p>
                         }
                         @if (w.fulfilledAt) {
-                          <p class="text-[11px] text-surface-400 m-0 mt-0.5 inline-flex items-center gap-1 flex-wrap">
+                          <p class="text-xs text-surface-400 m-0 mt-0.5 inline-flex items-center gap-1 flex-wrap">
                             <i class="pi pi-check-circle !text-[9px]"></i>{{ 'wishes.fulfilledOn' | translate: { date: formatDate(w.fulfilledAt) } }}
                             @if (w.fulfilledByName) { <span>· {{ 'wishes.cookedBy' | translate: { name: w.fulfilledByName } }}</span> }
                           </p>
@@ -144,14 +134,15 @@
 
         <!-- Mobile: stacked cards (the table above is desktop-only) -->
         <div class="md:hidden flex flex-col gap-2">
-          @for (w of sortedWishes(); track w.id) {
-            <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-3 flex items-start gap-3">
+          @for (w of wishes(); track w.id) {
+            <app-swipe-row class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden" [actions]="swipeActions(w)">
+            <div class="p-3 flex items-start gap-3">
               <div (click)="$event.stopPropagation()" class="pt-0.5 shrink-0">
-                <p-checkbox [ngModel]="fulfillChecked(w)" [binary]="true" [disabled]="fulfillPending(w)" (onChange)="toggleFulfill(w)" [title]="(w.fulfilledAt ? 'wishes.reactivate' : 'wishes.markFulfilled') | translate" />
+                <p-checkbox [ngModel]="fulfillChecked(w)" [binary]="true" [disabled]="fulfillPending(w)" (onChange)="toggleFulfill(w)" [title]="(w.fulfilledAt ? 'wishes.reactivate' : 'wishes.markFulfilled') | translate" [ariaLabel]="(w.fulfilledAt ? 'wishes.reactivate' : 'wishes.markFulfilled') | translate" />
               </div>
               <span class="w-10 h-10 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0 flex items-center justify-center">
                 @if (w.recipeId && w.recipeAccessible !== false) {
-                  <app-recipe-cover [recipe]="covers()[w.recipeId]" [alt]="w.recipeTitle ?? ''" iconClass="text-sm" />
+                  <app-recipe-cover [recipe]="covers()[w.recipeId]" [alt]="w.recipeTitle ?? ''" iconClass="text-sm" [size]="96" />
                 } @else {
                   <i class="pi text-sm" [class.pi-lock]="!!w.recipeId" [class.pi-heart]="!w.recipeId" [class.text-primary-500]="!w.fulfilledAt" [class.text-surface-400]="!!w.fulfilledAt"></i>
                 }
@@ -193,6 +184,7 @@
                 <app-card-menu [items]="menuItems(w)" />
               </div>
             </div>
+            </app-swipe-row>
           }
         </div>
 
@@ -236,13 +228,13 @@
             </div>
           } @else {
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishes.freeTextLabel' | translate }}</label>
-              <input pInputText [(ngModel)]="editLabel" name="editLabel" class="w-full" />
+              <label for="wishes-list-freeTextLabel" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishes.freeTextLabel' | translate }}</label>
+              <input id="wishes-list-freeTextLabel" pInputText [(ngModel)]="editLabel" name="editLabel" class="w-full" />
             </div>
           }
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishes.note' | translate }}</label>
-            <textarea pTextarea [(ngModel)]="editNote" name="editNote" rows="2" class="w-full" [placeholder]="'wishes.notePlaceholder' | translate"></textarea>
+            <label for="wishes-list-note" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'wishes.note' | translate }}</label>
+            <textarea id="wishes-list-note" pTextarea [(ngModel)]="editNote" name="editNote" rows="2" class="w-full" [placeholder]="'wishes.notePlaceholder' | translate"></textarea>
           </div>
           <div class="flex flex-col gap-1.5">
             <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
@@ -274,9 +266,9 @@
               <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-surface-100 dark:bg-surface-800 shrink-0"><i class="pi pi-calendar text-primary-500 text-sm"></i></span>
               <span class="flex-1 min-w-0">
                 <span class="text-sm font-medium truncate block">{{ p.name }}</span>
-                <span class="text-[11px] text-surface-400">{{ 'mealPlans.recipeCount' | translate: { count: p.entryCount ?? 0 } }}</span>
+                <span class="text-xs text-surface-400">{{ 'mealPlans.recipeCount' | translate: { count: p.entryCount ?? 0 } }}</span>
               </span>
-              <p-button size="small" [text]="true" icon="pi pi-plus" (onClick)="sendToMealPlan(p)" />
+              <p-button size="small" [text]="true" icon="pi pi-plus" [ariaLabel]="('common.add' | translate) + ' : ' + p.name" (onClick)="sendToMealPlan(p)" />
             </li>
           } @empty {
             <li class="py-10 text-center text-sm text-surface-500">{{ targetsLoading() ? ('common.loading' | translate) : ('wishes.noMealPlans' | translate) }}</li>
@@ -302,9 +294,9 @@
               <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-surface-100 dark:bg-surface-800 shrink-0"><i class="pi pi-shopping-cart text-primary-500 text-sm"></i></span>
               <span class="flex-1 min-w-0">
                 <span class="text-sm font-medium truncate block">{{ sl.name }}</span>
-                <span class="text-[11px] text-surface-400">{{ 'shoppingLists.itemCount' | translate: { count: sl.itemCount ?? 0 } }}</span>
+                <span class="text-xs text-surface-400">{{ 'shoppingLists.itemCount' | translate: { count: sl.itemCount ?? 0 } }}</span>
               </span>
-              <p-button size="small" [text]="true" icon="pi pi-plus" (onClick)="sendToShoppingList(sl)" />
+              <p-button size="small" [text]="true" icon="pi pi-plus" [ariaLabel]="('common.add' | translate) + ' : ' + sl.name" (onClick)="sendToShoppingList(sl)" />
             </li>
           } @empty {
             <li class="py-10 text-center text-sm text-surface-500">{{ targetsLoading() ? ('common.loading' | translate) : ('wishes.noShoppingLists' | translate) }}</li>
@@ -312,8 +304,8 @@
         </ul>
         <div class="flex flex-col gap-3 pt-2 border-t border-surface-100 dark:border-surface-800">
           <div class="flex items-center justify-between gap-3">
-            <label class="text-sm text-surface-600 dark:text-surface-300">{{ 'wishes.servings' | translate }}</label>
-            <p-inputnumber [(ngModel)]="gatewayServings" [min]="1" [useGrouping]="false" [showButtons]="true" [placeholder]="'mealPlans.servingsDefault' | translate" inputStyleClass="w-24" />
+            <label for="wishes-list-servings" class="text-sm text-surface-600 dark:text-surface-300">{{ 'wishes.servings' | translate }}</label>
+            <p-inputnumber inputId="wishes-list-servings" [(ngModel)]="gatewayServings" [min]="1" [useGrouping]="false" [showButtons]="true" [placeholder]="'mealPlans.servingsDefault' | translate" inputStyleClass="w-24" />
           </div>
           <label class="flex items-center gap-2 cursor-pointer">
             <p-checkbox [ngModel]="gatewayFulfill()" [binary]="true" (onChange)="gatewayFulfill.set(!gatewayFulfill())" />

@@ -1,16 +1,21 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   contentChild,
+  DestroyRef,
   inject,
+  Injector,
   input,
   OnInit,
   signal,
   TemplateRef,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -19,7 +24,7 @@ import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 
 import {
@@ -41,8 +46,40 @@ import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.dire
 
 import { RecipeCardComponent } from './recipe-card.component';
 import { RecipeCardSkeletonComponent } from './recipe-card-skeleton.component';
+import { ListingMemory } from './listing-memory.service';
 
 const PAGE_SIZE = 24;
+/** Most recipes the API returns at once. */
+const MAX_PAGE_SIZE = 200;
+
+/** Filters kept in plain fields, saved and restored by name. */
+const FILTER_FIELDS = [
+  'statusFilter',
+  'courseFilter',
+  'difficultyFilter',
+  'dietFilter',
+  'priceLevelFilter',
+  'nutriScoreFilter',
+  'greenScoreFilter',
+  'tagFilter',
+  'cuisineFilter',
+  'minTotalTime',
+  'maxTotalTime',
+  'minCalories',
+  'maxCalories',
+  'sort',
+] as const;
+
+interface ListingState {
+  recipes: RecipesRecipeWithRelations[];
+  total: number;
+  search: string;
+  source: SourceFilterValue[];
+  familyIds: string[];
+  authorIds: string[];
+  fields: object;
+  scrollY: number;
+}
 
 /**
  * Shared recipe listing: the search bar + result count, sort, the filters drawer
@@ -86,11 +123,17 @@ export class RecipeListingComponent implements OnInit {
   protected readonly vocab = inject(VocabService);
   protected readonly density = inject(RecipeDensityService);
   private readonly families = inject(FamiliesStore);
+  private readonly memory = inject(ListingMemory);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  /** This listing's address, the key of its saved state. */
+  private readonly url = inject(Router).url;
+  private request?: Subscription;
 
   /** Parent-supplied page fetcher (accessible feed, favorites, collection recipes…). */
   readonly fetch = input.required<(q: RecipeQuery) => Observable<RecipesListResult>>();
   /**
-   * 'server' = the origin filter is sent to the fetcher (unified accessible feed);
+   * 'server' = the origin filter is sent to the fetcher (accessible feed, favorites);
    * 'client' = it's applied locally on the loaded items (collection recipes, which
    * have no server-side source param).
    */
@@ -98,7 +141,7 @@ export class RecipeListingComponent implements OnInit {
   readonly showFavorite = input(true);
   /** Drop a recipe from the list when it is un-favorited (favorites view). */
   readonly dropOnUnfavorite = input(false);
-  /** Show the author multiselect filter, fed by /recipes/authors. Only meaningful for the accessible feed. */
+  /** Show the author multiselect filter, fed by /recipes/authors. Needs the 'server' source mode. */
   readonly showAuthorFilter = input(false);
   /** i18n key for the empty-state message. */
   readonly emptyKey = input('recipes.empty');
@@ -109,16 +152,18 @@ export class RecipeListingComponent implements OnInit {
   /** Optional per-card footer, rendered under each card with the recipe as context. */
   readonly cardFooter = contentChild<TemplateRef<{ $implicit: RecipesRecipeWithRelations }>>('cardFooter');
 
-  protected readonly pageSize = PAGE_SIZE;
   protected readonly recipes = signal<RecipesRecipeWithRelations[]>([]);
   protected readonly total = signal(0);
-  protected readonly offset = signal(0);
   protected readonly loading = signal(false);
+  /** False until the first answer: later reloads keep the current recipes on screen. */
+  protected readonly loaded = signal(false);
   protected readonly loadingMore = signal(false);
   protected readonly hasMore = computed(() => this.recipes().length < this.total());
 
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly showFilters = signal(false);
+  /** Shows the less common filters of the drawer. */
+  protected readonly showMore = signal(false);
   /** Origin filter; server-side or client-side depending on {@link sourceMode}. */
   protected readonly sourceFilter = signal<SourceFilterValue[]>([]);
   /** Filter by family group(s); independent of source — server excludes own entities when set. */
@@ -176,16 +221,57 @@ export class RecipeListingComponent implements OnInit {
 
   ngOnInit(): void {
     this.families.ensureLoaded();
-    this.sourceFilter.set(this.initialSource());
-    this.load(false);
+    const saved = this.memory.restore<ListingState>(this.url);
+    if (saved) {
+      this.restore(saved);
+    } else {
+      this.sourceFilter.set(this.initialSource());
+      this.load(false);
+    }
+    this.destroyRef.onDestroy(() => {
+      this.request?.unsubscribe();
+      this.save();
+    });
     this.referencesApi.listReferences('tag').subscribe((refs) => this.tagOptions.set(refs));
     this.referencesApi.listReferences('cuisine').subscribe((refs) => this.cuisineOptions.set(refs));
     if (this.showAuthorFilter()) {
       this.recipesApi.listRecipeAuthors().subscribe((a) => this.authorOptions.set(a));
     }
     this.search.valueChanges
-      .pipe(debounceTime(300), distinctUntilChanged())
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.applyFilters());
+  }
+
+  private save(): void {
+    if (!this.loaded()) {
+      return;
+    }
+    const state: ListingState = {
+      recipes: this.recipes(),
+      total: this.total(),
+      search: this.search.value,
+      source: this.sourceFilter(),
+      familyIds: this.familyIdsFilter(),
+      authorIds: this.authorIdsFilter(),
+      fields: Object.fromEntries(FILTER_FIELDS.map((f) => [f, this[f]])),
+      scrollY: window.scrollY,
+    };
+    this.memory.save(this.url, state);
+  }
+
+  /** Show the listing as it was left, then refresh it in place. */
+  private restore(s: ListingState): void {
+    this.search.setValue(s.search, { emitEvent: false });
+    this.sourceFilter.set(s.source);
+    this.familyIdsFilter.set(s.familyIds);
+    this.authorIdsFilter.set(s.authorIds);
+    Object.assign(this, s.fields);
+    this.recipes.set(s.recipes);
+    this.total.set(s.total);
+    this.loaded.set(true);
+    // The router also restores the scroll, but too early when the page loads its content first.
+    afterNextRender(() => window.scrollTo(0, s.scrollY), { injector: this.injector });
+    this.load(false, Math.min(Math.max(s.recipes.length, PAGE_SIZE), MAX_PAGE_SIZE));
   }
 
   /** Origin filter change: reload from the server, or just re-filter locally. */
@@ -212,7 +298,6 @@ export class RecipeListingComponent implements OnInit {
   }
 
   protected applyFilters(): void {
-    this.offset.set(0);
     this.load(false);
   }
 
@@ -221,11 +306,10 @@ export class RecipeListingComponent implements OnInit {
     if (this.loading() || this.loadingMore() || !this.hasMore()) {
       return;
     }
-    this.offset.update((o) => o + this.pageSize);
     this.load(true);
   }
 
-  private query(): RecipeQuery {
+  private query(offset: number, limit: number): RecipeQuery {
     const [sortBy, sortDir] = this.sort.split(':');
     return {
       q: this.search.value.trim() || undefined,
@@ -250,26 +334,28 @@ export class RecipeListingComponent implements OnInit {
       authorIds: this.authorIdsFilter().length ? this.authorIdsFilter() : undefined,
       sortBy,
       sortDir,
-      limit: this.pageSize,
-      offset: this.offset(),
+      limit,
+      offset,
     };
   }
 
-  private load(append: boolean): void {
-    if (append) {
-      this.loadingMore.set(true);
-    } else {
-      this.loading.set(true);
-    }
-    this.fetch()(this.query()).subscribe({
+  private load(append: boolean, limit = PAGE_SIZE): void {
+    // Only the answer to the last question counts: an older one could arrive after it.
+    this.request?.unsubscribe();
+    this.loading.set(!append);
+    this.loadingMore.set(append);
+    const offset = append ? this.recipes().length : 0;
+    this.request = this.fetch()(this.query(offset, limit)).subscribe({
       next: (res) => {
         const items = res.items ?? [];
         this.recipes.update((prev) => (append ? [...prev, ...items] : items));
         this.total.set(res.total ?? 0);
+        this.loaded.set(true);
         this.loading.set(false);
         this.loadingMore.set(false);
       },
       error: () => {
+        this.loaded.set(true);
         this.loading.set(false);
         this.loadingMore.set(false);
       },
@@ -281,18 +367,25 @@ export class RecipeListingComponent implements OnInit {
     return (
       this.sourceFilter().length +
       this.familyIdsFilter().length +
+      this.courseFilter.length +
+      this.dietFilter.length +
+      this.tagFilter.length +
+      (this.minTotalTime != null ? 1 : 0) +
+      (this.maxTotalTime != null ? 1 : 0) +
+      this.moreFilterCount()
+    );
+  }
+
+  /** Active filters among those hidden under "More filters". */
+  protected moreFilterCount(): number {
+    return (
       this.authorIdsFilter().length +
       this.statusFilter.length +
-      this.courseFilter.length +
       this.difficultyFilter.length +
-      this.dietFilter.length +
       this.priceLevelFilter.length +
       this.nutriScoreFilter.length +
       this.greenScoreFilter.length +
-      this.tagFilter.length +
       (this.cuisineFilter ? 1 : 0) +
-      (this.minTotalTime != null ? 1 : 0) +
-      (this.maxTotalTime != null ? 1 : 0) +
       (this.minCalories != null ? 1 : 0) +
       (this.maxCalories != null ? 1 : 0)
     );
@@ -324,7 +417,9 @@ export class RecipeListingComponent implements OnInit {
       return;
     }
     const before = this.recipes();
+    const total = this.total();
     if (this.dropOnUnfavorite() && !next) {
+      this.total.set(total - 1);
       this.recipes.set(before.filter((x) => x.id !== r.id));
     } else {
       this.recipes.set(before.map((x) => (x.id === r.id ? { ...x, isFavorite: next } : x)));
@@ -332,6 +427,7 @@ export class RecipeListingComponent implements OnInit {
     this.facade.setFavorite(r.id, next).subscribe({
       error: (err: ApiError) => {
         this.recipes.set(before);
+        this.total.set(total);
         this.messages.add({
           severity: 'error',
           summary: this.translate.instant('toast.error'),

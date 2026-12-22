@@ -28,22 +28,26 @@
         </div>
       </div>
     } @else if (plan(); as p) {
-      <div class="flex flex-col gap-6">
-        <button type="button" (click)="goBack()" class="inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit">
-          <i class="pi pi-arrow-left text-xs"></i>{{ 'common.back' | translate }}
-        </button>
+      <div class="flex flex-col gap-6 max-md:gap-3">
+        <a routerLink="/app/meal-plans" [queryParams]="{ all: 1 }" class="hidden md:inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit no-underline">
+          <i class="pi pi-arrow-left text-xs"></i>{{ 'mealPlans.all' | translate }}
+        </a>
 
         <header class="flex items-start justify-between gap-3">
-          <div class="flex flex-col gap-2 min-w-0">
-            <div class="flex items-center gap-2 min-w-0">
-              <h1 class="text-2xl font-semibold tracking-tight m-0 truncate">{{ p.name }}</h1>
+          <a routerLink="/app/meal-plans" [queryParams]="{ all: 1 }" [attr.aria-label]="'mealPlans.all' | translate" class="md:hidden touch-target shrink-0 w-8 h-8 -ml-2 -mr-2 inline-flex items-center justify-center rounded text-surface-500 no-underline">
+            <i class="pi pi-arrow-left"></i>
+          </a>
+          <div class="flex flex-col gap-2 min-w-0 max-md:flex-1 max-md:justify-center max-md:min-h-10">
+            <div class="flex max-md:flex-wrap items-center gap-2 min-w-0">
+              <h1 class="text-xl md:text-2xl font-semibold tracking-tight m-0 line-clamp-2 md:line-clamp-1">{{ p.name }}</h1>
               @if (archived()) {
-                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300"><i class="pi pi-check !text-[10px]"></i>{{ 'mealPlans.completed' | translate }}</span>
+                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300"><i class="pi pi-check !text-[10px]"></i>{{ 'mealPlans.completed' | translate }}</span>
               }
             </div>
             @if (p.description) { <p class="text-surface-500 dark:text-surface-400 m-0 truncate">{{ p.description }}</p> }
-            <!-- Author, last change and (for a recipient) the permission tag, on one line. -->
-            <div class="flex items-center gap-2 text-xs text-surface-500 min-w-0">
+            <!-- Author, last change and (for a recipient) the permission tag, on one line.
+                 The owner knows the first and can do without the second on a phone. -->
+            <div class="flex items-center gap-2 text-xs text-surface-500 min-w-0" [class.max-md:hidden]="owner()">
               <span class="inline-flex items-center gap-1.5 shrink-0">
                 <app-user-avatar [userId]="p.userId" [name]="p.ownerName || p.ownerEmail || ''" sizeClass="w-5 h-5 text-[9px]" />
                 {{ owner() ? ('source.me' | translate) : (p.ownerName || p.ownerEmail) }}
@@ -53,7 +57,7 @@
                 <span class="truncate">{{ 'common.updated' | translate }} {{ formatUpdated(p.updatedAt) }}</span>
               }
               @if (!owner() && p.permission) {
-                <span class="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-surface-100 dark:bg-surface-800 text-surface-500">
+                <span class="shrink-0 px-1.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-100 dark:bg-surface-800 text-surface-500">
                   {{ 'share.permission.' + p.permission | translate }}
                 </span>
               }
@@ -68,10 +72,10 @@
               }
             } @else {
               @if (editable()) {
-                <p-button class="hidden md:block" size="small" icon="pi pi-shopping-cart" [label]="'mealPlans.createShoppingList' | translate" (onClick)="openCreateList()" />
+                <p-button class="hidden md:block" size="small" severity="secondary" icon="pi pi-shopping-cart" [loading]="creatingList()" [label]="'mealPlans.addToShopping' | translate" (onClick)="addToShopping()" />
               }
               @if (owner()) {
-                <p-button size="small" severity="secondary" icon="pi pi-check" [label]="'mealPlans.archive' | translate" (onClick)="toggleArchive()" />
+                <p-button class="hidden md:block" size="small" severity="secondary" icon="pi pi-check" [label]="'mealPlans.archive' | translate" (onClick)="toggleArchive()" />
               }
             }
             @if (menuItems().length) {
@@ -88,128 +92,116 @@
 
         <!-- create shopping list: full-width on mobile (desktop uses the header button) -->
         @if (editable() && !archived()) {
-          <p-button class="md:hidden" styleClass="!w-full" severity="secondary" icon="pi pi-shopping-cart" [label]="'mealPlans.createShoppingList' | translate" (onClick)="openCreateList()" />
+          <div class="flex gap-2 md:hidden">
+            <p-button class="flex-1" styleClass="!w-full" severity="secondary" icon="pi pi-shopping-cart" [loading]="creatingList()" [label]="'mealPlans.addToShopping' | translate" (onClick)="addToShopping()" />
+            @if (owner()) {
+              <p-button styleClass="!h-full" severity="secondary" icon="pi pi-check" [label]="'mealPlans.archive' | translate" (onClick)="toggleArchive()" />
+            }
+          </div>
         }
 
-        <!-- Entries -->
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-base font-semibold m-0">{{ 'mealPlans.entries' | translate }}</h2>
-          @if (editable()) {
-            <p-button size="small" icon="pi pi-plus" [label]="'mealPlans.addRecipe' | translate" (onClick)="pickerOpen.set(true)" />
-          }
-        </div>
-        <div class="hidden md:block overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
-          <table class="w-full text-sm">
-            <thead class="text-xs text-surface-500 border-b border-surface-200 dark:border-surface-800">
-              <tr>
-                <th class="px-4 py-2.5 w-px"></th>
-                <th class="text-left font-medium px-4 py-2.5">{{ 'mealPlans.recipe' | translate }}</th>
-                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'mealPlans.servings' | translate }}</th>
-                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'common.date' | translate }}</th>
-                <th class="px-4 py-2.5 w-px"></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (e of entries(); track e.id) {
-                <tr class="border-b last:border-0 border-surface-100 dark:border-surface-800/60" [class.opacity-60]="cookedChecked(e)">
-                  <td class="px-4 py-2.5">
-                    @if (editable()) {
-                      <p-checkbox [ngModel]="cookedChecked(e)" [binary]="true" [disabled]="cookedPending(e)" (onChange)="toggleCooked(e, $event.checked)" [title]="'mealPlans.cooked' | translate" />
-                    }
-                  </td>
-                  <td class="px-4 py-2.5">
-                    <div class="flex items-center gap-3 min-w-0">
-                      @if (e.recipeId) {
-                        <span class="w-10 h-10 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0">
-                          <app-recipe-cover [recipe]="recipeFor(e.recipeId)" [alt]="e.recipeTitle ?? ''" iconClass="text-sm" />
-                        </span>
-                      }
-                      @if (e.recipeId && e.recipeAccessible !== false) {
-                        <a class="font-medium truncate hover:text-primary-500 transition-colors" [class.line-through]="e.cooked" [routerLink]="['/app/recipes', e.recipeId, 'preview']" [queryParams]="{ servings: e.servings ?? recipeServings(e) }">{{ e.recipeTitle || ('mealPlans.recipe' | translate) }}</a>
-                      } @else if (e.recipeId) {
-                        <span class="italic text-surface-400 inline-flex items-center gap-1.5" [title]="'source.privateRecipe' | translate"><i class="pi pi-lock text-[10px]"></i>{{ 'source.privateRecipe' | translate }}</span>
-                      } @else {
-                        <span [class.line-through]="e.cooked">{{ e.label }}</span>
-                      }
-                    </div>
-                  </td>
-                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">
-                    @if (e.recipeId && (e.servings || recipeServings(e))) {
-                      <span class="inline-flex items-center gap-1"><i class="pi pi-users text-[10px]"></i>{{ e.servings ?? recipeServings(e) }}</span>
-                    } @else {
-                      <span class="text-surface-400">—</span>
-                    }
-                  </td>
-                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">
-                    @if (e.scheduledAt) {
-                      {{ formatDateTime(e.scheduledAt) }}
-                    } @else {
-                      <span class="text-surface-400">—</span>
-                    }
-                  </td>
-                  <td class="px-4 py-2.5">
-                    @if (editable()) {
-                      <div class="flex items-center justify-end gap-1">
-                        <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" [title]="'common.edit' | translate" (onClick)="openEdit(e)" />
-                        <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [title]="'common.delete' | translate" (onClick)="removeEntry(e)" />
-                      </div>
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="5" class="py-12 text-center text-sm text-surface-500">{{ 'mealPlans.emptyEntries' | translate }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <!-- Week -->
+        <section class="flex flex-col gap-4 max-md:gap-2">
+          <div class="flex items-center justify-between gap-3 max-md:gap-1 md:flex-wrap">
+            <div class="flex items-center gap-1 min-w-0">
+              <p-button size="small" [text]="true" severity="secondary" icon="pi pi-chevron-left" [ariaLabel]="'mealPlans.previousWeek' | translate" (onClick)="moveWeek(-1)" />
+              <h2 class="text-base font-semibold m-0" aria-live="polite">
+                <span class="md:hidden">{{ weekLabel(true) }}</span>
+                <span class="max-md:hidden">{{ weekLabel() }}</span>
+              </h2>
+              <p-button size="small" [text]="true" severity="secondary" icon="pi pi-chevron-right" [ariaLabel]="'mealPlans.nextWeek' | translate" (onClick)="moveWeek(1)" />
+              <p-button [class.max-md:hidden]="onThisWeek()" styleClass="max-md:!px-2" size="small" [text]="true" severity="secondary" [label]="'mealPlans.thisWeek' | translate" (onClick)="goToday()" />
+            </div>
+            @if (editable()) {
+              <p-button size="small" icon="pi pi-plus" [label]="'mealPlans.addRecipe' | translate" [ariaLabel]="'mealPlans.addRecipe' | translate" styleClass="max-sm:[&_.p-button-label]:hidden" (onClick)="openPicker(null)" />
+            }
+          </div>
 
-        <!-- Mobile: stacked entry cards (the table above is desktop-only) -->
-        <div class="md:hidden flex flex-col gap-2">
-          @for (e of entries(); track e.id) {
-            <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-3 flex items-start gap-3" [class.opacity-60]="cookedChecked(e)">
-              @if (editable()) {
-                <div class="pt-0.5 shrink-0">
-                  <p-checkbox [ngModel]="cookedChecked(e)" [binary]="true" [disabled]="cookedPending(e)" (onChange)="toggleCooked(e, $event.checked)" [title]="'mealPlans.cooked' | translate" />
+          @if (elsewhere().length) {
+            <button type="button" class="self-start text-sm text-surface-500 underline underline-offset-2 hover:text-primary-500" (click)="goElsewhere()">
+              {{ 'mealPlans.elsewhere' | translate: { count: elsewhere().length } }}
+            </button>
+          }
+
+          <ol class="grid grid-cols-1 lg:grid-cols-7 gap-x-3 list-none p-0 m-0">
+            @for (day of days(); track day.date.getTime()) {
+              <li class="flex flex-col gap-2 min-w-0 py-2 max-md:py-0.5 max-md:has-[ul]:pb-2 border-t border-surface-200 dark:border-surface-800" [attr.aria-current]="day.today ? 'date' : null">
+                <div class="flex items-center justify-between gap-1 min-h-8">
+                  <h3 class="text-sm m-0" [class]="day.today ? 'font-semibold text-primary-600 dark:text-primary-400' : 'font-medium'">
+                    <span class="lg:hidden">{{ dayLabel(day.date, 'long') }}</span>
+                    <span class="hidden lg:inline">{{ dayLabel(day.date) }}</span>
+                  </h3>
+                  @if (editable()) {
+                    <p-button size="small" [text]="true" severity="secondary" icon="pi pi-plus" [ariaLabel]="'mealPlans.addOn' | translate: { day: dayLabel(day.date, 'long') }" (onClick)="openPicker(day.date)" />
+                  }
                 </div>
+                @if (day.entries.length) {
+                  <ul class="flex flex-col gap-2 list-none p-0 m-0">
+                    @for (e of day.entries; track e.id) {
+                      <ng-container [ngTemplateOutlet]="meal" [ngTemplateOutletContext]="{ $implicit: e }" />
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ol>
+        </section>
+
+        @if (unscheduled().length) {
+          <section class="flex flex-col gap-3">
+            <h2 class="text-base font-semibold m-0">{{ 'mealPlans.unscheduled' | translate }}</h2>
+            <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 list-none p-0 m-0">
+              @for (e of unscheduled(); track e.id) {
+                <ng-container [ngTemplateOutlet]="meal" [ngTemplateOutletContext]="{ $implicit: e }" />
               }
-              @if (e.recipeId) {
-                <span class="w-10 h-10 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0">
-                  <app-recipe-cover [recipe]="recipeFor(e.recipeId)" [alt]="e.recipeTitle ?? ''" iconClass="text-sm" />
-                </span>
+            </ul>
+          </section>
+        }
+        @if (editable() && p.entries?.length) {
+          <p class="hidden [@media(pointer:coarse)]:block m-0 -mt-2 text-center text-xs text-surface-500">{{ 'common.swipeHint' | translate }}</p>
+        }
+      </div>
+
+      <!-- One meal: a row on small screens, a small card in the columns of the week. -->
+      <ng-template #meal let-e>
+        <li class="rounded-lg border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 overflow-hidden min-w-0" [class.opacity-60]="cookedChecked(e)">
+          <app-swipe-row [actions]="swipeActions(e)">
+          <div class="flex items-start lg:flex-col lg:items-stretch gap-3 lg:gap-2 p-2">
+          @if (e.recipeId) {
+            <span class="w-14 h-14 lg:w-full lg:h-20 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0">
+              <app-recipe-cover [recipe]="recipeFor(e.recipeId)" [alt]="''" iconClass="text-sm" />
+            </span>
+          }
+          <div class="flex-1 min-w-0 flex flex-col gap-1 text-sm">
+            @if (e.recipeId && e.recipeAccessible !== false) {
+              <a class="font-medium break-words line-clamp-3 hover:text-primary-500 transition-colors" [class.line-through]="cookedChecked(e)" [routerLink]="['/app/recipes', e.recipeId, 'preview']" [queryParams]="{ servings: e.servings ?? recipeServings(e) }">{{ e.recipeTitle || ('mealPlans.recipe' | translate) }}</a>
+            } @else if (e.recipeId) {
+              <span class="italic text-surface-500"><i class="pi pi-lock text-[10px] mr-1"></i>{{ 'source.privateRecipe' | translate }}</span>
+            } @else {
+              <span class="font-medium break-words" [class.line-through]="cookedChecked(e)">{{ e.label }}</span>
+            }
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-surface-500 tabular-nums">
+              @if (e.scheduledAt) {
+                <span>{{ formatTime(e.scheduledAt) }}</span>
               }
-              <div class="flex-1 min-w-0 flex flex-col gap-1">
-                <div class="min-w-0">
-                  @if (e.recipeId && e.recipeAccessible !== false) {
-                    <a class="font-medium break-words hover:text-primary-500 transition-colors" [class.line-through]="e.cooked" [routerLink]="['/app/recipes', e.recipeId, 'preview']" [queryParams]="{ servings: e.servings ?? recipeServings(e) }">{{ e.recipeTitle || ('mealPlans.recipe' | translate) }}</a>
-                  } @else if (e.recipeId) {
-                    <span class="italic text-surface-400 inline-flex items-center gap-1.5"><i class="pi pi-lock text-[10px]"></i>{{ 'source.privateRecipe' | translate }}</span>
-                  } @else {
-                    <span class="font-medium break-words" [class.line-through]="e.cooked">{{ e.label }}</span>
-                  }
-                </div>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-surface-500">
-                  @if (e.recipeId && (e.servings || recipeServings(e))) {
-                    <span class="inline-flex items-center gap-1"><i class="pi pi-users text-[10px]"></i>{{ e.servings ?? recipeServings(e) }}</span>
-                  }
-                  @if (e.scheduledAt) {
-                    <span class="inline-flex items-center gap-1"><i class="pi pi-calendar text-[10px]"></i>{{ formatDateTime(e.scheduledAt) }}</span>
-                  }
-                </div>
-              </div>
-              @if (editable()) {
-                <div class="flex items-center shrink-0">
-                  <p-button size="small" [text]="true" severity="secondary" icon="pi pi-pencil" [title]="'common.edit' | translate" (onClick)="openEdit(e)" />
-                  <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [title]="'common.delete' | translate" (onClick)="removeEntry(e)" />
-                </div>
+              @if (e.recipeId && (e.servings || recipeServings(e))) {
+                <span class="inline-flex items-center gap-1" [title]="'mealPlans.servings' | translate"><i class="pi pi-users text-[10px]"></i>{{ e.servings ?? recipeServings(e) }}</span>
               }
             </div>
-          } @empty {
-            <div class="py-12 text-center text-sm text-surface-500 rounded-xl border border-surface-200 dark:border-surface-800">{{ 'mealPlans.emptyEntries' | translate }}</div>
+          </div>
+          @if (editable()) {
+            <div class="flex items-center shrink-0 lg:justify-between">
+              <p-checkbox class="touch-target inline-flex items-center justify-center" [ngModel]="cookedChecked(e)" [binary]="true" [disabled]="cookedPending(e)" (onChange)="toggleCooked(e, $event.checked)" [title]="'mealPlans.cooked' | translate" [ariaLabel]="'mealPlans.cooked' | translate" />
+              <span class="flex items-center">
+                <p-button size="small" [text]="true" severity="secondary" [icon]="e.scheduledAt ? 'pi pi-pencil' : 'pi pi-calendar-plus'" [title]="(e.scheduledAt ? 'common.edit' : 'mealPlans.schedule') | translate" [ariaLabel]="(e.scheduledAt ? 'common.edit' : 'mealPlans.schedule') | translate" (onClick)="openEdit(e)" />
+                <p-button class="[@media(pointer:coarse)]:!hidden" size="small" [text]="true" severity="danger" icon="pi pi-trash" [title]="'common.delete' | translate" [ariaLabel]="'common.delete' | translate" (onClick)="removeEntry(e)" />
+              </span>
+            </div>
           }
-        </div>
-      </div>
+          </div>
+          </app-swipe-row>
+        </li>
+      </ng-template>
 
       <!-- Edit entry dialog (servings + scheduled date) -->
       <p-dialog [draggable]="false" [dismissableMask]="true"
@@ -221,8 +213,8 @@
         [header]="editEntry()?.recipeTitle || editEntry()?.label || ('mealPlans.editEntry' | translate)">
         <div class="flex flex-col gap-4 pt-1">
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium text-surface-600 dark:text-surface-400">{{ 'mealPlans.servings' | translate }}</label>
-            <p-inputnumber
+            <label for="meal-plan-detail-servings" class="text-xs font-medium text-surface-600 dark:text-surface-400">{{ 'mealPlans.servings' | translate }}</label>
+            <p-inputnumber inputId="meal-plan-detail-servings"
               [(ngModel)]="editServings"
               [min]="1"
               [useGrouping]="false"
@@ -231,8 +223,8 @@
               inputStyleClass="w-full" />
           </div>
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium text-surface-600 dark:text-surface-400">{{ 'mealPlans.schedule' | translate }}</label>
-            <p-datepicker
+            <label for="meal-plan-detail-schedule" class="text-xs font-medium text-surface-600 dark:text-surface-400">{{ 'mealPlans.schedule' | translate }}</label>
+            <p-datepicker inputId="meal-plan-detail-schedule"
               [(ngModel)]="editDate"
               [showTime]="true"
               [showClear]="true"
@@ -269,12 +261,12 @@
       <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.edit' | translate">
         <form (ngSubmit)="savePlan()" class="flex flex-col gap-4 pt-2">
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.name' | translate }}</label>
-            <input pInputText [(ngModel)]="editName" name="editName" class="w-full" />
+            <label for="meal-plan-detail-name" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.name' | translate }}</label>
+            <input id="meal-plan-detail-name" pInputText [(ngModel)]="editName" name="editName" class="w-full" />
           </div>
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.description' | translate }}</label>
-            <textarea pTextarea [(ngModel)]="editDescription" name="editDescription" rows="2" class="w-full"></textarea>
+            <label for="meal-plan-detail-description" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.description' | translate }}</label>
+            <textarea id="meal-plan-detail-description" pTextarea [(ngModel)]="editDescription" name="editDescription" rows="2" class="w-full"></textarea>
           </div>
           <div class="flex flex-col gap-1.5">
             <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
@@ -314,8 +306,8 @@
         <div class="flex flex-col gap-4">
           <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'mealPlans.createListHint' | translate }}</p>
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.name' | translate }}</label>
-            <input pInputText [(ngModel)]="newListName" class="w-full" [placeholder]="'shoppingLists.name' | translate" (keydown.enter)="createShoppingList()" />
+            <label for="meal-plan-detail-shoppingLists-name" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.name' | translate }}</label>
+            <input id="meal-plan-detail-shoppingLists-name" pInputText [(ngModel)]="newListName" class="w-full" [placeholder]="'shoppingLists.name' | translate" (keydown.enter)="createShoppingList()" />
           </div>
           <div class="flex justify-end gap-2">
             <p-button size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="createListOpen.set(false)" />

@@ -51,7 +51,7 @@
                 </td>
                 <td class="font-medium !align-middle">{{ row.name }}</td>
                 <td class="text-right !align-middle">{{ row.usageCount ?? 0 }}</td>
-                <td class="text-surface-500 !align-middle">{{ row.updatedAt | date: 'mediumDate' }}</td>
+                <td class="text-surface-500 !align-middle">{{ row.updatedAt | date: 'mediumDate' : undefined : language.current() }}</td>
               </tr>
             </ng-template>
             <ng-template pTemplate="emptymessage">

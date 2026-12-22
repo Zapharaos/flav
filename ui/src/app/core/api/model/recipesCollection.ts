@@ -9,9 +9,14 @@
  */
 import { FamilyGroupRef } from './familyGroupRef';
 import { DbutilsShareRecipient } from './dbutilsShareRecipient';
+import { RecipesCollectionCover } from './recipesCollectionCover';
 
 
 export interface RecipesCollection { 
+    /**
+     * Covers are the images of a few recipes the viewer can see in the collection, newest first, to illustrate it. Populated by ListCollections only.
+     */
+    covers?: Array<RecipesCollectionCover>;
     createdAt?: string;
     description?: string;
     /**

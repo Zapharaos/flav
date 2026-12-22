@@ -1,6 +1,9 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 
 import { FamilyFamilyGroupDetail } from '@core/api';
+
+import { AuthService } from '@core/auth';
 
 import { FamilyFacade } from './family.service';
 
@@ -17,6 +20,16 @@ export class FamiliesStore {
   readonly loading = signal(false);
 
   private loaded = false;
+  private request?: Subscription;
+
+  constructor() {
+    inject(AuthService).sessionEnded$.subscribe(() => {
+      this.request?.unsubscribe();
+      this.families.set([]);
+      this.loading.set(false);
+      this.loaded = false;
+    });
+  }
 
   /** Fetch on first use only; later callers reuse the cached list. */
   ensureLoaded(): void {
@@ -24,7 +37,7 @@ export class FamiliesStore {
       return;
     }
     this.loading.set(true);
-    this.facade.listMyFamilies().subscribe({
+    this.request = this.facade.listMyFamilies().subscribe({
       next: (list) => {
         this.families.set(list ?? []);
         this.loaded = true;
