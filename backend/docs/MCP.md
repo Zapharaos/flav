@@ -141,7 +141,7 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 | `recipe_list` | Search/list with filters, sort, pagination | `statuses[]`, `difficulties[]`, `priceLevels[]`, `courses[]`, `diets[]`, `nutriScores[]`, `greenScores[]`, `cuisine`, `tags[]`, `utensils[]`, `maxPrepTime`, `maxTotalTime`, `query`, `sortBy`, `sortDir`, `limit`, `offset` |
 | `recipe_get` | Fetch one recipe with all relations | `id` |
 | `recipe_create` | Create a recipe | `title` (required), `description`, `cuisine`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `restTimeMinutes`, `difficulty`, `priceLevel`, `course`, `nutriScore`, `greenScore`, nutrition fields, `status`, `sourceLink`, `note`, `ingredients[]`, `utensils[]`, `steps[]`, `tags[]`, `diets[]` |
-| `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course; collections (incl. `diets`) replace the whole set |
+| `recipe_patch` | Partial update (only sent fields change) | `id` + any create field. Empty string clears the cuisine/course; collections (incl. `diets`) replace the whole set. Send existing `steps[]` with their `id`: a step without it is new, and one with images cannot be dropped by accident |
 | `recipe_delete` | Soft-delete | `id` |
 | `recipe_vocabulary` | List valid statuses / difficulties / price levels / courses / diets / units / scores / kinds / roles / sort fields | — |
 

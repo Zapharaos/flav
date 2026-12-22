@@ -64,6 +64,7 @@ type recipeUtensilInput struct {
 }
 
 type recipeStepInput struct {
+	ID              string `json:"id,omitempty" jsonschema:"recipe_patch only: id of an existing step, which keeps its images; omit it for a new step"`
 	Title           string `json:"title,omitempty" jsonschema:"Optional short step title"`
 	Instruction     string `json:"instruction" jsonschema:"The step instruction text"`
 	DurationMinutes int    `json:"durationMinutes,omitempty" jsonschema:"Optional duration of this step in minutes"`
@@ -139,7 +140,7 @@ type recipePatchInput struct {
 
 	Ingredients *[]recipeIngredientInput `json:"ingredients,omitempty" jsonschema:"Replace the whole ingredient list"`
 	Utensils    *[]recipeUtensilInput    `json:"utensils,omitempty" jsonschema:"Replace the whole utensil list"`
-	Steps       *[]recipeStepInput       `json:"steps,omitempty" jsonschema:"Replace the whole step list"`
+	Steps       *[]recipeStepInput       `json:"steps,omitempty" jsonschema:"Replace the whole step list. Send the id of every step to keep: a step left out is deleted"`
 	Tags        *[]string                `json:"tags,omitempty" jsonschema:"Replace the whole tag set"`
 	Diets       *[]string                `json:"diets,omitempty" jsonschema:"Replace the whole diet set: vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free"`
 }
@@ -161,6 +162,9 @@ type vocabularyOutput struct {
 	SortFields     []string `json:"sortFields"`
 	Notes          string   `json:"notes"`
 }
+
+// errRecipeNotOwned refuses a change to a recipe that is not the user's, readable or not.
+var errRecipeNotOwned = errors.New("recipe not found among the user's own recipes, the only ones that can be changed here")
 
 // --- handlers ----------------------------------------------------------------
 
@@ -289,7 +293,11 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 		patch.Utensils = utils.Optional[[]recipes.UtensilInput]{Present: true, Value: toUtensilInputs(*in.Utensils)}
 	}
 	if in.Steps != nil {
-		patch.Steps = utils.Optional[[]recipes.StepInput]{Present: true, Value: toStepInputs(*in.Steps)}
+		steps, err := toStepPatch(user.ID, id, *in.Steps)
+		if err != nil {
+			return nil, recipeOutput{}, err
+		}
+		patch.Steps = utils.Optional[[]recipes.StepInput]{Present: true, Value: steps}
 	}
 	if in.Tags != nil {
 		patch.Tags = utils.Optional[[]string]{Present: true, Value: *in.Tags}
@@ -303,7 +311,7 @@ func toolRecipePatch(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipePa
 	}
 	if err := recipes.R().Patch(user.ID, id, patch); err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
-			return nil, recipeOutput{}, errors.New("recipe not found")
+			return nil, recipeOutput{}, errRecipeNotOwned
 		}
 		return nil, recipeOutput{}, toolErr(err, "recipe_patch")
 	}
@@ -323,7 +331,7 @@ func toolRecipeDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeI
 	record(ctx, user, "recipe_delete", events.Action{Type: events.EventRecipeDelete, ResourceType: "recipe", ResourceID: id.String()}, err)
 	if err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
-			return nil, deleteOutput{}, errors.New("recipe not found")
+			return nil, deleteOutput{}, errRecipeNotOwned
 		}
 		return nil, deleteOutput{}, toolErr(err, "recipe_delete")
 	}
@@ -382,6 +390,42 @@ func toStepInputs(in []recipeStepInput) []recipes.StepInput {
 		out = append(out, recipes.StepInput{Title: s.Title, Instruction: s.Instruction, DurationMinutes: s.DurationMinutes})
 	}
 	return out
+}
+
+// toStepPatch is toStepInputs for an existing recipe, whose steps are matched by id. It refuses
+// what the repository would do silently: skip a step with an unknown id, and delete the images
+// of a step sent back without its id.
+func toStepPatch(userID, recipeID uuid.UUID, in []recipeStepInput) ([]recipes.StepInput, error) {
+	rec, found, err := recipes.R().Get(userID, recipeID)
+	if err != nil {
+		return nil, toolErr(err, "recipe_patch")
+	}
+	if !found {
+		return nil, errRecipeNotOwned
+	}
+	existing := make(map[uuid.UUID]bool, len(rec.Steps))
+	for _, s := range rec.Steps {
+		existing[s.ID] = true
+	}
+
+	out := toStepInputs(in)
+	kept := make(map[uuid.UUID]bool, len(in))
+	for i, s := range in {
+		if s.ID == "" {
+			continue
+		}
+		id, err := uuid.Parse(s.ID)
+		if err != nil || !existing[id] || kept[id] {
+			return nil, fmt.Errorf("step id %q is repeated or is not a step of this recipe", s.ID)
+		}
+		out[i].ID, kept[id] = &id, true
+	}
+	for _, img := range rec.Images {
+		if img.StepID != nil && !kept[*img.StepID] {
+			return nil, fmt.Errorf("step %s has images that would be lost: send its id to keep it, or delete its images first", img.StepID)
+		}
+	}
+	return out, nil
 }
 
 // toFilter converts the tool input into a repository ListFilter. The bool result

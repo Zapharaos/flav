@@ -300,3 +300,35 @@ func TestProtocolRecipeDeleteIsAudited(t *testing.T) {
 		}
 	}
 }
+
+func TestProtocolRecipePatchKeepsStepImages(t *testing.T) {
+	_, userID := setupMCP(t)
+	s := connect(t, userID)
+	r := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Soup", "steps": []args{{"instruction": "boil"}, {"instruction": "mix"}}}).Recipe
+	illustrated, plain := r.Steps[0].ID, r.Steps[1].ID
+	image := mustCall[imageOutput](t, s, "image_upload",
+		args{"recipeId": r.ID, "role": "step", "stepId": illustrated, "fileName": "a.png", "contentBase64": pngBase64}).Image
+
+	// The step with an image is reworded and moved, the other one is replaced.
+	r = mustCall[recipeOutput](t, s, "recipe_patch",
+		args{"id": r.ID, "steps": []args{{"instruction": "peel"}, {"id": illustrated, "instruction": "boil well"}}}).Recipe
+	if len(r.Steps) != 2 || r.Steps[1].ID != illustrated || r.Steps[1].Instruction != "boil well" || r.Steps[0].ID == plain {
+		t.Errorf("steps = %+v", r.Steps)
+	}
+
+	for name, tc := range map[string]struct {
+		steps []args
+		want  string
+	}{
+		"without the id": {[]args{{"instruction": "boil"}}, "has images"},
+		"removed step":   {[]args{{"id": illustrated, "instruction": "boil"}, {"id": plain, "instruction": "mix"}}, "not a step"},
+		"twice":          {[]args{{"id": illustrated, "instruction": "a"}, {"id": illustrated, "instruction": "b"}}, "repeated"},
+	} {
+		if _, got := call[args](t, s, "recipe_patch", args{"id": r.ID, "steps": tc.steps}); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: error = %q, want it to contain %q", name, got, tc.want)
+		}
+	}
+	if list := mustCall[imageListOutput](t, s, "image_list", args{"recipeId": r.ID}); len(list.Images) != 1 || list.Images[0].ID != image.ID {
+		t.Errorf("images = %+v, want the one of the step", list.Images)
+	}
+}

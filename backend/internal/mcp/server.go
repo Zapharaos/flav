@@ -105,7 +105,7 @@ func registerTools(s toolRegistry) {
 	}, toolRecipeCreate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_patch",
-		Description: "Partially update a recipe: only the provided fields change. Collections (ingredients, utensils, steps, tags) replace the whole set when provided; an empty string clears the cuisine.",
+		Description: "Partially update a recipe: only the provided fields change. Collections (ingredients, utensils, steps, tags) replace the whole set when provided; an empty string clears the cuisine. To change the steps, send them all back with their ids from recipe_get, which keeps their images.",
 		Annotations: destructive,
 	}, toolRecipePatch)
 	addTool(s, &mcpsdk.Tool{
