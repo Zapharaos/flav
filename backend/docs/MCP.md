@@ -260,6 +260,8 @@ image_upload {
 ## 6. Errors & security
 
 - Bad token / revoked / expired → **401** at the HTTP layer.
+- Database unavailable while checking the token → **503**: the token may be valid, retry later.
+- More than 120 requests per minute with a token, or 600 from an IP address → **429**.
 - Tool-level problems (unknown id, invalid status, recipe not found, file too
   large…) are returned as MCP tool errors so the agent can read the message and
   self-correct.
