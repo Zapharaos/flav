@@ -19,6 +19,8 @@ var agentErrors = []error{
 	recipes.ErrFileTooLarge,
 	recipes.ErrCountExceeded,
 	recipes.ErrQuotaExceeded,
+	recipes.ErrCollectionNotFound,
+	recipes.ErrCollectionNameConflict,
 	planning.ErrMealPlanNotFound,
 	planning.ErrMealPlanNameConflict,
 	planning.ErrMealPlanEntryNotFound,

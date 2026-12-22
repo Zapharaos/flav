@@ -26,7 +26,7 @@ type recipeOutput struct {
 
 // recipeFilterInput holds the filters shared by recipe_list and recipe_suggest.
 type recipeFilterInput struct {
-	Source       string   `json:"source,omitempty" jsonschema:"Whose recipes: mine, family, shared (by another user) or all. Default: mine in recipe_list (all with favorites), all in recipe_suggest"`
+	Source       string   `json:"source,omitempty" jsonschema:"Whose recipes: mine, family, shared (by another user) or all. Default: mine in recipe_list (all with favorites), all in recipe_suggest. Not with collectionId"`
 	Statuses     []string `json:"statuses,omitempty" jsonschema:"Filter by status: draft, published, archived"`
 	Difficulties []string `json:"difficulties,omitempty" jsonschema:"Filter by difficulty: easy, medium, hard"`
 	PriceLevels  []string `json:"priceLevels,omitempty" jsonschema:"Filter by price level: low, medium, high"`
@@ -44,11 +44,12 @@ type recipeFilterInput struct {
 
 type recipeListInput struct {
 	recipeFilterInput
-	Favorites bool   `json:"favorites,omitempty" jsonschema:"true to list only the favorites of the user"`
-	SortBy    string `json:"sortBy,omitempty" jsonschema:"Sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course (default createdAt)"`
-	SortDir   string `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
-	Limit     uint64 `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
-	Offset    uint64 `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
+	Favorites    bool   `json:"favorites,omitempty" jsonschema:"true to list only the favorites of the user"`
+	CollectionID string `json:"collectionId,omitempty" jsonschema:"List the recipes of this collection (UUID, see collection_list), whoever owns it. Not with source or favorites"`
+	SortBy       string `json:"sortBy,omitempty" jsonschema:"Sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course (default createdAt)"`
+	SortDir      string `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
+	Limit        uint64 `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
+	Offset       uint64 `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
 }
 
 type recipeListOutput struct {
@@ -186,7 +187,14 @@ func toolRecipeList(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLis
 		return nil, recipeListOutput{}, errUnauthenticated
 	}
 
-	if in.Source == "" && in.Favorites {
+	collectionID, err := parseOptID("collectionId", in.CollectionID)
+	if err != nil {
+		return nil, recipeListOutput{}, err
+	}
+	if collectionID != nil && (in.Source != "" || in.Favorites) {
+		return nil, recipeListOutput{}, errors.New("collectionId cannot be combined with source or favorites")
+	}
+	if in.Source == "" && (in.Favorites || collectionID != nil) {
 		in.Source = "all"
 	}
 	filter, matchable, err := in.toFilter(user.ID)
@@ -202,6 +210,8 @@ func toolRecipeList(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLis
 	var items []recipes.RecipeWithRelations
 	var total int64
 	switch {
+	case collectionID != nil:
+		items, total, err = recipes.R().ListCollectionRecipes(user.ID, *collectionID, filter)
 	case in.Favorites:
 		items, total, err = recipes.R().ListFavoriteRecipes(user.ID, filter)
 	case in.onlyMine():

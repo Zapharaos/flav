@@ -254,6 +254,38 @@ func registerTools(s toolRegistry) {
 		Annotations: destructive,
 	}, toolMealPlanEntryRemove)
 
+	// Collections
+	addTool(s, &mcpsdk.Tool{
+		Name:        "collection_list",
+		Description: "List the collections (named folders of recipes) the user can see: their own, their family's, those shared with them. List the recipes of one with recipe_list and collectionId.",
+		Annotations: readOnly,
+	}, toolCollectionList)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "collection_create",
+		Description: "Create an empty collection. Shared with all the user's families unless private or familyIds is set.",
+		Annotations: additive,
+	}, toolCollectionCreate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "collection_update",
+		Description: "Rename or describe a collection the user owns. Only the provided fields change. Sharing is changed in the app.",
+		Annotations: destructive,
+	}, toolCollectionUpdate)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "collection_delete",
+		Description: "Delete a collection the user owns. Its recipes are kept, but the people who could read them only through it lose access.",
+		Annotations: destructive,
+	}, toolCollectionDelete)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "collection_add_recipes",
+		Description: "Add recipes of the user to a collection they own. Everyone the collection is shared with (familyShares, sharedWith) can then read these recipes: tell the user when it is shared.",
+		Annotations: additive,
+	}, toolCollectionAddRecipes)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "collection_remove_recipes",
+		Description: "Take recipes out of a collection the user owns. The recipes are kept.",
+		Annotations: destructive,
+	}, toolCollectionRemoveRecipes)
+
 	// Shopping lists
 	addTool(s, &mcpsdk.Tool{
 		Name:        "shopping_list_list",

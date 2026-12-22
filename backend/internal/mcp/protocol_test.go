@@ -207,8 +207,8 @@ func TestProtocolReadOnlyToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 15 {
-		t.Errorf("%d tools offered, want the 15 that only read", len(list.Tools))
+	if len(list.Tools) != 16 {
+		t.Errorf("%d tools offered, want the 16 that only read", len(list.Tools))
 	}
 	mustCall[recipeOutput](t, s, "recipe_get", args{"id": id})
 
@@ -569,6 +569,63 @@ func TestProtocolSuggestions(t *testing.T) {
 			t.Errorf("error = %q, want it to contain %q", got, want)
 		}
 	}
+}
+
+func TestProtocolCollections(t *testing.T) {
+	alice, bob, familyID := setupFamily(t)
+	create := func(s *mcpsdk.ClientSession, title string) string {
+		return mustCall[recipeOutput](t, s, "recipe_create", args{"title": title, "status": "published", "tags": []string{title}}).Recipe.ID
+	}
+	pie, stew, bobs := create(alice, "pie"), create(alice, "stew"), create(bob, "bread")
+	shared := mustCall[collectionOutput](t, alice, "collection_create", args{"name": "Sundays"}).Collection
+	private := mustCall[collectionOutput](t, alice, "collection_create", args{"name": "Secret", "private": true}).Collection
+	if len(shared.FamilyIDs) != 1 || shared.FamilyIDs[0].String() != familyID || len(private.FamilyIDs) != 0 {
+		t.Fatalf("families: %v and %v", shared.FamilyIDs, private.FamilyIDs)
+	}
+	id := shared.ID.String()
+
+	if c := mustCall[collectionOutput](t, alice, "collection_add_recipes", args{"collectionId": id, "recipeIds": []string{pie, stew, pie}}).Collection; c.RecipeCount != 2 || len(c.FamilyShares) != 1 {
+		t.Errorf("after collection_add_recipes: %+v", c)
+	}
+	if got := mustCall[collectionListOutput](t, bob, "collection_list", nil); got.Total != 1 || got.Collections[0].ID != shared.ID {
+		t.Errorf("collections of the relative = %+v", got)
+	}
+	for want, in := range map[int64]args{2: {}, 1: {"tags": []string{"pie"}}, 0: {"tags": []string{"bread"}}} {
+		in["collectionId"] = id
+		if got := mustCall[recipeListOutput](t, bob, "recipe_list", in).Total; got != want {
+			t.Errorf("recipe_list %v: %d recipes, want %d", in, got, want)
+		}
+	}
+
+	for _, tc := range []struct {
+		s          *mcpsdk.ClientSession
+		tool, want string
+		in         args
+	}{
+		{bob, "recipe_list", "recipe-collection-not-found", args{"collectionId": private.ID.String()}},
+		{bob, "recipe_list", "cannot be combined", args{"collectionId": id, "source": "mine"}},
+		{bob, "collection_add_recipes", "own collections", args{"collectionId": id, "recipeIds": []string{bobs}}},
+		{bob, "collection_remove_recipes", "own collections", args{"collectionId": id, "recipeIds": []string{pie}}},
+		{bob, "collection_update", "own collections", args{"id": id, "name": "Mine"}},
+		{bob, "collection_delete", "own collections", args{"id": id}},
+		{alice, "collection_add_recipes", bobs + " not found", args{"collectionId": id, "recipeIds": []string{bobs}}},
+		{alice, "collection_add_recipes", "recipeIds is empty", args{"collectionId": id, "recipeIds": []string{}}},
+		{alice, "collection_create", "name-conflict", args{"name": "sundays"}},
+		{alice, "collection_create", "name-required", args{"name": " "}},
+	} {
+		if _, got := call[args](t, tc.s, tc.tool, tc.in); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: error = %q, want it to contain %q", tc.tool, got, tc.want)
+		}
+	}
+
+	if c := mustCall[collectionOutput](t, alice, "collection_update", args{"id": id, "description": "slow food"}).Collection; c.Name != "Sundays" || c.Description != "slow food" || len(c.FamilyIDs) != 1 || c.RecipeCount != 2 {
+		t.Errorf("after collection_update: %+v", c)
+	}
+	if c := mustCall[collectionOutput](t, alice, "collection_remove_recipes", args{"collectionId": id, "recipeIds": []string{pie}}).Collection; c.RecipeCount != 1 {
+		t.Errorf("%d recipes after removal, want 1", c.RecipeCount)
+	}
+	mustCall[deleteOutput](t, alice, "collection_delete", args{"id": id})
+	mustCall[recipeOutput](t, alice, "recipe_get", args{"id": stew})
 }
 
 func TestProtocolShoppingLists(t *testing.T) {
