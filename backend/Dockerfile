@@ -37,8 +37,8 @@ COPY --from=build /app/bin/flav-backend .
 # Copy config files from the build stage
 COPY --from=build /app/config ./config
 
-# Create volume for logs
-VOLUME /root/logs
+# Create volumes for logs and uploaded photos
+VOLUME /root/logs /root/data/attachments
 
 # Expose the port the app runs on
 EXPOSE 3000

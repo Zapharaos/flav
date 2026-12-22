@@ -11,10 +11,14 @@ services:
     volumes:
       - ./logs:/root/logs
       - ./config:/root/config
+      # Uploaded photos: without this they are lost when the container is recreated.
+      - ./data/attachments:/root/data/attachments
     env_file:
       - .env
     environment:
       - APP_ENV=${APP_ENV:-}
+      - FLAV_POSTGRES_HOSTNAME=postgres
+      - FLAV_POSTGRES_PORT=5432
     depends_on:
       postgres:
         condition: service_healthy
