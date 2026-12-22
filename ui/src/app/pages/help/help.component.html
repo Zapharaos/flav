@@ -1,0 +1,66 @@
+<div class="flex gap-10">
+  <!-- On small screens the contents page (first chapter) plays this role. -->
+  <nav
+    class="hidden lg:block w-56 shrink-0 self-start sticky top-10"
+    [attr.aria-label]="'help.toc' | translate">
+    <ul class="list-none m-0 p-0 flex flex-col gap-1">
+      @for (chapter of chapters; track chapter.slug) {
+        <li>
+          <a
+            [routerLink]="[base, chapter.slug]"
+            [attr.aria-current]="$index === index() ? 'page' : null"
+            [class]="
+              $index === index()
+                ? 'bg-primary-500/10 text-primary-500 font-medium'
+                : 'text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800/50 hover:text-surface-800 dark:hover:text-surface-200'
+            "
+            class="block px-3 py-2 rounded-lg text-sm transition-colors">
+            {{ 'help.chapters.' + chapter.slug | translate }}
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <article class="flex-1 min-w-0">
+    @if (index() > 0) {
+      <a
+        [routerLink]="base"
+        class="lg:hidden inline-flex items-center gap-2 mb-4 text-sm text-surface-500 dark:text-surface-400 hover:text-primary-500 transition-colors">
+        <i class="pi pi-list text-xs"></i>{{ 'help.toc' | translate }}
+      </a>
+    }
+
+    @if (content.isLoading()) {
+      <p class="m-0 text-sm text-surface-500 dark:text-surface-400">{{ 'common.loading' | translate }}</p>
+    } @else if (content.error()) {
+      <p class="m-0 text-sm text-red-500" role="alert">{{ 'help.error' | translate }}</p>
+    } @else {
+      <div class="help-markdown" [innerHTML]="content.value()" (click)="onContentClick($event)"></div>
+    }
+
+    <nav
+      class="flex justify-between gap-4 mt-10 pt-6 border-t border-surface-200 dark:border-surface-800 text-sm">
+      @if (previous(); as chapter) {
+        <a [routerLink]="[base, chapter.slug]" class="flex items-center gap-3 text-primary-500 hover:underline">
+          <i class="pi pi-arrow-left text-xs"></i>
+          <span>
+            <span class="block text-xs text-surface-500 dark:text-surface-400">{{ 'help.previous' | translate }}</span>
+            {{ 'help.chapters.' + chapter.slug | translate }}
+          </span>
+        </a>
+      }
+      @if (next(); as chapter) {
+        <a
+          [routerLink]="[base, chapter.slug]"
+          class="ml-auto flex items-center gap-3 text-right text-primary-500 hover:underline">
+          <span>
+            <span class="block text-xs text-surface-500 dark:text-surface-400">{{ 'help.next' | translate }}</span>
+            {{ 'help.chapters.' + chapter.slug | translate }}
+          </span>
+          <i class="pi pi-arrow-right text-xs"></i>
+        </a>
+      }
+    </nav>
+  </article>
+</div>

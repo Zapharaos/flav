@@ -75,6 +75,7 @@ export class CommandRegistryService {
       nav('sessions', 'settings', 'pi pi-desktop', '/app/profile/sessions'),
       nav('mcp', 'settings', 'pi pi-key', '/app/profile/mcp', 'mcp api token'),
       nav('settings', 'settings', 'pi pi-cog', '/app/settings'),
+      nav('help', 'settings', 'pi pi-question-circle', '/app/help'),
 
       // Actions
       {

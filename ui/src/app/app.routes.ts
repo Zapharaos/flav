@@ -171,6 +171,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'app/help',
+        loadComponent: () => import('@pages/help/help.component').then((m) => m.HelpComponent),
+      },
+      {
+        path: 'app/help/:page',
+        loadComponent: () => import('@pages/help/help.component').then((m) => m.HelpComponent),
+      },
+      {
         path: 'app/settings',
         loadComponent: () =>
           import('@pages/settings/settings.component').then((m) => m.SettingsComponent),

@@ -49,6 +49,7 @@
     "profile": "Profil",
     "admin": "Administration",
     "settings": "Paramètres",
+    "help": "Aide",
     "recipes": "Recettes",
     "favorites": "Favoris",
     "shared": "Partagé avec moi",
@@ -1241,6 +1242,28 @@
       "family_member_removed": "vous a retiré de la famille"
     }
   },
+  "help": {
+    "toc": "Sommaire",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "error": "Impossible de charger cette page d'aide.",
+    "chapters": {
+      "contents": "Sommaire",
+      "getting-started": "Premiers pas",
+      "navigation": "Se repérer dans l'application",
+      "dashboard": "Accueil",
+      "recipes": "Recettes",
+      "collections-favorites-references": "Collections, favoris et références",
+      "family-and-sharing": "Famille et partage",
+      "meal-plans": "Menus",
+      "shopping-lists": "Listes de courses",
+      "wishes": "Souhaits",
+      "profile-settings-notifications": "Profil, paramètres et notifications",
+      "ai-assistant": "Connecter un assistant IA",
+      "administration": "Administration",
+      "faq-troubleshooting": "FAQ et dépannage"
+    }
+  },
   "combobox": {
     "create": "Créer « {{name}} »"
   },
@@ -1334,6 +1357,10 @@
     "settings": {
       "label": "Paramètres",
       "keywords": "réglages préférences options langue thème"
+    },
+    "help": {
+      "label": "Aide",
+      "keywords": "guide documentation manuel faq assistance mode d'emploi"
     },
     "logout": {
       "label": "Se déconnecter",
