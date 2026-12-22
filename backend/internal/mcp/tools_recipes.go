@@ -24,9 +24,9 @@ type recipeOutput struct {
 	Recipe recipeDTO `json:"recipe"`
 }
 
-type recipeListInput struct {
-	Source       string   `json:"source,omitempty" jsonschema:"Whose recipes: mine (default), family, shared (by another user) or all; all is the default with favorites"`
-	Favorites    bool     `json:"favorites,omitempty" jsonschema:"true to list only the favorites of the user"`
+// recipeFilterInput holds the filters shared by recipe_list and recipe_suggest.
+type recipeFilterInput struct {
+	Source       string   `json:"source,omitempty" jsonschema:"Whose recipes: mine, family, shared (by another user) or all. Default: mine in recipe_list (all with favorites), all in recipe_suggest"`
 	Statuses     []string `json:"statuses,omitempty" jsonschema:"Filter by status: draft, published, archived"`
 	Difficulties []string `json:"difficulties,omitempty" jsonschema:"Filter by difficulty: easy, medium, hard"`
 	PriceLevels  []string `json:"priceLevels,omitempty" jsonschema:"Filter by price level: low, medium, high"`
@@ -40,10 +40,15 @@ type recipeListInput struct {
 	MaxPrepTime  *int     `json:"maxPrepTime,omitempty" jsonschema:"Maximum prep time in minutes"`
 	MaxTotalTime *int     `json:"maxTotalTime,omitempty" jsonschema:"Maximum total time (prep+cook+rest) in minutes"`
 	Query        string   `json:"query,omitempty" jsonschema:"Free-text search over title, description and note"`
-	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course (default createdAt)"`
-	SortDir      string   `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
-	Limit        uint64   `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
-	Offset       uint64   `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
+}
+
+type recipeListInput struct {
+	recipeFilterInput
+	Favorites bool   `json:"favorites,omitempty" jsonschema:"true to list only the favorites of the user"`
+	SortBy    string `json:"sortBy,omitempty" jsonschema:"Sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course (default createdAt)"`
+	SortDir   string `json:"sortDir,omitempty" jsonschema:"Sort direction: asc or desc (default desc)"`
+	Limit     uint64 `json:"limit,omitempty" jsonschema:"Page size, default 25, max 200"`
+	Offset    uint64 `json:"offset,omitempty" jsonschema:"Number of items to skip for pagination"`
 }
 
 type recipeListOutput struct {
@@ -188,6 +193,7 @@ func toolRecipeList(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLis
 	if err != nil {
 		return nil, recipeListOutput{}, err
 	}
+	filter.SortBy, filter.SortDir, filter.Limit, filter.Offset = in.SortBy, in.SortDir, in.Limit, in.Offset
 	filter.Normalize()
 	if !matchable {
 		return nil, recipeListOutput{Items: []recipeDTO{}, Total: 0, Limit: filter.Limit, Offset: filter.Offset}, nil
@@ -468,12 +474,12 @@ func toStepPatch(userID, recipeID uuid.UUID, in []recipeStepInput) ([]recipes.St
 	return out, nil
 }
 
-func (in recipeListInput) onlyMine() bool { return in.Source == "" || in.Source == "mine" }
+func (in recipeFilterInput) onlyMine() bool { return in.Source == "" || in.Source == "mine" }
 
 // toFilter converts the tool input into a repository ListFilter. The bool result
 // is false when a name-based reference filter matches nothing that exists, in which
 // case the caller should short-circuit to an empty result.
-func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, error) {
+func (in recipeFilterInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, error) {
 	f := recipes.ListFilter{
 		Statuses:     in.Statuses,
 		Difficulties: in.Difficulties,
@@ -485,10 +491,6 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 		MaxPrepTime:  in.MaxPrepTime,
 		MaxTotalTime: in.MaxTotalTime,
 		Search:       in.Query,
-		SortBy:       in.SortBy,
-		SortDir:      in.SortDir,
-		Limit:        in.Limit,
-		Offset:       in.Offset,
 	}
 
 	source := in.Source

@@ -113,7 +113,7 @@ func TestMCPRecipeToolFlow(t *testing.T) {
 	}
 
 	// list filtered by status
-	_, list, err := toolRecipeList(ctx, nil, recipeListInput{Statuses: []string{"published"}})
+	_, list, err := toolRecipeList(ctx, nil, recipeListInput{recipeFilterInput: recipeFilterInput{Statuses: []string{"published"}}})
 	if err != nil || list.Total < 1 || len(list.Items) < 1 {
 		t.Fatalf("list: total=%d err=%v", list.Total, err)
 	}

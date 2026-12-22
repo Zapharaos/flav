@@ -188,7 +188,7 @@ func TestProtocolToolHints(t *testing.T) {
 			continue
 		}
 		reads := strings.HasSuffix(tool.Name, "_list") || strings.HasSuffix(tool.Name, "_get") ||
-			strings.HasSuffix(tool.Name, "_read") || tool.Name == "recipe_vocabulary"
+			strings.HasSuffix(tool.Name, "_read") || tool.Name == "recipe_vocabulary" || tool.Name == "recipe_suggest"
 		if tool.Annotations.ReadOnlyHint != reads {
 			t.Errorf("%s: readOnlyHint = %v, want %v", tool.Name, tool.Annotations.ReadOnlyHint, reads)
 		}
@@ -207,8 +207,8 @@ func TestProtocolReadOnlyToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 14 {
-		t.Errorf("%d tools offered, want the 14 that only read", len(list.Tools))
+	if len(list.Tools) != 15 {
+		t.Errorf("%d tools offered, want the 15 that only read", len(list.Tools))
 	}
 	mustCall[recipeOutput](t, s, "recipe_get", args{"id": id})
 
@@ -522,6 +522,52 @@ func TestProtocolFavorites(t *testing.T) {
 	}
 	if r := mustCall[recipeOutput](t, bob, "recipe_favorite_set", args{"id": recipe, "favorite": false}).Recipe; r.Favorite || favorites(bob, args{}) != 0 {
 		t.Error("the favorite is still there")
+	}
+}
+
+func TestProtocolSuggestions(t *testing.T) {
+	alice, bob, _ := setupFamily(t)
+	tag := uuid.NewString()
+	create := func(title string) string {
+		return mustCall[recipeOutput](t, alice, "recipe_create", args{"title": title, "status": "published", "tags": []string{tag}}).Recipe.ID
+	}
+	planned, cooked, fresh := create("Planned"), create("Cooked"), create("Fresh")
+	// suggest maps the suggested recipes to their reason.
+	suggest := func(in args) map[string]string {
+		in["tags"] = []string{tag}
+		got := map[string]string{}
+		for _, s := range mustCall[recipeSuggestOutput](t, bob, "recipe_suggest", in).Suggestions {
+			got[s.Recipe.ID] = s.Reason
+		}
+		return got
+	}
+
+	history := mustCall[mealPlanOutput](t, bob, "meal_plan_create", args{"name": "Last week"}).MealPlan.ID.String()
+	entry := mustCall[mealPlanOutput](t, bob, "meal_plan_entry_add", args{"mealPlanId": history, "recipeId": cooked}).MealPlan.Entries[0].ID.String()
+	mustCall[mealPlanOutput](t, bob, "meal_plan_entry_update", args{"mealPlanId": history, "entryId": entry, "cooked": true})
+	plan := mustCall[mealPlanOutput](t, bob, "meal_plan_create", args{"name": "Week"}).MealPlan.ID.String()
+	mustCall[mealPlanOutput](t, bob, "meal_plan_entry_add", args{"mealPlanId": plan, "recipeId": planned})
+
+	if got := suggest(args{"mealPlanId": plan}); len(got) != 2 || got[cooked] != "recent" || got[fresh] != "never_cooked" {
+		t.Errorf("suggestions for the plan = %v", got)
+	}
+	if got := suggest(args{"excludeIds": []string{cooked, fresh}}); len(got) != 1 || got[planned] == "" {
+		t.Errorf("suggestions with exclusions = %v", got)
+	}
+	if got := suggest(args{"count": 1}); len(got) != 1 {
+		t.Errorf("%d suggestions, want 1", len(got))
+	}
+	if got := suggest(args{"source": "mine"}); len(got) != 0 {
+		t.Errorf("suggestions among the own recipes = %v", got)
+	}
+	for want, in := range map[string]args{
+		"meal-plan-not-found":     {"mealPlanId": uuid.NewString()},
+		"shopping-list-not-found": {"shoppingListId": uuid.NewString()},
+		"count must be":           {"count": 201},
+	} {
+		if _, got := call[args](t, bob, "recipe_suggest", in); !strings.Contains(got, want) {
+			t.Errorf("error = %q, want it to contain %q", got, want)
+		}
 	}
 }
 

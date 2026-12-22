@@ -94,6 +94,11 @@ func registerTools(s toolRegistry) {
 		Annotations: readOnly,
 	}, toolRecipeList)
 	addTool(s, &mcpsdk.Tool{
+		Name:        "recipe_suggest",
+		Description: "Suggest what to cook among the recipes the user can read, with the filters of recipe_list. Prefers the recipes not cooked recently (from the entries ticked as cooked in the user's own meal plans), varies them, and favors the favorites a little. Prefer it to recipe_list to plan meals, with mealPlanId to complete a plan. The result changes at each call.",
+		Annotations: readOnly,
+	}, toolRecipeSuggest)
+	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_get",
 		Description: "Get a single recipe by id, the user's own or one shared with them (owned=false, read-only here), including its ingredients, steps, utensils, tags, images and total time.",
 		Annotations: readOnly,
