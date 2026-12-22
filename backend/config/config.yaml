@@ -1,0 +1,409 @@
+app:
+
+  # Specify the application environment (development, production, etc.)
+  # Default value: "development"
+  env: "development"
+
+  # Base URL of the frontend application. All frontend paths (email links, the SSO
+  # login redirect, etc.) are built as "{base_url}{path}".
+  # IMPORTANT: In production, override this via FLAV_APP_BASE_URL.
+  # Default value: "http://localhost:4200"
+  base_url: "http://localhost:4200"
+
+# Server configuration
+server:
+  # Specify the server host
+  # Default value: "127.0.0.1"
+  host: ""
+
+  # Specify the server port
+  # Default value: 3000
+  port: 3000
+
+# Geo-IP configuration (MaxMind GeoLite2)
+geoip:
+  # Path to the MaxMind GeoLite2-Country.mmdb database file.
+  # Download free from https://www.maxmind.com/en/geolite2/signup (requires registration).
+  # Update monthly per the MaxMind license.
+  # When empty or the file is missing, geo-IP lookups are silently disabled —
+  # no other functionality is affected (graceful degradation).
+  # In production, set FLAV_GEOIP_DB_PATH or override here.
+  # Default value: "data/geoip/ip-to-country.mmdb"
+  db_path: "data/geoip/ip-to-country.mmdb"
+
+  # ISO 3166-1 alpha-2 country code returned for loopback addresses (::1, 127.0.0.1)
+  # when running in development. Leave empty to return no country for loopback IPs.
+  # Default value: "FR"
+  dev_country: "FR"
+
+logger:
+  # Specify the logger configuration
+  # Default value: "false"
+  production: false
+
+  # Specify the logger level
+  # Default value: "info"
+  level: debug
+
+  # Lumberjack log rotation configuration
+  rotation:
+    # Specify the log file path
+    # Default value: "logs/flav.log"
+    filename: "logs/flav.log"
+
+    # Specify the maximum size of the log file before rotation (in megabytes)
+    # Default value: 10
+    max_size: 10
+
+    # Specify the maximum number of old log files to retain
+    # Default value: 5
+    max_backups: 5
+
+    # Specify the maximum number of days to retain old log files.
+    # Access logs contain IP addresses; 90 days is a reasonable default.
+    # Default value: 90
+    max_age: 90
+
+    # Specify if rotated log files should be compressed
+    # Default value: true
+    compress: true
+
+# Specify the timezone
+# Default value: "Europe/Paris"
+timezone: 'Europe/Paris'
+
+# File storage configuration (recipe & ingredient images, videos, …)
+storage:
+  # Directory where uploaded files are stored (local disk backend).
+  # The directory is created on startup if it does not exist.
+  # In production, override via FLAV_STORAGE_ATTACHMENTS_PATH.
+  # Default value: "data/attachments"
+  attachments_path: "data/attachments"
+
+  # Maximum allowed size per uploaded image, in megabytes.
+  # Default value: 10
+  max_upload_mb: 10
+
+  # Maximum allowed size per uploaded video, in megabytes.
+  # Default value: 200
+  max_video_upload_mb: 200
+
+  # Maximum number of images (cover/gallery/step) per recipe.
+  # Default value: 20
+  max_images_per_recipe: 20
+
+  # Maximum number of videos per recipe.
+  # Default value: 5
+  max_videos_per_recipe: 5
+
+  # Maximum total storage per user across all recipes, in megabytes.
+  # Set to 0 to disable the per-user quota (unlimited).
+  # Default value: 0
+  max_user_quota_mb: 0
+
+  # Allowed MIME types for image uploads. Files whose detected type is not in
+  # this list are rejected with 400 MIME_NOT_ALLOWED.
+  # Default value: [image/jpeg, image/png, image/webp, image/gif]
+  allowed_image_mimes:
+    - image/jpeg
+    - image/png
+    - image/webp
+    - image/gif
+
+  # Allowed MIME types for video uploads (role=video).
+  # Default value: [video/mp4, video/webm]
+  allowed_video_mimes:
+    - video/mp4
+    - video/webm
+
+# Automatic web image lookup for shared ingredients & utensils.
+images:
+  # Image search provider used to illustrate shared library entries.
+  # Supported: "wikimedia" (no API key, Creative-Commons/public-domain images).
+  # Set to "" to disable image search entirely (no autofetch, no manual refetch).
+  # Default value: "wikimedia"
+  provider: "wikimedia"
+
+  # Wikipedia language edition queried by the wikimedia provider.
+  # Default value: "en"
+  wikimedia_lang: "en"
+
+  # Per-request timeout (seconds) for the provider search and image download.
+  # Default value: 8
+  timeout_seconds: 8
+
+  # Minimum match confidence (0..1) required to accept a found image. The candidate
+  # is scored on how well the article title matches the name, plus a bonus when its
+  # description/qualifier fits the domain (food for ingredients, kitchen tools for
+  # utensils). Disambiguation pages are always rejected. Below this threshold no
+  # image is stored — so an ambiguous name yields nothing rather than a wrong image.
+  # Default value: 0.6
+  min_match: 0.6
+
+  # When true, a new shared ingredient/utensil triggers a best-effort, asynchronous
+  # image fetch as soon as it is created (including when auto-created while saving a
+  # recipe). When false, images are only fetched via the admin "refetch" endpoint.
+  # Default value: false
+  autofetch_on_create: false
+
+  # Background worker pool size and queue capacity for autofetch.
+  # Default values: 2 / 256
+  autofetch_workers: 2
+  autofetch_queue_size: 256
+
+# Document export (recipe PDF).
+export:
+  pdf:
+    # Path to a Chromium-based browser executable (Microsoft Edge, Google Chrome or
+    # Chromium) used to render recipe PDFs from print-ready HTML. When empty, PATH
+    # and the common install locations are searched automatically. When no browser
+    # is found, the PDF export endpoint returns 501 Not Implemented.
+    # In production, set FLAV_EXPORT_PDF_BROWSER_PATH if the browser is not on PATH.
+    # Default value: "" (auto-detect)
+    browser_path: ""
+
+    # Maximum seconds allowed for a single HTML→PDF conversion.
+    # Default value: 60
+    timeout_seconds: 60
+
+# CORS configuration
+cors:
+  # Enable or disable CORS
+  # Default value: true
+  enabled: true
+
+  # Specify allowed origins for CORS
+  # IMPORTANT: restrict this to your actual frontend domain(s) in production.
+  # Using wildcards ("https://*") allows any origin and is equivalent to disabling CORS.
+  # Default value: ["http://localhost:4200"]
+  allowed_origins:
+    - "http://localhost:4200"
+    - "http://localhost:62167"
+
+  # Specify allowed methods for CORS
+  # Default value: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+  allowed_methods:
+    - "GET"
+    - "POST"
+    - "PUT"
+    - "PATCH"
+    - "DELETE"
+    - "OPTIONS"
+
+  # Specify allowed headers for CORS
+  # Default value: ["Accept", "Accept-Language", "Authorization", "Content-Type", "X-CSRF-Token"]
+  allowed_headers:
+    - "Accept"
+    - "Accept-Language"
+    - "Authorization"
+    - "Content-Type"
+    - "X-CSRF-Token"
+
+  # Allow credentials
+  # Default value: true
+  allow_credentials: true
+
+  # Maximum age in seconds
+  # Default value: 300
+  max_age: 300
+
+# Rate limiting configuration
+rate_limit:
+
+  # Enable or disable rate limiting globally
+  # Default value: true
+  enabled: true
+
+  # Rate limit for the /auth/token (login) endpoint — prevents brute-force attacks.
+  # Applied per IP address.
+  auth:
+    # Maximum login attempts per window
+    # Default value: 10
+    max_requests: 10
+
+    # Time window for login attempts
+    # Expressed as a Golang duration
+    # Default value: "1m"
+    window: "1m"
+
+# Postgres configuration
+postgres:
+  # Specify the postgresql host name
+  # Default value: "localhost"
+  hostname: localhost
+
+  # Specify the postgresql port
+  # Default value: "5434"
+  port: 5434
+
+  # Specify the postgresql database name
+  # Default value: "postgres"
+  dbname: flav
+
+  # Specify the postgresql user name
+  # Default value: "postgres"
+  username: postgres
+
+  # Specify the postgresql user password
+  # Default value: "postgres"
+  password: postgres
+
+  # Specify the postgresql connection pool maximum open connection
+  # Default value: "10"
+  conn_pool_max_open: 10
+
+  # Specify the postgresql connection pool maximum idle connection
+  # Default value: "10"
+  conn_pool_max_idle: 10
+
+  # Specify the postgresql connection pool maximum idle connection
+  # Expressed as a Golang duration
+  # Default value: "0"
+  conn_max_lifetime: 0
+
+  # Specify whether the migrations should be run automatically on startup
+  # Default value: true
+  migrate_on_startup: true
+
+  # Specify whether the database should be seeded on startup
+  # Default value: true
+  seed_on_startup: true
+
+# Redis configuration
+redis:
+
+  # Whether to use Redis for the ephemeral key-value store (JWT revocation, SSO
+  # login flow state, failed-login throttle). When false (default), an in-process
+  # store is used instead: no Redis container needed — lighter to run on a small
+  # host. Trade-offs of the in-process store: state is lost on restart (a revoked
+  # but unexpired JWT could work again until it expires; in-flight SSO logins must
+  # be retried; soft-lock counters reset) and it is NOT shared across replicas.
+  # Enable this only when running multiple backend instances behind a load balancer.
+  # Default value: false
+  enabled: false
+
+  # Specify the Redis host
+  # Use "redis" when running through Docker, "localhost" otherwise
+  # Default value: "redis"
+  host: "redis"
+
+  # Specify the Redis port
+  # The port on which the Redis server is running
+  # Default value: "6379"
+  port: 6379
+
+  # Specify the Redis password
+  # Used to authenticate with the Redis database
+  # Default value: ""
+  password: ""
+
+  # Specify the Redis database number
+  # Used to select the database in Redis
+  # Default value: "0"
+  db: 0
+
+  # Specify the maximum number of connections in the Redis connection pool
+  # Default value: "10"
+  pool_size: 10
+
+auth:
+  # Registration configuration
+  registration:
+    # Enable or disable user registration (signup).
+    # When disabled, the /auth/register endpoint is not registered (returns 404).
+    # Login (/auth/token) is never affected by this setting.
+    # Default value: true
+    enabled: true
+
+  # JWT signing key used to sign and verify JWT tokens
+  # IMPORTANT: In production, override this with a secure random string via environment variable:
+  # FLAV_AUTH_JWT_SIGNING_KEY="your-secure-random-key-here"
+  # You can generate a secure key with: openssl rand -base64 64
+  # Default value: "dev-auth-key-CHANGE-THIS-IN-PRODUCTION"
+  jwt_signing_key: "dev-auth-key-CHANGE-THIS-IN-PRODUCTION"
+
+  # The superuser configuration, which is used to create the first user in the system
+  # This user will have all permissions and can manage other users
+  superuser:
+
+    # Specify whether the superuser should be created automatically on startup
+    # Default value: true
+    create_on_startup: true
+
+    # Specify the superuser username
+    # Default value: "admin"
+    username: admin
+
+    # Specify the superuser password
+    # Default value: "admin"
+    password: admin
+
+  # Single Sign-On via OpenID Connect (backend-driven Authorization Code + PKCE).
+  sso:
+
+    # Enable or disable SSO login. When disabled, /auth/sso/* routes are not mounted.
+    # Default value: false
+    enabled: false
+
+    # Front-end URL the callback redirects to with a one-time ?code= handoff.
+    # The SPA then POSTs that code to /auth/sso/exchange to obtain the JWT.
+    post_login_redirect: "http://localhost:4200/auth/callback"
+
+    # OIDC providers keyed by the {provider} used in the URL path.
+    # Add one block per issuer. The issuer must expose OIDC discovery
+    # (/.well-known/openid-configuration). LLDAP is NOT an issuer — put Authelia,
+    # Authentik, Keycloak, etc. in front of it.
+    providers: {}
+      # authelia:
+      #   issuer: "https://auth.example.com"
+      #   client_id: "flav-backend"
+      #   # Override in production via FLAV_AUTH_SSO_PROVIDERS_AUTHELIA_CLIENT_SECRET
+      #   client_secret: ""
+      #   redirect_url: "http://localhost:3000/api/v1/auth/sso/authelia/callback"
+      #   scopes: ["openid", "profile", "email"]
+
+# MCP (Model Context Protocol) configuration
+#
+# The MCP server is exposed at POST /api/v1/mcp and is authenticated with dedicated
+# MCP tokens (NOT the JWT). Tokens are minted and revoked under /api/v1/user/mcp/tokens.
+# See docs/MCP.md for the tool catalogue and client setup.
+mcp:
+
+  # Secret key used to hash MCP tokens (HMAC-SHA256). Tokens are never stored in
+  # plain text — only their keyed hash is persisted.
+  # IMPORTANT: In production, override this with a secure random string via the
+  # MCP_TOKEN_SECRET environment variable (or FLAV_MCP_TOKEN_SECRET).
+  # Generate one with: openssl rand -base64 64
+  # Default value: "dev-mcp-key-CHANGE-THIS-IN-PRODUCTION"
+  token_secret: "dev-mcp-key-CHANGE-THIS-IN-PRODUCTION"
+
+  # Default token lifetime in days when the caller does not specify expires_days.
+  # 0 means unlimited (no expiry). Set to a positive number to enforce a default lifetime.
+  # Default value: 0 (unlimited)
+  default_expiry_days: 0
+
+  # Maximum token lifetime in days; requests exceeding this are rejected.
+  # Default value: 365
+  max_expiry_days: 365
+
+  # Name applied to a token when the caller does not provide one.
+  # Default value: "MCP Token"
+  default_token_name: "MCP Token"
+
+# Security configuration
+security:
+
+  # Soft lock: temporarily lock an account after repeated failed login attempts.
+  soft_lock:
+
+    # Number of failed login attempts within the window before the account is locked.
+    # Default value: 5
+    failed_attempts: 5
+
+    # Rolling window (in minutes) during which failures are counted.
+    # Default value: 15
+    window_minutes: 15
+
+    # How long the account is locked after reaching the threshold (in minutes).
+    # Default value: 30
+    lock_duration_minutes: 30
