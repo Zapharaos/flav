@@ -500,6 +500,31 @@ func TestProtocolMealPlans(t *testing.T) {
 	mustCall[deleteOutput](t, alice, "meal_plan_delete", args{"id": planID})
 }
 
+func TestProtocolFavorites(t *testing.T) {
+	alice, bob, _ := setupFamily(t)
+	create := func(status string) string {
+		return mustCall[recipeOutput](t, alice, "recipe_create", args{"title": "Soup", "status": status}).Recipe.ID
+	}
+	recipe, draft := create("published"), create("draft")
+	favorites := func(s *mcpsdk.ClientSession, in args) int64 {
+		in["favorites"] = true
+		return mustCall[recipeListOutput](t, s, "recipe_list", in).Total
+	}
+
+	if r := mustCall[recipeOutput](t, bob, "recipe_favorite_set", args{"id": recipe, "favorite": true}).Recipe; !r.Favorite {
+		t.Error("the recipe is not marked as a favorite")
+	}
+	if all, mine, hers := favorites(bob, args{}), favorites(bob, args{"source": "mine"}), favorites(alice, args{}); all != 1 || mine != 0 || hers != 0 {
+		t.Errorf("favorites = %d, own ones = %d, those of the relative = %d; want 1, 0, 0", all, mine, hers)
+	}
+	if _, got := call[args](t, bob, "recipe_favorite_set", args{"id": draft, "favorite": true}); !strings.Contains(got, "recipe not found") {
+		t.Errorf("draft of a relative: error = %q", got)
+	}
+	if r := mustCall[recipeOutput](t, bob, "recipe_favorite_set", args{"id": recipe, "favorite": false}).Recipe; r.Favorite || favorites(bob, args{}) != 0 {
+		t.Error("the favorite is still there")
+	}
+}
+
 func TestProtocolShoppingLists(t *testing.T) {
 	alice, bob, _ := setupFamily(t)
 	recipeID := mustCall[recipeOutput](t, alice, "recipe_create", args{"title": "Soup", "servings": 2, "status": "published",

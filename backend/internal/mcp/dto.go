@@ -63,6 +63,7 @@ type recipeDTO struct {
 	// Owned is false for a recipe of someone else, which the tools can only read.
 	Owned       bool   `json:"owned"`
 	OwnerName   string `json:"ownerName,omitempty"`
+	Favorite    bool   `json:"favorite"`
 	Title       string `json:"title"`
 	Description string `json:"description,omitempty"`
 	Cuisine     string `json:"cuisine,omitempty"`
@@ -177,6 +178,7 @@ func toRecipeDTO(rec recipes.RecipeWithRelations, viewerID uuid.UUID) recipeDTO 
 		ID:               rec.ID.String(),
 		Owned:            rec.UserID == viewerID,
 		OwnerName:        rec.OwnerName,
+		Favorite:         rec.IsFavorite,
 		Title:            rec.Title,
 		Description:      rec.Description,
 		Cuisine:          cuisine,

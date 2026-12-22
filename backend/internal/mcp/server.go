@@ -90,7 +90,7 @@ func registerTools(s toolRegistry) {
 	// Recipes
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_list",
-		Description: "List and search recipes: the user's own by default, or with source those of the family, those shared by other users, or all. Filters (status, difficulty, price level, nutri/green score, cuisine, tag/utensil names, max prep/total time, free-text query), sorting and pagination. Returns a page of recipes plus the total match count.",
+		Description: "List and search recipes: the user's own by default, or with source those of the family, those shared by other users, or all. favorites=true keeps the favorites of the user only. Filters (status, difficulty, price level, nutri/green score, cuisine, tag/utensil names, max prep/total time, free-text query), sorting and pagination. Returns a page of recipes plus the total match count.",
 		Annotations: readOnly,
 	}, toolRecipeList)
 	addTool(s, &mcpsdk.Tool{
@@ -113,6 +113,11 @@ func registerTools(s toolRegistry) {
 		Description: "Delete (soft-delete) a recipe by id.",
 		Annotations: destructive,
 	}, toolRecipeDelete)
+	addTool(s, &mcpsdk.Tool{
+		Name:        "recipe_favorite_set",
+		Description: "Add a recipe the user can read to their favorites, or remove it. Favorites are personal: nobody else sees them.",
+		Annotations: destructive,
+	}, toolRecipeFavoriteSet)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_vocabulary",
 		Description: "Return the controlled vocabularies: valid statuses, difficulties, price levels, scores, reference kinds, image roles and sortable fields. Call this first if unsure which values are accepted.",

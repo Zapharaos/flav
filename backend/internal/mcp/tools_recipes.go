@@ -25,7 +25,8 @@ type recipeOutput struct {
 }
 
 type recipeListInput struct {
-	Source       string   `json:"source,omitempty" jsonschema:"Whose recipes: mine (default), family, shared (by another user) or all"`
+	Source       string   `json:"source,omitempty" jsonschema:"Whose recipes: mine (default), family, shared (by another user) or all; all is the default with favorites"`
+	Favorites    bool     `json:"favorites,omitempty" jsonschema:"true to list only the favorites of the user"`
 	Statuses     []string `json:"statuses,omitempty" jsonschema:"Filter by status: draft, published, archived"`
 	Difficulties []string `json:"difficulties,omitempty" jsonschema:"Filter by difficulty: easy, medium, hard"`
 	PriceLevels  []string `json:"priceLevels,omitempty" jsonschema:"Filter by price level: low, medium, high"`
@@ -146,6 +147,11 @@ type recipePatchInput struct {
 	Diets       *[]string                `json:"diets,omitempty" jsonschema:"Replace the whole diet set: vegan, vegetarian, pescatarian, meat, fish, seafood, gluten_free, dairy_free"`
 }
 
+type recipeFavoriteInput struct {
+	ID       string `json:"id" jsonschema:"The recipe id (UUID)"`
+	Favorite bool   `json:"favorite" jsonschema:"true to add it to the favorites, false to remove it"`
+}
+
 type deleteOutput struct {
 	Deleted bool `json:"deleted"`
 }
@@ -175,6 +181,9 @@ func toolRecipeList(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLis
 		return nil, recipeListOutput{}, errUnauthenticated
 	}
 
+	if in.Source == "" && in.Favorites {
+		in.Source = "all"
+	}
 	filter, matchable, err := in.toFilter(user.ID)
 	if err != nil {
 		return nil, recipeListOutput{}, err
@@ -186,9 +195,12 @@ func toolRecipeList(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLis
 
 	var items []recipes.RecipeWithRelations
 	var total int64
-	if in.onlyMine() {
+	switch {
+	case in.Favorites:
+		items, total, err = recipes.R().ListFavoriteRecipes(user.ID, filter)
+	case in.onlyMine():
 		items, total, err = recipes.R().List(user.ID, filter)
-	} else {
+	default:
 		items, total, err = recipes.R().ListAccessibleRecipes(user.ID, filter, nil)
 	}
 	if err != nil {
@@ -209,6 +221,27 @@ func toolRecipeGet(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeIDIn
 	id, err := uuid.Parse(in.ID)
 	if err != nil {
 		return nil, recipeOutput{}, fmt.Errorf("invalid id %q", in.ID)
+	}
+	return getRecipeOutput(user.ID, id)
+}
+
+func toolRecipeFavoriteSet(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeFavoriteInput) (*mcpsdk.CallToolResult, recipeOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, recipeOutput{}, errUnauthenticated
+	}
+	id, err := parseID("id", in.ID)
+	if err != nil {
+		return nil, recipeOutput{}, err
+	}
+	set := recipes.R().RemoveFavorite
+	if in.Favorite {
+		set = recipes.R().AddFavorite
+	}
+	if err := set(user.ID, id); errors.Is(err, recipes.ErrNotFound) {
+		return nil, recipeOutput{}, errors.New("recipe not found")
+	} else if err != nil {
+		return nil, recipeOutput{}, toolErr(err, "recipe_favorite_set")
 	}
 	return getRecipeOutput(user.ID, id)
 }
