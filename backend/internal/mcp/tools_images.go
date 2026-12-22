@@ -26,6 +26,11 @@ type imageListOutput struct {
 	Images []recipeImageDTO `json:"images"`
 }
 
+type imageReadInput struct {
+	ImageID  string `json:"imageId" jsonschema:"The image id (UUID)"`
+	RecipeID string `json:"recipeId,omitempty" jsonschema:"The recipe id (UUID); required when the recipe is not the user's own"`
+}
+
 type imageIDInput struct {
 	ImageID string `json:"imageId" jsonschema:"The image id (UUID)"`
 }
@@ -59,7 +64,11 @@ func toolImageList(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageListI
 	if err != nil {
 		return nil, imageListOutput{}, fmt.Errorf("invalid recipeId %q", in.RecipeID)
 	}
-	list, err := recipes.R().ListRecipeImages(user.ID, recipeID)
+	ownerID, err := recipeOwner(user.ID, recipeID, "image_list")
+	if err != nil {
+		return nil, imageListOutput{}, err
+	}
+	list, err := recipes.R().ListRecipeImages(ownerID, recipeID)
 	if err != nil {
 		return nil, imageListOutput{}, toolErr(err, "image_list")
 	}
@@ -70,7 +79,19 @@ func toolImageList(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageListI
 	return nil, imageListOutput{Images: dtos}, nil
 }
 
-func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInput) (*mcpsdk.CallToolResult, imageReadOutput, error) {
+// recipeOwner returns the owner of a recipe the user can read. The images are stored under it.
+func recipeOwner(userID, recipeID uuid.UUID, op string) (uuid.UUID, error) {
+	rec, _, found, err := recipes.R().GetSharedRecipe(userID, recipeID)
+	if err != nil {
+		return uuid.Nil, toolErr(err, op)
+	}
+	if !found {
+		return uuid.Nil, errors.New("recipe not found")
+	}
+	return rec.UserID, nil
+}
+
+func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageReadInput) (*mcpsdk.CallToolResult, imageReadOutput, error) {
 	user, ok := userFromCtx(ctx)
 	if !ok {
 		return nil, imageReadOutput{}, errUnauthenticated
@@ -80,7 +101,17 @@ func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInp
 		return nil, imageReadOutput{}, fmt.Errorf("invalid imageId %q", in.ImageID)
 	}
 
-	img, rc, err := imagesvc.OpenRecipeImage(user.ID, imageID)
+	ownerID, recipeID := user.ID, uuid.Nil
+	if in.RecipeID != "" {
+		if recipeID, err = uuid.Parse(in.RecipeID); err != nil {
+			return nil, imageReadOutput{}, fmt.Errorf("invalid recipeId %q", in.RecipeID)
+		}
+		if ownerID, err = recipeOwner(user.ID, recipeID, "image_read"); err != nil {
+			return nil, imageReadOutput{}, err
+		}
+	}
+
+	img, rc, err := imagesvc.OpenRecipeImage(ownerID, imageID)
 	if err != nil {
 		if errors.Is(err, recipes.ErrRecipeImageNotFound) {
 			return nil, imageReadOutput{}, errors.New("image not found")
@@ -88,6 +119,10 @@ func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDInp
 		return nil, imageReadOutput{}, toolErr(err, "image_read")
 	}
 	defer rc.Close()
+	// Access was checked on this recipe only, not on the others of its owner.
+	if recipeID != uuid.Nil && img.RecipeID != recipeID {
+		return nil, imageReadOutput{}, errors.New("image not found")
+	}
 
 	maxRead := imagesvc.MaxImageBytes()
 	if img.Role == recipes.ImageVideo {

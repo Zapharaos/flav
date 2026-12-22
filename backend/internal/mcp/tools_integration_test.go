@@ -11,6 +11,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/auth/permissions"
 	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
+	"github.com/Zapharaos/flav/backend/internal/family"
 	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
 	"github.com/Zapharaos/flav/backend/internal/storage"
@@ -50,6 +51,7 @@ func setupMCP(t *testing.T) (context.Context, uuid.UUID) {
 		events.ReplaceGlobals(events.NewPostgresRepository(db)),
 		mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db)),
 		recipes.ReplaceGlobals(recipes.NewPostgresRepository(db)),
+		family.ReplaceGlobals(family.NewPostgresRepository(db)),
 		planning.ReplaceGlobals(planning.NewPostgresRepository(db)),
 		wishes.ReplaceGlobals(wishes.NewPostgresRepository(db)),
 		storage.ReplaceGlobals(storage.NewLocalStorage(t.TempDir())),

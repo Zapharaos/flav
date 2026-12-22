@@ -12,6 +12,7 @@ import (
 
 	"github.com/Zapharaos/flav/backend/internal/auth/events"
 	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
+	"github.com/Zapharaos/flav/backend/internal/family"
 	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/google/uuid"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -204,8 +205,8 @@ func TestProtocolReadOnlyToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 9 {
-		t.Errorf("%d tools offered, want the 9 that only read", len(list.Tools))
+	if len(list.Tools) != 10 {
+		t.Errorf("%d tools offered, want the 10 that only read", len(list.Tools))
 	}
 	mustCall[recipeOutput](t, s, "recipe_get", args{"id": id})
 
@@ -256,6 +257,8 @@ func TestProtocolOtherUserIsRefused(t *testing.T) {
 		{"recipe_get", args{"id": recipeID}},
 		{"recipe_patch", args{"id": recipeID, "title": "Mine"}},
 		{"recipe_delete", args{"id": recipeID}},
+		{"image_list", args{"recipeId": recipeID}},
+		{"image_read", args{"recipeId": recipeID, "imageId": imageID}},
 		{"image_read", args{"imageId": imageID}},
 		{"image_upload", args{"recipeId": recipeID, "fileName": "a.png", "contentBase64": pngBase64}},
 		{"image_delete", args{"imageId": imageID}},
@@ -266,9 +269,6 @@ func TestProtocolOtherUserIsRefused(t *testing.T) {
 		if _, got := call[args](t, stranger, tc.tool, tc.in); !strings.Contains(got, "not found") {
 			t.Errorf("%s: error = %q, want a not found", tc.tool, got)
 		}
-	}
-	if list := mustCall[imageListOutput](t, stranger, "image_list", args{"recipeId": recipeID}); len(list.Images) != 0 {
-		t.Errorf("image_list shows %d images of another user", len(list.Images))
 	}
 }
 
@@ -330,5 +330,90 @@ func TestProtocolRecipePatchKeepsStepImages(t *testing.T) {
 	}
 	if list := mustCall[imageListOutput](t, s, "image_list", args{"recipeId": r.ID}); len(list.Images) != 1 || list.Images[0].ID != image.ID {
 		t.Errorf("images = %+v, want the one of the step", list.Images)
+	}
+}
+
+// setupFamily returns the sessions of two members of a family, and the id of that family.
+func setupFamily(t *testing.T) (alice, bob *mcpsdk.ClientSession, familyID string) {
+	t.Helper()
+	_, aliceID := setupMCP(t)
+	_, bobID := setupMCP(t)
+	id, err := family.R().CreateGroup(aliceID, "Home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	invitation, err := family.R().CreateInvitation(id, aliceID, bobID, time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := family.R().AcceptInvitation(invitation, bobID); err != nil {
+		t.Fatal(err)
+	}
+	return connect(t, aliceID), connect(t, bobID), id.String()
+}
+
+func TestProtocolFamilyRecipes(t *testing.T) {
+	alice, bob, familyID := setupFamily(t)
+	if got := mustCall[familyListOutput](t, bob, "family_list", nil).Families; len(got) != 1 || got[0].ID.String() != familyID || len(got[0].Members) != 2 {
+		t.Fatalf("family_list = %+v", got)
+	}
+
+	tag := uuid.NewString()
+	create := func(status string) string {
+		return mustCall[recipeOutput](t, alice, "recipe_create", args{"title": "Soup", "status": status, "tags": []string{tag}}).Recipe.ID
+	}
+	published, draft := create("published"), create("draft")
+	upload := func(recipeID string) string {
+		return mustCall[imageOutput](t, alice, "image_upload", args{"recipeId": recipeID, "fileName": "a.png", "contentBase64": pngBase64}).Image.ID
+	}
+	image, draftImage := upload(published), upload(draft)
+
+	for source, want := range map[string]int64{"": 0, "mine": 0, "family": 1, "shared": 0, "all": 1} {
+		if got := mustCall[recipeListOutput](t, bob, "recipe_list", args{"source": source, "tags": []string{tag}}); got.Total != want {
+			t.Errorf("source %q: %d recipes, want %d", source, got.Total, want)
+		}
+	}
+	if r := mustCall[recipeOutput](t, bob, "recipe_get", args{"id": published}).Recipe; r.Owned {
+		t.Error("the recipe of a relative is marked as owned")
+	}
+	if got := mustCall[imageListOutput](t, bob, "image_list", args{"recipeId": published}).Images; len(got) != 1 {
+		t.Errorf("image_list = %+v", got)
+	}
+	mustCall[imageReadOutput](t, bob, "image_read", args{"recipeId": published, "imageId": image})
+
+	// Reading is all a relative gets, and drafts stay private.
+	for _, tc := range []struct {
+		tool string
+		in   args
+	}{
+		{"recipe_get", args{"id": draft}},
+		{"image_list", args{"recipeId": draft}},
+		{"image_read", args{"recipeId": published, "imageId": draftImage}},
+		{"recipe_patch", args{"id": published, "title": "Mine"}},
+		{"recipe_patch", args{"id": published, "steps": []args{}}},
+		{"recipe_delete", args{"id": published}},
+		{"image_upload", args{"recipeId": published, "fileName": "a.png", "contentBase64": pngBase64}},
+	} {
+		if _, got := call[args](t, bob, tc.tool, tc.in); !strings.Contains(got, "not found") {
+			t.Errorf("%s: error = %q, want a not found", tc.tool, got)
+		}
+	}
+}
+
+func TestProtocolForeignFamilyIsRefused(t *testing.T) {
+	_, _, familyID := setupFamily(t)
+	_, strangerID := setupMCP(t)
+	stranger := connect(t, strangerID)
+	if got := mustCall[familyListOutput](t, stranger, "family_list", nil).Families; len(got) != 0 {
+		t.Errorf("family_list = %+v, want none", got)
+	}
+	wishID := mustCall[wishOutput](t, stranger, "wish_create", args{"label": "sushi"}).Wish.ID.String()
+	for tool, in := range map[string]args{
+		"wish_create": {"label": "spam", "familyIds": []string{familyID}},
+		"wish_update": {"id": wishID, "label": "spam", "familyIds": []string{familyID}},
+	} {
+		if _, got := call[args](t, stranger, tool, in); !strings.Contains(got, "not a member") {
+			t.Errorf("%s: error = %q, want a refusal", tool, got)
+		}
 	}
 }

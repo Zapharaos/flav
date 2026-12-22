@@ -25,6 +25,7 @@ type recipeOutput struct {
 }
 
 type recipeListInput struct {
+	Source       string   `json:"source,omitempty" jsonschema:"Whose recipes: mine (default), family, shared (by another user) or all"`
 	Statuses     []string `json:"statuses,omitempty" jsonschema:"Filter by status: draft, published, archived"`
 	Difficulties []string `json:"difficulties,omitempty" jsonschema:"Filter by difficulty: easy, medium, hard"`
 	PriceLevels  []string `json:"priceLevels,omitempty" jsonschema:"Filter by price level: low, medium, high"`
@@ -183,13 +184,19 @@ func toolRecipeList(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeLis
 		return nil, recipeListOutput{Items: []recipeDTO{}, Total: 0, Limit: filter.Limit, Offset: filter.Offset}, nil
 	}
 
-	items, total, err := recipes.R().List(user.ID, filter)
+	var items []recipes.RecipeWithRelations
+	var total int64
+	if in.onlyMine() {
+		items, total, err = recipes.R().List(user.ID, filter)
+	} else {
+		items, total, err = recipes.R().ListAccessibleRecipes(user.ID, filter, nil)
+	}
 	if err != nil {
 		return nil, recipeListOutput{}, toolErr(err, "recipe_list")
 	}
 	dtos := make([]recipeDTO, 0, len(items))
 	for _, rec := range items {
-		dtos = append(dtos, toRecipeDTO(rec))
+		dtos = append(dtos, toRecipeDTO(rec, user.ID))
 	}
 	return nil, recipeListOutput{Items: dtos, Total: total, Limit: filter.Limit, Offset: filter.Offset}, nil
 }
@@ -358,14 +365,14 @@ func toolRecipeVocabulary(_ context.Context, _ *mcpsdk.CallToolRequest, _ struct
 // --- helpers -----------------------------------------------------------------
 
 func getRecipeOutput(userID, id uuid.UUID) (*mcpsdk.CallToolResult, recipeOutput, error) {
-	rec, found, err := recipes.R().Get(userID, id)
+	rec, _, found, err := recipes.R().GetSharedRecipe(userID, id)
 	if err != nil {
 		return nil, recipeOutput{}, toolErr(err, "recipe_get")
 	}
 	if !found {
 		return nil, recipeOutput{}, errors.New("recipe not found")
 	}
-	return nil, recipeOutput{Recipe: toRecipeDTO(rec)}, nil
+	return nil, recipeOutput{Recipe: toRecipeDTO(rec, userID)}, nil
 }
 
 func toIngredientInputs(in []recipeIngredientInput) []recipes.IngredientInput {
@@ -428,6 +435,8 @@ func toStepPatch(userID, recipeID uuid.UUID, in []recipeStepInput) ([]recipes.St
 	return out, nil
 }
 
+func (in recipeListInput) onlyMine() bool { return in.Source == "" || in.Source == "mine" }
+
 // toFilter converts the tool input into a repository ListFilter. The bool result
 // is false when a name-based reference filter matches nothing that exists, in which
 // case the caller should short-circuit to an empty result.
@@ -449,8 +458,22 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 		Offset:       in.Offset,
 	}
 
+	source := in.Source
+	if source == "all" {
+		source = ""
+	}
+	var err error
+	if f.Sources, err = parseSource(source); err != nil {
+		return f, false, err
+	}
+
+	// The names of a relative's cuisines and tags only exist in the family's references.
+	listRefs := recipes.R().ListReferences
+	if !in.onlyMine() {
+		listRefs = recipes.R().ListAccessibleReferences
+	}
 	if in.Cuisine != "" {
-		id, found, err := resolveExistingRef(userID, recipes.KindCuisine, in.Cuisine)
+		id, found, err := resolveExistingRef(listRefs, userID, recipes.KindCuisine, in.Cuisine)
 		if err != nil {
 			return f, false, err
 		}
@@ -461,7 +484,7 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 		f.CuisineID = &idCopy
 	}
 	if len(in.Tags) > 0 {
-		ids, err := resolveExistingRefs(userID, recipes.KindTag, in.Tags)
+		ids, err := resolveExistingRefs(listRefs, userID, recipes.KindTag, in.Tags)
 		if err != nil {
 			return f, false, err
 		}
@@ -484,10 +507,13 @@ func (in recipeListInput) toFilter(userID uuid.UUID) (recipes.ListFilter, bool, 
 	return f, true, nil
 }
 
+// refLister lists the references of a kind that a user can filter on.
+type refLister func(userID uuid.UUID, kind string) ([]recipes.Reference, error)
+
 // resolveExistingRef finds an existing reference id by name (case-insensitive)
 // WITHOUT creating it — used for filters, where a missing name means "no match".
-func resolveExistingRef(userID uuid.UUID, kind, name string) (uuid.UUID, bool, error) {
-	refs, err := recipes.R().ListReferences(userID, kind)
+func resolveExistingRef(listRefs refLister, userID uuid.UUID, kind, name string) (uuid.UUID, bool, error) {
+	refs, err := listRefs(userID, kind)
 	if err != nil {
 		return uuid.Nil, false, toolErr(err, "reference_list")
 	}
@@ -501,8 +527,8 @@ func resolveExistingRef(userID uuid.UUID, kind, name string) (uuid.UUID, bool, e
 
 // resolveExistingRefs maps a set of names to the ids that actually exist,
 // skipping unknown names.
-func resolveExistingRefs(userID uuid.UUID, kind string, names []string) ([]uuid.UUID, error) {
-	refs, err := recipes.R().ListReferences(userID, kind)
+func resolveExistingRefs(listRefs refLister, userID uuid.UUID, kind string, names []string) ([]uuid.UUID, error) {
+	refs, err := listRefs(userID, kind)
 	if err != nil {
 		return nil, toolErr(err, "reference_list")
 	}

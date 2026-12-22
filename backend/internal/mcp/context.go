@@ -10,6 +10,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/Zapharaos/flav/backend/internal/app"
@@ -37,6 +38,17 @@ func record(ctx context.Context, user users.UserWithRoles, tool string, action e
 	action.Failed = err != nil
 	action.Metadata = map[string]any{"mcpTool": tool}
 	go events.Record(r, action)
+}
+
+// parseSource validates the origin filter of a listing; empty means every origin.
+func parseSource(source string) ([]string, error) {
+	switch source {
+	case "":
+		return nil, nil
+	case "mine", "family", "shared":
+		return []string{source}, nil
+	}
+	return nil, fmt.Errorf("invalid source %q: use mine, family or shared", source)
 }
 
 // userFromCtx extracts the authenticated user injected by Middleware.

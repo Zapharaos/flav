@@ -90,12 +90,12 @@ func registerTools(s toolRegistry) {
 	// Recipes
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_list",
-		Description: "List and search the user's recipes with filters (status, difficulty, price level, nutri/green score, cuisine, tag/utensil names, max prep/total time, free-text query), sorting and pagination. Returns a page of recipes plus the total match count.",
+		Description: "List and search recipes: the user's own by default, or with source those of the family, those shared by other users, or all. Filters (status, difficulty, price level, nutri/green score, cuisine, tag/utensil names, max prep/total time, free-text query), sorting and pagination. Returns a page of recipes plus the total match count.",
 		Annotations: readOnly,
 	}, toolRecipeList)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_get",
-		Description: "Get a single recipe by id, including its ingredients, steps, utensils, tags, images and total time.",
+		Description: "Get a single recipe by id, the user's own or one shared with them (owned=false, read-only here), including its ingredients, steps, utensils, tags, images and total time.",
 		Annotations: readOnly,
 	}, toolRecipeGet)
 	addTool(s, &mcpsdk.Tool{
@@ -163,6 +163,13 @@ func registerTools(s toolRegistry) {
 		Annotations: idempotent,
 	}, toolUtensilCreate)
 
+	// Families
+	addTool(s, &mcpsdk.Tool{
+		Name:        "family_list",
+		Description: "List the families the user belongs to, with their ids (for the familyIds arguments) and members. Joining, leaving and inviting are done in the app.",
+		Annotations: readOnly,
+	}, toolFamilyList)
+
 	// Wishes — a flat, family-shared pool of meal wishes
 	addTool(s, &mcpsdk.Tool{
 		Name:        "wish_list",
@@ -198,7 +205,7 @@ func registerTools(s toolRegistry) {
 	// Recipe images
 	addTool(s, &mcpsdk.Tool{
 		Name:        "image_list",
-		Description: "List the images (cover/gallery/step) attached to a recipe.",
+		Description: "List the images (cover/gallery/step) attached to a recipe the user can read.",
 		Annotations: readOnly,
 	}, toolImageList)
 	addTool(s, &mcpsdk.Tool{

@@ -38,7 +38,7 @@ func TestToRecipeDTO(t *testing.T) {
 		Images:      []recipes.RecipeImage{{ID: uuid.New(), Role: recipes.ImageStep, FileName: "s.jpg", StepID: &stepID}},
 	}
 
-	d := toRecipeDTO(rec)
+	d := toRecipeDTO(rec, uuid.Nil)
 
 	if d.Title != "Chocolate mousse" || d.TotalTimeMinutes != 140 || d.Status != recipes.StatusPublished {
 		t.Fatalf("scalar mapping wrong: %+v", d)
@@ -71,7 +71,7 @@ func TestToRecipeDTO(t *testing.T) {
 
 func TestToRecipeDTOEmptyCollectionsAreNonNil(t *testing.T) {
 	// The API contract returns [] (not null) for empty collections.
-	d := toRecipeDTO(recipes.RecipeWithRelations{})
+	d := toRecipeDTO(recipes.RecipeWithRelations{}, uuid.Nil)
 	if d.Ingredients == nil || d.Utensils == nil || d.Steps == nil ||
 		d.Tags == nil || d.Images == nil {
 		t.Fatalf("empty collections must marshal as [], not null: %+v", d)
