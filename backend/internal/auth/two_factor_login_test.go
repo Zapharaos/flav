@@ -143,7 +143,8 @@ func TestPasswordAloneOpensNothing(t *testing.T) {
 		t.Error("failure counter reset before the second step")
 	}
 
-	status, answer, body := codeStep(t, a, challenge, u.code(t, 0))
+	code := u.code(t, 0) // kept: 30 seconds later, u.code returns another one
+	status, answer, body := codeStep(t, a, challenge, code)
 	if status != http.StatusOK || answer.Token == "" {
 		t.Fatalf("code step: %d %s", status, body)
 	}
@@ -155,7 +156,7 @@ func TestPasswordAloneOpensNothing(t *testing.T) {
 	if status, _, _ := codeStep(t, a, challenge, u.code(t, 1)); status != http.StatusUnauthorized {
 		t.Errorf("challenge reused: %d", status)
 	}
-	if status, _, _ := codeStep(t, a, passwordStep(t, a, u).ChallengeToken, u.code(t, 0)); status != http.StatusBadRequest {
+	if status, _, _ := codeStep(t, a, passwordStep(t, a, u).ChallengeToken, code); status != http.StatusBadRequest {
 		t.Errorf("code replayed: %d", status)
 	}
 }
