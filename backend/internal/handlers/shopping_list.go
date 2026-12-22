@@ -760,7 +760,7 @@ func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, ok := mealPlanItems(w, r, plan)
+	items, ok := mealPlanItems(w, r, actorID, plan)
 	if !ok {
 		return
 	}
@@ -776,8 +776,8 @@ func AddShoppingListItemsFromMealPlan(w http.ResponseWriter, r *http.Request) {
 // which covers the owner's own and shared recipes referenced by the plan) into enriched
 // shopping-list item inputs. Each recipe's quantities are scaled to the entry's servings
 // override when set (otherwise the recipe's own servings). Free-text entries and recipes
-// the owner can no longer access are skipped.
-func mealPlanItems(w http.ResponseWriter, r *http.Request, plan planning.MealPlanDetail) ([]planning.ShoppingListItemInput, bool) {
+// the owner can no longer access are skipped, as are drafts the actor does not own.
+func mealPlanItems(w http.ResponseWriter, r *http.Request, actorID uuid.UUID, plan planning.MealPlanDetail) ([]planning.ShoppingListItemInput, bool) {
 	var items []planning.ShoppingListItemInput
 	for _, e := range plan.Entries {
 		if e.RecipeID == nil {
@@ -788,7 +788,7 @@ func mealPlanItems(w http.ResponseWriter, r *http.Request, plan planning.MealPla
 			render.Error(w, r, err, "Load recipe for shopping list")
 			return nil, false
 		}
-		if !ok {
+		if !ok || (rec.Status == recipes.StatusDraft && rec.UserID != actorID) {
 			continue
 		}
 		entryServings := rec.Servings
@@ -858,7 +858,7 @@ func CreateShoppingListFromMealPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, ok := mealPlanItems(w, r, plan)
+	items, ok := mealPlanItems(w, r, actorID, plan)
 	if !ok {
 		return
 	}

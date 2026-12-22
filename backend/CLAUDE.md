@@ -58,6 +58,12 @@ only course and diet are controlled this way.
   resolved as the strongest matching grant (read/edit): a single recipe
   (`recipe_shares`), the owner's whole notebook (`recipe_notebook_shares`), or a
   named collection (`recipe_collection_shares`).
+- **A `draft` recipe is private to its owner, whatever grants exist on it** (family
+  grants are written by default at creation, so they stay dormant until it is published).
+  Enforced at read time in `recipeAccess`, `RecipeAccessibleSQL`, `familyScope`,
+  `explicitShareScope` and `ListCollectionRecipes`; any new recipe read path for a
+  non-owner must do the same. Only the owner may set a recipe back to draft.
+  `TestRepoDraftIsPrivate` pins it.
 - Named collections (`recipe_collections`) are user-owned folders grouping a subset
   of recipes (many-to-many via `recipe_collection_items`); sharing a collection
   grants access to every recipe currently in it. NB: "notebook" = the whole book;

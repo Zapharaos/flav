@@ -40,9 +40,10 @@ const selectColumns = `n.id, n.user_id, n.type, n.actor_id, n.recipe_id, n.colle
 
 // fromJoins is the shared FROM/JOIN clause resolving the display fields. The label
 // tables are referenced read-only; the notification's own FKs keep them consistent.
+// A draft's title stays blank: drafts are private to their owner, even once shared.
 const fromJoins = ` FROM ` + table + ` n
 	LEFT JOIN users au               ON au.id  = n.actor_id
-	LEFT JOIN recipes rc             ON rc.id  = n.recipe_id
+	LEFT JOIN recipes rc             ON rc.id  = n.recipe_id AND rc.status <> 'draft'
 	LEFT JOIN recipe_collections col ON col.id = n.collection_id
 	LEFT JOIN meal_plans mp          ON mp.id  = n.meal_plan_id
 	LEFT JOIN shopping_lists sl      ON sl.id  = n.shopping_list_id
