@@ -1,0 +1,515 @@
+    @if (loading()) {
+      <app-form-detail-skeleton [sections]="4" />
+    } @else {
+    <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-6">
+      <a
+        [routerLink]="id() ? ['/app/recipes', id()] : ['/app/recipes']"
+        class="inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit">
+        <i class="pi pi-arrow-left text-xs"></i>{{ 'common.back' | translate }}
+      </a>
+
+      <h1 class="text-xl font-semibold tracking-tight m-0">
+        {{ (id() ? 'recipes.form.editTitle' : 'recipes.form.createTitle') | translate }}
+      </h1>
+
+      <!-- Identity (full width) -->
+      <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-5">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.title' | translate }}</label>
+          <input pInputText formControlName="title" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.description' | translate }}</label>
+          <textarea pTextarea pSize="small" formControlName="description" rows="3" class="w-full"></textarea>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <!-- Main column: ingredients, steps, images -->
+        <div class="lg:col-span-2 flex flex-col gap-6">
+          <!-- Ingredients -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-semibold m-0">{{ 'recipes.field.ingredients' | translate }}</h2>
+              <p-button type="button" size="small" [text]="true" icon="pi pi-plus" [label]="'recipes.form.addIngredient' | translate" (onClick)="addIngredient()" />
+            </div>
+            <div formArrayName="ingredients" class="flex flex-col">
+              @if (ingredients.length) {
+                <div class="hidden sm:grid grid-cols-[18px_minmax(0,1fr)_80px_112px_minmax(0,0.9fr)_28px] gap-2 items-center px-1 pb-2 border-b border-surface-200 dark:border-surface-800">
+                  <span></span>
+                  <span class="text-[11px] font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.ingredient' | translate }}</span>
+                  <span class="text-[11px] font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.qty' | translate }}</span>
+                  <span class="text-[11px] font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.unit' | translate }}</span>
+                  <span class="text-[11px] font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.note' | translate }}</span>
+                  <span></span>
+                </div>
+              }
+              <div class="divide-y divide-surface-200 dark:divide-surface-800">
+                @for (ing of ingredients.controls; track ing) {
+                  <div
+                    [formGroupName]="$index"
+                    (dragover)="onIngredientDragOver($event, $index)"
+                    (drop)="onIngredientDrop($event, $index)"
+                    class="recipe-line group/row grid grid-cols-2 sm:grid-cols-[18px_minmax(0,1fr)_80px_112px_minmax(0,0.9fr)_28px] gap-x-2 gap-y-2 items-center px-1 py-2.5 rounded-md transition-shadow"
+                    [class.opacity-40]="dragIngredientIndex() === $index"
+                    [class.ring-1]="dragOverIngredientIndex() === $index && dragIngredientIndex() !== $index"
+                    [class.ring-primary-400]="dragOverIngredientIndex() === $index && dragIngredientIndex() !== $index">
+                    <span
+                      draggable="true"
+                      (dragstart)="onIngredientDragStart($event, $index)"
+                      (dragend)="onIngredientDragEnd()"
+                      class="hidden sm:flex justify-center cursor-grab active:cursor-grabbing text-surface-300 dark:text-surface-600 hover:text-surface-500 dark:hover:text-surface-400 opacity-0 group-hover/row:opacity-100 transition-opacity"
+                      [title]="'recipes.form.dragIngredient' | translate">
+                      <i class="pi pi-ellipsis-v !text-[11px]"></i>
+                      <i class="pi pi-ellipsis-v !text-[11px] -ml-[5px]"></i>
+                    </span>
+                    <div class="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2">
+                      <span class="w-8 h-8 shrink-0 flex items-center justify-center">
+                        @if (ingredientIdByName($any(ing).controls.name.value); as libId) {
+                          <!-- Existing shared-library ingredient: its image is read-only here
+                               and managed from the admin library, not from a recipe. -->
+                          <app-library-thumb kind="ingredient" [id]="libId" size="2rem" />
+                        } @else if ($any(ing).controls.name.value?.trim()) {
+                          <!-- Not yet in the library: stage an image locally; it is uploaded
+                               only after the recipe (and thus the entry) is saved. -->
+                          <input #ingImg type="file" accept="image/*" class="hidden" (change)="stageIngredientImage($any(ing), $event, ingImg)" />
+                          @if (stagedIngredientImage($any(ing)); as staged) {
+                            <button
+                              type="button"
+                              class="group/thumb relative w-8 h-8 rounded-full overflow-hidden border border-surface-200 dark:border-surface-700"
+                              (click)="ingImg.click()"
+                              [title]="'recipes.form.attachImage' | translate">
+                              <img [src]="staged.url" alt="" class="w-full h-full object-cover" />
+                              <span class="absolute inset-0 hidden group-hover/thumb:flex items-center justify-center bg-black/40 text-white">
+                                <i class="pi pi-pencil !text-[10px]"></i>
+                              </span>
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="w-8 h-8 rounded-full inline-flex items-center justify-center border border-dashed border-surface-300 dark:border-surface-600 hover:border-primary-400"
+                              (click)="ingImg.click()"
+                              [title]="'recipes.form.attachImage' | translate">
+                              <i class="pi pi-camera !text-[10px] text-surface-400"></i>
+                            </button>
+                          }
+                        }
+                      </span>
+                      <app-combobox
+                        class="flex-1 min-w-0"
+                        [options]="ingredientNames()"
+                        [value]="$any(ing).controls.name.value"
+                        (valueChange)="$any(ing).controls.name.setValue($event)"
+                        imageKind="ingredient"
+                        [showValueThumb]="false"
+                        [idResolver]="ingredientIdResolver"
+                        [placeholder]="'recipes.field.ingredientName' | translate" />
+                    </div>
+                    <div class="min-w-0">
+                      <p-inputnumber formControlName="quantity" [placeholder]="'recipes.field.qty' | translate" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+                    </div>
+                    <div class="min-w-0">
+                      <p-select
+                        size="small"
+                        formControlName="unit"
+                        [options]="unitOptionsFor($any(ing).controls.unit.value)"
+                        optionLabel="label"
+                        optionValue="value"
+                        [filter]="true"
+                        filterBy="label,value"
+                        [autoOptionFocus]="false"
+                        appendTo="body"
+                        styleClass="w-full"
+                        [placeholder]="'recipes.field.unit' | translate" />
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 min-w-0">
+                      <input pInputText pSize="small" formControlName="note" [placeholder]="'recipes.field.note' | translate" class="w-full" />
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 flex justify-end sm:justify-center">
+                      <button type="button" class="text-surface-400 hover:text-red-500 px-1 shrink-0" (click)="removeIngredient($index)">
+                        <i class="pi pi-trash text-sm"></i>
+                      </button>
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="text-sm text-surface-500 m-0 py-2">{{ 'recipes.emptyIngredients' | translate }}</p>
+                }
+              </div>
+            </div>
+          </section>
+
+          <!-- Utensils -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-semibold m-0">{{ 'recipes.field.utensils' | translate }}</h2>
+              <p-button type="button" size="small" [text]="true" icon="pi pi-plus" [label]="'recipes.form.addUtensil' | translate" (onClick)="addUtensil()" />
+            </div>
+            <div formArrayName="utensils" class="flex flex-col">
+              @if (utensils.length) {
+                <div class="hidden sm:grid grid-cols-[18px_minmax(0,1fr)_minmax(0,0.9fr)_28px] gap-2 items-center px-1 pb-2 border-b border-surface-200 dark:border-surface-800">
+                  <span></span>
+                  <span class="text-[11px] font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.utensil' | translate }}</span>
+                  <span class="text-[11px] font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.note' | translate }}</span>
+                  <span></span>
+                </div>
+              }
+              <div class="divide-y divide-surface-200 dark:divide-surface-800">
+                @for (u of utensils.controls; track u) {
+                  <div
+                    [formGroupName]="$index"
+                    (dragover)="onUtensilDragOver($event, $index)"
+                    (drop)="onUtensilDrop($event, $index)"
+                    class="recipe-line group/row grid grid-cols-2 sm:grid-cols-[18px_minmax(0,1fr)_minmax(0,0.9fr)_28px] gap-x-2 gap-y-2 items-center px-1 py-2.5 rounded-md transition-shadow"
+                    [class.opacity-40]="dragUtensilIndex() === $index"
+                    [class.ring-1]="dragOverUtensilIndex() === $index && dragUtensilIndex() !== $index"
+                    [class.ring-primary-400]="dragOverUtensilIndex() === $index && dragUtensilIndex() !== $index">
+                    <span
+                      draggable="true"
+                      (dragstart)="onUtensilDragStart($event, $index)"
+                      (dragend)="onUtensilDragEnd()"
+                      class="hidden sm:flex justify-center cursor-grab active:cursor-grabbing text-surface-300 dark:text-surface-600 hover:text-surface-500 dark:hover:text-surface-400 opacity-0 group-hover/row:opacity-100 transition-opacity"
+                      [title]="'recipes.form.dragUtensil' | translate">
+                      <i class="pi pi-ellipsis-v !text-[11px]"></i>
+                      <i class="pi pi-ellipsis-v !text-[11px] -ml-[5px]"></i>
+                    </span>
+                    <div class="col-span-2 sm:col-span-1 min-w-0 flex items-center gap-2">
+                      <span class="w-8 h-8 shrink-0 flex items-center justify-center">
+                        @if (utensilIdByName($any(u).controls.name.value); as libId) {
+                          <!-- Existing shared-library utensil: its image is read-only here
+                               and managed from the admin library, not from a recipe. -->
+                          <app-library-thumb kind="utensil" [id]="libId" size="2rem" />
+                        } @else if ($any(u).controls.name.value?.trim()) {
+                          <!-- Not yet in the library: stage an image locally; it is uploaded
+                               only after the recipe (and thus the entry) is saved. -->
+                          <input #uteImg type="file" accept="image/*" class="hidden" (change)="stageUtensilImage($any(u), $event, uteImg)" />
+                          @if (stagedUtensilImage($any(u)); as staged) {
+                            <button
+                              type="button"
+                              class="group/thumb relative w-8 h-8 rounded-full overflow-hidden border border-surface-200 dark:border-surface-700"
+                              (click)="uteImg.click()"
+                              [title]="'recipes.form.attachImage' | translate">
+                              <img [src]="staged.url" alt="" class="w-full h-full object-cover" />
+                              <span class="absolute inset-0 hidden group-hover/thumb:flex items-center justify-center bg-black/40 text-white">
+                                <i class="pi pi-pencil !text-[10px]"></i>
+                              </span>
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="w-8 h-8 rounded-full inline-flex items-center justify-center border border-dashed border-surface-300 dark:border-surface-600 hover:border-primary-400"
+                              (click)="uteImg.click()"
+                              [title]="'recipes.form.attachImage' | translate">
+                              <i class="pi pi-camera !text-[10px] text-surface-400"></i>
+                            </button>
+                          }
+                        }
+                      </span>
+                      <app-combobox
+                        class="flex-1 min-w-0"
+                        [options]="utensilNames()"
+                        [value]="$any(u).controls.name.value"
+                        (valueChange)="$any(u).controls.name.setValue($event)"
+                        imageKind="utensil"
+                        [showValueThumb]="false"
+                        [idResolver]="utensilIdResolver"
+                        [placeholder]="'recipes.field.utensilName' | translate" />
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 min-w-0">
+                      <input pInputText pSize="small" formControlName="note" [placeholder]="'recipes.field.note' | translate" class="w-full" />
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 flex justify-end sm:justify-center">
+                      <button type="button" class="text-surface-400 hover:text-red-500 px-1 shrink-0" (click)="removeUtensil($index)">
+                        <i class="pi pi-trash text-sm"></i>
+                      </button>
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="text-sm text-surface-500 m-0 py-2">{{ 'recipes.emptyUtensils' | translate }}</p>
+                }
+              </div>
+            </div>
+          </section>
+
+          <!-- Steps -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-semibold m-0">{{ 'recipes.field.steps' | translate }}</h2>
+              <p-button type="button" size="small" [text]="true" icon="pi pi-plus" [label]="'recipes.form.addStep' | translate" (onClick)="addStep()" />
+            </div>
+            <div formArrayName="steps" class="divide-y divide-surface-200 dark:divide-surface-800">
+              @for (st of steps.controls; track st) {
+                <div
+                  [formGroupName]="$index"
+                  (dragover)="onStepDragOver($event, $index)"
+                  (drop)="onStepDrop($event, $index)"
+                  class="recipe-line group/row grid grid-cols-[26px_minmax(0,1fr)] gap-3 py-3 rounded-md transition-shadow"
+                  [class.opacity-40]="dragStepIndex() === $index"
+                  [class.ring-1]="dragOverStepIndex() === $index && dragStepIndex() !== $index"
+                  [class.ring-primary-400]="dragOverStepIndex() === $index && dragStepIndex() !== $index">
+                  <div
+                    draggable="true"
+                    (dragstart)="onStepDragStart($event, $index)"
+                    (dragend)="onStepDragEnd()"
+                    class="flex flex-col items-center gap-1.5 pt-0.5 cursor-grab active:cursor-grabbing select-none"
+                    [title]="'recipes.form.dragStep' | translate">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary-500 text-white text-xs shrink-0">{{ $index + 1 }}</span>
+                    <span class="inline-flex text-surface-300 dark:text-surface-600 group-hover/row:text-surface-500 dark:group-hover/row:text-surface-400 opacity-0 group-hover/row:opacity-100 transition">
+                      <i class="pi pi-ellipsis-v !text-[11px]"></i>
+                      <i class="pi pi-ellipsis-v !text-[11px] -ml-[5px]"></i>
+                    </span>
+                  </div>
+                  <div class="flex flex-col gap-2 min-w-0">
+                    <div class="flex items-center gap-2">
+                      <input pInputText pSize="small" formControlName="title" [placeholder]="'recipes.field.stepTitle' | translate" class="flex-1" />
+                      <p-inputnumber formControlName="durationMinutes" [placeholder]="'recipes.field.min' | translate" [suffix]="' min'" styleClass="w-24" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+                      <button type="button" class="text-surface-400 hover:text-red-500 px-1 shrink-0" (click)="removeStep($index)">
+                        <i class="pi pi-trash text-sm"></i>
+                      </button>
+                    </div>
+                    <textarea pTextarea pSize="small" formControlName="instruction" rows="2" [placeholder]="'recipes.field.stepInstruction' | translate" class="w-full"></textarea>
+                  </div>
+                </div>
+              } @empty {
+                <p class="text-sm text-surface-500 m-0 py-2">{{ 'recipes.emptySteps' | translate }}</p>
+              }
+            </div>
+          </section>
+
+          <!-- Images & videos -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-semibold m-0">{{ 'recipes.images.title' | translate }}</h2>
+              <input #recipeFileInput type="file" accept="image/*,video/*" multiple class="hidden" (change)="onImageSelected($event)" />
+              <p-button size="small" severity="secondary" icon="pi pi-upload" [label]="'recipes.images.upload' | translate" (onClick)="recipeFileInput.click()" />
+            </div>
+
+            <div
+              (dragover)="onImagesDragOver($event)"
+              (dragleave)="onImagesDragLeave()"
+              (drop)="onImagesDrop($event)"
+              (click)="recipeFileInput.click()"
+              class="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed p-6 text-center cursor-pointer transition-colors"
+              [class.border-surface-300]="!dragOverImages()"
+              [class.dark:border-surface-700]="!dragOverImages()"
+              [class.border-primary-400]="dragOverImages()"
+              [class.bg-primary-50]="dragOverImages()"
+              [class.dark:bg-primary-500/10]="dragOverImages()">
+              <i class="pi pi-images text-xl text-surface-400"></i>
+              <p class="text-sm text-surface-500 m-0">{{ 'recipes.images.dropHint' | translate }}</p>
+              <p class="text-xs text-surface-400 m-0">{{ 'recipes.images.coverHint' | translate }}</p>
+            </div>
+
+            @if (id()) {
+              <!-- Edit mode: existing media is uploaded/removed immediately -->
+              @if (formPhotos().length) {
+                <div class="recipe-image-grid grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  @for (img of formPhotos(); track img.id) {
+                    <div class="relative group aspect-square rounded-lg overflow-hidden border cursor-grab active:cursor-grabbing transition-shadow"
+                         [class.border-surface-200]="dragOverImageId() !== img.id"
+                         [class.dark:border-surface-800]="dragOverImageId() !== img.id"
+                         [class.border-primary-400]="dragOverImageId() === img.id"
+                         [class.ring-2]="dragOverImageId() === img.id"
+                         [class.ring-primary-400]="dragOverImageId() === img.id"
+                         draggable="true"
+                         (dragstart)="onImageDragStart($event, img)"
+                         (dragover)="onImageDragOver($event, img)"
+                         (drop)="onImageDrop($event, img)"
+                         (dragend)="onImageDragEnd()">
+                      <app-auth-image [load]="imageLoader(img)" [alt]="img.fileName ?? ''" />
+                      @if (img.role === 'cover') {
+                        <span class="absolute top-1 left-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-primary-500 text-white">
+                          <i class="pi pi-star-fill text-[8px]"></i>{{ 'recipes.images.role.cover' | translate }}
+                        </span>
+                      } @else {
+                        <button type="button" (click)="setCover(img)" class="absolute bottom-1 left-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                          <i class="pi pi-star text-[10px]"></i>{{ 'recipes.images.setCover' | translate }}
+                        </button>
+                      }
+                      <button type="button" class="absolute top-1 right-1 w-6 h-6 rounded bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity" (click)="deleteImage(img)"><i class="pi pi-times text-xs"></i></button>
+                    </div>
+                  }
+                </div>
+              }
+              @if (formVideos().length) {
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  @for (vid of formVideos(); track vid.id) {
+                    <div class="relative group rounded-lg overflow-hidden border border-surface-200 dark:border-surface-800">
+                      <video [src]="mediaUrl(vid)" class="w-full max-h-64" controls preload="metadata"></video>
+                      <button type="button" class="absolute top-1 right-1 w-6 h-6 rounded bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity" (click)="deleteImage(vid)"><i class="pi pi-times text-xs"></i></button>
+                    </div>
+                  }
+                </div>
+              }
+            } @else {
+              <!-- Create mode: media is staged locally, uploaded after the recipe is saved -->
+              @if (stagedPhotos().length) {
+                <div class="recipe-image-grid grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  @for (s of stagedPhotos(); track s.url) {
+                    <div class="relative group aspect-square rounded-lg overflow-hidden border cursor-grab active:cursor-grabbing transition-shadow"
+                         [class.border-surface-200]="dragOverStagedUrl() !== s.url"
+                         [class.dark:border-surface-800]="dragOverStagedUrl() !== s.url"
+                         [class.border-primary-400]="dragOverStagedUrl() === s.url"
+                         [class.ring-2]="dragOverStagedUrl() === s.url"
+                         [class.ring-primary-400]="dragOverStagedUrl() === s.url"
+                         draggable="true"
+                         (dragstart)="onStagedDragStart($event, s)"
+                         (dragover)="onStagedDragOver($event, s)"
+                         (drop)="onStagedDrop($event, s)"
+                         (dragend)="onStagedDragEnd()">
+                      <img [src]="s.url" [alt]="s.file.name" draggable="false" class="w-full h-full object-cover" />
+                      @if (s.role === 'cover') {
+                        <span class="absolute top-1 left-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-primary-500 text-white">
+                          <i class="pi pi-star-fill text-[8px]"></i>{{ 'recipes.images.role.cover' | translate }}
+                        </span>
+                      } @else {
+                        <button type="button" (click)="setStagedCover(s)" class="absolute bottom-1 left-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                          <i class="pi pi-star text-[10px]"></i>{{ 'recipes.images.setCover' | translate }}
+                        </button>
+                      }
+                      <button type="button" class="absolute top-1 right-1 w-6 h-6 rounded bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity" (click)="removeStaged(s)"><i class="pi pi-times text-xs"></i></button>
+                    </div>
+                  }
+                </div>
+              }
+              @if (stagedVideos().length) {
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  @for (s of stagedVideos(); track s.url) {
+                    <div class="relative group rounded-lg overflow-hidden border border-surface-200 dark:border-surface-800">
+                      <video [src]="s.url" class="w-full max-h-64" controls preload="metadata"></video>
+                      <button type="button" class="absolute top-1 right-1 w-6 h-6 rounded bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity" (click)="removeStaged(s)"><i class="pi pi-times text-xs"></i></button>
+                    </div>
+                  }
+                </div>
+              }
+              @if (stagedFiles().length) {
+                <p class="text-xs text-surface-500 m-0">{{ 'recipes.images.stagedHint' | translate }}</p>
+              }
+            }
+          </section>
+        </div>
+
+        <!-- Sidebar: metadata -->
+        <aside class="lg:col-span-1 flex flex-col gap-6">
+          <!-- Details -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-5">
+            <h2 class="text-base font-semibold m-0">{{ 'recipes.form.sectionDetails' | translate }}</h2>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.status' | translate }}<app-info-hint [text]="'recipes.hint.status' | translate" /></label>
+              <p-select size="small" formControlName="status" [options]="vocab.statusOptions()" optionLabel="label" optionValue="value" styleClass="w-full" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.course' | translate }}<app-info-hint [text]="'recipes.hint.course' | translate" /></label>
+              <p-select size="small" formControlName="course" [options]="vocab.courseOptionsWithEmpty()" optionLabel="label" optionValue="value" styleClass="w-full" />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.difficulty' | translate }}</label>
+                <p-select size="small" formControlName="difficulty" [options]="vocab.difficultyOptions()" optionLabel="label" optionValue="value" styleClass="w-full" [showClear]="true" />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.priceLevel' | translate }}</label>
+                <p-select size="small" formControlName="priceLevel" [options]="vocab.priceLevelOptions()" optionLabel="label" optionValue="value" styleClass="w-full" [showClear]="true" />
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.cuisine' | translate }}<app-info-hint [text]="'recipes.hint.cuisine' | translate" /></label>
+              <app-combobox
+                [options]="cuisineNames()"
+                [value]="cuisineValue()"
+                (valueChange)="cuisineValue.set($event)"
+                [placeholder]="'recipes.field.pickOrType' | translate" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.servings' | translate }}<app-info-hint [text]="'recipes.hint.servings' | translate" /></label>
+              <p-inputnumber formControlName="servings" [min]="0" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+            </div>
+          </section>
+
+          <!-- Times -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-5">
+            <h2 class="text-base font-semibold m-0">{{ 'recipes.form.sectionTimes' | translate }}</h2>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.prepTime' | translate }}<app-info-hint [text]="'recipes.hint.prepTime' | translate" /></label>
+              <p-inputnumber formControlName="prepTimeMinutes" [min]="0" [suffix]="' min'" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.cookTime' | translate }}<app-info-hint [text]="'recipes.hint.cookTime' | translate" /></label>
+              <p-inputnumber formControlName="cookTimeMinutes" [min]="0" [suffix]="' min'" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.restTime' | translate }}<app-info-hint [text]="'recipes.hint.restTime' | translate" /></label>
+              <p-inputnumber formControlName="restTimeMinutes" [min]="0" [suffix]="' min'" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+            </div>
+          </section>
+
+          <!-- Scores -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-5">
+            <h2 class="text-base font-semibold m-0">{{ 'recipes.form.sectionScores' | translate }}</h2>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.nutriScore' | translate }}<app-info-hint [text]="'recipes.hint.nutriScore' | translate" /></label>
+                <p-select size="small" formControlName="nutriScore" [options]="vocab.scoreOptions()" optionLabel="label" optionValue="value" styleClass="w-full" [showClear]="true" />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.greenScore' | translate }}<app-info-hint [text]="'recipes.hint.greenScore' | translate" /></label>
+                <p-select size="small" formControlName="greenScore" [options]="vocab.scoreOptions()" optionLabel="label" optionValue="value" styleClass="w-full" [showClear]="true" />
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.calories' | translate }}</label>
+              <p-inputnumber formControlName="caloriesKcal" [min]="0" [suffix]="' kcal'" styleClass="w-full" [inputStyleClass]="'w-full !py-1.5 !text-sm'" />
+            </div>
+          </section>
+
+          <!-- Classification: diets, tags, utensils -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-5">
+            <h2 class="text-base font-semibold m-0">{{ 'recipes.form.sectionClassification' | translate }}</h2>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.diets' | translate }}<app-info-hint [text]="'recipes.hint.diets' | translate" /></label>
+              <p-multiselect size="small" display="chip" [options]="vocab.dietOptions()" optionLabel="label" optionValue="value" [(ngModel)]="diets" [ngModelOptions]="{ standalone: true }" styleClass="w-full" [placeholder]="'recipes.field.diets' | translate" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.tags' | translate }}</label>
+              <app-combobox
+                [multiple]="true"
+                [options]="tagNames()"
+                [values]="tags()"
+                (valuesChange)="tags.set($event)"
+                [placeholder]="'recipes.field.addTag' | translate" />
+            </div>
+          </section>
+
+          <!-- Source & private note -->
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-5">
+            <h2 class="text-base font-semibold m-0">{{ 'recipes.form.sectionSource' | translate }}</h2>
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.sourceLink' | translate }}</label>
+              <input pInputText pSize="small" formControlName="sourceLink" class="w-full" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.note' | translate }}</label>
+              <textarea pTextarea pSize="small" formControlName="note" rows="2" class="w-full"></textarea>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
+              @if (canShareFamilies()) {
+                <app-family-shares-select [value]="familyIdsValue()" (valueChange)="onFamilyIdsChange($event)" />
+                <small class="text-surface-500">{{ 'family.shares.hint' | translate }}</small>
+              } @else {
+                <small class="text-surface-500">{{ 'family.shares.none' | translate }}</small>
+              }
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <!-- Sticky action bar -->
+      <!-- The bar bleeds to the page edges, so its negative margins must equal the
+           shell's own padding (px-4 sm:px-10). -mx-5 overran it by 3px a side and
+           made the whole page scroll sideways. -->
+      <div class="sticky bottom-0 -mx-4 sm:-mx-10 -mb-10 px-4 sm:px-10 py-4 flex justify-end gap-2 border-t border-surface-200 dark:border-surface-800 bg-surface-50/90 dark:bg-surface-950/90 backdrop-blur">
+        <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" [routerLink]="['/app/recipes']" />
+        <p-button type="submit" [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving() || form.invalid" />
+      </div>
+    </form>
+    }

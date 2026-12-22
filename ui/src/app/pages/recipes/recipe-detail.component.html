@@ -1,0 +1,37 @@
+    @if (loading()) {
+      <app-recipe-detail-skeleton />
+    } @else if (recipe(); as r) {
+      <div class="flex flex-col gap-6">
+        <button type="button" (click)="goBack()" class="inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit">
+          <i class="pi pi-arrow-left text-xs"></i>{{ 'common.back' | translate }}
+        </button>
+
+        <app-recipe-view
+          [recipe]="r"
+          [owns]="owns()"
+          [mayEdit]="mayEdit()"
+          [copying]="copying()"
+          [shareFamilyIds]="shareFamilyIds()"
+          [shareEntries]="shareEntries()"
+          (favorite)="toggleFavorite()"
+          (share)="openShare()"
+          (delete)="confirmDelete()"
+          (edit)="edit()"
+          (copy)="copy()" />
+      </div>
+
+      <app-share-dialog
+        [visible]="shareOpen()"
+        (visibleChange)="shareOpen.set($event)"
+        [header]="'share.title' | translate"
+        [shares]="shareEntries()"
+        [saving]="sharing()"
+        (add)="doShare($event)"
+        (remove)="doUnshare($event)"
+        [showFamilies]="canShareFamilies()"
+        [familyIds]="shareFamilyIds()"
+        [familySaving]="familySharing()"
+        (grantFamily)="onGrantFamily($event)"
+        [shareUrl]="shareUrl()"
+        (revokeFamily)="onRevokeFamily($event)" />
+    }

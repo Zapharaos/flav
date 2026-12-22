@@ -1,0 +1,17 @@
+    <p-button
+      severity="secondary"
+      icon="pi pi-book"
+      [label]="'notebook.share' | translate"
+      (onClick)="open()" />
+
+    <!-- The notebook is a whole-library grant: it has no per-family sharing. -->
+    <app-share-dialog
+      [visible]="dialogOpen()"
+      (visibleChange)="dialogOpen.set($event)"
+      [header]="'notebook.shareTitle' | translate"
+      [shares]="entries()"
+      [saving]="saving()"
+      (add)="doShare($event)"
+      (remove)="doUnshare($event)">
+      <p class="text-sm text-surface-500 dark:text-surface-400 mb-0 mt-0">{{ 'notebook.shareDesc' | translate }}</p>
+    </app-share-dialog>

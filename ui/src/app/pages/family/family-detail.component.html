@@ -1,0 +1,161 @@
+    <div class="flex flex-col gap-6">
+      <header class="flex flex-col gap-2">
+        <a routerLink="/app/profile/family"
+          class="inline-flex items-center gap-1 text-xs text-surface-500 hover:text-primary-500 no-underline w-fit">
+          <i class="pi pi-chevron-left text-[10px]"></i>
+          {{ 'family.backToList' | translate }}
+        </a>
+      </header>
+
+      @if (loading()) {
+        <div class="flex flex-col gap-3">
+          <p-skeleton width="12rem" height="1.5rem" />
+          <p-skeleton width="100%" height="4rem" />
+          <p-skeleton width="100%" height="4rem" />
+        </div>
+      } @else if (family(); as f) {
+        <!-- Group header -->
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-wrap items-center justify-between gap-4">
+          @if (editingName) {
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+              <input pInputText [(ngModel)]="renameValue" class="flex-1" (keyup.enter)="saveRename()" />
+              <p-button size="small" icon="pi pi-check" [loading]="busy()" (onClick)="saveRename()" />
+              <p-button size="small" severity="secondary" [text]="true" icon="pi pi-times" (onClick)="cancelRename()" />
+            </div>
+          } @else {
+            <div class="flex items-center gap-3 min-w-0">
+              @if (isAdmin()) {
+                <!-- Image actions live on the avatar itself, so the pencil next to the
+                     name unambiguously means "rename". -->
+                <input #avatarInput type="file" accept="image/*" class="hidden"
+                  (change)="onAvatarSelected($event)" />
+                <div class="relative shrink-0 group">
+                  <button type="button" (click)="avatarInput.click()" [disabled]="uploadingAvatar()"
+                    [attr.aria-label]="'family.avatarUpload' | translate"
+                    [title]="'family.avatarUpload' | translate"
+                    class="relative block rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                    <app-family-avatar [groupId]="f.id" [name]="f.name ?? ''" [hasAvatar]="!!f.avatarKey"
+                      [version]="avatarVersion()" sizeClass="w-14 h-14 text-base" />
+                    <span class="absolute inset-0 rounded-full bg-black/55 text-white flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                      <i class="pi" [class.pi-camera]="!uploadingAvatar()" [class.pi-spinner]="uploadingAvatar()" [class.pi-spin]="uploadingAvatar()"></i>
+                    </span>
+                  </button>
+                  @if (f.avatarKey) {
+                    <button type="button" (click)="removeAvatar()" [disabled]="uploadingAvatar()"
+                      [attr.aria-label]="'family.avatarRemove' | translate"
+                      [title]="'family.avatarRemove' | translate"
+                      class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center cursor-pointer bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 text-surface-500 hover:text-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                      <i class="pi pi-trash text-[10px]"></i>
+                    </button>
+                  }
+                </div>
+              } @else {
+                <app-family-avatar [groupId]="f.id" [name]="f.name ?? ''" [hasAvatar]="!!f.avatarKey"
+                  [version]="avatarVersion()" sizeClass="w-14 h-14 text-base" />
+              }
+              <h1 class="text-lg font-semibold m-0 truncate">{{ f.name }}</h1>
+              @if (isAdmin()) {
+                <p-button size="small" severity="secondary" [text]="true" icon="pi pi-pencil"
+                  [title]="'family.rename' | translate" (onClick)="startRename()" />
+              }
+            </div>
+          }
+          <div class="flex items-center gap-2">
+            <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-sign-out"
+              [label]="'family.leave' | translate" (onClick)="confirmLeave()" />
+            @if (isAdmin()) {
+              <p-button size="small" severity="danger" [outlined]="true" icon="pi pi-trash"
+                [label]="'family.disband' | translate" (onClick)="confirmDisband()" />
+            }
+          </div>
+        </section>
+
+        <!-- Members -->
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-4">
+          <h2 class="text-base font-semibold m-0">{{ 'family.members' | translate }}</h2>
+          <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+            @for (m of f.members ?? []; track m.id) {
+              <li class="flex items-center gap-3 py-3">
+                <app-user-avatar [userId]="m.userId" [name]="m.userName || m.userEmail || ''"
+                  sizeClass="w-9 h-9 text-xs" />
+                <div class="flex flex-col min-w-0 flex-1">
+                  <span class="text-sm font-medium truncate">
+                    {{ m.userName || m.userEmail }}
+                    @if (isSelf(m)) { <span class="text-xs text-surface-400">({{ 'family.you' | translate }})</span> }
+                  </span>
+                  <span class="text-xs text-surface-500 truncate">{{ m.userEmail }}</span>
+                </div>
+                <app-family-role-badge [role]="m.role ?? 'member'" />
+                @if (isAdmin() && !isSelf(m) && m.role !== 'owner') {
+                  @if (m.role === 'admin') {
+                    <p-button size="small" severity="secondary" [text]="true" icon="pi pi-arrow-down"
+                      [title]="'family.demote' | translate" (onClick)="demote(m)" />
+                  } @else {
+                    <p-button size="small" severity="secondary" [text]="true" icon="pi pi-arrow-up"
+                      [title]="'family.promote' | translate" (onClick)="promote(m)" />
+                  }
+                  <p-button size="small" severity="danger" [text]="true" icon="pi pi-times"
+                    [title]="'family.remove' | translate" (onClick)="removeMember(m)" />
+                }
+              </li>
+            }
+          </ul>
+        </section>
+
+        <!-- Admin: invitations -->
+        @if (isAdmin()) {
+          <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-4">
+            <h2 class="text-base font-semibold m-0">{{ 'family.invitations' | translate }}</h2>
+            <div class="flex items-start gap-2">
+              <div class="flex flex-col gap-1 flex-1">
+                <input pInputText type="email" [formControl]="inviteEmail"
+                  [placeholder]="'family.invitePlaceholder' | translate" class="w-full"
+                  [class.!border-red-500]="!!inviteError()"
+                  [attr.aria-invalid]="!!inviteError()"
+                  (keyup.enter)="invite()" />
+                @if (inviteError(); as msg) {
+                  <small class="text-xs text-red-500">{{ msg }}</small>
+                }
+              </div>
+              <p-button [label]="'family.invite' | translate" icon="pi pi-send" [loading]="busy()"
+                [disabled]="inviteEmail.invalid" (onClick)="invite()" />
+            </div>
+
+            @if (f.pendingInvitations?.length) {
+              <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+                @for (inv of f.pendingInvitations ?? []; track inv.id) {
+                  <li class="flex items-center gap-3 py-3">
+                    <span class="relative shrink-0">
+                      <app-user-avatar [userId]="inv.invitedUserId"
+                        [name]="inv.invitedUserName || inv.invitedUserEmail || ''" sizeClass="w-9 h-9 text-xs" />
+                      <span class="absolute -bottom-0.5 -right-0.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-surface-100 dark:bg-surface-800 border border-surface-0 dark:border-surface-900">
+                        <i class="pi pi-envelope !text-[8px] text-surface-500"></i>
+                      </span>
+                    </span>
+                    <div class="flex flex-col min-w-0 flex-1">
+                      <span class="text-sm truncate">{{ inv.invitedUserName || inv.invitedUserEmail }}</span>
+                      <span class="text-xs text-surface-500">
+                        {{ 'family.expiresOn' | translate }} {{ formatExpires(inv.expiresAt) }}
+                      </span>
+                    </div>
+                    <p-button size="small" severity="danger" [text]="true" icon="pi pi-times"
+                      [label]="'common.cancel' | translate" (onClick)="cancelInvitation(inv)" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="text-sm text-surface-500 m-0">{{ 'family.noInvitations' | translate }}</p>
+            }
+          </section>
+        }
+      } @else {
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-8 flex flex-col items-center gap-4 text-center">
+          <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-400">
+            <i class="pi pi-users text-2xl"></i>
+          </span>
+          <p class="text-sm text-surface-500 m-0">{{ 'family.notFound' | translate }}</p>
+          <p-button [label]="'family.backToList' | translate" icon="pi pi-arrow-left"
+            severity="secondary" [outlined]="true" routerLink="/app/profile/family" />
+        </section>
+      }
+    </div>

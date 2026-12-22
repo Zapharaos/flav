@@ -1,0 +1,117 @@
+    @if (entry(); as e) {
+      <div class="flex flex-col gap-5">
+        <!-- Back link + top actions -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <a [routerLink]="['/admin', kind()]" class="inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit">
+            <i class="pi pi-arrow-left text-xs"></i>{{ 'admin.library.' + kind() + '.title' | translate }}
+          </a>
+          <div class="flex items-center gap-2">
+            <p-button size="small" severity="secondary" icon="pi pi-sitemap" [label]="'admin.library.merge' | translate" (onClick)="openMerge()" />
+            <p-button size="small" severity="danger" icon="pi pi-trash" [label]="'common.delete' | translate" (onClick)="confirmDelete()" />
+          </div>
+        </div>
+
+        <!-- Header: image section (left) + info section (right), side by side -->
+        <div class="flex flex-col lg:flex-row gap-5 mt-5">
+          <!-- Image section -->
+          <section class="flex flex-col items-center gap-1 lg:w-60 shrink-0">
+            <div class="w-32 h-32 rounded-lg overflow-hidden border border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-900 flex items-center justify-center">
+              @if (image(); as img) {
+                <app-auth-image [load]="imgLoader(img)" [alt]="img.fileName ?? ''" />
+              } @else {
+                <i class="pi pi-image text-3xl text-surface-300 dark:text-surface-600"></i>
+              }
+            </div>
+            <input #libFileInput type="file" accept="image/*" class="hidden" (change)="upload($event)" />
+            <div class="flex items-center gap-1">
+              @if (canManageImages() || !image()) {
+                <p-button size="small" severity="secondary" [rounded]="true" [text]="true" icon="pi pi-upload"
+                  [pTooltip]="(image() ? 'admin.library.replaceImage' : 'admin.library.upload') | translate"
+                  (onClick)="libFileInput.click()" />
+              }
+              @if (image(); as img) {
+                @if (canManageImages()) {
+                  <p-button size="small" severity="danger" [rounded]="true" [text]="true" icon="pi pi-trash"
+                    [pTooltip]="'common.delete' | translate" (onClick)="deleteImage(img)" />
+                } @else {
+                  <p-button size="small" severity="secondary" [rounded]="true" [text]="true" icon="pi pi-download"
+                    [pTooltip]="'admin.library.download' | translate" (onClick)="download(img)" />
+                }
+              }
+            </div>
+          </section>
+
+          <!-- Info section: name, then metadata (type & status live here as fields) -->
+          <section class="flex-1 flex flex-col gap-5 min-w-0">
+            <div class="flex items-center gap-2">
+              <input pInputText [formControl]="name" class="w-full max-w-xs" (keydown.enter)="rename()" />
+              <p-button size="small" [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving() || name.invalid || name.pristine" (onClick)="rename()" />
+            </div>
+
+            <dl class="grid grid-cols-2 sm:grid-cols-3 gap-x-8 gap-y-5 border-t border-surface-200 dark:border-surface-800 pt-5 m-0">
+              <div class="flex flex-col gap-1.5">
+                <dt class="text-xs uppercase tracking-wide text-surface-400">{{ 'admin.library.type' | translate }}</dt>
+                <dd class="m-0"><p-tag severity="info" [value]="kindKey() | translate" /></dd>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <dt class="text-xs uppercase tracking-wide text-surface-400">{{ 'admin.library.usage' | translate }}</dt>
+                <dd class="m-0 text-sm font-semibold">{{ e.usageCount ?? 0 }}</dd>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <dt class="text-xs uppercase tracking-wide text-surface-400">{{ 'admin.library.createdAt' | translate }}</dt>
+                <dd class="m-0 text-sm text-surface-700 dark:text-surface-200">{{ (e.createdAt | date: 'mediumDate') || '—' }}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+      </div>
+
+      <!-- Merge dialog -->
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="mergeOpen()" (visibleChange)="mergeOpen.set($event)" [modal]="true" [style]="{ width: '30rem' }" [header]="'admin.library.mergeTitle' | translate">
+        <p class="text-sm text-surface-500 dark:text-surface-400 mt-0 mb-3">{{ 'admin.library.mergeHint' | translate }}</p>
+        <span class="relative w-full block mb-3">
+          <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+          <input pInputText [formControl]="mergeSearch" [placeholder]="'admin.library.searchPlaceholder' | translate" class="w-full !pl-9" />
+        </span>
+        <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 max-h-80 overflow-auto">
+          @for (t of mergeResults(); track t.id) {
+            <li class="flex items-center gap-3 py-2">
+              <span class="flex-1 text-sm">{{ t.name }} <span class="text-xs text-surface-400">({{ t.usageCount ?? 0 }})</span></span>
+              <p-button size="small" [text]="true" icon="pi pi-check" [label]="'admin.library.mergeInto' | translate" (onClick)="doMerge(t)" />
+            </li>
+          } @empty {
+            <li class="py-4 text-center text-sm text-surface-500">{{ 'admin.library.empty' | translate }}</li>
+          }
+        </ul>
+      </p-dialog>
+    } @else {
+      <div class="flex flex-col gap-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p-skeleton width="8rem" height="0.9rem" />
+          <div class="flex items-center gap-2">
+            <p-skeleton width="6rem" height="2rem" borderRadius="6px" />
+            <p-skeleton width="6rem" height="2rem" borderRadius="6px" />
+          </div>
+        </div>
+        <div class="flex flex-col lg:flex-row gap-5 mt-5">
+          <section class="flex flex-col items-center gap-2 lg:w-60 shrink-0">
+            <p-skeleton width="8rem" height="8rem" borderRadius="0.5rem" />
+            <p-skeleton width="4rem" height="1.75rem" borderRadius="9999px" />
+          </section>
+          <section class="flex-1 flex flex-col gap-5 min-w-0">
+            <div class="flex items-center gap-2">
+              <p-skeleton width="20rem" height="2rem" borderRadius="6px" />
+              <p-skeleton width="4rem" height="2rem" borderRadius="6px" />
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-8 gap-y-5 border-t border-surface-200 dark:border-surface-800 pt-5">
+              @for (i of [1, 2, 3]; track i) {
+                <div class="flex flex-col gap-1.5">
+                  <p-skeleton width="4rem" height="0.7rem" />
+                  <p-skeleton width="5rem" height="0.9rem" />
+                </div>
+              }
+            </div>
+          </section>
+        </div>
+      </div>
+    }

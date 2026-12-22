@@ -1,0 +1,490 @@
+    @if (loading()) {
+      <div class="flex flex-col gap-6">
+        <p-skeleton width="10rem" height="0.9rem" />
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex flex-col gap-2">
+            <p-skeleton width="14rem" height="1.75rem" />
+            <p-skeleton width="18rem" height="0.85rem" />
+          </div>
+          <div class="flex items-center gap-2">
+            <p-skeleton width="8rem" height="2rem" borderRadius="6px" />
+            <p-skeleton width="8rem" height="2rem" borderRadius="6px" />
+          </div>
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-wrap items-end gap-2">
+          <div class="flex flex-col gap-1.5 flex-1 min-w-[10rem]">
+            <p-skeleton width="4rem" height="0.7rem" />
+            <p-skeleton height="2.25rem" borderRadius="6px" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <p-skeleton width="3rem" height="0.7rem" />
+            <p-skeleton width="6rem" height="2.25rem" borderRadius="6px" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <p-skeleton width="3rem" height="0.7rem" />
+            <p-skeleton width="7rem" height="2.25rem" borderRadius="6px" />
+          </div>
+          <p-skeleton width="6rem" height="2.25rem" borderRadius="6px" />
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-800 divide-y divide-surface-200 dark:divide-surface-800">
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+            <div class="flex items-center gap-3 p-4">
+              <p-skeleton shape="circle" size="1.5rem" />
+              <p-skeleton shape="circle" size="2rem" />
+              <p-skeleton width="40%" height="0.85rem" />
+              <p-skeleton width="3rem" height="0.85rem" class="ml-auto" />
+            </div>
+          }
+        </div>
+      </div>
+    } @else if (list(); as l) {
+      <div class="flex flex-col gap-6">
+        <button type="button" (click)="goBack()" class="inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit">
+          <i class="pi pi-arrow-left text-xs"></i>{{ 'common.back' | translate }}
+        </button>
+
+        <header class="flex items-start justify-between gap-3">
+          <div class="flex flex-col gap-2 min-w-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <h1 class="text-2xl font-semibold tracking-tight m-0 truncate">{{ l.name }}</h1>
+              @if (archived()) {
+                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300"><i class="pi pi-check !text-[10px]"></i>{{ 'shoppingLists.completed' | translate }}</span>
+              }
+            </div>
+            @if (l.description) { <p class="text-surface-500 dark:text-surface-400 m-0 truncate">{{ l.description }}</p> }
+            <!-- Author, last change and (for a recipient) the permission tag, on one line. -->
+            <div class="flex items-center gap-2 text-xs text-surface-500 min-w-0">
+              <span class="inline-flex items-center gap-1.5 shrink-0">
+                <app-user-avatar [userId]="l.userId" [name]="l.ownerName || l.ownerEmail || ''" sizeClass="w-5 h-5 text-[9px]" />
+                {{ owner() ? ('source.me' | translate) : (l.ownerName || l.ownerEmail) }}
+              </span>
+              @if (l.updatedAt) {
+                <span class="shrink-0 text-surface-300 dark:text-surface-700">·</span>
+                <span class="truncate">{{ 'common.updated' | translate }} {{ formatUpdated(l.updatedAt) }}</span>
+              }
+              @if (!owner() && l.permission) {
+                <span class="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-surface-100 dark:bg-surface-800 text-surface-500">
+                  {{ 'share.permission.' + l.permission | translate }}
+                </span>
+              }
+            </div>
+          </div>
+          <!-- Never wraps: the title truncates instead, so the actions stay on the header line. -->
+          <div class="flex items-center gap-2 shrink-0">
+            @if (archived()) {
+              <!-- A closed list can't be shopped: reopening is the only sensible primary action. -->
+              @if (owner()) {
+                <p-button size="small" icon="pi pi-replay" [label]="'shoppingLists.restore' | translate" (onClick)="toggleArchive()" />
+              }
+            } @else {
+              @if (items().length) {
+                <p-button class="hidden md:block" size="small" icon="pi pi-shopping-cart" [label]="'shoppingLists.shopMode' | translate" (onClick)="enterShoppingMode()" />
+              }
+              @if (owner()) {
+                <p-button size="small" severity="secondary" icon="pi pi-check" [label]="'shoppingLists.archive' | translate" (onClick)="toggleArchive()" />
+              }
+            }
+            @if (menuItems().length) {
+              <app-card-menu [items]="menuItems()" />
+            }
+          </div>
+        </header>
+
+        <!-- Its own row: in the header column it competed with the action buttons for
+             width and truncated while space was still free further right. -->
+        @if (owner()) {
+          <app-share-summary [familyIds]="shareFamilyIds()" [shares]="shareEntries()" (open)="openShare()" />
+        }
+
+        <!-- shop mode: prominent full-width button on mobile (desktop uses the header button) -->
+        @if (items().length && !archived()) {
+          <p-button class="md:hidden" styleClass="!w-full" icon="pi pi-shopping-cart" [label]="'shoppingLists.shopMode' | translate" (onClick)="enterShoppingMode()" />
+        }
+
+        <!-- add item -->
+        @if (editable()) {
+          <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-end gap-2">
+              <div class="flex flex-col gap-1.5 flex-1 min-w-[10rem]">
+                <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.itemName' | translate }}</label>
+                <app-combobox
+                  [(value)]="newName"
+                  [options]="ingredientNames()"
+                  imageKind="ingredient"
+                  [idResolver]="ingredientIdResolver"
+                  [placeholder]="'shoppingLists.itemName' | translate" />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.qty' | translate }}</label>
+                <p-inputnumber [(ngModel)]="newQty" styleClass="w-24" [inputStyleClass]="'w-full'" />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.unit' | translate }}</label>
+                <p-select size="small" [options]="vocab.unitOptions()" optionLabel="label" optionValue="value" [(ngModel)]="newUnit" appendTo="body" [filter]="true" [placeholder]="'shoppingLists.unit' | translate" styleClass="w-28" />
+              </div>
+              <p-button class="w-full sm:w-auto" styleClass="!w-full sm:!w-auto" size="small" icon="pi pi-plus" [label]="'shoppingLists.add' | translate" [disabled]="!newName.trim()" (onClick)="addItem()" />
+            </div>
+            <!-- Bulk import as a secondary action, out of the main header. -->
+            <div class="flex items-center flex-wrap gap-2 pt-3 border-t border-surface-100 dark:border-surface-800">
+              <span class="text-xs text-surface-400">{{ 'shoppingLists.importFrom' | translate }}</span>
+              <p-button size="small" [text]="true" severity="secondary" icon="pi pi-book" [label]="'shoppingLists.fromRecipe' | translate" (onClick)="openRecipeSuggestions()" />
+              <p-button size="small" [text]="true" severity="secondary" icon="pi pi-calendar" [label]="'shoppingLists.fromMealPlan' | translate" (onClick)="openMealPlanPicker()" />
+            </div>
+          </div>
+        }
+
+        <!-- Reusable aggregated-ingredient row, shared by both views.
+             Context: $implicit = AggregatedIngredient, scope = recipe id / "all" / "manual". -->
+        <ng-template #aggRow let-ing let-scope="scope">
+          <li class="flex flex-col">
+            <div
+              class="flex items-center gap-3 p-3"
+              [class.cursor-pointer]="editable()"
+              (click)="editable() && toggleAggregated(ing)">
+              <p-checkbox [ngModel]="checkedView(ing)" [binary]="true" [disabled]="!editable() || checkPending(ing)" (onChange)="toggleAggregated(ing)" (click)="$event.stopPropagation()" />
+              @if (ing.ingredientId ?? ingredientIdByName(ing.name); as ingId) {
+                <app-library-thumb kind="ingredient" [id]="ingId" size="2.5rem" />
+              }
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm" [class.line-through]="ing.checked" [class.text-surface-400]="ing.checked">
+                  @if (ing.remainingKnown) {
+                    <strong>{{ ing.remainingQuantity ?? 0 }}</strong>@if (ing.unit) { {{ vocab.unitLabel(ing.unit) }}} {{ 'shoppingLists.remaining' | translate }}
+                  } @else {
+                    <span class="text-surface-400 italic">{{ 'shoppingLists.remainingUnknown' | translate }}</span>
+                  }
+                  · {{ ing.name }}
+                </span>
+                @if (ing.quantityKnown && ing.quantity) {
+                  <span class="block text-[11px] text-surface-400 mt-0.5">{{ 'shoppingLists.totalLabel' | translate: { qty: ing.quantity, unit: vocab.unitLabel(ing.unit) } }}</span>
+                }
+              </span>
+              @if (ing.sources && ing.sources.length > 1) {
+                <button type="button" class="text-surface-400 hover:text-primary-500 shrink-0 text-xs inline-flex items-center gap-1" (click)="$event.stopPropagation(); toggleExpand(rowKey(ing, scope))">
+                  <span>{{ ing.sources.length }}</span>
+                  <i class="pi" [class.pi-chevron-down]="!isExpanded(rowKey(ing, scope))" [class.pi-chevron-up]="isExpanded(rowKey(ing, scope))"></i>
+                </button>
+              }
+              @if (canManage()) {
+                <p-button size="small" [text]="true" severity="danger" icon="pi pi-times" (onClick)="removeAggregated(ing)" (click)="$event.stopPropagation()" />
+              }
+            </div>
+            @if (isExpanded(rowKey(ing, scope))) {
+              <ul class="flex flex-col gap-1 px-3 pb-3 pl-14 text-xs text-surface-500">
+                @for (s of ing.sources; track s.itemId) {
+                  <li class="flex items-center justify-between gap-3" [class.line-through]="s.checked">
+                    <span class="truncate" [class.italic]="s.recipeId && !s.recipeTitle">{{ s.recipeTitle || (s.recipeId ? ('source.privateRecipe' | translate) : ('shoppingLists.manuallyAdded' | translate)) }}</span>
+                    <span class="flex items-center gap-2 shrink-0">
+                      <span>@if (s.quantity) { {{ s.quantity }} }{{ vocab.unitLabel(s.unit) }}</span>
+                      @if (canManage()) {
+                        <button type="button" class="text-surface-300 hover:text-red-500" (click)="removeSource(s)" [title]="'common.delete' | translate"><i class="pi pi-times !text-[10px]"></i></button>
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+          </li>
+        </ng-template>
+
+        <!-- Recipe-view row: total is GLOBAL (all recipes + manual), with this
+             group's subtotal in smaller text. Checking toggles every source, so an
+             ingredient checked here is checked everywhere. -->
+        <ng-template #recipeRow let-groupIng let-scope="scope" let-manual="manual">
+          @let g = globalFor(groupIng);
+          <li class="flex flex-col">
+            <div
+              class="flex items-center gap-3 p-3"
+              [class.cursor-pointer]="editable()"
+              (click)="editable() && toggleAggregated(g)">
+              <p-checkbox [ngModel]="checkedView(g)" [binary]="true" [disabled]="!editable() || checkPending(g)" (onChange)="toggleAggregated(g)" (click)="$event.stopPropagation()" />
+              @if (g.ingredientId ?? ingredientIdByName(g.name); as ingId) {
+                <app-library-thumb kind="ingredient" [id]="ingId" size="2.5rem" />
+              }
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm" [class.line-through]="g.checked" [class.text-surface-400]="g.checked">
+                  @if (g.remainingKnown) {
+                    <strong>{{ g.remainingQuantity ?? 0 }}</strong>@if (g.unit) { {{ vocab.unitLabel(g.unit) }}} {{ 'shoppingLists.remaining' | translate }}
+                  } @else {
+                    <span class="text-surface-400 italic">{{ 'shoppingLists.remainingUnknown' | translate }}</span>
+                  }
+                  · {{ g.name }}
+                </span>
+                <span class="block text-[11px] text-surface-400 mt-0.5">
+                  @if (groupIng.quantityKnown && groupIng.quantity) {
+                    {{ groupIng.quantity }} {{ vocab.unitLabel(groupIng.unit) }}
+                  } @else {
+                    {{ 'shoppingLists.quantityUnknown' | translate }}
+                  }
+                  {{ (manual ? 'shoppingLists.forThisList' : 'shoppingLists.forThisRecipe') | translate }}
+                </span>
+              </span>
+              @if (g.sources && g.sources.length > 1) {
+                <button type="button" class="text-surface-400 hover:text-primary-500 shrink-0 text-xs inline-flex items-center gap-1" (click)="$event.stopPropagation(); toggleExpand(rowKey(g, scope))">
+                  <span>{{ g.sources.length }}</span>
+                  <i class="pi" [class.pi-chevron-down]="!isExpanded(rowKey(g, scope))" [class.pi-chevron-up]="isExpanded(rowKey(g, scope))"></i>
+                </button>
+              }
+              @if (canManage()) {
+                <p-button size="small" [text]="true" severity="danger" icon="pi pi-times" (onClick)="removeAggregated(groupIng)" (click)="$event.stopPropagation()" />
+              }
+            </div>
+            @if (isExpanded(rowKey(g, scope))) {
+              <ul class="flex flex-col gap-1 px-3 pb-3 pl-14 text-xs text-surface-500">
+                @for (s of g.sources; track s.itemId) {
+                  <li class="flex items-center justify-between gap-3" [class.line-through]="s.checked">
+                    <span class="truncate" [class.italic]="s.recipeId && !s.recipeTitle">{{ s.recipeTitle || (s.recipeId ? ('source.privateRecipe' | translate) : ('shoppingLists.manuallyAdded' | translate)) }}</span>
+                    <span class="flex items-center gap-2 shrink-0">
+                      <span>@if (s.quantity) { {{ s.quantity }} }{{ vocab.unitLabel(s.unit) }}</span>
+                      @if (canManage()) {
+                        <button type="button" class="text-surface-300 hover:text-red-500" (click)="removeSource(s)" [title]="'common.delete' | translate"><i class="pi pi-times !text-[10px]"></i></button>
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+          </li>
+        </ng-template>
+
+        <!-- Checklist body (view toggle + lists), reused by the normal page and the
+             full-screen shopping overlay -->
+        <ng-template #checklistBody>
+        <!-- view toggle -->
+        @if (items().length) {
+          <div class="flex justify-end">
+            <p-selectbutton [options]="viewOptions()" [ngModel]="viewMode()" (ngModelChange)="viewMode.set($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" size="small" />
+          </div>
+        }
+
+        <!-- checklist -->
+        @if (!items().length) {
+          <div class="py-12 text-center text-sm text-surface-500 rounded-xl border border-surface-200 dark:border-surface-800">{{ 'shoppingLists.emptyItems' | translate }}</div>
+        } @else if (viewMode() === 'ingredient') {
+          <!-- By ingredient (aggregated, backend-sorted) -->
+          <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 rounded-xl border border-surface-200 dark:border-surface-800">
+            @for (ing of byIngredient(); track aggKey(ing)) {
+              <ng-container *ngTemplateOutlet="aggRow; context: { $implicit: ing, scope: 'all' }" />
+            }
+          </ul>
+        } @else {
+          <!-- By recipe (each group already aggregated by the backend) -->
+          <div class="flex flex-col gap-4">
+            @for (group of byRecipe(); track group.recipeId) {
+              <section class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+                <div class="flex items-center gap-3 px-3 py-2 bg-surface-50 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800">
+                  @if (group.recipeId) {
+                    <span class="w-10 h-10 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0">
+                      <app-recipe-cover
+                        [recipeId]="group.recipeId"
+                        [imageId]="group.recipeImageId"
+                        [alt]="group.recipeTitle ?? ''"
+                        iconClass="text-sm" />
+                    </span>
+                  }
+                  <div class="flex-1 min-w-0">
+                    <h3 class="text-sm font-semibold m-0 truncate">
+                      @if (group.recipeId) {
+                        @if (group.recipeTitle) {
+                          <a class="hover:text-primary-500 transition-colors" [routerLink]="['/app/recipes', group.recipeId, 'preview']" [queryParams]="group.servings ? { servings: group.servings } : {}">{{ group.recipeTitle }}</a>
+                        } @else {
+                          <span class="italic text-surface-400">{{ 'source.privateRecipe' | translate }}</span>
+                        }
+                      } @else {
+                        {{ 'shoppingLists.manuallyAdded' | translate }}
+                      }
+                    </h3>
+                    @if (group.recipeId) {
+                      <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                        @if ((group.ingredients?.length ?? 0) > 0) {
+                          <span class="inline-flex items-center gap-1 text-[11px] text-surface-500">
+                            {{ group.ingredients!.length }}&nbsp;{{ 'shoppingLists.ingredientCount' | translate }}
+                          </span>
+                        }
+                        @if (canManage()) {
+                          <button type="button" class="inline-flex items-center gap-1 text-[11px] text-surface-500 hover:text-primary-500 transition-colors" (click)="openServingsEdit(group)" [title]="'shoppingLists.changeServings' | translate">
+                            <i class="pi pi-users !text-[9px]"></i>{{ group.servings || '?' }}&nbsp;{{ 'shoppingLists.servingsShort' | translate }}<i class="pi pi-pencil !text-[9px] ml-0.5"></i>
+                          </button>
+                        } @else if (group.servings) {
+                          <span class="inline-flex items-center gap-1 text-[11px] text-surface-500">
+                            <i class="pi pi-users !text-[9px]"></i>{{ group.servings }}
+                          </span>
+                        }
+                      </div>
+                    }
+                  </div>
+                  @if (canManage() && group.recipeId) {
+                    <p-button size="small" [text]="true" severity="danger" icon="pi pi-trash" [label]="'shoppingLists.removeRecipe' | translate" (onClick)="removeRecipe(group)" />
+                  }
+                </div>
+                <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+                  @for (ing of group.ingredients; track aggKey(ing)) {
+                    <ng-container *ngTemplateOutlet="recipeRow; context: { $implicit: ing, scope: group.recipeId ?? 'manual', manual: !group.recipeId }" />
+                  } @empty {
+                    <li class="p-3 text-sm text-surface-400">{{ 'shoppingLists.emptyItems' | translate }}</li>
+                  }
+                </ul>
+              </section>
+            }
+          </div>
+        }
+        </ng-template>
+
+        <ng-container *ngTemplateOutlet="checklistBody" />
+      </div>
+
+      <!-- Full-screen "I'm shopping" mode: checks + view switch only, no editing -->
+      @if (shoppingMode()) {
+        <div class="fixed inset-0 z-[100] bg-surface-0 dark:bg-surface-950 overflow-y-auto">
+          <div class="mx-auto max-w-3xl w-full px-4 py-6 sm:px-8 sm:py-8 flex flex-col gap-5 pb-24">
+            <header class="flex items-start justify-between gap-4">
+              <div class="flex flex-col gap-1 min-w-0">
+                <span class="text-xs uppercase tracking-wide text-primary-500 font-semibold">{{ 'shoppingLists.shopModeTitle' | translate }}</span>
+                <h1 class="text-2xl font-semibold tracking-tight m-0 truncate">{{ l.name }}</h1>
+              </div>
+              <p-button severity="secondary" icon="pi pi-times" [label]="'common.close' | translate" (onClick)="exitShoppingMode()" />
+            </header>
+            <ng-container *ngTemplateOutlet="checklistBody" />
+          </div>
+        </div>
+      }
+
+      <!-- Change servings for a recipe already in the list (full replace, resets checks) -->
+      <p-dialog [draggable]="false" [dismissableMask]="true"
+        [visible]="!!servingsGroup()"
+        (visibleChange)="!$event && servingsGroup.set(null)"
+        [modal]="true"
+        [dismissableMask]="true"
+        [style]="{ width: '24rem' }"
+        [header]="'shoppingLists.changeServings' | translate">
+        <div class="flex flex-col gap-4 pt-1">
+          @if (servingsGroup(); as group) {
+            <div class="flex items-center gap-3">
+              <span class="w-12 h-12 rounded-md overflow-hidden bg-surface-100 dark:bg-surface-800 shrink-0">
+                <app-recipe-cover [recipeId]="group.recipeId" [imageId]="group.recipeImageId" [alt]="group.recipeTitle ?? ''" iconClass="text-sm" />
+              </span>
+              <p class="text-sm font-medium text-surface-700 dark:text-surface-200 m-0 truncate" [class.italic]="!group.recipeTitle">{{ group.recipeTitle || ('source.privateRecipe' | translate) }}</p>
+            </div>
+          }
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium text-surface-600 dark:text-surface-400">{{ 'mealPlans.servings' | translate }}</label>
+            <p-inputnumber
+              [(ngModel)]="servingsValue"
+              [min]="1"
+              [useGrouping]="false"
+              [showButtons]="true"
+              [placeholder]="'mealPlans.servingsDefault' | translate"
+              inputStyleClass="w-full" />
+          </div>
+          <p class="text-xs text-amber-600 dark:text-amber-400 m-0 flex items-start gap-2">
+            {{ 'shoppingLists.servingsResetWarning' | translate }}
+          </p>
+          <div class="flex justify-end gap-2 pt-1">
+            <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="servingsGroup.set(null)" />
+            <p-button [label]="'common.save' | translate" [loading]="savingServings()" (onClick)="applyServings()" />
+          </div>
+        </div>
+      </p-dialog>
+
+      <!-- Recipe picker (full search + filters) -->
+      <app-recipe-picker-dialog
+        [visible]="recipePickerOpen()"
+        (visibleChange)="recipePickerOpen.set($event)"
+        [header]="'shoppingLists.fromRecipe' | translate"
+        [addedIds]="listRecipeIds()"
+        source="accessible"
+        [enableRandom]="true"
+        [enableSuggestions]="true"
+        [suggestionContext]="{ shoppingListId: id() }"
+        (select)="generateFromRecipe($event)" />
+
+      <!-- Meal plan picker: search + active/archived filter + per-plan summary -->
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="mealPlanPickerOpen()" (visibleChange)="mealPlanPickerOpen.set($event)" [modal]="true" [dismissableMask]="true" [style]="{ width: '34rem' }" [header]="'shoppingLists.fromMealPlan' | translate">
+        <div class="flex flex-col gap-3">
+          <span class="relative w-full">
+            <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>
+            <input pInputText pSize="small" [ngModel]="mealPlanSearch()" (ngModelChange)="mealPlanSearch.set($event)" [placeholder]="'mealPlans.searchPlaceholder' | translate" class="w-full !pl-9" />
+          </span>
+          <nav class="flex items-center gap-4 border-b border-surface-200 dark:border-surface-800">
+            <button type="button" (click)="onMealPlanTabChange(false)"
+              class="-mb-px h-8 px-1 text-sm border-b-2 transition-colors"
+              [class.border-primary-500]="!mealPlanArchived()" [class.text-primary-600]="!mealPlanArchived()" [class.dark:text-primary-400]="!mealPlanArchived()" [class.font-semibold]="!mealPlanArchived()"
+              [class.border-transparent]="mealPlanArchived()" [class.text-surface-500]="mealPlanArchived()">
+              {{ 'mealPlans.filterActive' | translate }}
+            </button>
+            <button type="button" (click)="onMealPlanTabChange(true)"
+              class="-mb-px h-8 px-1 text-sm border-b-2 transition-colors"
+              [class.border-primary-500]="mealPlanArchived()" [class.text-primary-600]="mealPlanArchived()" [class.dark:text-primary-400]="mealPlanArchived()" [class.font-semibold]="mealPlanArchived()"
+              [class.border-transparent]="!mealPlanArchived()" [class.text-surface-500]="!mealPlanArchived()">
+              {{ 'mealPlans.filterArchived' | translate }}
+            </button>
+          </nav>
+          <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 max-h-96 overflow-auto">
+            @for (p of filteredMealPlans(); track p.id) {
+              <li class="flex items-center gap-3 py-2.5">
+                <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-surface-100 dark:bg-surface-800 shrink-0"><i class="pi pi-calendar text-primary-500 text-sm"></i></span>
+                <span class="flex-1 min-w-0">
+                  <span class="text-sm font-medium truncate block">{{ p.name }}</span>
+                  <span class="text-[11px] text-surface-400 flex flex-wrap items-center gap-x-2">
+                    <span>{{ 'mealPlans.recipeCount' | translate: { count: p.entryCount ?? 0 } }}</span>
+                    @if (p.firstScheduledAt) {
+                      <span class="inline-flex items-center gap-1"><i class="pi pi-clock !text-[9px]"></i>
+                        {{ formatDay(p.firstScheduledAt) }}@if (p.lastScheduledAt && p.lastScheduledAt !== p.firstScheduledAt) { – {{ formatDay(p.lastScheduledAt) }} }
+                      </span>
+                    }
+                  </span>
+                </span>
+                <p-button size="small" [text]="true" icon="pi pi-plus" (onClick)="generateFromMealPlan(p)" />
+              </li>
+            } @empty {
+              <li class="py-10 text-center text-sm text-surface-500">{{ mealPlanLoading() ? ('common.loading' | translate) : ('mealPlans.empty' | translate) }}</li>
+            }
+          </ul>
+        </div>
+      </p-dialog>
+
+      <!-- Share -->
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'shoppingLists.edit' | translate">
+        <form (ngSubmit)="saveList()" class="flex flex-col gap-4 pt-2">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.name' | translate }}</label>
+            <input pInputText [(ngModel)]="editName" name="editName" class="w-full" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.description' | translate }}</label>
+            <textarea pTextarea [(ngModel)]="editDescription" name="editDescription" rows="2" class="w-full"></textarea>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
+            @if (canShareFamilies()) {
+              <app-family-shares-select [value]="editFamilyIds()" (valueChange)="editFamilyIds.set($event)" />
+              <span class="text-xs text-surface-400">{{ 'family.shares.hint' | translate }}</span>
+            } @else {
+              <span class="text-xs text-surface-400">{{ 'family.shares.none' | translate }}</span>
+            }
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="editOpen.set(false)" />
+            <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="savingMeta()" [disabled]="savingMeta() || !editName.trim()" />
+          </div>
+        </form>
+      </p-dialog>
+
+      <app-share-dialog
+        [visible]="shareOpen()"
+        (visibleChange)="shareOpen.set($event)"
+        [header]="'share.title' | translate"
+        [shares]="shareEntries()"
+        [saving]="sharing()"
+        (add)="doShare($event)"
+        (remove)="doUnshare($event)"
+        [linkOnly]="!owner()"
+        [canManage]="owner()"
+        [showFamilies]="canShareFamilies()"
+        [familyIds]="shareFamilyIds()"
+        [familySaving]="familySharing()"
+        (grantFamily)="onGrantFamily($event)"
+        [shareUrl]="shareUrl()"
+        (revokeFamily)="onRevokeFamily($event)">
+        <p class="text-sm text-surface-500 dark:text-surface-400 mt-0 mb-0">{{ 'shoppingLists.shareHint' | translate }}</p>
+      </app-share-dialog>
+    }

@@ -1,0 +1,189 @@
+    <div class="flex flex-col gap-6">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-col gap-1">
+          <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'shoppingLists.title' | translate }}</h1>
+          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'shoppingLists.subtitle' | translate }}</p>
+        </div>
+        @if (!archived()) {
+          <p-button icon="pi pi-plus" [label]="'shoppingLists.create' | translate" (onClick)="openCreate()" />
+        }
+      </header>
+
+      <!-- Active / Archived tabs (left) + filters (right) -->
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-surface-200 dark:border-surface-800 -mt-2">
+        <nav class="flex items-center gap-4">
+          <button type="button" (click)="onTabChange(false)"
+            class="relative -mb-px h-9 px-1 text-sm border-b-2 transition-colors"
+            [class.border-primary-500]="!archived()" [class.text-primary-600]="!archived()" [class.dark:text-primary-400]="!archived()" [class.font-semibold]="!archived()"
+            [class.border-transparent]="archived()" [class.text-surface-500]="archived()" [class.hover:text-surface-800]="archived()" [class.dark:hover:text-surface-200]="archived()">
+            {{ 'shoppingLists.filterActive' | translate }}
+          </button>
+          <button type="button" (click)="onTabChange(true)"
+            class="relative -mb-px h-9 px-1 text-sm border-b-2 transition-colors"
+            [class.border-primary-500]="archived()" [class.text-primary-600]="archived()" [class.dark:text-primary-400]="archived()" [class.font-semibold]="archived()"
+            [class.border-transparent]="!archived()" [class.text-surface-500]="!archived()" [class.hover:text-surface-800]="!archived()" [class.dark:hover:text-surface-200]="!archived()">
+            {{ 'shoppingLists.filterArchived' | translate }}
+          </button>
+        </nav>
+
+        @if (hasSharedLists() || hasFamilies()) {
+          <div class="flex items-center gap-2 flex-wrap pb-2 sm:justify-end">
+            <app-source-filter [value]="sourceFilter()" (valueChange)="onSourceChange($event)" />
+            @if (hasFamilies() && (sourceFilter().length === 0 || sourceFilter().includes('family'))) {
+              <app-family-filter [value]="familyIdsFilter()" (valueChange)="onFamilyIdsChange($event)" />
+            }
+            @if (authorOptions().length > 1) {
+              <app-author-filter [authors]="authorOptions()" [value]="authorIdsFilter()" (valueChange)="onAuthorIdsChange($event)" [placeholder]="'author.filter.placeholder' | translate" />
+            }
+          </div>
+        }
+      </div>
+
+      @if (loading()) {
+        <div class="overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
+          <div class="border-b border-surface-200 dark:border-surface-800 px-4 py-2.5">
+            <p-skeleton width="8rem" height="0.8rem" />
+          </div>
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+            <div class="flex items-center gap-4 px-4 py-3.5 border-b last:border-0 border-surface-100 dark:border-surface-800/60">
+              <p-skeleton width="30%" height="0.85rem" />
+              <p-skeleton width="4rem" height="0.85rem" />
+              <p-skeleton width="3rem" height="1.2rem" borderRadius="9999px" />
+              <p-skeleton width="6rem" height="0.85rem" class="ml-auto" />
+              <p-skeleton shape="circle" size="1.5rem" />
+            </div>
+          }
+        </div>
+      } @else if (lists().length === 0) {
+        <div class="rounded-xl border border-dashed border-surface-300 dark:border-surface-700 py-16 text-center text-surface-500">{{ (archived() ? 'shoppingLists.emptyArchived' : 'shoppingLists.empty') | translate }}</div>
+      } @else {
+        <div class="hidden md:block overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
+          <table class="w-full text-sm">
+            <thead class="text-xs text-surface-500 border-b border-surface-200 dark:border-surface-800">
+              <tr>
+                <th class="text-left font-medium px-4 py-2.5">{{ 'shoppingLists.name' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'shoppingLists.items' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5">{{ 'source.access' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5">{{ 'source.author' | translate }}</th>
+                <th class="text-left font-medium px-4 py-2.5 whitespace-nowrap">{{ 'common.updated' | translate }}</th>
+                <th class="px-4 py-2.5 w-10"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of lists(); track l.id) {
+                <tr class="border-b last:border-0 border-surface-100 dark:border-surface-800/60 hover:bg-surface-50 dark:hover:bg-surface-800/30 cursor-pointer" (click)="open(l)">
+                  <td class="px-4 py-2.5">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <i class="pi pi-shopping-cart text-primary-500 text-xs shrink-0"></i>
+                      <span class="font-medium truncate">{{ l.name }}</span>
+                    </div>
+                  </td>
+                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">
+                    {{ 'shoppingLists.itemCount' | translate: { count: l.itemCount ?? 0 } }}
+                    @if (l.privateRecipeCount) {
+                      <span class="inline-flex items-center gap-1 ml-1" [title]="'shoppingLists.privateRecipeCount' | translate: { count: l.privateRecipeCount }"><i class="pi pi-lock text-[10px]"></i>{{ l.privateRecipeCount }}</span>
+                    }
+                  </td>
+                  <td class="px-4 py-2.5">
+                    <app-access-cell [source]="l.source" [familyShares]="l.familyShares" [sharedWith]="l.sharedWith" [shareCount]="l.shareCount" />
+                  </td>
+                  <td class="px-4 py-2.5">
+                    @if (l.source === 'family' || l.source === 'shared') {
+                      <span class="inline-flex items-center gap-1.5 text-surface-500">
+                        <app-user-avatar [userId]="l.userId" [name]="l.ownerName || l.ownerEmail || ''" sizeClass="w-5 h-5 text-[9px]" />
+                        <span class="truncate max-w-[10rem]">{{ l.ownerName || l.ownerEmail }}</span>
+                      </span>
+                    } @else {
+                      <span class="inline-flex items-center gap-1.5 text-surface-500">
+                        <app-user-avatar [userId]="myId()" sizeClass="w-5 h-5 text-[9px]" />
+                        {{ 'source.me' | translate }}
+                      </span>
+                    }
+                  </td>
+                  <td class="px-4 py-2.5 text-surface-500 whitespace-nowrap">{{ formatDate(l.updatedAt) }}</td>
+                  <td class="px-4 py-2.5 text-right" (click)="$event.stopPropagation()">
+                    <app-card-menu [items]="menuItems(l)" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile: stacked cards (the table above is desktop-only) -->
+        <div class="md:hidden flex flex-col gap-2">
+          @for (l of lists(); track l.id) {
+            <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-3 flex items-start gap-3 active:bg-surface-50 dark:active:bg-surface-800/30 transition-colors cursor-pointer" (click)="open(l)">
+              <i class="pi pi-shopping-cart text-primary-500 mt-0.5 shrink-0"></i>
+              <div class="flex-1 min-w-0 flex flex-col gap-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-medium break-words">{{ l.name }}</span>
+                  @if (l.source === 'family' || l.source === 'shared') {
+                    <app-source-badge [source]="l.source" />
+                  } @else {
+                    @if (l.sharedWithFamily) { <app-source-badge source="family" /> }
+                    @if (l.shareCount) { <app-source-badge source="shared" /> }
+                  }
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-surface-500">
+                  <span class="inline-flex items-center gap-1">{{ 'shoppingLists.itemCount' | translate: { count: l.itemCount ?? 0 } }}@if (l.privateRecipeCount) { · <i class="pi pi-lock !text-[10px]"></i>{{ l.privateRecipeCount }} }</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    @if (l.source === 'family' || l.source === 'shared') {
+                      <app-user-avatar [userId]="l.userId" [name]="l.ownerName || l.ownerEmail || ''" sizeClass="w-4 h-4 text-[8px]" />
+                      <span class="truncate max-w-[8rem]">{{ l.ownerName || l.ownerEmail }}</span>
+                    } @else {
+                      {{ 'source.me' | translate }}
+                    }
+                  </span>
+                  <span>{{ formatDate(l.updatedAt) }}</span>
+                </div>
+              </div>
+              <div (click)="$event.stopPropagation()" class="shrink-0">
+                <app-card-menu [items]="menuItems(l)" />
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="dialogOpen()" (visibleChange)="dialogOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="(editingId() ? 'shoppingLists.edit' : 'shoppingLists.create') | translate">
+      <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.name' | translate }}</label>
+          <input pInputText formControlName="name" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'shoppingLists.description' | translate }}</label>
+          <textarea pTextarea formControlName="description" rows="2" class="w-full"></textarea>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
+          @if (canShareFamilies()) {
+            <app-family-shares-select [value]="familyIdsValue()" (valueChange)="onFormFamilyIdsChange($event)" />
+            <span class="text-xs text-surface-400">{{ 'family.shares.hint' | translate }}</span>
+          } @else {
+            <span class="text-xs text-surface-400">{{ 'family.shares.none' | translate }}</span>
+          }
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="dialogOpen.set(false)" />
+          <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving() || form.invalid" />
+        </div>
+      </form>
+    </p-dialog>
+
+    <app-share-dialog
+      [visible]="shareOpen()"
+      (visibleChange)="shareOpen.set($event)"
+      [header]="('share.title' | translate) + (shareTarget()?.name ? ' · ' + shareTarget()?.name : '')"
+      [shares]="shareEntries()"
+      [saving]="sharing()"
+      (add)="doShare($event)"
+      (remove)="doUnshare($event)"
+      [showFamilies]="true"
+      [familyIds]="shareFamilyIds()"
+      [familySaving]="familySharing()"
+      (grantFamily)="onGrantFamily($event)"
+      [shareUrl]="shareUrl()"
+      (revokeFamily)="onRevokeFamily($event)" />

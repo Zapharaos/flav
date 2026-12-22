@@ -1,0 +1,27 @@
+    <div class="flex flex-col gap-6">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-col gap-1">
+          <h1 class="text-xl font-semibold tracking-tight m-0">{{ (favorites() ? 'recipes.favorites.title' : 'recipes.title') | translate }}</h1>
+          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">
+            {{ (favorites() ? 'recipes.favorites.subtitle' : 'recipes.subtitle') | translate }}
+          </p>
+        </div>
+        @if (!favorites()) {
+          <div class="flex items-center gap-2">
+            <app-notebook-share-button />
+            <p-button
+              icon="pi pi-plus"
+              [label]="'recipes.create' | translate"
+              routerLink="/app/recipes/new" />
+          </div>
+        }
+      </header>
+
+      <app-recipe-listing
+        [fetch]="fetchRecipes"
+        [sourceMode]="favorites() ? 'client' : 'server'"
+        [dropOnUnfavorite]="favorites()"
+        [initialSource]="initialSource()"
+        [showAuthorFilter]="!favorites()"
+        [emptyKey]="favorites() ? 'recipes.favorites.empty' : 'recipes.empty'" />
+    </div>

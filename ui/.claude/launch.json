@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "flav-ui",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["ng", "serve", "--port", "4202", "--proxy-config", "proxy.conf.json"],
+      "port": 4202
+    }
+  ]
+}

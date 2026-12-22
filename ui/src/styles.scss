@@ -1,0 +1,292 @@
+/* Tailwind + PrimeNG share CSS layers so utilities can override component styles predictably. */
+@layer tailwind-base, primeng, tailwind-utilities;
+
+@layer tailwind-base {
+  @tailwind base;
+}
+
+@layer tailwind-utilities {
+  @tailwind components;
+  @tailwind utilities;
+}
+
+@import 'primeicons/primeicons.css';
+@import 'leaflet/dist/leaflet.css';
+
+/* Leaflet: app font, transparent frame, custom pin + themed popups. */
+.leaflet-container {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: transparent;
+}
+
+.lf-pin {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 4px rgba(245, 158, 11, 0.25),
+    0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.lf-popup {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.lf-popup img {
+  border-radius: 2px;
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background: #18181b;
+  color: #fafafa;
+}
+
+html.dark .leaflet-bar a {
+  background: #27272a;
+  color: #fafafa;
+  border-color: #3f3f46;
+}
+
+:root {
+  /* Compact base scale for a denser, more modern feel (PrimeNG uses rem). */
+  font-size: 15px;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-feature-settings: 'cv11', 'ss01';
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  @apply bg-surface-50 text-surface-800;
+}
+
+html.dark body {
+  @apply bg-surface-950 text-surface-100;
+}
+
+/* Ensure PrimeNG components (incl. overlays appended to body) use the app font. */
+.p-component {
+  font-family: 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.006em;
+}
+
+/*
+ * Global compact ("small") sizing for every PrimeNG control, including the
+ * <p-password> component which does not expose a `size` input. !important is
+ * used so the rules win regardless of the runtime style-injection order.
+ *
+ * ⚠️ RECURRING GOTCHA — read before adding a new overlay control (select,
+ * multiselect, autocomplete, treeselect, cascadeselect, datepicker…):
+ * PrimeNG's `size="small"` (or `pSize`) only shrinks the *trigger*, NOT the
+ * overlay panel that opens (options, header, filter, empty message), which is
+ * teleported to <body> and keeps the default scale. So for EACH such control
+ * you must add TWO sets of rules here:
+ *   1. the trigger label/input   (e.g. .p-select-label, .p-multiselect-label,
+ *      .p-autocomplete-input / .p-autocomplete-input-multiple)
+ *   2. the overlay items         (e.g. .p-select-option, .p-multiselect-option,
+ *      .p-autocomplete-option, plus -header / -empty-message)
+ * Overlay text also does NOT come from ngx-translate — localize PrimeNG's
+ * built-in messages ("No results found", …) via PrimeNG.setTranslation()
+ * (see LanguageService), not i18n keys.
+ */
+.p-inputtext,
+.p-select-label,
+.p-datepicker-input,
+.p-textarea {
+  font-size: 0.8125rem !important;
+  padding-block: 0.4rem !important;
+}
+
+/* Vertically center the trigger text in selects/multiselects: the label is a
+   block whose height can exceed its line-height (theme min-height, chips row…),
+   which otherwise top-aligns the text. Flex-centering keeps it centered always. */
+.p-select-label,
+.p-multiselect-label {
+  display: flex !important;
+  align-items: center !important;
+}
+
+.p-button {
+  font-size: 0.8125rem !important;
+  padding-block: 0.4rem !important;
+}
+
+.p-button.p-button-icon-only {
+  width: 2rem !important;
+  padding-inline: 0 !important;
+}
+
+.p-select-dropdown {
+  width: 2.25rem !important;
+}
+
+/* Compact select / datepicker overlays. */
+.p-select-option,
+.p-datepicker {
+  font-size: 0.8125rem !important;
+}
+
+.p-select-option,
+.p-select-empty-message {
+  padding-block: 0.35rem !important;
+  line-height: 1.25 !important;
+}
+
+/* Compact multiselect: trigger label + overlay options/header/filter. */
+.p-multiselect-label {
+  font-size: 0.8125rem !important;
+  padding-block: 0.4rem !important;
+}
+
+.p-multiselect-option {
+  font-size: 0.8125rem !important;
+  padding-block: 0.35rem !important;
+}
+
+.p-multiselect-header {
+  padding-block: 0.35rem !important;
+}
+
+.p-multiselect-filter {
+  font-size: 0.8125rem !important;
+  padding-block: 0.35rem !important;
+}
+
+/* Compact autocomplete: input / chips container + overlay options & messages. */
+.p-autocomplete-input,
+.p-autocomplete-input-multiple {
+  font-size: 0.8125rem !important;
+  padding-block: 0.3rem !important;
+}
+
+.p-autocomplete-option,
+.p-autocomplete-empty-message {
+  font-size: 0.8125rem !important;
+  padding-block: 0.4rem !important;
+}
+
+/* Color picker preview swatch: match the compact input/button height. */
+.p-colorpicker-preview {
+  width: 2.75rem !important;
+  height: 2.15rem !important;
+  border-radius: 6px !important;
+}
+
+/* Smaller, tighter tooltips for the field info hints. */
+.p-tooltip .p-tooltip-text {
+  font-size: 0.72rem !important;
+  line-height: 1.35 !important;
+  padding: 0.3rem 0.5rem !important;
+  max-width: 15rem;
+  font-weight: 400;
+}
+
+/* Smoothly animate the row-hover highlight on data tables. */
+.p-datatable-tbody > tr {
+  transition: background-color 0.15s ease;
+}
+
+/* ── Data-table density (app-wide, single source of truth) ──────────────────
+   Keep EVERY table (admin users/roles/permissions, library, image fetches, …)
+   harmonious without per-table overrides:
+   - column headers are small UPPERCASE labels that clearly stand out from rows;
+   - data rows are noticeably smaller than the default;
+   - tags inside tables are compact.
+   Do NOT re-add per-cell font-size classes in table templates — tune it here. */
+.p-datatable-thead > tr > th {
+  font-size: 0.75rem !important;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.p-datatable-tbody > tr > td {
+  font-size: 0.8125rem !important;
+}
+.p-datatable .p-tag {
+  font-size: 0.68rem !important;
+  padding: 0.1rem 0.4rem !important;
+  font-weight: 600;
+}
+
+/* Slightly smaller checkbox to match the denser scale. */
+.p-checkbox {
+  width: 1.15rem !important;
+  height: 1.15rem !important;
+}
+
+.p-checkbox .p-checkbox-box {
+  width: 1.15rem !important;
+  height: 1.15rem !important;
+}
+
+/* Recipe form ingredient/step rows: flatten field backgrounds so the custom
+   combobox (transparent) and the PrimeNG inputs read as one consistent, minimal
+   outlined control set. */
+.recipe-line .p-inputtext,
+.recipe-line .p-select {
+  background: transparent !important;
+}
+
+/* Recipe image previews: block native image dragging so a thumbnail can't be
+   dropped back onto the upload zone (which would re-add it). */
+.recipe-image-grid img {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+/* Dialog/drawer close buttons: force a circular hover target. These are PrimeNG
+   icon buttons; the preset gives them a non-square box so a plain radius reads as
+   a pill. Pin an equal width/height and a full radius so the hover/active
+   background is a proper circle everywhere at once. */
+.p-dialog-close-button,
+.p-drawer-close-button {
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+  min-width: 2.25rem !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  flex: 0 0 auto;
+}
+
+/* Filter drawer with a fixed footer: turn the PrimeNG content area into a
+   full-height flex column with no padding, so the filter list (flex-1,
+   overflow-y-auto) scrolls while the reset/apply footer stays pinned. */
+.filter-drawer .p-drawer-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 !important;
+}
+
+/* ── Mobile: denser & smaller ────────────────────────────────────────────────
+   Phones should feel more compact than desktop, not larger. Everything here is
+   rem-based, so shrinking the root font size scales the whole UI down together —
+   fonts, control heights, paddings and Tailwind gaps — in one lever. */
+@media (max-width: 767.98px) {
+  :root {
+    font-size: 13px;
+  }
+
+  /* Dialogs across the app pin a fixed rem width (22–68rem) without per-dialog
+     `[breakpoints]`. Cap every dialog to the viewport so none overflow
+     horizontally; content scrolls vertically instead. */
+  .p-dialog {
+    max-width: 96vw !important;
+    max-height: 90vh !important;
+  }
+}

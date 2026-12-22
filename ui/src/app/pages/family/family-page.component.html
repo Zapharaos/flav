@@ -1,0 +1,64 @@
+    <div class="flex flex-col gap-6">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-col gap-1">
+          <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'family.title' | translate }}</h1>
+          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'family.subtitle' | translate }}</p>
+        </div>
+        <p-button size="small" icon="pi pi-plus" [label]="'family.create' | translate" (onClick)="openCreate()" />
+      </header>
+
+      @if (loading()) {
+        <div class="flex flex-col gap-3">
+          <p-skeleton width="12rem" height="1.5rem" />
+          <p-skeleton width="100%" height="4rem" />
+          <p-skeleton width="100%" height="4rem" />
+        </div>
+      } @else if (families().length) {
+        <section class="flex flex-col gap-3">
+          @for (f of families(); track f.id) {
+            <a [routerLink]="['/app/profile/family', f.id]"
+              class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-5 flex items-center gap-4 no-underline text-inherit transition-colors hover:border-primary-300 dark:hover:border-primary-700">
+              <app-family-avatar [groupId]="f.id" [name]="f.name ?? ''" [hasAvatar]="!!f.avatarKey" />
+              <div class="flex flex-col min-w-0 flex-1">
+                <span class="text-sm font-semibold truncate">{{ f.name }}</span>
+                <span class="text-xs text-surface-500">
+                  {{ 'family.memberCount' | translate: { count: memberCount(f) } }}
+                </span>
+              </div>
+              <app-family-role-badge [role]="myRole(f)" />
+              <i class="pi pi-chevron-right text-xs text-surface-400 shrink-0"></i>
+            </a>
+          }
+        </section>
+      } @else {
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-8 flex flex-col items-center gap-4 text-center">
+          <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary-50 dark:bg-primary-500/10 text-primary-500">
+            <i class="pi pi-users text-2xl"></i>
+          </span>
+          <div class="flex flex-col gap-1 max-w-md">
+            <h2 class="text-base font-semibold m-0">{{ 'family.emptyTitle' | translate }}</h2>
+            <p class="text-sm text-surface-500 m-0">{{ 'family.emptyDescription' | translate }}</p>
+          </div>
+          <p-button icon="pi pi-plus" [label]="'family.create' | translate" (onClick)="openCreate()" />
+        </section>
+      }
+    </div>
+
+    <!-- Create a group: always available, a user may belong to several. -->
+    <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="createOpen()"
+      (visibleChange)="createOpen.set($event)" [modal]="true" [style]="{ width: '26rem' }"
+      [header]="'family.create' | translate">
+      <div class="flex flex-col gap-2 pt-1">
+        <label class="text-xs font-medium uppercase tracking-wide text-surface-500">
+          {{ 'family.namePlaceholder' | translate }}
+        </label>
+        <input pInputText [formControl]="createName" class="w-full"
+          [placeholder]="'family.namePlaceholder' | translate" (keyup.enter)="createFamily()" />
+      </div>
+      <ng-template pTemplate="footer">
+        <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate"
+          (onClick)="createOpen.set(false)" />
+        <p-button icon="pi pi-plus" [label]="'family.create' | translate" [loading]="busy()"
+          [disabled]="createName.invalid" (onClick)="createFamily()" />
+      </ng-template>
+    </p-dialog>
