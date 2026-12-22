@@ -56,6 +56,12 @@ type Repository interface {
 
 	CreateIngredientImage(img IngredientImage) error
 	ListIngredientImages(ingredientID uuid.UUID) ([]IngredientImage, error)
+	// IngredientThumbs returns the image of the first limit ingredients that have one, in
+	// the order of ids.
+	IngredientThumbs(ids []uuid.UUID, limit int) ([]IngredientThumb, error)
+	// RecipeCovers returns the main image of the first limit recipes that have one, in the
+	// order of ids. It checks no access: pass only recipes the viewer can read.
+	RecipeCovers(ids []uuid.UUID, limit int) ([]CollectionCover, error)
 	GetIngredientImage(id uuid.UUID) (IngredientImage, bool, error)
 	DeleteIngredientImage(id uuid.UUID) (IngredientImage, error)
 

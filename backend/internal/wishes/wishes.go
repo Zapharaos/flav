@@ -96,6 +96,11 @@ type WishFilter struct {
 	// Fulfilled selects active (false) or done (true) wishes; nil returns both
 	// (no completion filter).
 	Fulfilled *bool
+	// Search matches the text, the note, and the title of recipes the viewer can read.
+	Search string
+	// SortBy is "wish", "author" or "createdAt" (the default); SortDir is "asc" or "desc".
+	SortBy  string
+	SortDir string
 	// Limit/Offset paginate; Limit 0 means the repository default.
 	Limit  uint64
 	Offset uint64

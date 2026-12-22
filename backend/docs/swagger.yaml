@@ -311,8 +311,19 @@ definitions:
         description: |-
           LatestMealPlan / LatestShoppingList are the viewer's most recently updated active
           entities (own or accessible), for quick access. Nil when none exist.
+      latestMealPlanCovers:
+        description: |-
+          LatestMealPlanCovers / LatestShoppingListThumbs illustrate the two above: a few
+          pictures of the plan's recipes, and of the ingredients, those left to buy first.
+        items:
+          $ref: '#/definitions/recipes.CollectionCover'
+        type: array
       latestShoppingList:
         $ref: '#/definitions/planning.ShoppingList'
+      latestShoppingListThumbs:
+        items:
+          $ref: '#/definitions/recipes.IngredientThumb'
+        type: array
       newRecipes:
         description: |-
           NewRecipes are the most recently created recipes shared with the viewer (family or
@@ -320,12 +331,6 @@ definitions:
         items:
           $ref: '#/definitions/recipes.RecipeWithRelations'
         type: array
-      randomRecipe:
-        allOf:
-        - $ref: '#/definitions/recipes.RecipeWithRelations'
-        description: |-
-          RandomRecipe is one random accessible recipe (the "surprise me" pick). Nil when the
-          viewer has no accessible recipe.
       recipeCounts:
         allOf:
         - $ref: '#/definitions/recipes.SourceCounts'
@@ -565,7 +570,7 @@ definitions:
       ownerName:
         description: |-
           OwnerName is the display name (first + last) of the recipe's owner (UserID),
-          populated on the paginated list paths so a listing can show who owns each recipe.
+          populated on the viewer read paths so the UI can show who owns each recipe.
         type: string
       permission:
         type: string
@@ -1375,6 +1380,13 @@ definitions:
     type: object
   recipes.Collection:
     properties:
+      covers:
+        description: |-
+          Covers are the images of a few recipes the viewer can see in the collection, newest
+          first, to illustrate it. Populated by ListCollections only.
+        items:
+          $ref: '#/definitions/recipes.CollectionCover'
+        type: array
       createdAt:
         type: string
       description:
@@ -1435,6 +1447,13 @@ definitions:
       userId:
         type: string
     type: object
+  recipes.CollectionCover:
+    properties:
+      imageId:
+        type: string
+      recipeId:
+        type: string
+    type: object
   recipes.CollectionInput:
     properties:
       description:
@@ -1477,7 +1496,19 @@ definitions:
         items:
           $ref: '#/definitions/recipes.SharingItem'
         type: array
+      mealPlans:
+        items:
+          $ref: '#/definitions/recipes.SharingItem'
+        type: array
       recipes:
+        items:
+          $ref: '#/definitions/recipes.SharingItem'
+        type: array
+      shoppingLists:
+        items:
+          $ref: '#/definitions/recipes.SharingItem'
+        type: array
+      wishes:
         items:
           $ref: '#/definitions/recipes.SharingItem'
         type: array
@@ -1521,6 +1552,13 @@ definitions:
       quantity:
         type: number
       unit:
+        type: string
+    type: object
+  recipes.IngredientThumb:
+    properties:
+      imageId:
+        type: string
+      ingredientId:
         type: string
     type: object
   recipes.LibraryStat:
@@ -1926,7 +1964,7 @@ definitions:
       ownerName:
         description: |-
           OwnerName is the display name (first + last) of the recipe's owner (UserID),
-          populated on the paginated list paths so a listing can show who owns each recipe.
+          populated on the viewer read paths so the UI can show who owns each recipe.
         type: string
       prepTimeMinutes:
         type: integer
@@ -1998,9 +2036,15 @@ definitions:
         type: integer
       familyId:
         type: string
+      mealPlanCount:
+        type: integer
       name:
         type: string
       recipeCount:
+        type: integer
+      shoppingListCount:
+        type: integer
+      wishCount:
         type: integer
     type: object
   recipes.SharingItem:
@@ -2029,6 +2073,8 @@ definitions:
         type: integer
       email:
         type: string
+      mealPlanCount:
+        type: integer
       name:
         type: string
       notebookShared:
@@ -2036,6 +2082,8 @@ definitions:
       permission:
         type: string
       recipeCount:
+        type: integer
+      shoppingListCount:
         type: integer
       userId:
         type: string
@@ -2134,7 +2182,7 @@ definitions:
       ownerName:
         description: |-
           OwnerName is the display name (first + last) of the recipe's owner (UserID),
-          populated on the paginated list paths so a listing can show who owns each recipe.
+          populated on the viewer read paths so the UI can show who owns each recipe.
         type: string
       prepTimeMinutes:
         type: integer
@@ -2191,11 +2239,19 @@ definitions:
         items:
           $ref: '#/definitions/recipes.SharingItem'
         type: array
+      mealPlans:
+        items:
+          $ref: '#/definitions/recipes.SharingItem'
+        type: array
       notebookPermission:
         type: string
       notebookShared:
         type: boolean
       recipes:
+        items:
+          $ref: '#/definitions/recipes.SharingItem'
+        type: array
+      shoppingLists:
         items:
           $ref: '#/definitions/recipes.SharingItem'
         type: array
@@ -5730,9 +5786,9 @@ paths:
     get:
       description: 'Aggregates the authenticated user''s home screen in a single call:
         newly shared/family recipes, the most recently updated meal plan and shopping
-        list, the nearest not-yet-cooked scheduled entries ("cooking soon"), one random
-        accessible recipe, a short ranked suggestion feed, active meal wishes, and
-        the unread-notification count. Each section is best-effort and independent.'
+        list, the nearest not-yet-cooked scheduled entries ("cooking soon"), a short
+        ranked suggestion feed, active meal wishes, and the unread-notification count.
+        Each section is best-effort and independent.'
       operationId: GetDashboard
       parameters:
       - description: comma-separated family group ids restricting the family-flavored
@@ -5984,6 +6040,10 @@ paths:
         name: groupId
         required: true
         type: string
+      - description: longest side wanted, in pixels; omit for the original
+        in: query
+        name: size
+        type: integer
       produces:
       - application/octet-stream
       responses:
@@ -6558,6 +6618,10 @@ paths:
         name: imageId
         required: true
         type: string
+      - description: longest side wanted, in pixels; omit for the original
+        in: query
+        name: size
+        type: integer
       produces:
       - application/octet-stream
       responses:
@@ -7123,6 +7187,11 @@ paths:
     get:
       description: Streams the bytes of the authenticated user's profile picture.
       operationId: DownloadAvatar
+      parameters:
+      - description: longest side wanted, in pixels; omit for the original
+        in: query
+        name: size
+        type: integer
       produces:
       - application/octet-stream
       responses:
@@ -8673,6 +8742,39 @@ paths:
       summary: Partially update a recipe
       tags:
       - Recipes
+  /api/v1/user/recipes/{id}/cooked:
+    put:
+      description: Records that the authenticated user cooked an accessible recipe
+        now, without going through a meal plan. Feeds the suggestions, which prefer
+        recipes not cooked recently.
+      operationId: MarkRecipeCooked
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Record that you just cooked a recipe
+      tags:
+      - Recipes
   /api/v1/user/recipes/{id}/copy:
     post:
       description: Deep-copies a recipe accessible to the authenticated user (owned
@@ -9124,6 +9226,10 @@ paths:
         name: imageId
         required: true
         type: string
+      - description: longest side wanted, in pixels; omit for the original
+        in: query
+        name: size
+        type: integer
       produces:
       - application/octet-stream
       responses:
@@ -9614,6 +9720,19 @@ paths:
         in: query
         name: familyPrivate
         type: boolean
+      - description: 'comma-separated source filter: mine, family, shared (default:
+          all)'
+        in: query
+        name: source
+        type: string
+      - description: comma-separated family group ids; implies source=family
+        in: query
+        name: familyIds
+        type: string
+      - description: comma-separated author (owner) ids
+        in: query
+        name: authorIds
+        type: string
       - description: free-text search (title, description, note)
         in: query
         name: q
@@ -10228,9 +10347,9 @@ paths:
       - References
   /api/v1/user/sharing/families/{familyId}:
     get:
-      description: Lists every recipe and collection the authenticated user has granted
-        to a given family group. Family grants are always edit-strength, so no permission
-        is reported.
+      description: Lists every recipe, collection, meal plan, shopping list and wish
+        the authenticated user has granted to a given family group. Family grants
+        are always edit-strength, so no permission is reported.
       operationId: GetSharingWithFamily
       parameters:
       - description: family group id
@@ -10261,11 +10380,12 @@ paths:
       - Recipe Sharing
   /api/v1/user/sharing/overview:
     get:
-      description: 'Recipient-axis view of the authenticated user''s recipe & collection
-        sharing: every user and family group that reaches at least one of their recipes
-        or collections, each with a tally of how many recipes/collections they reach,
-        whether the whole notebook is shared, and the strongest permission held. Drill
-        into a recipient with the /recipients/{userId} and /families/{familyId} sub-routes.'
+      description: 'Recipient-axis view of the authenticated user''s sharing: every
+        user and family group that reaches at least one of their recipes, collections,
+        meal plans, shopping lists or (families only) wishes, each with a tally per
+        kind, whether the whole notebook is shared, and the strongest permission held.
+        Drill into a recipient with the /recipients/{userId} and /families/{familyId}
+        sub-routes.'
       operationId: GetSharingOverview
       produces:
       - application/json
@@ -10289,11 +10409,11 @@ paths:
       - Recipe Sharing
   /api/v1/user/sharing/recipients/{userId}:
     get:
-      description: 'Lists every recipe and collection a given user reaches through
-        the authenticated user''s user-to-user grants, each tagged with the granting
-        permission, plus whether the whole notebook is shared. Recipes reached only
-        via the notebook grant are not enumerated: the notebook flag stands for all
-        of them (revoke it via DELETE /user/notebook/shares/{userId}).'
+      description: 'Lists every recipe, collection, meal plan and shopping list a
+        given user reaches through the authenticated user''s user-to-user grants,
+        each tagged with the granting permission, plus whether the whole notebook
+        is shared. Recipes reached only via the notebook grant are not enumerated:
+        the notebook flag stands for all of them (revoke it via DELETE /user/notebook/shares/{userId}).'
       operationId: GetSharingWithUser
       parameters:
       - description: recipient user id
@@ -11311,6 +11431,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: longest side wanted, in pixels; omit for the original
+        in: query
+        name: size
+        type: integer
       produces:
       - application/octet-stream
       responses:
@@ -11516,6 +11640,10 @@ paths:
         name: imageId
         required: true
         type: string
+      - description: longest side wanted, in pixels; omit for the original
+        in: query
+        name: size
+        type: integer
       produces:
       - application/octet-stream
       responses:
@@ -11566,6 +11694,18 @@ paths:
       - description: comma-separated author ids
         in: query
         name: authorIds
+        type: string
+      - description: search in the text, the note and the recipe title
+        in: query
+        name: q
+        type: string
+      - description: 'sort field: createdAt (default), wish, author'
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc (default)
+        in: query
+        name: sortDir
         type: string
       - description: page size (default 50)
         in: query

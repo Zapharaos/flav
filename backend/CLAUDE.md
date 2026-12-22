@@ -211,7 +211,9 @@ only course and diet are controlled this way.
   per-user unique name index is **partial** (`WHERE archived_at IS NULL`,
   `20260707170000_add_planning_status_and_archive.sql`) so archiving frees the name, and
   restoring into an active same-name entity returns the name-conflict error. Archived
-  entities are also hidden from recipients' `/shared/...` listings.
+  entities are also hidden from recipients' `/shared/...` listings. The janitor
+  (`internal/app`) archives forgotten ones with the SQL of `planning/auto_archive.go`:
+  lists fully checked for 1 day, plans untouched for 7 days whose last meal is 7 days old.
 - A meal-plan **entry** carries a per-entry status: `cooked` (a bool checkbox, shared and
   toggled like a shopping item's `checked`, so an edit-recipient can tick it off) and
   `scheduled_at` (when it is planned). `scheduled_at` is set/cleared authoritatively via
@@ -279,7 +281,8 @@ only course and diet are controlled this way.
     repeated calls surface different — but still strong — recipes instead of the same batch;
     tests pin the deterministic argmax path (nil `Rand`).
     The novelty signal comes from `planning.R().LastCookedByRecipe(userID, ids)` (MAX date of
-    the user's own `cooked=true` entries; `internal/suggestions`, shared with the `recipe_suggest`
+    the user's own `cooked=true` entries and of `recipe_last_cooked`, the per-user marker set by
+    `PUT /recipes/{id}/cooked` from cook mode; `internal/suggestions`, shared with the `recipe_suggest`
     MCP tool, wires it in — `recipes` never depends on `planning`). Each result carries a `reason` code (`never_cooked`/`long_ago`/`recent`)
     + `lastCookedAt` for the UI to localize.
   Adding a drawn/suggested recipe reuses the existing add endpoints (meal-plan entry,
@@ -295,9 +298,10 @@ only course and diet are controlled this way.
   `R()` (the pattern `handlers.SuggestRecipes` already uses) and returns a single
   `DashboardResponse`. Sections: newest shared/family recipes (`ListAccessibleRecipes` with
   `Sources=[family,shared]`, `createdAt desc`), the most-recently-updated active meal plan
-  and shopping list (picked in Go — the list queries sort by name), `cookingSoon` (new
+  and shopping list (picked in Go — the list queries sort by name) with up to 4 pictures each
+  (`latestMealPlanCovers`, `latestShoppingListThumbs`), `cookingSoon` (new
   `planning.UpcomingEntries` — nearest dated, uncooked entries across accessible active
-  plans), a random recipe, a short ranked `computeSuggestions` feed (extracted from
+  plans), a short ranked `computeSuggestions` feed (extracted from
   `SuggestRecipes`), active meal wishes and the unread-notification count. **Every section is
   best-effort**: a sub-call error logs and leaves that section empty/nil, never failing the
   whole response (only 401 short-circuits). HTTP-only, no MCP tool.
@@ -321,7 +325,8 @@ only course and diet are controlled this way.
   `fulfilled=false`; the dashboard's wishes section does so explicitly.) The `/wishes/{id}/to-meal-plan/{mealPlanId}` and
   `/to-shopping-list/{shoppingListId}` gateways turn a wish into a plan entry / shopping items
   (handler-orchestrated via `planning.R()`; `wishes` never depends on `planning`), with
-  `?fulfill=true` marking it done. Exposed over MCP as `wish_*` tools.
+  `?fulfill=true` marking it done. Exposed over MCP as `wish_*` tools. The HTTP list also takes `q`
+  and `sortBy` (`createdAt`/`wish`/`author`) + `sortDir`.
 - Ingredients & utensils are a global shared library; admins supervise/merge them.
   Names are normalized on create/resolve/rename (`recipes.NormalizeLibraryName`: trim,
   collapse whitespace, sentence case — e.g. "BANANE" → "Banane"); uniqueness stays
@@ -333,3 +338,6 @@ only course and diet are controlled this way.
   **no automatic web image fetch** — a Wikimedia autofetch (with status tracking and a
   fetch trace log) existed and was removed on 2026-07-07 (migration
   `20260707150000_remove_image_autofetch.sql`); do not reintroduce it.
+- **Thumbnails** (`internal/imagesvc/thumbnail.go`): image endpoints take `?size=96|640` and serve a
+  resized copy, made on first request, stored next to the original and deleted with it. Lists must
+  ask for a size; the originals weigh megabytes. Responses carry an ETag (`handlers/image_response.go`).

@@ -1,6 +1,7 @@
 package planning
 
 import (
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -247,6 +248,16 @@ func TestRepoLastCookedByRecipe(t *testing.T) {
 		t.Errorf("stranger last-cooked = %v err=%v, want empty", m, err)
 	}
 	// Empty ids → empty map, no query.
+	// Cooked outside any plan: recorded now, for this user only, and only with access.
+	if err := repo.MarkRecipeCooked(owner, neverCooked); err != nil {
+		t.Fatalf("MarkRecipeCooked: %v", err)
+	}
+	if m, err := repo.LastCookedByRecipe(owner, []uuid.UUID{neverCooked}); err != nil || time.Since(m[neverCooked]) > time.Minute {
+		t.Errorf("after MarkRecipeCooked: %v %v", m, err)
+	}
+	if err := repo.MarkRecipeCooked(stranger, neverCooked); !errors.Is(err, recipes.ErrNotFound) {
+		t.Errorf("MarkRecipeCooked by a stranger = %v, want ErrNotFound", err)
+	}
 	if m, err := repo.LastCookedByRecipe(owner, nil); err != nil || len(m) != 0 {
 		t.Errorf("empty ids = %v err=%v, want empty", m, err)
 	}

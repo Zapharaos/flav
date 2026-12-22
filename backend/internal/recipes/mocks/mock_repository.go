@@ -598,6 +598,21 @@ func (mr *MockRepositoryMockRecorder) GetUtensilStat(id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUtensilStat", reflect.TypeOf((*MockRepository)(nil).GetUtensilStat), id)
 }
 
+// IngredientThumbs mocks base method.
+func (m *MockRepository) IngredientThumbs(ids []uuid.UUID, limit int) ([]recipes.IngredientThumb, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IngredientThumbs", ids, limit)
+	ret0, _ := ret[0].([]recipes.IngredientThumb)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IngredientThumbs indicates an expected call of IngredientThumbs.
+func (mr *MockRepositoryMockRecorder) IngredientThumbs(ids, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IngredientThumbs", reflect.TypeOf((*MockRepository)(nil).IngredientThumbs), ids, limit)
+}
+
 // LibraryHasImage mocks base method.
 func (m *MockRepository) LibraryHasImage(kind string, id uuid.UUID) (bool, error) {
 	m.ctrl.T.Helper()
@@ -1020,6 +1035,21 @@ func (m *MockRepository) PatchShared(editorID, recipeID uuid.UUID, patch recipes
 func (mr *MockRepositoryMockRecorder) PatchShared(editorID, recipeID, patch any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PatchShared", reflect.TypeOf((*MockRepository)(nil).PatchShared), editorID, recipeID, patch)
+}
+
+// RecipeCovers mocks base method.
+func (m *MockRepository) RecipeCovers(ids []uuid.UUID, limit int) ([]recipes.CollectionCover, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RecipeCovers", ids, limit)
+	ret0, _ := ret[0].([]recipes.CollectionCover)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RecipeCovers indicates an expected call of RecipeCovers.
+func (mr *MockRepositoryMockRecorder) RecipeCovers(ids, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecipeCovers", reflect.TypeOf((*MockRepository)(nil).RecipeCovers), ids, limit)
 }
 
 // RemoveFavorite mocks base method.

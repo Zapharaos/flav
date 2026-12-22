@@ -51,10 +51,13 @@ type Repository interface {
 	// RemoveMealPlanEntry removes an entry (edit access required).
 	RemoveMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID) error
 	// LastCookedByRecipe returns, for each of the given recipe ids, the most recent time
-	// it was cooked in one of userID's own meal plans (an entry with cooked = true, dated
-	// by scheduled_at when set else created_at). Recipes never cooked are absent from the
-	// map. Feeds the suggestion novelty scoring. An empty ids slice returns an empty map.
+	// userID cooked it: in one of their own meal plans (an entry with cooked = true, dated
+	// by scheduled_at when set else created_at) or outside any plan (MarkRecipeCooked).
+	// Recipes never cooked are absent from the map. Feeds the suggestion novelty scoring. An empty ids slice returns an empty map.
 	LastCookedByRecipe(userID uuid.UUID, recipeIDs []uuid.UUID) (map[uuid.UUID]time.Time, error)
+	// MarkRecipeCooked records that userID cooked an accessible recipe now, outside any
+	// meal plan. Returns recipes.ErrNotFound without access.
+	MarkRecipeCooked(userID, recipeID uuid.UUID) error
 	// UpcomingEntries returns the next `limit` dated, not-yet-cooked entries across all
 	// plans accessible to viewerID (own, family, shared; archived plans excluded), ordered
 	// by the nearest scheduled_at. Feeds the dashboard "cooking soon" section.

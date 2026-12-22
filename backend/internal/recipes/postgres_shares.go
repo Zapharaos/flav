@@ -298,7 +298,11 @@ func (r *PostgresRepository) GetSharedRecipe(viewerID, recipeID uuid.UUID) (Reci
 		}
 		rec = one[0]
 	}
-	return rec, perm, true, nil
+	named := []RecipeWithRelations{rec}
+	if err := r.attachOwnerNames(named); err != nil {
+		return RecipeWithRelations{}, "", false, err
+	}
+	return named[0], perm, true, nil
 }
 
 // explicitShareScope restricts the unaliased `recipes` table to rows the viewer can

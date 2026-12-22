@@ -73,6 +73,9 @@ type wishListResult struct {
 //	@Param			source		query		string	false	"comma-separated source filter: mine,family"
 //	@Param			familyIds	query		string	false	"comma-separated family group ids; implies source=family"
 //	@Param			authorIds	query		string	false	"comma-separated author ids"
+//	@Param			q			query		string	false	"search in the text, the note and the recipe title"
+//	@Param			sortBy		query		string	false	"sort field: createdAt (default), wish, author"
+//	@Param			sortDir		query		string	false	"asc or desc (default)"
 //	@Param			limit		query		integer	false	"page size (default 50)"
 //	@Param			offset		query		integer	false	"page offset"
 //	@Success		200	{object}	wishListResult	"page of wishes + total"
@@ -105,6 +108,9 @@ func ListWishes(w http.ResponseWriter, r *http.Request) {
 		FamilyIDs: familyIDs,
 		AuthorIDs: authorIDs,
 		Fulfilled: fulfilled,
+		Search:    q.Get("q"),
+		SortBy:    q.Get("sortBy"),
+		SortDir:   q.Get("sortDir"),
 	}
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.ParseUint(v, 10, 64)

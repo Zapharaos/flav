@@ -226,6 +226,7 @@ func ListRecipeImages(w http.ResponseWriter, r *http.Request) {
 //	@Security		Bearer
 //	@Param			id		path	string	true	"recipe id"		format(uuid)
 //	@Param			imageId	path	string	true	"image id"		format(uuid)
+//	@Param			size	query	integer	false	"longest side wanted, in pixels; omit for the original"
 //	@Success		200	{file}		binary					"file"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
@@ -291,7 +292,7 @@ func DownloadRecipeImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	render.StreamReader(w, r, rc, img.FileName, img.MimeType, img.SizeBytes)
+	writeImage(w, r, rc, img.StorageKey, img.FileName, img.MimeType, img.SizeBytes)
 }
 
 // DeleteRecipeImage godoc
@@ -333,7 +334,7 @@ func DeleteRecipeImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if storage.R() != nil {
-		if delErr := storage.R().Delete(img.StorageKey); delErr != nil {
+		if delErr := imagesvc.DeleteBlob(img.StorageKey); delErr != nil {
 			zap.L().Warn("Failed to delete recipe image blob", zap.String("key", img.StorageKey), zap.Error(delErr))
 		}
 	}

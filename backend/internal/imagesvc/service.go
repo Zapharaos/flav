@@ -334,9 +334,19 @@ func copyRecipeImages(viewerID, newID uuid.UUID, src recipes.RecipeWithRelations
 	}
 }
 
+// DeleteBlob removes a stored image and its thumbnails.
+func DeleteBlob(key string) error {
+	for _, size := range thumbSizes {
+		if err := storage.R().Delete(thumbKey(key, size)); err != nil {
+			zap.L().Warn("Failed to delete thumbnail", zap.String("key", key), zap.Error(err))
+		}
+	}
+	return storage.R().Delete(key)
+}
+
 // cleanupBlob best-effort removes a stored blob after a failed metadata insert.
 func cleanupBlob(key string) {
-	if delErr := storage.R().Delete(key); delErr != nil {
+	if delErr := DeleteBlob(key); delErr != nil {
 		zap.L().Warn("Failed to clean up orphaned image blob", zap.String("key", key), zap.Error(delErr))
 	}
 }

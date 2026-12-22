@@ -615,8 +615,26 @@ func (r *PostgresRepository) RemoveMealPlanEntry(actorID, mealPlanID, entryID uu
 	return nil
 }
 
-// LastCookedByRecipe returns the most recent cooked time per recipe among userID's own
-// plans (entries with cooked = true, dated by scheduled_at when set else created_at).
+// MarkRecipeCooked records that userID cooked an accessible recipe now.
+func (r *PostgresRepository) MarkRecipeCooked(userID, recipeID uuid.UUID) error {
+	_, _, found, err := recipes.R().GetSharedRecipe(userID, recipeID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return recipes.ErrNotFound
+	}
+	_, err = r.conn.Exec(
+		`INSERT INTO `+lastCookedTable+` (user_id, recipe_id, cooked_at) VALUES ($1, $2, $3)
+		 ON CONFLICT (user_id, recipe_id) DO UPDATE SET cooked_at = EXCLUDED.cooked_at`,
+		userID, recipeID, utils.GetNowTZ(),
+	)
+	return err
+}
+
+// LastCookedByRecipe returns the most recent cooked time per recipe: userID's own plans
+// (entries with cooked = true, dated by scheduled_at when set else created_at) and what
+// they recorded with MarkRecipeCooked.
 // Recipes never cooked are simply absent from the map.
 func (r *PostgresRepository) LastCookedByRecipe(userID uuid.UUID, recipeIDs []uuid.UUID) (map[uuid.UUID]time.Time, error) {
 	out := make(map[uuid.UUID]time.Time)
@@ -624,11 +642,16 @@ func (r *PostgresRepository) LastCookedByRecipe(userID uuid.UUID, recipeIDs []uu
 		return out, nil
 	}
 	rows, err := r.conn.Query(
-		`SELECT e.recipe_id, MAX(COALESCE(e.scheduled_at, e.created_at)) AS last_cooked
-		 FROM `+mealPlanEntryTable+` e
-		 JOIN `+mealPlanTable+` mp ON mp.id = e.meal_plan_id
-		 WHERE mp.user_id = $1 AND e.cooked = true AND e.recipe_id = ANY($2)
-		 GROUP BY e.recipe_id`,
+		`SELECT recipe_id, MAX(cooked_at) FROM (
+		     SELECT e.recipe_id, COALESCE(e.scheduled_at, e.created_at) AS cooked_at
+		     FROM `+mealPlanEntryTable+` e
+		     JOIN `+mealPlanTable+` mp ON mp.id = e.meal_plan_id
+		     WHERE mp.user_id = $1 AND e.cooked = true AND e.recipe_id = ANY($2)
+		     UNION ALL
+		     SELECT recipe_id, cooked_at FROM `+lastCookedTable+`
+		     WHERE user_id = $1 AND recipe_id = ANY($2)
+		 ) c
+		 GROUP BY recipe_id`,
 		userID, pq.Array(recipeIDs),
 	)
 	if err != nil {

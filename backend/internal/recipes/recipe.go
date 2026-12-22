@@ -189,7 +189,7 @@ type RecipeWithRelations struct {
 	// or "shared". Empty when the context makes the source implicit (e.g. single Get).
 	Source string `json:"source,omitempty" db:"-"`
 	// OwnerName is the display name (first + last) of the recipe's owner (UserID),
-	// populated on the paginated list paths so a listing can show who owns each recipe.
+	// populated on the viewer read paths so the UI can show who owns each recipe.
 	OwnerName string `json:"ownerName" db:"-"`
 	// FamilyIDs are the family groups this recipe is shared with. Populated on the
 	// owner's own reads only; empty for other viewers (a recipient has no business
