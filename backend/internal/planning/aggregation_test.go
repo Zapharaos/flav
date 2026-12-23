@@ -1,6 +1,7 @@
 package planning
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -290,5 +291,29 @@ func TestGroupByRecipe(t *testing.T) {
 	// Manual bucket: two breads collapse into one line of 2 pieces.
 	if len(got[2].Ingredients) != 1 || got[2].Ingredients[0].Quantity == nil || *got[2].Ingredients[0].Quantity != 2 {
 		t.Errorf("manual bread = %+v, want single line of 2", got[2].Ingredients)
+	}
+}
+
+// Accented names sort next to their base letter, not after "z".
+func TestSortIgnoresAccentsAndCase(t *testing.T) {
+	rA, rB, rC := uuid.New(), uuid.New(), uuid.New()
+	items := []ShoppingListItem{
+		item("Yaourt", nil, "", nil, &rA, "Velouté", false),
+		item("épinards", nil, "", nil, &rB, "Éclairs", false),
+		item("Farine", nil, "", nil, &rC, "flan", false),
+		item("Eau", nil, "", nil, &rC, "flan", false),
+	}
+	var names, titles []string
+	for _, ing := range AggregateByIngredient(items) {
+		names = append(names, ing.Name)
+	}
+	for _, g := range GroupByRecipe(items) {
+		titles = append(titles, g.RecipeTitle)
+	}
+	if want := []string{"Eau", "épinards", "Farine", "Yaourt"}; !slices.Equal(names, want) {
+		t.Errorf("ingredients = %v, want %v", names, want)
+	}
+	if want := []string{"Éclairs", "flan", "Velouté"}; !slices.Equal(titles, want) {
+		t.Errorf("recipes = %v, want %v", titles, want)
 	}
 }
