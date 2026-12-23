@@ -212,9 +212,12 @@ func (f ListFilter) predicates() []sq.Sqlizer {
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + s + "%"
 		conds = append(conds, sq.Or{
-			sq.ILike{"title": like},
-			sq.ILike{"description": like},
-			sq.ILike{"note": like},
+			sq.Expr("unaccent(title) ILIKE unaccent(?)", like),
+			sq.Expr("unaccent(description) ILIKE unaccent(?)", like),
+			sq.Expr("unaccent(note) ILIKE unaccent(?)", like),
+			sq.Expr("id IN (SELECT ri.recipe_id FROM recipe_ingredients ri"+
+				" JOIN "+ingredientTable+" i ON i.id = ri.ingredient_id"+
+				" WHERE unaccent(i.name) ILIKE unaccent(?))", like),
 		})
 	}
 	if len(f.TagIDs) > 0 {

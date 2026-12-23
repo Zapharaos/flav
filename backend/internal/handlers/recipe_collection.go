@@ -310,7 +310,7 @@ func DeleteCollection(w http.ResponseWriter, r *http.Request) {
 //	@Param			minCalories		query		number	false	"minimum calories (kcal) per serving"
 //	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
 //	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
-//	@Param			q				query		string	false	"free-text search (title, description, note)"
+//	@Param			q				query		string	false	"free-text search (title, description, note, ingredients)"
 //	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course"
 //	@Param			sortDir			query		string	false	"asc or desc"
 //	@Param			limit			query		integer	false	"page size (default 25, max 200)"

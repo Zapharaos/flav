@@ -54,7 +54,7 @@ func (r *PostgresRepository) listLibraryStats(tbl, usageTbl, usageCol, imageExpr
 	args := []interface{}{}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		args = append(args, "%"+s+"%")
-		where += fmt.Sprintf(" AND e.name ILIKE $%d", len(args))
+		where += fmt.Sprintf(" AND unaccent(e.name) ILIKE unaccent($%d)", len(args))
 	}
 	if f.UnusedOnly {
 		where += fmt.Sprintf(" AND NOT EXISTS (SELECT 1 FROM %s u WHERE u.%s = e.id)", usageTbl, usageCol)

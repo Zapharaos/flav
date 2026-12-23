@@ -393,6 +393,9 @@ func TestListWishesSearchAndSort(t *testing.T) {
 	if n := search(author, "zucchini"); n != 1 {
 		t.Errorf("search in recipe titles = %d, want 1", n)
 	}
+	if n := search(author, "zücchini"); n != 1 {
+		t.Errorf("search ignoring accents = %d, want 1", n)
+	}
 	if n := search(member, "zucchini"); n != 0 {
 		t.Errorf("a private recipe title was searchable: %d", n)
 	}

@@ -5,7 +5,15 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 )
+
+// newNameCollator compares names like Postgres does: "Épinards" next to "E", not after "Z".
+// A collator is not safe for concurrent use, so each sort takes its own.
+func newNameCollator() *collate.Collator {
+	return collate.New(language.Und, collate.IgnoreCase)
+}
 
 // This file holds the pure, DB-free logic that derives two views over a shopping
 // list's flat items, both built on the same aggregation (AggregateByIngredient):
@@ -260,10 +268,10 @@ func AggregateByIngredient(items []ShoppingListItem) []AggregatedIngredient {
 		result = append(result, agg)
 	}
 
+	names := newNameCollator()
 	sort.SliceStable(result, func(i, j int) bool {
-		ni, nj := strings.ToLower(result[i].Name), strings.ToLower(result[j].Name)
-		if ni != nj {
-			return ni < nj
+		if c := names.CompareString(result[i].Name, result[j].Name); c != 0 {
+			return c < 0
 		}
 		return result[i].Unit < result[j].Unit
 	})
@@ -316,13 +324,14 @@ func GroupByRecipe(items []ShoppingListItem) []RecipeGroup {
 			Ingredients:   AggregateByIngredient(p.items),
 		})
 	}
+	titles := newNameCollator()
 	sort.SliceStable(result, func(i, j int) bool {
 		// Manual bucket (nil recipe / empty title) sorts last.
 		mi, mj := result[i].RecipeID == nil, result[j].RecipeID == nil
 		if mi != mj {
 			return !mi
 		}
-		return strings.ToLower(result[i].RecipeTitle) < strings.ToLower(result[j].RecipeTitle)
+		return titles.CompareString(result[i].RecipeTitle, result[j].RecipeTitle) < 0
 	})
 	return result
 }

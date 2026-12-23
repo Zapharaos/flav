@@ -116,14 +116,14 @@ func (r *PostgresRepository) DeleteUtensil(id uuid.UUID) error {
 // --- Shared library primitives (ingredients & utensils share the same shape) -
 
 // listLibrary returns rows of a shared library, optionally filtered by a
-// case-insensitive name search, ordered by name. table is an internal constant.
+// case- and accent-insensitive name search, ordered by name. table is an internal constant.
 func (r *PostgresRepository) listLibrary(table, search string, limit uint64) (*sql.Rows, error) {
 	if limit == 0 || limit > MaxLimit {
 		limit = MaxLimit
 	}
 	q := dbutils.NewStatement(r.conn).Select(libraryFields...).From(table)
 	if s := strings.TrimSpace(search); s != "" {
-		q = q.Where(sq.ILike{"name": "%" + s + "%"})
+		q = q.Where(sq.Expr("unaccent(name) ILIKE unaccent(?)", "%"+s+"%"))
 	}
 	return q.OrderBy("lower(name) asc").Limit(limit).Query()
 }

@@ -32,7 +32,7 @@ import (
 //	@Param			minCalories		query		number	false	"minimum calories (kcal) per serving"
 //	@Param			maxCalories		query		number	false	"maximum calories (kcal) per serving"
 //	@Param			familyPrivate	query		boolean	false	"private flag: true = only private, false = only non-private"
-//	@Param			q				query		string	false	"free-text search (title, description)"
+//	@Param			q				query		string	false	"free-text search (title, description, note, ingredients)"
 //	@Param			exclude			query		string	false	"comma-separated recipe ids to exclude (in addition to the context's recipes)"
 //	@Param			source			query		string	false	"comma-separated source filter: mine, family, shared (default: all)"
 //	@Param			familyIds		query		string	false	"comma-separated family group ids; implies source=family"

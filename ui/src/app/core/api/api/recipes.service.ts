@@ -840,7 +840,7 @@ export class RecipesService extends BaseService {
      * @param source comma-separated source filter: mine, family, shared (default: all)
      * @param familyIds comma-separated family group ids; implies source&#x3D;family
      * @param authorIds comma-separated author (owner) ids
-     * @param q free-text search (title, description)
+     * @param q free-text search (title, description, note, ingredients)
      * @param exclude comma-separated recipe ids to exclude (e.g. already added)
      * @param sortBy sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course, random
      * @param sortDir asc or desc
@@ -1149,7 +1149,7 @@ export class RecipesService extends BaseService {
      * @param source comma-separated source filter: mine, family, shared (default: all)
      * @param familyIds comma-separated family group ids; implies source&#x3D;family
      * @param authorIds comma-separated author (owner) ids
-     * @param q free-text search (title, description, note)
+     * @param q free-text search (title, description, note, ingredients)
      * @param sortBy sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course
      * @param sortDir asc or desc
      * @param limit page size (default 25, max 200)
@@ -1585,7 +1585,7 @@ export class RecipesService extends BaseService {
      * @param maxCalories maximum calories (kcal) per serving
      * @param familyPrivate private flag: true &#x3D; only private, false &#x3D; only non-private
      * @param sharing sharing state: private &#x3D; reachable by nobody, shared &#x3D; reachable by someone (any channel)
-     * @param q free-text search (title, description, note)
+     * @param q free-text search (title, description, note, ingredients)
      * @param sortBy sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status
      * @param sortDir asc or desc
      * @param limit page size (default 25, max 200)
@@ -2151,7 +2151,7 @@ export class RecipesService extends BaseService {
      * @param source comma-separated source filter: mine, family, shared (default: all)
      * @param familyIds comma-separated family group ids; implies source&#x3D;family
      * @param authorIds comma-separated author (owner) ids
-     * @param q free-text search (title, description)
+     * @param q free-text search (title, description, note, ingredients)
      * @param exclude comma-separated recipe ids to exclude (e.g. already added)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -2477,7 +2477,7 @@ export class RecipesService extends BaseService {
      * @param minCalories minimum calories (kcal) per serving
      * @param maxCalories maximum calories (kcal) per serving
      * @param familyPrivate private flag: true &#x3D; only private, false &#x3D; only non-private
-     * @param q free-text search (title, description)
+     * @param q free-text search (title, description, note, ingredients)
      * @param exclude comma-separated recipe ids to exclude (in addition to the context\&#39;s recipes)
      * @param source comma-separated source filter: mine, family, shared (default: all)
      * @param familyIds comma-separated family group ids; implies source&#x3D;family

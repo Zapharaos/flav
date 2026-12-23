@@ -260,7 +260,7 @@ func (r *PostgresRepository) ListWishes(viewerID uuid.UUID, filter WishFilter) (
 
 	if s := strings.TrimSpace(filter.Search); s != "" {
 		args = append(args, "%"+s+"%")
-		where += fmt.Sprintf(` AND (w.label ILIKE $%[1]d OR w.note ILIKE $%[1]d OR (`+wishRecipeVisible+` AND rc.title ILIKE $%[1]d))`, len(args))
+		where += fmt.Sprintf(` AND (unaccent(w.label) ILIKE unaccent($%[1]d) OR unaccent(w.note) ILIKE unaccent($%[1]d) OR (`+wishRecipeVisible+` AND unaccent(rc.title) ILIKE unaccent($%[1]d)))`, len(args))
 	}
 
 	var total int64

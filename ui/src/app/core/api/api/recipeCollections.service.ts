@@ -524,7 +524,7 @@ export class RecipeCollectionsService extends BaseService {
      * @param minCalories minimum calories (kcal) per serving
      * @param maxCalories maximum calories (kcal) per serving
      * @param familyPrivate private flag: true &#x3D; only private, false &#x3D; only non-private
-     * @param q free-text search (title, description, note)
+     * @param q free-text search (title, description, note, ingredients)
      * @param sortBy sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course
      * @param sortDir asc or desc
      * @param limit page size (default 25, max 200)

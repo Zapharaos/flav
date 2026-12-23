@@ -4,7 +4,7 @@ The **Recipes** page lists every recipe you can see: yours, those your families 
 
 ## Find a recipe
 
-Type a word in the search box, change the **Sort** order, or open **Filters**: origin, family, course, diet, tags and total time. **More filters** adds author, status, cuisine type, difficulty, price, scores and calories. With several diets ticked, only recipes that match all of them are shown. **Reset** clears the filters. When you open a recipe and go back, you find your search and your place in the list again.
+Type a word in the search box (part of a title, a description, a note or an ingredient, with or without accents), change the **Sort** order, or open **Filters**: origin, family, course, diet, tags and total time. **More filters** adds author, status, cuisine type, difficulty, price, scores and calories. With several diets ticked, only recipes that match all of them are shown. **Reset** clears the filters. When you open a recipe and go back, you find your search and your place in the list again.
 
 ## Write a recipe
 
