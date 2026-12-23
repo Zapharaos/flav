@@ -31,7 +31,7 @@ func TestWriteZip(t *testing.T) {
 	list[0].Images = []recipes.RecipeImage{cover, image("lost", "image/png"), image("cover", "video/mp4")}
 
 	var buf bytes.Buffer
-	if err := WriteZip(&buf, list); err != nil {
+	if err := WriteZip(&buf, list, false); err != nil {
 		t.Fatal(err)
 	}
 	z, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
@@ -66,5 +66,13 @@ func TestWriteZip(t *testing.T) {
 	}
 	if got := string(read(names[1])); got != "pixels" {
 		t.Errorf("wrong photo: %q", got)
+	}
+
+	buf.Reset()
+	if err := WriteZip(&buf, list, true); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(buf.Bytes(), []byte(list[0].Images[2].ID.String()+".mp4")) {
+		t.Error("the video is missing")
 	}
 }

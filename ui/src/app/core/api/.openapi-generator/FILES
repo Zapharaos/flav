@@ -65,6 +65,9 @@ model/handlersImportRecipeRequest.ts
 model/handlersMcpTokenAction.ts
 model/handlersMergeInput.ts
 model/handlersNameInput.ts
+model/handlersRecipesExportRequest.ts
+model/handlersRecipesExportSummary.ts
+model/handlersRecipesExportTicket.ts
 model/handlersRecoveryCodesResponse.ts
 model/handlersShareRequest.ts
 model/handlersSharedRecipeResponse.ts

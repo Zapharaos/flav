@@ -26,7 +26,6 @@ import { apiErrorMessage } from '@core/i18n/error-message';
 import { IMAGE_MEDIUM } from '@core/images/image-cache.service';
 import { environment } from '@environments/environment';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
-import { downloadBlob } from '@shared/utils/download';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
@@ -411,7 +410,7 @@ export class RecipeViewComponent {
     this.recipesApi.exportRecipePDF(r.id, this.language.current()).subscribe({
       next: (blob) => {
         this.exporting.set(false);
-        downloadBlob(blob, `${this.slugify(r.title) || 'recipe'}.pdf`);
+        this.downloadBlob(blob, `${this.slugify(r.title) || 'recipe'}.pdf`);
         this.toast('recipes.exported');
       },
       error: (err: ApiError) => {
@@ -419,6 +418,17 @@ export class RecipeViewComponent {
         this.error(err);
       },
     });
+  }
+
+  private downloadBlob(blob: Blob, fileName: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   private slugify(value: string | undefined): string {

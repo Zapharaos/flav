@@ -368,6 +368,13 @@
     "updated": "Profil mis à jour.",
     "exportCard": "Mes recettes",
     "exportDesc": "Téléchargez toutes vos recettes avec leurs photos, dans un fichier zip.",
+    "exportDialog": {
+      "title": "Exporter mes recettes",
+      "size": "environ {{ size }}",
+      "videos": "Inclure les vidéos",
+      "hint": "C'est votre navigateur qui télécharge le fichier : suivez-y la progression. Vous pouvez continuer à utiliser Flav pendant ce temps.",
+      "download": "Télécharger"
+    },
     "export": "Exporter",
     "sessionCard": "Session actuelle",
     "logout": "Se déconnecter",

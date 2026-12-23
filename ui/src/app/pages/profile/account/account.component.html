@@ -152,8 +152,28 @@
           icon="pi pi-download"
           [label]="'profile.export' | translate"
           [loading]="exporting()"
-          (onClick)="exportRecipes()" />
+          (onClick)="openExport()" />
       </section>
+
+      <p-dialog [draggable]="false" [dismissableMask]="true" [modal]="true" [style]="{ width: '26rem' }" [header]="'profile.exportDialog.title' | translate" [visible]="exportOpen()" (visibleChange)="exportOpen.set($event)">
+        <div class="flex flex-col gap-4">
+          <p class="text-sm m-0" aria-live="polite">
+            {{ 'recipes.count' | translate: { count: exportSummary().recipes ?? 0 } }}
+            · {{ 'profile.exportDialog.size' | translate: { size: exportSize() } }}
+          </p>
+          @if (exportSummary().videoBytes) {
+            <div class="flex items-center gap-2">
+              <p-checkbox inputId="export-videos" [binary]="true" [ngModel]="exportVideos()" (ngModelChange)="exportVideos.set($event)" />
+              <label for="export-videos" class="text-sm">{{ 'profile.exportDialog.videos' | translate }}</label>
+            </div>
+          }
+          <p class="text-xs text-surface-500 dark:text-surface-400 m-0">{{ 'profile.exportDialog.hint' | translate }}</p>
+          <div class="flex justify-end gap-2">
+            <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="exportOpen.set(false)" />
+            <p-button icon="pi pi-download" [label]="'profile.exportDialog.download' | translate" [disabled]="!exportSummary().recipes" [loading]="exporting()" (onClick)="downloadExport()" />
+          </div>
+        </div>
+      </p-dialog>
 
       <!-- Danger zone -->
       <section

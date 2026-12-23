@@ -23,6 +23,9 @@ func (router *Router) buildPublic(auth *auth.Auth) func(r chi.Router) {
 		// Upload limits — public so that clients can show constraints before login.
 		r.Get("/limits", handlers.GetLimits)
 
+		// Download opened by the browser itself, without a JWT: its single-use ticket is the authorization.
+		r.Get("/exports/recipes", handlers.DownloadRecipesExport)
+
 		// Auth (token, registration)
 		r.Route("/auth", func(r chi.Router) {
 			r.Group(router.buildPublicAuth(auth))

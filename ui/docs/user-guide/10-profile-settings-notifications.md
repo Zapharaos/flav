@@ -9,7 +9,7 @@ Click your name at the bottom of the menu (or your picture, on a phone).
 - **Profile picture**: shown next to your name across Flav.
 - **Personal information**: your first and last name.
 - **Sign out** of this device.
-- **My recipes**: **Export** downloads a zip of all the recipes you wrote, drafts included. Each one has its folder, with its photos and a `recipe.json` file that other software can read. Videos and the recipes shared with you are not included.
+- **My recipes**: **Export** downloads a zip of all the recipes you wrote, drafts included. Flav first shows the approximate size and, if you have videos, lets you add them with **Include videos**. After **Download**, your browser saves the file and shows the progress; an interrupted download starts again from the beginning. Each recipe has its folder, with its photos and a `recipe.json` file that other software can read. The recipes shared with you are not included.
 - **Delete account**: permanent and irreversible.
 
 ### Security

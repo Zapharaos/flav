@@ -491,6 +491,25 @@ definitions:
       name:
         type: string
     type: object
+  handlers.recipesExportRequest:
+    properties:
+      includeVideos:
+        type: boolean
+    type: object
+  handlers.recipesExportSummary:
+    properties:
+      photoBytes:
+        type: integer
+      recipes:
+        type: integer
+      videoBytes:
+        type: integer
+    type: object
+  handlers.recipesExportTicket:
+    properties:
+      ticket:
+        type: string
+    type: object
   handlers.recoveryCodesResponse:
     properties:
       recoveryCodes:
@@ -4991,6 +5010,36 @@ paths:
       summary: Complete a login with the second factor
       tags:
       - Auth
+  /api/v1/exports/recipes:
+    get:
+      description: 'Streams a zip with one folder per recipe: recipe.json, the photos
+        and, if asked for, the videos. The ticket comes from POST /user/recipes/export
+        and works once.'
+      operationId: DownloadRecipesExport
+      parameters:
+      - description: download ticket
+        in: query
+        name: ticket
+        required: true
+        type: string
+      produces:
+      - application/zip
+      responses:
+        "200":
+          description: zip
+          schema:
+            type: file
+        "404":
+          description: Unknown, used or expired ticket
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      summary: Download all your recipes
+      tags:
+      - Recipes
   /api/v1/limits:
     get:
       description: |-
@@ -9669,17 +9718,16 @@ paths:
       - Recipes
   /api/v1/user/recipes/export:
     get:
-      description: 'Downloads a zip of every recipe owned by the authenticated user,
-        drafts included: one folder each, with recipe.json and the photos. Videos
-        are not included.'
-      operationId: ExportRecipes
+      description: Number of recipes owned by the authenticated user, drafts included,
+        and size of their photos and videos.
+      operationId: GetRecipesExport
       produces:
-      - application/zip
+      - application/json
       responses:
         "200":
-          description: zip
+          description: content of the export
           schema:
-            type: file
+            $ref: '#/definitions/handlers.recipesExportSummary'
         "401":
           description: Unauthorized
           schema:
@@ -9690,7 +9738,45 @@ paths:
             $ref: '#/definitions/render.ErrorResponse'
       security:
       - Bearer: []
-      summary: Export all the user's recipes
+      summary: Size of the export of all your recipes
+      tags:
+      - Recipes
+    post:
+      consumes:
+      - application/json
+      description: Returns a ticket for GET /exports/recipes, valid once and for one
+        minute. It lets the browser download the zip by itself, which it cannot do
+        with an Authorization header.
+      operationId: CreateRecipesExport
+      parameters:
+      - description: content of the export
+        in: body
+        name: export
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.recipesExportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: download ticket
+          schema:
+            $ref: '#/definitions/handlers.recipesExportTicket'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a download link for all your recipes
       tags:
       - Recipes
   /api/v1/user/recipes/favorites:

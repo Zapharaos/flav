@@ -84,8 +84,9 @@ test('imports a recipe from a link, then exports it', async ({ page }) => {
   await expect(page.getByRole('listitem').filter({ hasText: /3\s+Lemon/ })).toBeVisible();
 
   await page.goto('/app/profile/account');
-  const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('dialog').getByRole('button', { name: 'Download' }).click();
   const zip = await readFile(await (await download).path());
   expect(zip.subarray(0, 2).toString()).toBe('PK');
   expect(zip.includes('Lemon')).toBeTruthy(); // file names are not compressed

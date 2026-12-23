@@ -12,9 +12,9 @@ import (
 	"go.uber.org/zap"
 )
 
-// WriteZip writes one folder per recipe: recipe.json and its photos, each named after its id in the JSON.
-// A photo missing from the storage is skipped. Videos are left out, being too heavy for one download.
-func WriteZip(w io.Writer, list []recipes.RecipeWithRelations) error {
+// WriteZip writes one folder per recipe: recipe.json and its media, each named after its id in the JSON.
+// A file missing from the storage is skipped. Everything is streamed: nothing is kept in memory or on disk.
+func WriteZip(w io.Writer, list []recipes.RecipeWithRelations, videos bool) error {
 	z := zip.NewWriter(w)
 	for _, rec := range list {
 		name := []rune(spit.SanitizeFilename(rec.Title))
@@ -31,11 +31,14 @@ func WriteZip(w io.Writer, list []recipes.RecipeWithRelations) error {
 			return err
 		}
 		for _, img := range rec.Images {
-			subtype, isImage := strings.CutPrefix(img.MimeType, "image/")
-			if !isImage {
+			kind, extension, _ := strings.Cut(img.MimeType, "/")
+			if kind == "video" && !videos {
 				continue
 			}
-			if err := addPhoto(z, folder+img.ID.String()+"."+subtype, img.StorageKey); err != nil {
+			if extension == "quicktime" {
+				extension = "mov"
+			}
+			if err := addFile(z, folder+img.ID.String()+"."+extension, img.StorageKey); err != nil {
 				return err
 			}
 		}
@@ -43,17 +46,17 @@ func WriteZip(w io.Writer, list []recipes.RecipeWithRelations) error {
 	return z.Close()
 }
 
-func addPhoto(z *zip.Writer, name, key string) error {
+func addFile(z *zip.Writer, name, key string) error {
 	if storage.R() == nil {
 		return nil
 	}
 	src, err := storage.R().Open(key)
 	if err != nil {
-		zap.L().Warn("Photo missing from the export", zap.String("key", key), zap.Error(err))
+		zap.L().Warn("File missing from the export", zap.String("key", key), zap.Error(err))
 		return nil
 	}
 	defer src.Close()
-	// Stored as is: photos are already compressed
+	// Stored as is: photos and videos are already compressed
 	f, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store})
 	if err != nil {
 		return err
