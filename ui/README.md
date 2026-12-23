@@ -11,7 +11,16 @@ Requires Node 24 or later, and the [backend](../backend/README.md) on `http://lo
 npm ci
 npm start       # http://localhost:4200, proxies /api to the backend (proxy.conf.json)
 npm run build   # production build in dist/
-npm test        # tests of server.mjs, after a build; there are no UI tests
+npm test        # tests of server.mjs, after a build
+npm run e2e     # browser tests of the main flows, after a build
+```
+
+The browser tests (`e2e/`, Playwright) start the backend and the built app themselves, on ports 3100 and 4100. Before the
+first run, install the browser and create their database, which is separate from yours:
+
+```bash
+npx playwright install chromium
+docker compose -f ../backend/docker-compose.dev.yml exec postgres createdb -U postgres flav_e2e
 ```
 
 `apiUrl` in `src/environments` is empty in development and in production: the app calls `/api` on its own origin.

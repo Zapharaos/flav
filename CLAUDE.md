@@ -30,9 +30,14 @@ go build ./... && go vet ./... && gofmt -l . && go test ./...
 
 # ui/
 npm start         # :4200, proxies /api to :3000
-npm run build     # the UI check; there are no UI tests
+npm run build     # the UI check
 npm test          # server.mjs (production server: /api proxy, headers), after a build
+npm run e2e       # Playwright (e2e/): main flows on the real backend, after a build
 ```
+
+`npm run e2e` starts the backend and the built UI itself, on ports 3100 and 4100. Once, before the first run:
+`npx playwright install chromium` in `ui/`, and
+`docker compose -f docker-compose.dev.yml exec postgres createdb -U postgres flav_e2e` in `backend/`.
 
 DB integration tests need `FLAV_TEST_DB_DSN`. Use a separate database, not `flav`,
 and `-p 1` if it is empty (packages race to migrate it).
