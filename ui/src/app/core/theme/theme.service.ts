@@ -46,6 +46,8 @@ export class ThemeService {
     this._isDark.set(dark);
     if (typeof document !== 'undefined') {
       document.documentElement.classList.toggle('dark', dark);
+      // The phone's status bar takes the page background (surface-50 / surface-950)
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#09090b' : '#f8fafc');
     }
   }
 

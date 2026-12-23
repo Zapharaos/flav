@@ -33,6 +33,15 @@ Appuyez sur **Ctrl + K** (**Cmd + K** sur Mac) ou sur la touche **/**, ou clique
 - **Plus**, au bout de la barre, ouvre le menu complet, avec vos notifications et votre profil. Un point signale des notifications non lues.
 - Pour laisser plus de place au contenu, certains boutons n'affichent que leur icône : **+** crée ou ajoute, l'entonnoir ouvre les filtres.
 
+### Installer Flav sur votre téléphone
+
+Flav peut avoir sa propre icône sur votre écran d'accueil et s'ouvrir en plein écran, comme une application :
+
+- **iPhone ou iPad** : ouvrez Flav dans Safari, touchez le bouton **Partager**, puis **Sur l'écran d'accueil**.
+- **Android** : ouvrez Flav dans Chrome, touchez le menu **⋮**, puis **Ajouter à l'écran d'accueil** ou **Installer l'application**.
+
+Vous devrez peut-être vous reconnecter une fois dans l'application installée. Elle se met à jour toute seule et a besoin d'une connexion internet.
+
 ## Éléments communs
 
 - Le bouton **⋮** d'une ligne ou d'une page ouvre son menu : modifier, partager, supprimer…
