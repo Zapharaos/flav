@@ -10,7 +10,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin, Observable } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { InputNumber } from 'primeng/inputnumber';
@@ -72,6 +72,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly vocab = inject(VocabService);
   protected readonly uploadLimits = inject(UploadLimitsService);
@@ -105,6 +106,9 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
   }
 
   protected readonly saving = signal(false);
+  protected readonly importing = signal(false);
+  /** Last imported recipe: keeps the values the form does not show, such as the detailed nutrition. */
+  private imported: RecipesRecipeInput = {};
   /** Edit mode fetches the recipe first; true until it arrives (always false when creating). */
   protected readonly loading = signal(false);
   protected diets: string[] = [];
@@ -195,6 +199,73 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
   /** What the form held when it was loaded or saved, to notice unsaved changes. */
   private saved = '';
 
+  private discardStaged(): void {
+    for (const store of [this.stagedIngredientImages, this.stagedUtensilImages]) {
+      for (const img of store().values()) {
+        URL.revokeObjectURL(img.url);
+      }
+      store.set(new Map());
+    }
+    for (const s of this.stagedFiles()) {
+      URL.revokeObjectURL(s.url);
+    }
+    this.stagedFiles.set([]);
+  }
+
+  /** Fills the form from a web page, after a confirmation if that replaces something. Nothing is saved. */
+  protected importFrom(url: string): void {
+    if (!url.trim() || this.importing()) {
+      return;
+    }
+    if (!this.hasUnsavedChanges()) {
+      this.runImport(url);
+      return;
+    }
+    this.confirmation.confirm({
+      header: this.translate.instant('recipes.import.title'),
+      message: this.translate.instant('recipes.import.replace'),
+      acceptLabel: this.translate.instant('recipes.import.action'),
+      rejectLabel: this.translate.instant('common.cancel'),
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
+      accept: () => this.runImport(url),
+    });
+  }
+
+  private runImport(url: string): void {
+    this.importing.set(true);
+    this.recipesApi.importRecipe({ url }).subscribe({
+      next: ({ recipe = {}, cover, coverMimeType: type }) => {
+        this.importing.set(false);
+        this.imported = recipe;
+        const families = this.familyIdsSel();
+        this.discardStaged();
+        this.patchFrom({
+          ...recipe,
+          status: 'draft',
+          cuisine: { name: recipe.cuisine },
+          tags: [],
+          utensils: [],
+          // Never published by the sites: empty strings would hide the placeholders
+          difficulty: undefined,
+          priceLevel: undefined,
+          nutriScore: undefined,
+          greenScore: undefined,
+        });
+        this.familyIdsSel.set(families);
+        if (cover && type) {
+          const bytes = Uint8Array.from(atob(cover), (c) => c.charCodeAt(0));
+          const file = new File([bytes], `cover.${type.split('/')[1]}`, { type });
+          this.stagedFiles.set([{ file, url: URL.createObjectURL(file), role: 'cover', isVideo: false }]);
+        }
+        this.toast('recipes.import.done');
+      },
+      error: (err: ApiError) => {
+        this.importing.set(false);
+        this.error(err);
+      },
+    });
+  }
+
   private snapshot(): string {
     return JSON.stringify([
       this.form.getRawValue(),
@@ -222,16 +293,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
   ngOnInit(): void {
     this.families.ensureLoaded();
     this.uploadLimits.load();
-    this.destroyRef.onDestroy(() => {
-      for (const store of [this.stagedIngredientImages, this.stagedUtensilImages]) {
-        for (const img of store().values()) {
-          URL.revokeObjectURL(img.url);
-        }
-      }
-      for (const s of this.stagedFiles()) {
-        URL.revokeObjectURL(s.url);
-      }
-    });
+    this.destroyRef.onDestroy(() => this.discardStaged());
     this.loadSuggestions();
     const id = this.id();
     if (id) {
@@ -807,6 +869,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
     const v = this.form.getRawValue();
     const clean = (s: string | null): string | undefined => (s && s.trim() ? s.trim() : undefined);
     return {
+      ...this.imported,
       title: v.title.trim(),
       description: clean(v.description),
       status: v.status || undefined,

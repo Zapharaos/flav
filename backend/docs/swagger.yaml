@@ -464,6 +464,11 @@ definitions:
           type: string
         type: array
     type: object
+  handlers.importRecipeRequest:
+    properties:
+      url:
+        type: string
+    type: object
   handlers.mcpTokenAction:
     properties:
       occurredAt:
@@ -484,6 +489,25 @@ definitions:
   handlers.nameInput:
     properties:
       name:
+        type: string
+    type: object
+  handlers.recipesExportRequest:
+    properties:
+      includeVideos:
+        type: boolean
+    type: object
+  handlers.recipesExportSummary:
+    properties:
+      photoBytes:
+        type: integer
+      recipes:
+        type: integer
+      videoBytes:
+        type: integer
+    type: object
+  handlers.recipesExportTicket:
+    properties:
+      ticket:
         type: string
     type: object
   handlers.recoveryCodesResponse:
@@ -1370,6 +1394,18 @@ definitions:
         type: string
       servings:
         type: integer
+    type: object
+  recipeimport.Result:
+    properties:
+      cover:
+        description: Cover is the picture of the recipe, empty when there is none
+          or it cannot be used.
+        format: base64
+        type: string
+      coverMimeType:
+        type: string
+      recipe:
+        $ref: '#/definitions/recipes.RecipeInput'
     type: object
   recipes.BulkShareResult:
     properties:
@@ -4974,6 +5010,36 @@ paths:
       summary: Complete a login with the second factor
       tags:
       - Auth
+  /api/v1/exports/recipes:
+    get:
+      description: 'Streams a zip with one folder per recipe: recipe.json, the photos
+        and, if asked for, the videos. The ticket comes from POST /user/recipes/export
+        and works once.'
+      operationId: DownloadRecipesExport
+      parameters:
+      - description: download ticket
+        in: query
+        name: ticket
+        required: true
+        type: string
+      produces:
+      - application/zip
+      responses:
+        "200":
+          description: zip
+          schema:
+            type: file
+        "404":
+          description: Unknown, used or expired ticket
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      summary: Download all your recipes
+      tags:
+      - Recipes
   /api/v1/limits:
     get:
       description: |-
@@ -9650,6 +9716,69 @@ paths:
       summary: List the authors of the recipes you can access
       tags:
       - Recipes
+  /api/v1/user/recipes/export:
+    get:
+      description: Number of recipes owned by the authenticated user, drafts included,
+        and size of their photos and videos.
+      operationId: GetRecipesExport
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: content of the export
+          schema:
+            $ref: '#/definitions/handlers.recipesExportSummary'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Size of the export of all your recipes
+      tags:
+      - Recipes
+    post:
+      consumes:
+      - application/json
+      description: Returns a ticket for GET /exports/recipes, valid once and for one
+        minute. It lets the browser download the zip by itself, which it cannot do
+        with an Authorization header.
+      operationId: CreateRecipesExport
+      parameters:
+      - description: content of the export
+        in: body
+        name: export
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.recipesExportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: download ticket
+          schema:
+            $ref: '#/definitions/handlers.recipesExportTicket'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a download link for all your recipes
+      tags:
+      - Recipes
   /api/v1/user/recipes/favorites:
     get:
       description: Lists the authenticated user's favorited recipes, with all their
@@ -9776,6 +9905,53 @@ paths:
       security:
       - Bearer: []
       summary: List your favorite recipes
+      tags:
+      - Recipes
+  /api/v1/user/recipes/import:
+    post:
+      consumes:
+      - application/json
+      description: 'Reads the schema.org recipe published by a web page, with its
+        picture (base64). Nothing is saved: create the recipe once the user has reviewed
+        it. Private network addresses are refused.'
+      operationId: ImportRecipe
+      parameters:
+      - description: page to read
+        in: body
+        name: page
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.importRecipeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: recipe to review
+          schema:
+            $ref: '#/definitions/recipeimport.Result'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "422":
+          description: The page cannot be read or has no recipe
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Read a recipe from a web page
       tags:
       - Recipes
   /api/v1/user/recipes/random:

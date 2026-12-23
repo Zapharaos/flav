@@ -1,16 +1,22 @@
 package handlers
 
 import (
+	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/handlers/render"
+	"github.com/Zapharaos/flav/backend/internal/kvstore"
 	"github.com/Zapharaos/flav/backend/internal/recipeexport"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
 	"github.com/Zapharaos/flav/backend/internal/storage"
 	spit "github.com/Zapharaos/go-spit"
+	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
 
@@ -55,6 +61,165 @@ func ExportRecipePDF(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeRecipePDF(w, r, recipe)
+}
+
+// A download link must be used at once: the browser opens it as soon as it is created.
+const (
+	exportTicketPrefix = "recipe_export:"
+	exportTicketTTL    = time.Minute
+)
+
+// recipesExportSummary is what the export would contain. The sizes are those of the files, without the JSON.
+type recipesExportSummary struct {
+	Recipes    int   `json:"recipes"`
+	PhotoBytes int64 `json:"photoBytes"`
+	VideoBytes int64 `json:"videoBytes"`
+}
+
+type recipesExportRequest struct {
+	IncludeVideos bool `json:"includeVideos"`
+}
+
+type recipesExportTicket struct {
+	Ticket string `json:"ticket"`
+}
+
+// exportOrder is the content of a ticket.
+type exportOrder struct {
+	UserID uuid.UUID
+	Videos bool
+}
+
+// GetRecipesExport godoc
+//
+//	@ID				GetRecipesExport
+//	@Summary		Size of the export of all your recipes
+//	@Description	Number of recipes owned by the authenticated user, drafts included, and size of their photos and videos.
+//	@Tags			Recipes
+//	@Produce		json
+//	@Security		Bearer
+//	@Success		200	{object}	handlers.recipesExportSummary	"content of the export"
+//	@Failure		401	{string}	string							"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse			"Internal Server Error"
+//	@Router			/api/v1/user/recipes/export [get]
+func GetRecipesExport(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	all, err := allOwnRecipes(userID)
+	if err != nil {
+		render.Error(w, r, err, "List recipes for export")
+		return
+	}
+	summary := recipesExportSummary{Recipes: len(all)}
+	for _, rec := range all {
+		for _, img := range rec.Images {
+			if strings.HasPrefix(img.MimeType, "video/") {
+				summary.VideoBytes += img.SizeBytes
+			} else {
+				summary.PhotoBytes += img.SizeBytes
+			}
+		}
+	}
+	render.JSON(w, r, summary)
+}
+
+// CreateRecipesExport godoc
+//
+//	@ID				CreateRecipesExport
+//	@Summary		Create a download link for all your recipes
+//	@Description	Returns a ticket for GET /exports/recipes, valid once and for one minute. It lets the browser download the zip by itself, which it cannot do with an Authorization header.
+//	@Tags			Recipes
+//	@Accept			json
+//	@Produce		json
+//	@Security		Bearer
+//	@Param			export	body		handlers.recipesExportRequest	true	"content of the export"
+//	@Success		200		{object}	handlers.recipesExportTicket	"download ticket"
+//	@Failure		400		{object}	render.ErrorResponse			"Bad Request"
+//	@Failure		401		{string}	string							"Unauthorized"
+//	@Failure		500		{object}	render.ErrorResponse			"Internal Server Error"
+//	@Router			/api/v1/user/recipes/export [post]
+func CreateRecipesExport(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	var req recipesExportRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+	order, err := json.Marshal(exportOrder{UserID: userID, Videos: req.IncludeVideos})
+	if err != nil {
+		render.Error(w, r, err, "Encode export ticket")
+		return
+	}
+	ticket := rand.Text()
+	if err := kvstore.R().Set(r.Context(), exportTicketPrefix+ticket, string(order), exportTicketTTL); err != nil {
+		render.Error(w, r, err, "Store export ticket")
+		return
+	}
+	render.JSON(w, r, recipesExportTicket{Ticket: ticket})
+}
+
+// DownloadRecipesExport godoc
+//
+//	@ID				DownloadRecipesExport
+//	@Summary		Download all your recipes
+//	@Description	Streams a zip with one folder per recipe: recipe.json, the photos and, if asked for, the videos. The ticket comes from POST /user/recipes/export and works once.
+//	@Tags			Recipes
+//	@Produce		application/zip
+//	@Param			ticket	query		string					true	"download ticket"
+//	@Success		200		{file}		binary					"zip"
+//	@Failure		404		{string}	string					"Unknown, used or expired ticket"
+//	@Failure		500		{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/exports/recipes [get]
+func DownloadRecipesExport(w http.ResponseWriter, r *http.Request) {
+	data, found, err := kvstore.R().GetDel(r.Context(), exportTicketPrefix+r.URL.Query().Get("ticket"))
+	if err != nil {
+		render.Error(w, r, err, "Read export ticket")
+		return
+	}
+	var order exportOrder
+	if !found || json.Unmarshal([]byte(data), &order) != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	// All read before the first byte is sent, while an error can still be answered
+	all, err := allOwnRecipes(order.UserID)
+	if err != nil {
+		render.Error(w, r, err, "List recipes for export")
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="flav-recipes.zip"`)
+	w.Header().Set("Cache-Control", "no-store")
+	if err := recipeexport.WriteZip(w, all, order.Videos); err != nil {
+		zap.L().Warn("Recipe export interrupted", zap.Error(err))
+		// Cut the connection: the browser must not take a partial zip for a complete one
+		panic(http.ErrAbortHandler)
+	}
+}
+
+// allOwnRecipes returns every recipe of the user, drafts included.
+func allOwnRecipes(userID uuid.UUID) ([]recipes.RecipeWithRelations, error) {
+	var all []recipes.RecipeWithRelations
+	for {
+		page, total, err := recipes.R().List(userID, recipes.ListFilter{
+			Limit: recipes.MaxLimit, Offset: uint64(len(all)), SortBy: "createdAt", SortDir: "asc",
+		})
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, page...)
+		if len(page) == 0 || int64(len(all)) >= total {
+			return all, nil
+		}
+	}
 }
 
 // writeRecipePDF renders the recipe to a PDF and streams it as a download. It is

@@ -245,6 +245,9 @@
     "shopping-list-name-conflict": "Une liste de courses porte déjà ce nom.",
     "planning-forbidden": "Vous n'avez pas la permission de modifier ceci.",
     "recipe-share-forbidden": "Vous n'avez pas l'accès en édition à cette recette.",
+    "import-link-invalid": "Ce lien n'est pas valide. Copiez l'adresse complète de la page de la recette.",
+    "import-unreachable": "Impossible de lire cette page. Le site est peut-être indisponible ou refuse la lecture automatique.",
+    "import-no-recipe": "Aucune recette trouvée sur cette page.",
     "recipe-share-user-not-found": "Aucun utilisateur trouvé avec cette adresse e-mail.",
     "meal-plan-entry-empty": "Une entrée doit contenir soit une recette, soit un libellé.",
     "shopping-list-item-name-required": "Le nom de l'article est requis.",
@@ -363,6 +366,16 @@
     "roles": "Rôles",
     "save": "Enregistrer",
     "updated": "Profil mis à jour.",
+    "exportCard": "Mes recettes",
+    "exportDesc": "Téléchargez toutes vos recettes avec leurs photos, dans un fichier zip.",
+    "exportDialog": {
+      "title": "Exporter mes recettes",
+      "size": "environ {{ size }}",
+      "videos": "Inclure les vidéos",
+      "hint": "C'est votre navigateur qui télécharge le fichier : suivez-y la progression. Vous pouvez continuer à utiliser Flav pendant ce temps.",
+      "download": "Télécharger"
+    },
+    "export": "Exporter",
     "sessionCard": "Session actuelle",
     "logout": "Se déconnecter",
     "logoutDesc": "Se déconnecter de cet appareil.",
@@ -1212,6 +1225,14 @@
       "dropHint": "Glissez des images ou vidéos ici, ou cliquez pour parcourir",
       "coverHint": "Cliquez sur l’étoile d’une image pour la définir comme couverture (une seule).",
       "setCover": "Définir en couverture"
+    },
+    "import": {
+      "title": "Importer depuis un lien",
+      "hint": "Collez l'adresse d'une page de recette. Le formulaire est rempli pour que vous le vérifiiez : rien n'est encore enregistré.",
+      "link": "Adresse de la page de la recette",
+      "action": "Importer",
+      "replace": "Ce que vous avez déjà saisi sera remplacé.",
+      "done": "Recette importée. Vérifiez-la, puis enregistrez."
     },
     "form": {
       "createTitle": "Nouvelle recette",

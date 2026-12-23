@@ -1,24 +1,31 @@
-﻿import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+﻿import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { InputText } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
+import { Checkbox } from 'primeng/checkbox';
+import { Dialog } from 'primeng/dialog';
 
+import { HandlersRecipesExportSummary, RecipesService } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { LanguageService } from '@core/i18n/language.service';
+import { environment } from '@environments/environment';
 import { applyServerFieldError } from '@shared/utils/server-errors';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
 @Component({
   selector: 'app-account',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, InputText, ButtonModule, UserAvatarComponent],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, TranslatePipe, InputText, ButtonModule, Checkbox, Dialog, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account.component.html',
 })
 export class AccountComponent {
   private readonly auth = inject(AuthService);
+  private readonly recipesApi = inject(RecipesService);
+  private readonly language = inject(LanguageService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -27,6 +34,17 @@ export class AccountComponent {
   protected readonly saving = signal(false);
   protected readonly deleting = signal(false);
   protected readonly loggingOut = signal(false);
+  protected readonly exporting = signal(false);
+  protected readonly exportOpen = signal(false);
+  protected readonly exportSummary = signal<HandlersRecipesExportSummary>({});
+  protected readonly exportVideos = signal(false);
+  /** Size of the zip in the user's language, such as "3.2 GB" or "3,2 Go". */
+  protected readonly exportSize = computed(() => {
+    const { photoBytes = 0, videoBytes = 0 } = this.exportSummary();
+    const mb = Math.max(1, (photoBytes + (this.exportVideos() ? videoBytes : 0)) / 1e6);
+    const [value, unit] = mb < 1000 ? [Math.round(mb), 'megabyte'] : [mb / 1000, 'gigabyte'];
+    return new Intl.NumberFormat(this.language.current(), { style: 'unit', unit, maximumFractionDigits: 1 }).format(value);
+  });
   protected readonly uploadingAvatar = signal(false);
   protected readonly roles = signal<string[]>([]);
 
@@ -139,6 +157,45 @@ export class AccountComponent {
           detail: apiErrorMessage(this.translate, err),
         });
       },
+    });
+  }
+
+  /** Shows what the export contains, before a download that can be large. */
+  protected openExport(): void {
+    this.exporting.set(true);
+    this.recipesApi.getRecipesExport().subscribe({
+      next: (summary) => {
+        this.exporting.set(false);
+        this.exportVideos.set(false);
+        this.exportSummary.set(summary);
+        this.exportOpen.set(true);
+      },
+      error: (err: ApiError) => this.exportFailed(err),
+    });
+  }
+
+  /** The browser downloads the file by itself, straight to the disk: a library can weigh gigabytes. */
+  protected downloadExport(): void {
+    this.exporting.set(true);
+    this.recipesApi.createRecipesExport({ includeVideos: this.exportVideos() }).subscribe({
+      next: ({ ticket = '' }) => {
+        this.exporting.set(false);
+        this.exportOpen.set(false);
+        const link = document.createElement('a');
+        link.href = `${environment.apiUrl}/api/v1/exports/recipes?ticket=${encodeURIComponent(ticket)}`;
+        link.download = '';
+        link.click();
+      },
+      error: (err: ApiError) => this.exportFailed(err),
+    });
+  }
+
+  private exportFailed(err: ApiError): void {
+    this.exporting.set(false);
+    this.messages.add({
+      severity: 'error',
+      summary: this.translate.instant('toast.error'),
+      detail: apiErrorMessage(this.translate, err),
     });
   }
 

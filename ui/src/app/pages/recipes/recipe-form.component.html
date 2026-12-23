@@ -1,7 +1,7 @@
     @if (loading()) {
       <app-form-detail-skeleton [sections]="4" />
     } @else {
-    <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-6">
+    <form [formGroup]="form" (ngSubmit)="submit()" [inert]="importing()" class="flex flex-col gap-6">
       <a
         [routerLink]="id() ? ['/app/recipes', id()] : ['/app/recipes']"
         class="touch-target -my-2.5 md:my-0 inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit">
@@ -11,6 +11,34 @@
       <h1 class="text-xl font-semibold tracking-tight m-0">
         {{ (id() ? 'recipes.form.editTitle' : 'recipes.form.createTitle') | translate }}
       </h1>
+
+      @if (!id()) {
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-3">
+          <div class="flex flex-col gap-0.5">
+            <h2 class="text-base font-semibold m-0">{{ 'recipes.import.title' | translate }}</h2>
+            <p id="recipe-import-hint" class="text-xs text-surface-500 dark:text-surface-400 m-0">{{ 'recipes.import.hint' | translate }}</p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              #link
+              pInputText
+              type="url"
+              class="flex-1 min-w-0"
+              placeholder="https://"
+              [attr.aria-label]="'recipes.import.link' | translate"
+              aria-describedby="recipe-import-hint"
+              (keydown.enter)="$event.preventDefault(); importFrom(link.value)" />
+            <p-button
+              type="button"
+              severity="secondary"
+              icon="pi pi-download"
+              styleClass="max-sm:w-full"
+              [label]="'recipes.import.action' | translate"
+              [loading]="importing()"
+              (onClick)="importFrom(link.value)" />
+          </div>
+        </section>
+      }
 
       <!-- Identity (full width) -->
       <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-5">

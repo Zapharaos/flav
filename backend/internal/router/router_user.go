@@ -1,6 +1,8 @@
 package router
 
 import (
+	"time"
+
 	"github.com/Zapharaos/flav/backend/internal/handlers"
 	"github.com/go-chi/chi/v5"
 )
@@ -159,6 +161,11 @@ func (router *Router) buildRecipes() func(r chi.Router) {
 		// Static utility routes — registered before "/{id}" to avoid param capture.
 		r.Get("/vocabulary", handlers.GetRecipeVocabulary)
 		r.Get("/favorites", handlers.ListFavoriteRecipes)
+
+		// The import contacts other sites: limited, so that the server cannot be used to flood them.
+		r.With(limitByIP(20, time.Minute)).Post("/import", handlers.ImportRecipe)
+		r.Get("/export", handlers.GetRecipesExport)
+		r.Post("/export", handlers.CreateRecipesExport)
 
 		// Discovery: unified accessible feed (own + family + shared, ?source=),
 		// ranked suggestions, and the random picker used by planning UIs.

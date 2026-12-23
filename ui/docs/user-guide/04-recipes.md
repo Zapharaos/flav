@@ -25,6 +25,12 @@ Drag ingredients, utensils and steps by their handle to reorder them. Finish wit
 
 The **status** helps you sort your recipes. A **draft** stays private, whoever it is shared with: sharing starts when you publish it. Published and archived recipes are visible to the people they are shared with. To keep one of those to yourself, remove the families in **Shared with**.
 
+### Import from a link
+
+At the top of **New recipe**, paste the address of a recipe page and click **Import**. Flav fills in the form with what the site publishes: title, ingredients, steps, times, servings and photo. Nothing is saved until you click **Save**, so check the result first, especially the quantities and units.
+
+It works with sites that describe their recipes in the standard format (schema.org), which most do. Some sites refuse automatic reading, or show the recipe only once you are signed in: type those in yourself. The import replaces what is already in the form.
+
 ## Photos and videos
 
 In the form, drop your files in the **Images** area or click it to browse. The star chooses the cover, the picture shown in the lists.
