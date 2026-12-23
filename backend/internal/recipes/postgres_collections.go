@@ -230,7 +230,7 @@ func (r *PostgresRepository) ListCollections(viewerID uuid.UUID, filter Collecti
 	where := `(c.user_id = $1 OR s.id IS NOT NULL OR fam.ok IS NOT NULL)`
 	if s := strings.TrimSpace(filter.Search); s != "" {
 		args = append(args, "%"+s+"%")
-		where += fmt.Sprintf(` AND (c.name ILIKE $%d OR c.description ILIKE $%d)`, len(args), len(args))
+		where += fmt.Sprintf(` AND (unaccent(c.name) ILIKE unaccent($%d) OR unaccent(c.description) ILIKE unaccent($%d))`, len(args), len(args))
 	}
 	// Naming the family groups you want already says "only what those families share with
 	// me", so familyIds implies the family source and supersedes Sources.

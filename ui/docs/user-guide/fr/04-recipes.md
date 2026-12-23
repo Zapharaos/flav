@@ -4,7 +4,7 @@ La page **Recettes** rassemble toutes les recettes que vous pouvez voir : les v�
 
 ## Trouver une recette
 
-Tapez un mot dans la recherche, changez le **Tri** ou ouvrez les **Filtres** : origine, famille, type de plat, régime, tags et temps total. **Plus de filtres** ajoute l'auteur, le statut, le type de cuisine, la difficulté, le prix, les scores et les calories. Si vous cochez plusieurs régimes, seules les recettes qui les respectent tous s'affichent. **Réinitialiser** efface les filtres. Quand vous ouvrez une recette puis revenez en arrière, vous retrouvez votre recherche et votre place dans la liste.
+Tapez un mot dans la recherche (une partie du titre, de la description, de la note ou d'un ingrédient, avec ou sans accents), changez le **Tri** ou ouvrez les **Filtres** : origine, famille, type de plat, régime, tags et temps total. **Plus de filtres** ajoute l'auteur, le statut, le type de cuisine, la difficulté, le prix, les scores et les calories. Si vous cochez plusieurs régimes, seules les recettes qui les respectent tous s'affichent. **Réinitialiser** efface les filtres. Quand vous ouvrez une recette puis revenez en arrière, vous retrouvez votre recherche et votre place dans la liste.
 
 ## Écrire une recette
 

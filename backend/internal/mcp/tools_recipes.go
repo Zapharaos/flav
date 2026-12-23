@@ -39,7 +39,7 @@ type recipeFilterInput struct {
 	Utensils     []string `json:"utensils,omitempty" jsonschema:"Match recipes using ANY of these utensil names"`
 	MaxPrepTime  *int     `json:"maxPrepTime,omitempty" jsonschema:"Maximum prep time in minutes"`
 	MaxTotalTime *int     `json:"maxTotalTime,omitempty" jsonschema:"Maximum total time (prep+cook+rest) in minutes"`
-	Query        string   `json:"query,omitempty" jsonschema:"Free-text search over title, description and note"`
+	Query        string   `json:"query,omitempty" jsonschema:"Free-text search over title, description, note and ingredient names, ignoring accents"`
 }
 
 type recipeListInput struct {

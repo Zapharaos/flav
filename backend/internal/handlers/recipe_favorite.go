@@ -100,7 +100,7 @@ func RemoveFavorite(w http.ResponseWriter, r *http.Request) {
 //	@Param			source			query		string	false	"comma-separated source filter: mine, family, shared (default: all)"
 //	@Param			familyIds		query		string	false	"comma-separated family group ids; implies source=family"
 //	@Param			authorIds		query		string	false	"comma-separated author (owner) ids"
-//	@Param			q				query		string	false	"free-text search (title, description, note)"
+//	@Param			q				query		string	false	"free-text search (title, description, note, ingredients)"
 //	@Param			sortBy			query		string	false	"sort field: createdAt, title, prepTimeMinutes, cookTimeMinutes, difficulty, status, course"
 //	@Param			sortDir			query		string	false	"asc or desc"
 //	@Param			limit			query		integer	false	"page size (default 25, max 200)"
