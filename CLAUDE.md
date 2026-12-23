@@ -7,7 +7,7 @@ Flav is a self-hosted recipe manager. It is a monolith: one backend process, no 
 | `backend/` | Go API + MCP server, PostgreSQL migrations | `backend/` (`go ...`, `make ...`) |
 | `ui/` | Angular 21 app, user guide in `ui/docs/user-guide` | `ui/` (`npm ...`) |
 | `deploy/` | Self-hosting with the prebuilt GHCR images (`compose.yml`, `deploy.sh`) | `deploy/` |
-| `.github/` | `ci.yml` (checks), `release.yml` (images), Dependabot | n/a |
+| `.github/` | `ci.yml` (tests), `build.yml` (image builds of the PRs), `release.yml` (published images), Dependabot | n/a |
 
 Read `backend/CLAUDE.md` before changing the backend; it holds the domain rules.
 

@@ -1,4 +1,4 @@
-![CI](https://github.com/Zapharaos/flav/actions/workflows/ci.yml/badge.svg)
+![Test](https://github.com/Zapharaos/flav/actions/workflows/ci.yml/badge.svg)
 
 # Flav
 
