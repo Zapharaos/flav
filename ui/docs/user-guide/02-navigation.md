@@ -33,6 +33,15 @@ Press **Ctrl + K** (**Cmd + K** on a Mac) or the **/** key, or click **Search** 
 - **More**, at the end of the bar, opens the full menu, with your notifications and your profile. A dot tells you that some notifications are unread.
 - To leave more room for the content, some buttons only show their icon: **+** creates or adds, the funnel opens the filters.
 
+### Install Flav on your phone
+
+Flav can have its own icon on your home screen and open in full screen, like an app:
+
+- **iPhone or iPad**: open Flav in Safari, tap the **Share** button, then **Add to Home Screen**.
+- **Android**: open Flav in Chrome, tap the **⋮** menu, then **Add to home screen** or **Install app**.
+
+You may have to sign in once more in the installed app. It updates by itself, and needs an internet connection.
+
 ## Common elements
 
 - The **⋮** button on a row or a page opens its menu: edit, share, delete…

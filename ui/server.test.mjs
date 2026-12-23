@@ -34,6 +34,7 @@ test('serves the app and its routes', async () => {
   for (const [path, status, type, cache] of [
     ['/', 200, 'text/html', 'no-cache'],
     ['/app/recipes/42', 200, 'text/html', 'no-cache'],
+    ['/manifest.webmanifest', 200, 'application/manifest+json', 'no-cache'],
     ['/assets/i18n/fr.json', 200, 'application/json', 'no-cache'],
     [`/${bundle}`, 200, 'text/javascript', 'public, max-age=31536000, immutable'],
     ['/main-ZZZZ9999.js', 404, 'text/plain', null],
