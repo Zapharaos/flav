@@ -6,8 +6,10 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { InputText } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 
+import { RecipesService } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { downloadBlob } from '@shared/utils/download';
 import { applyServerFieldError } from '@shared/utils/server-errors';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
@@ -19,6 +21,7 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
 })
 export class AccountComponent {
   private readonly auth = inject(AuthService);
+  private readonly recipesApi = inject(RecipesService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -27,6 +30,7 @@ export class AccountComponent {
   protected readonly saving = signal(false);
   protected readonly deleting = signal(false);
   protected readonly loggingOut = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly uploadingAvatar = signal(false);
   protected readonly roles = signal<string[]>([]);
 
@@ -133,6 +137,28 @@ export class AccountComponent {
       },
       error: (err: ApiError) => {
         this.uploadingAvatar.set(false);
+        this.messages.add({
+          severity: 'error',
+          summary: this.translate.instant('toast.error'),
+          detail: apiErrorMessage(this.translate, err),
+        });
+      },
+    });
+  }
+
+  // shortcut: the zip goes through the browser's memory, use a direct download link when libraries reach gigabytes
+  protected exportRecipes(): void {
+    if (this.exporting()) {
+      return;
+    }
+    this.exporting.set(true);
+    this.recipesApi.exportRecipes().subscribe({
+      next: (blob) => {
+        this.exporting.set(false);
+        downloadBlob(blob, 'flav-recipes.zip');
+      },
+      error: (err: ApiError) => {
+        this.exporting.set(false);
         this.messages.add({
           severity: 'error',
           summary: this.translate.instant('toast.error'),

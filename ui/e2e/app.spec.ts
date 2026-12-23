@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, Page, test } from '@playwright/test';
 
 const admin = { email: 'admin', password: 'admin' };
@@ -54,6 +55,40 @@ test('creates a recipe', async ({ page }) => {
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: /4\s+Apple/ })).toBeVisible();
   await expect(page.getByText('Slice the apples')).toBeVisible();
+});
+
+test('imports a recipe from a link, then exports it', async ({ page }) => {
+  const title = unique('Lemon tart');
+  // The backend refuses local addresses, so its answer is simulated: no test depends on another site
+  await page.route('**/api/v1/user/recipes/import', (route) =>
+    route.fulfill({
+      json: {
+        recipe: { title, servings: 6, proteinG: 4, ingredients: [{ name: 'Lemon', quantity: 3 }], steps: [{ instruction: 'Bake' }] },
+        cover: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        coverMimeType: 'image/png',
+      },
+    }),
+  );
+  await login(page);
+  await page.goto('/app/recipes/new');
+  await page.getByLabel('Title', { exact: true }).fill('Typed before');
+  await page.getByLabel('Recipe page address').fill('https://example.com/tart');
+  await page.getByLabel('Recipe page address').press('Enter');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Import' }).click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+
+  const uploaded = page.waitForResponse((r) => r.url().endsWith('/images') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  expect((await uploaded).ok()).toBeTruthy();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: /3\s+Lemon/ })).toBeVisible();
+
+  await page.goto('/app/profile/account');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export' }).click();
+  const zip = await readFile(await (await download).path());
+  expect(zip.subarray(0, 2).toString()).toBe('PK');
+  expect(zip.includes('Lemon')).toBeTruthy(); // file names are not compressed
 });
 
 test('goes from a menu to a shopping list', async ({ page, request }) => {

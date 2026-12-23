@@ -57,6 +57,50 @@ func ExportRecipePDF(w http.ResponseWriter, r *http.Request) {
 	writeRecipePDF(w, r, recipe)
 }
 
+// ExportRecipes godoc
+//
+//	@ID				ExportRecipes
+//	@Summary		Export all the user's recipes
+//	@Description	Downloads a zip of every recipe owned by the authenticated user, drafts included: one folder each, with recipe.json and the photos. Videos are not included.
+//	@Tags			Recipes
+//	@Produce		application/zip
+//	@Security		Bearer
+//	@Success		200	{file}		binary					"zip"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/recipes/export [get]
+func ExportRecipes(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	// All read before the first byte is sent, while an error can still be answered
+	var all []recipes.RecipeWithRelations
+	for {
+		page, total, err := recipes.R().List(userID, recipes.ListFilter{
+			Limit: recipes.MaxLimit, Offset: uint64(len(all)), SortBy: "createdAt", SortDir: "asc",
+		})
+		if err != nil {
+			render.Error(w, r, err, "List recipes for export")
+			return
+		}
+		all = append(all, page...)
+		if len(page) == 0 || int64(len(all)) >= total {
+			break
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="flav-recipes.zip"`)
+	if err := recipeexport.WriteZip(w, all); err != nil {
+		zap.L().Warn("Recipe export interrupted", zap.Error(err))
+		// Cut the connection: the browser must not take a partial zip for a complete one
+		panic(http.ErrAbortHandler)
+	}
+}
+
 // writeRecipePDF renders the recipe to a PDF and streams it as a download. It is
 // the shared tail of the owner and recipient export handlers.
 func writeRecipePDF(w http.ResponseWriter, r *http.Request, recipe recipes.RecipeWithRelations) {

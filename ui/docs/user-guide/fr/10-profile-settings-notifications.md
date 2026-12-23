@@ -9,6 +9,7 @@ Cliquez sur votre nom en bas du menu (ou sur votre photo, sur téléphone).
 - **Photo de profil** : affichée à côté de votre nom dans tout Flav.
 - **Informations personnelles** : votre prénom et votre nom.
 - **Se déconnecter** de cet appareil.
+- **Mes recettes** : **Exporter** télécharge un zip de toutes les recettes que vous avez écrites, brouillons compris. Chacune a son dossier, avec ses photos et un fichier `recipe.json` lisible par d'autres logiciels. Les vidéos et les recettes partagées avec vous n'y sont pas.
 - **Supprimer le compte** : définitif et irréversible.
 
 ### Sécurité

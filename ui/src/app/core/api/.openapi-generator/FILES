@@ -61,6 +61,7 @@ model/handlersFamilyInviteRequest.ts
 model/handlersFamilyNameRequest.ts
 model/handlersFamilyRoleRequest.ts
 model/handlersFamilySharesRequest.ts
+model/handlersImportRecipeRequest.ts
 model/handlersMcpTokenAction.ts
 model/handlersMergeInput.ts
 model/handlersNameInput.ts
@@ -101,6 +102,7 @@ model/planningShoppingListItemInput.ts
 model/planningShoppingListItemPatch.ts
 model/planningShoppingListShare.ts
 model/planningUpcomingEntry.ts
+model/recipeimportResult.ts
 model/recipesBulkShareResult.ts
 model/recipesCollection.ts
 model/recipesCollectionCover.ts

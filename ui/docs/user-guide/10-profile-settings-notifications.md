@@ -9,6 +9,7 @@ Click your name at the bottom of the menu (or your picture, on a phone).
 - **Profile picture**: shown next to your name across Flav.
 - **Personal information**: your first and last name.
 - **Sign out** of this device.
+- **My recipes**: **Export** downloads a zip of all the recipes you wrote, drafts included. Each one has its folder, with its photos and a `recipe.json` file that other software can read. Videos and the recipes shared with you are not included.
 - **Delete account**: permanent and irreversible.
 
 ### Security

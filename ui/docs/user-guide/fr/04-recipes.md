@@ -25,6 +25,12 @@ Faites glisser les ingrédients, les ustensiles et les étapes par leur poignée
 
 Le **statut** vous aide à vous organiser. Un **brouillon** reste privé, quels que soient ses partages : le partage commence à la publication. Les recettes publiées et archivées sont visibles par les personnes avec qui elles sont partagées. Pour en garder une pour vous, retirez les familles dans **Partagé avec**.
 
+### Importer depuis un lien
+
+En haut de **Nouvelle recette**, collez l'adresse d'une page de recette et cliquez sur **Importer**. Flav remplit le formulaire avec ce que le site publie : titre, ingrédients, étapes, temps, nombre de personnes et photo. Rien n'est enregistré avant de cliquer sur **Enregistrer** : vérifiez d'abord le résultat, surtout les quantités et les unités.
+
+Cela fonctionne avec les sites qui décrivent leurs recettes au format standard (schema.org), ce que font la plupart. Certains sites refusent la lecture automatique, ou n'affichent la recette qu'une fois connecté : saisissez celles-là vous-même. L'import remplace ce qui se trouve déjà dans le formulaire.
+
 ## Photos et vidéos
 
 Dans le formulaire, déposez vos fichiers dans la zone **Images** ou cliquez dessus pour les choisir. L'étoile désigne la couverture, c'est-à-dire l'image affichée dans les listes.

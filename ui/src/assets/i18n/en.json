@@ -245,6 +245,9 @@
     "shopping-list-name-conflict": "A shopping list with this name already exists.",
     "planning-forbidden": "You don't have permission to edit this.",
     "recipe-share-forbidden": "You don't have edit access to this recipe.",
+    "import-link-invalid": "This link is not valid. Copy the full address of the recipe page.",
+    "import-unreachable": "This page could not be read. The site may be down or refuse automatic reading.",
+    "import-no-recipe": "No recipe was found on this page.",
     "recipe-share-user-not-found": "No user found with this email address.",
     "meal-plan-entry-empty": "An entry needs either a recipe or a label.",
     "shopping-list-item-name-required": "An item name is required.",
@@ -363,6 +366,9 @@
     "roles": "Roles",
     "save": "Save",
     "updated": "Profile updated.",
+    "exportCard": "My recipes",
+    "exportDesc": "Download all your recipes with their photos, in a zip file.",
+    "export": "Export",
     "sessionCard": "Current session",
     "logout": "Sign out",
     "logoutDesc": "Sign out of this device.",
@@ -1212,6 +1218,14 @@
       "dropHint": "Drag images or videos here, or click to browse",
       "coverHint": "Click the star on an image to make it the cover (only one).",
       "setCover": "Set as cover"
+    },
+    "import": {
+      "title": "Import from a link",
+      "hint": "Paste the address of a recipe page. The form is filled in for you to check: nothing is saved yet.",
+      "link": "Recipe page address",
+      "action": "Import",
+      "replace": "What you have already entered will be replaced.",
+      "done": "Recipe imported. Check it, then save."
     },
     "form": {
       "createTitle": "New recipe",
