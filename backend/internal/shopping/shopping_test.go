@@ -33,3 +33,15 @@ func TestMealPlanItemsSkipsOthersDrafts(t *testing.T) {
 		}
 	}
 }
+
+// TestRecipeItemsServings: a recipe without servings must not send 0, which the database refuses.
+func TestRecipeItemsServings(t *testing.T) {
+	rec := recipes.RecipeWithRelations{Ingredients: []recipes.RecipeIngredient{{Name: "Egg"}}}
+	if got := RecipeItems(rec, nil)[0].SourceRecipeServings; got != nil {
+		t.Errorf("no servings: got %d, want nil", *got)
+	}
+	four := 4
+	if got := RecipeItems(rec, &four)[0].SourceRecipeServings; got == nil || *got != 4 {
+		t.Errorf("explicit servings: got %v, want 4", got)
+	}
+}

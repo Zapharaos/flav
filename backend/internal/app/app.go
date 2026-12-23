@@ -7,6 +7,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/auth/sso"
 	"github.com/Zapharaos/flav/backend/internal/database"
 	"github.com/Zapharaos/flav/backend/internal/kvstore"
+	"github.com/Zapharaos/flav/backend/internal/planning"
 	"github.com/Zapharaos/flav/backend/internal/storage"
 	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/redis/go-redis/v9"
@@ -97,13 +98,16 @@ func initKVStore() {
 
 // startJanitor launches a background goroutine that applies the retention rules once a
 // day: sessions are kept 30 days after their expiry, audit events until their expires_at
-// (1 year), and the plain IP address of an audit event 7 days (its hash stays). The first
+// (1 year), and the plain IP address of an audit event 7 days (its hash stays). It also
+// archives the shopping lists and meal plans that are over. The first
 // pass runs immediately so the tables are cleaned on every restart.
 func startJanitor() {
 	cleanups := map[string]string{
-		"expired sessions": `DELETE FROM user_sessions WHERE expires_at < NOW() - INTERVAL '30 days'`,
-		"audit events":     `DELETE FROM auth_events WHERE expires_at < NOW()`,
-		"audit IPs":        `UPDATE auth_events SET ip_raw = NULL WHERE ip_raw IS NOT NULL AND occurred_at < NOW() - INTERVAL '7 days'`,
+		"expired sessions":    `DELETE FROM user_sessions WHERE expires_at < NOW() - INTERVAL '30 days'`,
+		"audit events":        `DELETE FROM auth_events WHERE expires_at < NOW()`,
+		"audit IPs":           `UPDATE auth_events SET ip_raw = NULL WHERE ip_raw IS NOT NULL AND occurred_at < NOW() - INTERVAL '7 days'`,
+		"done shopping lists": planning.ArchiveDoneShoppingListsSQL,
+		"past meal plans":     planning.ArchivePastMealPlansSQL,
 	}
 	run := func() {
 		db := database.DB().Postgres()

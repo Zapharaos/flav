@@ -4,6 +4,7 @@ import (
 	sq "github.com/Masterminds/squirrel"
 	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 var ingredientImageFields = []string{
@@ -294,4 +295,54 @@ func (r *PostgresRepository) LibraryHasImage(kind string, id uuid.UUID) (bool, e
 		`SELECT EXISTS(SELECT 1 FROM `+imgTable+` WHERE `+col+` = $1)`, id,
 	).Scan(&exists)
 	return exists, err
+}
+
+func (r *PostgresRepository) IngredientThumbs(ids []uuid.UUID, limit int) ([]IngredientThumb, error) {
+	rows, err := r.conn.Query(
+		`SELECT t.id, img.id
+		 FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, n)
+		 JOIN `+ingredientImgTable+` img ON img.ingredient_id = t.id
+		 ORDER BY t.n LIMIT $2`,
+		pq.Array(ids), limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	thumbs := []IngredientThumb{}
+	for rows.Next() {
+		var t IngredientThumb
+		if err := rows.Scan(&t.IngredientID, &t.ImageID); err != nil {
+			return nil, err
+		}
+		thumbs = append(thumbs, t)
+	}
+	return thumbs, rows.Err()
+}
+
+func (r *PostgresRepository) RecipeCovers(ids []uuid.UUID, limit int) ([]CollectionCover, error) {
+	rows, err := r.conn.Query(
+		`SELECT t.id, img.id
+		 FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, n)
+		 CROSS JOIN LATERAL (
+			SELECT id FROM `+imageTable+`
+			WHERE recipe_id = t.id AND role <> 'video'
+			ORDER BY (role = 'cover') DESC, position LIMIT 1
+		 ) img
+		 ORDER BY t.n LIMIT $2`,
+		pq.Array(ids), limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	covers := []CollectionCover{}
+	for rows.Next() {
+		var c CollectionCover
+		if err := rows.Scan(&c.RecipeID, &c.ImageID); err != nil {
+			return nil, err
+		}
+		covers = append(covers, c)
+	}
+	return covers, rows.Err()
 }

@@ -6,10 +6,10 @@
 You probably created it before joining the family. Open it, click **Share** and turn on the switch of your family.
 
 **I want to keep a recipe to myself.**
-Edit it and remove every family in **Shared with**. Also check that it is not in a shared collection, and that you do not share your whole notebook: the **Sharing** page shows it all.
+Set it to **Draft**, or edit it and remove every family in **Shared with**. In that second case, also check that it is not in a shared collection, and that you do not share your whole notebook: the **Sharing** page shows it all.
 
-**I set a recipe to "Draft", but the others still see it.**
-The status is only a label. What counts is who the recipe is shared with.
+**I shared a recipe, but the others do not see it.**
+Check its status: a **Draft** stays private until you publish it.
 
 **I sent the link and the person cannot open the recipe.**
 The link grants no access. Share the recipe with their email address as well.
@@ -61,4 +61,4 @@ Flav works in the browser. Use the "Add to home screen" option of your browser t
 
 - **Ctrl/Cmd + K** or **/** takes you to any page or recipe.
 - Always fill in the servings of a recipe: menus and shopping lists depend on them.
-- Tick the dishes you have cooked in your menus to get better suggestions.
+- Tick the dishes you have cooked in your menus, or click **I cooked this recipe** in cook mode, to get better suggestions.

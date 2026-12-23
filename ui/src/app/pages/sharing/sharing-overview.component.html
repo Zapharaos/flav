@@ -1,7 +1,7 @@
-<div class="flex flex-col gap-8">
+<div class="flex flex-col gap-8 max-md:gap-4">
   <header class="flex flex-col gap-1">
     <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'sharing.title' | translate }}</h1>
-    <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'sharing.subtitle' | translate }}</p>
+    <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'sharing.subtitle' | translate }}</p>
   </header>
 
   @if (loading()) {
@@ -34,7 +34,7 @@
             <div class="flex flex-col min-w-0 flex-1">
               <span class="text-sm font-semibold truncate">{{ r.name || r.email }}</span>
               <span class="text-xs text-surface-500 truncate">
-                {{ 'sharing.summary' | translate: { recipes: r.recipeCount ?? 0, collections: r.collectionCount ?? 0 } }}
+                {{ summary(r) }}
               </span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -65,7 +65,7 @@
             <div class="flex flex-col min-w-0 flex-1">
               <span class="text-sm font-semibold truncate">{{ f.name }}</span>
               <span class="text-xs text-surface-500 truncate">
-                {{ 'sharing.summary' | translate: { recipes: f.recipeCount ?? 0, collections: f.collectionCount ?? 0 } }}
+                {{ summary(f) }}
               </span>
             </div>
             <i class="pi pi-chevron-right text-xs text-surface-400 shrink-0"></i>
@@ -107,64 +107,40 @@
         </div>
       }
 
-      <!-- Recipes -->
-      @if (detailRecipes().length) {
+      @for (section of sections(); track section.kind) {
         <section class="flex flex-col gap-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-surface-500 m-0">
-            {{ 'sharing.detail.recipes' | translate }}
-          </h3>
+          <h3 class="text-sm font-semibold m-0">{{ 'sharing.detail.' + section.kind | translate }}</h3>
           <ul class="flex flex-col gap-1 list-none p-0 m-0">
-            @for (item of detailRecipes(); track item.id) {
+            @for (item of section.items; track item.id) {
               <li class="flex items-center gap-3 rounded-lg border border-surface-100 dark:border-surface-800/60 px-3 py-2">
-                <input type="checkbox" class="shrink-0" [checked]="isRecipeSelected(item.id)"
-                  (change)="toggleRecipe(item.id, $any($event.target).checked)" />
-                <span class="text-sm truncate flex-1">{{ item.title }}</span>
+                <label class="flex items-center gap-3 flex-1 min-w-0">
+                  <input type="checkbox" class="shrink-0" [checked]="isSelected(section.kind, item.id)"
+                    (change)="toggle(section.kind, item.id, $any($event.target).checked)" />
+                  <span class="text-sm truncate">{{ item.title }}</span>
+                </label>
                 @if (item.permission) {
                   <p-tag [severity]="item.permission === 'edit' ? 'warn' : 'secondary'"
                     [value]="'share.permission.' + item.permission | translate" />
                 }
-                <p-button size="small" severity="danger" [text]="true" [rounded]="true" icon="pi pi-times"
-                  [pTooltip]="'sharing.action.revoke' | translate" (onClick)="confirmUnshareRecipe(item)" />
+                <p-button size="small" severity="danger" [text]="true" [rounded]="true" icon="pi pi-times" [disabled]="busy()"
+                  [pTooltip]="'sharing.action.revoke' | translate" [ariaLabel]="'sharing.action.revoke' | translate"
+                  (onClick)="confirmUnshare(section.kind, item)" />
               </li>
             }
           </ul>
         </section>
       }
 
-      <!-- Collections -->
-      @if (detailCollections().length) {
-        <section class="flex flex-col gap-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-surface-500 m-0">
-            {{ 'sharing.detail.collections' | translate }}
-          </h3>
-          <ul class="flex flex-col gap-1 list-none p-0 m-0">
-            @for (item of detailCollections(); track item.id) {
-              <li class="flex items-center gap-3 rounded-lg border border-surface-100 dark:border-surface-800/60 px-3 py-2">
-                <input type="checkbox" class="shrink-0" [checked]="isCollectionSelected(item.id)"
-                  (change)="toggleCollection(item.id, $any($event.target).checked)" />
-                <span class="text-sm truncate flex-1">{{ item.title }}</span>
-                @if (item.permission) {
-                  <p-tag [severity]="item.permission === 'edit' ? 'warn' : 'secondary'"
-                    [value]="'share.permission.' + item.permission | translate" />
-                }
-                <p-button size="small" severity="danger" [text]="true" [rounded]="true" icon="pi pi-times"
-                  [pTooltip]="'sharing.action.revoke' | translate" (onClick)="confirmUnshareCollection(item)" />
-              </li>
-            }
-          </ul>
-        </section>
-      }
-
-      @if (!notebookShared() && !detailRecipes().length && !detailCollections().length) {
+      @if (!notebookShared() && !sections().length) {
         <p class="text-sm text-surface-500 text-center py-4 m-0">{{ 'sharing.detail.empty' | translate }}</p>
       }
     </div>
   }
 
   <ng-template pTemplate="footer">
-    @if (selectionCount() > 0) {
+    @if (selected().size > 0) {
       <p-button severity="danger" icon="pi pi-times" [loading]="busy()"
-        [label]="'sharing.action.revokeSelection' | translate: { count: selectionCount() }"
+        [label]="'sharing.action.revokeSelection' | translate: { count: selected().size }"
         (onClick)="confirmBulkUnshare()" />
     }
     <p-button severity="secondary" [text]="true" [label]="'common.close' | translate"

@@ -2,7 +2,7 @@
       <div class="flex flex-col gap-5">
         <!-- Back link + top actions -->
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <a [routerLink]="['/admin', kind()]" class="inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit">
+          <a [routerLink]="['/admin', kind()]" class="touch-target -my-2.5 md:my-0 inline-flex items-center gap-1.5 text-sm text-surface-500 hover:text-primary-500 w-fit">
             <i class="pi pi-arrow-left text-xs"></i>{{ 'admin.library.' + kind() + '.title' | translate }}
           </a>
           <div class="flex items-center gap-2">

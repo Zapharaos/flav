@@ -51,7 +51,6 @@ export class SidebarNavComponent {
   protected readonly notifications = NOTIFICATIONS_NAV;
 
   protected readonly user = this.auth.currentUser;
-  protected readonly avatarVersion = this.auth.avatarVersion;
 
   private readonly inProfile = isActive('/app/profile', this.router);
   /** Family and Sharing live under /app/profile but have their own links above. */

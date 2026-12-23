@@ -12,6 +12,9 @@ import { RecipesSharingItem } from './recipesSharingItem';
 
 export interface RecipesFamilySharingDetail { 
     collections?: Array<RecipesSharingItem>;
+    mealPlans?: Array<RecipesSharingItem>;
     recipes?: Array<RecipesSharingItem>;
+    shoppingLists?: Array<RecipesSharingItem>;
+    wishes?: Array<RecipesSharingItem>;
 }
 

@@ -364,3 +364,57 @@ func TestWishAuthorsAndFilters(t *testing.T) {
 		t.Errorf("unknown author: total=%d n=%d err=%v, want 0/0/nil", total, len(list), err)
 	}
 }
+
+// TestListWishesSearchAndSort covers the search and the sort, and that neither reveals the
+// title of a recipe the viewer cannot read.
+func TestListWishesSearchAndSort(t *testing.T) {
+	repo, db, author := newTestRepo(t)
+	member := insertUser(t, db)
+	makeFamily(t, db, author, member)
+
+	rid := insertRecipe(t, db, author, "Zucchini secret", true)
+	for _, in := range []WishInput{{Label: "Banana bread", Note: "sunday"}, {RecipeID: &rid}, {Label: "apple pie"}} {
+		if _, err := repo.CreateWish(author, in); err != nil {
+			t.Fatalf("CreateWish: %v", err)
+		}
+	}
+
+	search := func(viewer uuid.UUID, q string) int {
+		t.Helper()
+		list, total, err := repo.ListWishes(viewer, WishFilter{Search: q})
+		if err != nil || int64(len(list)) != total {
+			t.Fatalf("search %q: %d rows, total %d, %v", q, len(list), total, err)
+		}
+		return len(list)
+	}
+	if n := search(author, "SUNDAY"); n != 1 {
+		t.Errorf("search in notes = %d, want 1", n)
+	}
+	if n := search(author, "zucchini"); n != 1 {
+		t.Errorf("search in recipe titles = %d, want 1", n)
+	}
+	if n := search(member, "zucchini"); n != 0 {
+		t.Errorf("a private recipe title was searchable: %d", n)
+	}
+
+	for _, tc := range []struct {
+		viewer uuid.UUID
+		want   [3]string
+	}{
+		{author, [3]string{"apple pie", "Banana bread", "Zucchini secret"}},
+		{member, [3]string{"", "apple pie", "Banana bread"}}, // the hidden title sorts as empty
+	} {
+		list, _, err := repo.ListWishes(tc.viewer, WishFilter{SortBy: "wish", SortDir: "asc"})
+		if err != nil || len(list) != 3 {
+			t.Fatalf("sort: %d rows, %v", len(list), err)
+		}
+		for i, w := range list {
+			if got := w.Label + w.RecipeTitle; got != tc.want[i] {
+				t.Errorf("sorted[%d] = %q, want %q", i, got, tc.want[i])
+			}
+		}
+	}
+	if _, _, err := repo.ListWishes(author, WishFilter{SortBy: "author"}); err != nil {
+		t.Errorf("sort by author: %v", err)
+	}
+}

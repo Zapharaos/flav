@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { Observable } from 'rxjs';
 
 import { RecipesRecipeImage, RecipesService } from '@core/api';
+import { IMAGE_MEDIUM } from '@core/images/image-cache.service';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 
 /** Minimal recipe shape needed to resolve a cover image. */
@@ -24,7 +25,7 @@ export interface RecipeCoverData {
   host: { class: 'block w-full h-full' },
   template: `
     @if (loader(); as l) {
-      <app-auth-image class="block w-full h-full" [load]="l" [alt]="alt()" [imgClass]="imgClass()" />
+      <app-auth-image class="block w-full h-full" [load]="l" [cacheKey]="cacheKey()" [alt]="alt()" [imgClass]="imgClass()" [fitCutout]="true" />
     } @else {
       <div
         class="w-full h-full flex items-center justify-center text-surface-300 dark:text-surface-600">
@@ -47,24 +48,24 @@ export class RecipeCoverComponent {
   readonly recipeId = input<string | undefined>(undefined);
   readonly imageId = input<string | undefined>(undefined);
 
-  protected readonly loader = computed<(() => Observable<Blob>) | null>(() => {
+  /** Longest side to ask for: IMAGE_SMALL for list rows. */
+  readonly size = input(IMAGE_MEDIUM);
+
+  private readonly target = computed(() => {
     // Prefer explicit recipeId/imageId when provided.
-    const directRecipeId = this.recipeId();
-    const directImageId = this.imageId();
-    if (directRecipeId && directImageId) {
-      return () => this.recipesApi.downloadRecipeImage(directRecipeId, directImageId);
-    }
-    const r = this.recipe();
-    const images = r?.images ?? [];
-    if (!r?.id || images.length === 0) {
-      return null;
-    }
-    const cover: RecipesRecipeImage = images.find((i) => i.role === 'cover') ?? images[0];
-    if (!cover.id) {
-      return null;
-    }
-    const recipeId = r.id;
-    const imageId = cover.id;
-    return () => this.recipesApi.downloadRecipeImage(recipeId, imageId);
+    const recipeId = this.recipeId() ?? this.recipe()?.id;
+    const images = this.recipe()?.images ?? [];
+    const imageId = this.recipeId()
+      ? this.imageId()
+      : (images.find((i) => i.role === 'cover') ?? images.find((i) => i.role !== 'video'))?.id;
+    return recipeId && imageId ? { recipeId, imageId } : null;
+  }, { equal: (a, b) => a?.recipeId === b?.recipeId && a?.imageId === b?.imageId });
+
+  protected readonly cacheKey = computed(() => `recipe:${this.target()?.imageId}:${this.size()}`);
+
+  protected readonly loader = computed<(() => Observable<Blob>) | null>(() => {
+    const t = this.target();
+    const size = this.size();
+    return t && (() => this.recipesApi.downloadRecipeImage(t.recipeId, t.imageId, size));
   });
 }

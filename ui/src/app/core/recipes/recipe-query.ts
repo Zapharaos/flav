@@ -80,10 +80,25 @@ export function listArgs(q: RecipeQuery) {
 /**
  * Argument tuple for the owned-recipes feed (`listRecipes`): identical to
  * {@link listArgs} but with the sharing-supervision filter slotted before `q`.
- * The favorites and collection-recipe feeds do not expose this param.
+ * The collection-recipe feed does not expose this param.
  */
 export function ownedListArgs(q: RecipeQuery) {
   return [...baseFilters(q), q.sharing, q.q, q.sortBy, q.sortDir, q.limit, q.offset] as const;
+}
+
+/** Argument tuple for `listFavoriteRecipes`: the shared filters plus the origin ones. */
+export function favoriteArgs(q: RecipeQuery) {
+  return [
+    ...baseFilters(q),
+    q.source,
+    csv(q.familyIds),
+    csv(q.authorIds),
+    q.q,
+    q.sortBy,
+    q.sortDir,
+    q.limit,
+    q.offset,
+  ] as const;
 }
 
 /**

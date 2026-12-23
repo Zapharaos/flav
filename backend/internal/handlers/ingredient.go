@@ -153,6 +153,7 @@ func ListIngredientImages(w http.ResponseWriter, r *http.Request) {
 //	@Security		Bearer
 //	@Param			id		path	string	true	"ingredient id"	format(uuid)
 //	@Param			imageId	path	string	true	"image id"		format(uuid)
+//	@Param			size	query	integer	false	"longest side wanted, in pixels; omit for the original"
 //	@Success		200	{file}		binary					"file"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
@@ -188,7 +189,7 @@ func DownloadIngredientImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	render.StreamReader(w, r, rc, img.FileName, img.MimeType, img.SizeBytes)
+	writeImage(w, r, rc, img.StorageKey, img.FileName, img.MimeType, img.SizeBytes)
 }
 
 // guardAddLibraryImage enforces the user-facing rule for attaching an image to a

@@ -527,16 +527,19 @@ export class WishesService extends BaseService {
      * @param source comma-separated source filter: mine,family
      * @param familyIds comma-separated family group ids; implies source&#x3D;family
      * @param authorIds comma-separated author ids
+     * @param q search in the text, the note and the recipe title
+     * @param sortBy sort field: createdAt (default), wish, author
+     * @param sortDir asc or desc (default)
      * @param limit page size (default 50)
      * @param offset page offset
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public listWishes(fulfilled?: boolean, source?: string, familyIds?: string, authorIds?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersWishListResult>;
-    public listWishes(fulfilled?: boolean, source?: string, familyIds?: string, authorIds?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersWishListResult>>;
-    public listWishes(fulfilled?: boolean, source?: string, familyIds?: string, authorIds?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersWishListResult>>;
-    public listWishes(fulfilled?: boolean, source?: string, familyIds?: string, authorIds?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public listWishes(fulfilled?: boolean, source?: string, familyIds?: string, authorIds?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HandlersWishListResult>;
+    public listWishes(fulfilled?: boolean, source?: string, familyIds?: string, authorIds?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<HandlersWishListResult>>;
+    public listWishes(fulfilled?: boolean, source?: string, familyIds?: string, authorIds?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<HandlersWishListResult>>;
+    public listWishes(fulfilled?: boolean, source?: string, familyIds?: string, authorIds?: string, q?: string, sortBy?: string, sortDir?: string, limit?: number, offset?: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -571,6 +574,33 @@ export class WishesService extends BaseService {
             localVarQueryParameters,
             'authorIds',
             <any>authorIds,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'q',
+            <any>q,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'sortBy',
+            <any>sortBy,
+            QueryParamStyle.Form,
+            false,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'sortDir',
+            <any>sortDir,
             QueryParamStyle.Form,
             false,
         );

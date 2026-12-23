@@ -1,21 +1,19 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { Skeleton } from 'primeng/skeleton';
 
-import {
-  PlanningMealPlan,
-  PlanningShoppingList,
-  PlanningUpcomingEntry,
-  WishesWish,
-} from '@core/api';
+import { IngredientsService, PlanningUpcomingEntry, RecipesService, WishesWish } from '@core/api';
 import { FamiliesStore } from '@core/family';
 import { LanguageService } from '@core/i18n/language.service';
 
 import { RecipeCardComponent } from '@pages/recipes/recipe-card.component';
 import { RecipeCardSkeletonComponent } from '@pages/recipes/recipe-card-skeleton.component';
+import { IMAGE_SMALL } from '@core/images/image-cache.service';
 import { RecipeCoverComponent, RecipeCoverData } from '@pages/recipes/recipe-cover.component';
+import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
 import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
@@ -30,14 +28,14 @@ const REASON_KEYS: Record<string, string> = {
 };
 
 /**
- * Home screen. Renders the read-only aggregate from {@link DashboardStore},
- * which caches the response across navigations (instant return, stable
- * suggestions/random). Each section handles its own empty state; the global
- * empty state shows only when everything is empty/null.
+ * Home screen: what to cook and buy next, then ideas. Renders the read-only aggregate from
+ * {@link DashboardStore}. Sections without content are left out.
  */
 @Component({
   selector: 'app-dashboard',
   imports: [
+    NgTemplateOutlet,
+    AuthImageComponent,
     TranslatePipe,
     RouterLink,
     ButtonModule,
@@ -54,18 +52,32 @@ const REASON_KEYS: Record<string, string> = {
 export class DashboardComponent implements OnInit {
   private readonly store = inject(DashboardStore);
   private readonly families = inject(FamiliesStore);
-  private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly language = inject(LanguageService);
+  private readonly recipesApi = inject(RecipesService);
+  private readonly ingredientsApi = inject(IngredientsService);
 
   protected readonly showFamilyFilter = computed(() => this.families.families().length > 1);
 
   protected readonly data = this.store.data;
-  protected readonly randomRecipe = this.store.randomRecipe;
-  protected readonly loading = this.store.loading;
-  protected readonly rerolling = this.store.rerolling;
+  protected readonly failed = this.store.failed;
+  protected readonly smallImage = IMAGE_SMALL;
   protected readonly entryCovers = this.store.entryCovers;
   protected readonly familyIds = this.store.familyIds;
+
+  /** Pictures of the latest plan's recipes and of the latest list's ingredients. */
+  protected readonly planThumbs = computed(() =>
+    (this.data()?.latestMealPlanCovers ?? []).map((c) => ({
+      key: `recipe:${c.imageId}:${IMAGE_SMALL}`,
+      load: () => this.recipesApi.downloadRecipeImage(c.recipeId!, c.imageId!, IMAGE_SMALL),
+    })),
+  );
+  protected readonly listThumbs = computed(() =>
+    (this.data()?.latestShoppingListThumbs ?? []).map((t) => ({
+      key: `ingredient:${t.imageId}`,
+      load: () => this.ingredientsApi.downloadIngredientImage(t.ingredientId!, t.imageId!, IMAGE_SMALL),
+    })),
+  );
 
   protected onFamilyIdsChange(ids: string[]): void {
     this.store.setFamilies(ids);
@@ -95,7 +107,6 @@ export class DashboardComponent implements OnInit {
       !d.latestMealPlan &&
       !d.latestShoppingList &&
       !d.cookingSoon?.length &&
-      !d.randomRecipe &&
       !d.suggestions?.length &&
       !d.wishes?.length
     );
@@ -103,51 +114,18 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.families.ensureLoaded();
-    this.store.ensureLoaded();
-  }
-
-  /** Manual full reload (e.g. to pull fresh suggestions). */
-  protected refresh(): void {
     this.store.refresh();
   }
 
-  /** Reroll only the random-recipe card. */
-  protected reroll(): void {
-    this.store.reroll();
+  protected retry(): void {
+    this.store.refresh();
   }
 
-  // ── Navigation ────────────────────────────────────────────────────────────
-  /** Open the recipe list filtered by origin (no source = all recipes). */
-  protected openRecipesBySource(source?: 'mine' | 'family' | 'shared'): void {
-    void this.router.navigate(['/app/recipes'], source ? { queryParams: { source } } : {});
-  }
-  protected openRecipe(id?: string): void {
-    if (id) {
-      void this.router.navigate(['/app/recipes', id]);
-    }
-  }
-  protected openMealPlan(plan: PlanningMealPlan | null | undefined): void {
-    if (plan?.id) {
-      void this.router.navigate(['/app/meal-plans', plan.id]);
-    }
-  }
-  protected openShoppingList(list: PlanningShoppingList | null | undefined): void {
-    if (list?.id) {
-      void this.router.navigate(['/app/shopping-lists', list.id]);
-    }
-  }
-  protected openEntry(entry: PlanningUpcomingEntry): void {
-    if (entry.mealPlanId) {
-      void this.router.navigate(['/app/meal-plans', entry.mealPlanId]);
-    }
-  }
-  /** Open a wish's linked recipe when accessible, otherwise the wishes page. */
-  protected openWish(wish: WishesWish): void {
-    if (wish.recipeAccessible && wish.recipeId) {
-      void this.router.navigate(['/app/recipes', wish.recipeId]);
-      return;
-    }
-    void this.router.navigate(['/app/wishes']);
+  /** A wish's linked recipe when accessible, otherwise the wishes page. */
+  protected wishLink(wish: WishesWish): string[] {
+    return wish.recipeAccessible && wish.recipeId
+      ? ['/app/recipes', wish.recipeId]
+      : ['/app/wishes'];
   }
 
   // ── Formatting helpers ──────────────────────────────────────────────────────

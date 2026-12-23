@@ -10,6 +10,7 @@ import {
 import { Observable } from 'rxjs';
 
 import { IngredientsService, UtensilsService } from '@core/api';
+import { IMAGE_SMALL } from '@core/images/image-cache.service';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 
 /**
@@ -31,7 +32,7 @@ export class LibraryThumbComponent {
   readonly id = input<string>();
   readonly size = input('1.5rem');
 
-  private readonly imageId = signal<string | null>(null);
+  protected readonly imageId = signal<string | null>(null);
   /** True while the entry's image list is in flight, so we can show a placeholder. */
   protected readonly resolving = signal(false);
 
@@ -43,8 +44,8 @@ export class LibraryThumbComponent {
     }
     return () =>
       this.kind() === 'ingredient'
-        ? this.ingredients.downloadIngredientImage(entryId, imageId)
-        : this.utensils.downloadUtensilImage(entryId, imageId);
+        ? this.ingredients.downloadIngredientImage(entryId, imageId, IMAGE_SMALL)
+        : this.utensils.downloadUtensilImage(entryId, imageId, IMAGE_SMALL);
   });
 
   constructor() {

@@ -44,10 +44,6 @@ The devices signed in to your account, with their country. **Revoke** signs one 
 
 The keys that let an AI assistant use Flav: see [Connecting an AI assistant](11-ai-assistant.md).
 
-### Family and Sharing
-
-See [Family and sharing](06-family-and-sharing.md).
-
 ## Settings
 
 - **Theme**: light, dark, or the same as your device.

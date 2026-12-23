@@ -1,115 +1,89 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
+import { Subscription } from 'rxjs';
 
-import {
-  DashboardService,
-  HandlersDashboardResponse,
-  RecipesRecipeWithRelations,
-  RecipesService,
-} from '@core/api';
-import { ApiError } from '@core/auth';
+import { DashboardService, HandlersDashboardResponse, RecipesService } from '@core/api';
+import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
-import { RecipeFacade } from '@core/recipes';
 import { RecipeCoverData } from '@pages/recipes/recipe-cover.component';
 
 /**
- * Root-scoped cache for the home dashboard. The aggregate is fetched once and
- * kept across navigations so returning to the dashboard is instant and the
- * volatile sections (suggestions, random pick) stay stable instead of being
- * reshuffled on every visit. Use {@link refresh} for an explicit reload.
+ * Root-scoped cache for the home dashboard: coming back shows the last answer at once,
+ * then {@link refresh} updates it in place.
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardStore {
   private readonly api = inject(DashboardService);
-  private readonly recipes = inject(RecipeFacade);
   private readonly recipesApi = inject(RecipesService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
 
   readonly data = signal<HandlersDashboardResponse | null>(null);
-  /** The "surprise me" pick, kept separate so a reroll doesn't touch the rest. */
-  readonly randomRecipe = signal<RecipesRecipeWithRelations | null>(null);
-  /** Cover data (id + images) for "cooking soon" entries, keyed by recipeId. */
+  /** Cover data (id + images) for the planned meals and wishes, keyed by recipeId. */
   readonly entryCovers = signal<Record<string, RecipeCoverData>>({});
-  readonly loading = signal(false);
-  readonly rerolling = signal(false);
+  /** The first load failed: there is nothing to show. */
+  readonly failed = signal(false);
 
   /** Restricts the family-flavored sections to selected groups; empty = all groups. */
   readonly familyIds = signal<string[]>([]);
 
-  /** True once a successful load has populated the cache. */
-  private loaded = false;
+  private request?: Subscription;
 
-  /** Fetch on first use only; later visits reuse the cached snapshot. */
-  ensureLoaded(): void {
-    if (this.loaded || this.loading()) {
-      return;
-    }
-    this.refresh();
+  constructor() {
+    inject(AuthService).sessionEnded$.subscribe(() => {
+      this.request?.unsubscribe();
+      this.data.set(null);
+      this.entryCovers.set({});
+      this.failed.set(false);
+      this.familyIds.set([]);
+    });
   }
 
   /** Switch the family scope and reload the aggregate under it. */
   setFamilies(ids: string[]): void {
     this.familyIds.set(ids);
-    this.refresh();
+    this.load(false);
   }
 
-  /** Force a full reload of the dashboard aggregate. */
+  /** Read the dashboard again, keeping the current one on screen meanwhile. */
   refresh(): void {
-    this.loading.set(true);
-    const familyIds = this.familyIds().length ? this.familyIds().join(',') : undefined;
-    this.api.getDashboard(familyIds).subscribe({
-      next: (d) => {
-        this.data.set(d);
-        this.randomRecipe.set(d.randomRecipe ?? null);
-        this.loadCovers(d);
-        this.loaded = true;
-        this.loading.set(false);
-      },
-      error: (err: ApiError) => {
-        this.loading.set(false);
-        this.error(err);
-      },
-    });
+    this.load(true);
   }
 
-  /** Reroll only the random-recipe card via the dedicated endpoint. */
-  reroll(): void {
-    if (this.rerolling()) {
-      return;
-    }
-    this.rerolling.set(true);
-    this.recipes.random({}).subscribe({
-      next: (r) => {
-        this.randomRecipe.set(r);
-        this.rerolling.set(false);
+  private load(keepSuggestions: boolean): void {
+    this.request?.unsubscribe();
+    this.failed.set(false);
+    const familyIds = this.familyIds().length ? this.familyIds().join(',') : undefined;
+    this.request = this.api.getDashboard(familyIds).subscribe({
+      next: (d) => {
+        const old = this.data();
+        // The server draws new suggestions each time: keep the ones on screen, unless
+        // recipes were added or removed.
+        if (keepSuggestions && old && old.recipeCounts?.total === d.recipeCounts?.total) {
+          d = { ...d, suggestions: old.suggestions };
+        }
+        this.data.set(d);
+        this.loadCovers(d);
       },
       error: (err: ApiError) => {
-        this.rerolling.set(false);
+        this.failed.set(!this.data());
         this.error(err);
       },
     });
   }
 
   /**
-   * Fetch cover images for the accessible recipes referenced by "cooking soon"
-   * entries and wishes, so those lists can show recipe thumbnails. The payloads
-   * carry only ids, so each accessible recipe is fetched once (deduped,
-   * best-effort — a failure just leaves the fallback icon).
+   * Fetch cover images for the accessible recipes referenced by the planned meals and
+   * wishes. The payloads carry only ids, so each accessible recipe is fetched once
+   * (deduped, best-effort: a failure just leaves the fallback icon).
    */
   private loadCovers(d: HandlersDashboardResponse): void {
-    const ids = new Set<string>();
-    for (const e of d.cookingSoon ?? []) {
-      if (e.recipeAccessible && e.recipeId) {
-        ids.add(e.recipeId);
-      }
-    }
-    for (const w of d.wishes ?? []) {
-      if (w.recipeAccessible && w.recipeId) {
-        ids.add(w.recipeId);
-      }
-    }
+    const ids = new Set(
+      [...(d.cookingSoon ?? []), ...(d.wishes ?? [])]
+        .filter((x) => x.recipeAccessible && x.recipeId)
+        .map((x) => x.recipeId!),
+    );
     for (const id of ids) {
       if (this.entryCovers()[id]) {
         continue;

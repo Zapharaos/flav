@@ -85,6 +85,7 @@ func UploadFamilyAvatar(w http.ResponseWriter, r *http.Request) {
 //	@Produce		octet-stream
 //	@Security		Bearer
 //	@Param			groupId	path	string	true	"family group ID"
+//	@Param			size	query	integer	false	"longest side wanted, in pixels; omit for the original"
 //	@Success		200	{file}		binary					"file"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
@@ -117,7 +118,7 @@ func DownloadFamilyAvatar(w http.ResponseWriter, r *http.Request) {
 	if g.AvatarMIME != nil {
 		mime = *g.AvatarMIME
 	}
-	render.StreamReader(w, r, rc, "avatar", mime, -1)
+	writeImage(w, r, rc, *g.AvatarKey, "avatar", mime, -1)
 }
 
 // DeleteFamilyAvatar godoc

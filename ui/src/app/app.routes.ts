@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { adminGuard } from '@core/admin';
 import { authGuard, guestGuard } from '@core/auth';
+import { unsavedChangesGuard } from '@shared/utils/unsaved-changes.guard';
 
 export const routes: Routes = [
   {
@@ -83,25 +84,29 @@ export const routes: Routes = [
                 (m) => m.ProfileMcpTokensComponent,
               ),
           },
-          {
-            path: 'family',
-            loadComponent: () =>
-              import('@pages/family/family-page.component').then((m) => m.FamilyPageComponent),
-          },
-          {
-            path: 'sharing',
-            loadComponent: () =>
-              import('@pages/sharing/sharing-overview.component').then(
-                (m) => m.SharingOverviewComponent,
-              ),
-          },
-          {
-            path: 'family/:groupId',
-            loadComponent: () =>
-              import('@pages/family/family-detail.component').then((m) => m.FamilyDetailComponent),
-          },
+          // Old addresses, still in links people kept.
+          { path: 'family', pathMatch: 'full', redirectTo: '/app/family' },
+          { path: 'family/:groupId', redirectTo: '/app/family/:groupId' },
+          { path: 'sharing', redirectTo: '/app/sharing' },
           { path: '', pathMatch: 'full', redirectTo: 'account' },
         ],
+      },
+      {
+        path: 'app/family',
+        loadComponent: () =>
+          import('@pages/family/family-page.component').then((m) => m.FamilyPageComponent),
+      },
+      {
+        path: 'app/family/:groupId',
+        loadComponent: () =>
+          import('@pages/family/family-detail.component').then((m) => m.FamilyDetailComponent),
+      },
+      {
+        path: 'app/sharing',
+        loadComponent: () =>
+          import('@pages/sharing/sharing-overview.component').then(
+            (m) => m.SharingOverviewComponent,
+          ),
       },
       {
         path: 'app/recipes',
@@ -110,6 +115,7 @@ export const routes: Routes = [
       },
       {
         path: 'app/recipes/new',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('@pages/recipes/recipe-form.component').then((m) => m.RecipeFormComponent),
       },
@@ -131,6 +137,7 @@ export const routes: Routes = [
       },
       {
         path: 'app/recipes/:id/edit',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('@pages/recipes/recipe-form.component').then((m) => m.RecipeFormComponent),
       },

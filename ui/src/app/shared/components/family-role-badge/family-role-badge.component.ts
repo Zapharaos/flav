@@ -11,7 +11,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span
-      class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium"
+      class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
       [class.bg-primary-100]="role() === 'owner'"
       [class.text-primary-700]="role() === 'owner'"
       [class.dark:bg-primary-500/20]="role() === 'owner'"

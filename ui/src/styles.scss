@@ -75,6 +75,24 @@ body {
   @apply bg-surface-50 text-surface-800;
 }
 
+/*
+ * Grey text tones, read by `text-surface-400` and `text-surface-500` (see
+ * tailwind.config.js): one step stronger than the shade they are named after, so both
+ * keep a contrast of at least 4.5:1 on the page background.
+ */
+:root {
+  --text-faint: var(--p-surface-600);
+  --text-muted: var(--p-surface-600);
+  --text-accent: var(--p-primary-700);
+  --text-danger: var(--p-red-600);
+}
+html.dark {
+  --text-faint: var(--p-surface-400);
+  --text-muted: var(--p-surface-400);
+  --text-accent: var(--p-primary-500);
+  --text-danger: var(--p-red-500);
+}
+
 html.dark body {
   @apply bg-surface-950 text-surface-100;
 }
@@ -180,11 +198,47 @@ html.dark body {
   padding-block: 0.4rem !important;
 }
 
-/* Color picker preview swatch: match the compact input/button height. */
-.p-colorpicker-preview {
-  width: 2.75rem !important;
-  height: 2.15rem !important;
-  border-radius: 6px !important;
+/* Finger-sized targets where the main pointer is a finger. In px: the root font size varies. */
+@media (pointer: coarse) {
+  .p-button,
+  .p-togglebutton,
+  .p-inputtext,
+  .p-select,
+  .p-multiselect {
+    min-height: 40px;
+  }
+  /* Stretched to that height, the label would stay at the top of the box. */
+  .p-multiselect-label-container {
+    align-self: center;
+  }
+  .p-button.p-button-icon-only,
+  .touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* The box keeps its size: only the area that reacts grows. */
+  .p-checkbox .p-checkbox-input {
+    inset: -14px !important;
+    width: calc(100% + 28px) !important;
+    height: calc(100% + 28px) !important;
+  }
+}
+
+/* Actions shown when a card is hovered: always visible where there is no hover (touch). */
+@media (hover: hover) {
+  .hover-reveal {
+    opacity: 0;
+  }
+  .group:hover .hover-reveal,
+  .hover-reveal:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* A cut-out picture (see AuthImageComponent.fitCutout): whole, with some air around it. */
+.img-cutout {
+  object-fit: contain;
+  padding: 6%;
 }
 
 /* Smaller, tighter tooltips for the field info hints. */
@@ -273,13 +327,28 @@ html.dark body {
   padding: 0 !important;
 }
 
-/* ── Mobile: denser & smaller ────────────────────────────────────────────────
-   Phones should feel more compact than desktop, not larger. Everything here is
-   rem-based, so shrinking the root font size scales the whole UI down together —
-   fonts, control heights, paddings and Tailwind gaps — in one lever. */
+/* ── Mobile: readable text ───────────────────────────────────────────────────
+   Phones use the browser's standard scale, larger than the compact desktop one. The
+   controls carry a fixed small size above, so theirs is raised here to match their height.
+   Fields need 16px: below it, iOS zooms into the page when one gets the focus. */
 @media (max-width: 767.98px) {
   :root {
-    font-size: 13px;
+    font-size: 16px;
+  }
+  .p-button,
+  .p-select-label,
+  .p-multiselect-label,
+  .p-select-option,
+  .p-multiselect-option,
+  .p-autocomplete-option {
+    font-size: 0.9375rem !important;
+  }
+  .p-inputtext,
+  .p-textarea,
+  .p-datepicker-input,
+  .p-multiselect-filter,
+  .p-autocomplete-input {
+    font-size: 1rem !important;
   }
 
   /* Dialogs across the app pin a fixed rem width (22–68rem) without per-dialog
@@ -288,5 +357,32 @@ html.dark body {
   .p-dialog {
     max-width: 96vw !important;
     max-height: 90vh !important;
+  }
+}
+
+/* On a phone the recipe picker takes the whole screen and the messages fit in it. */
+@media (max-width: 639.98px) {
+  .p-toast.p-component {
+    width: auto;
+    left: 1rem !important;
+    right: 1rem !important;
+  }
+
+  .recipe-picker-dialog.p-dialog {
+    height: 100dvh;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+
+    .p-dialog-header {
+      padding: 0.75rem 1rem;
+    }
+
+    .p-dialog-content {
+      flex: 1;
+      padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
+    }
   }
 }

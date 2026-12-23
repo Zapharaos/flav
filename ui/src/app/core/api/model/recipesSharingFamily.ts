@@ -12,7 +12,10 @@
 export interface RecipesSharingFamily { 
     collectionCount?: number;
     familyId?: string;
+    mealPlanCount?: number;
     name?: string;
     recipeCount?: number;
+    shoppingListCount?: number;
+    wishCount?: number;
 }
 

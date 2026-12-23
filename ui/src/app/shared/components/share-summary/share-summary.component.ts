@@ -29,7 +29,7 @@ const MAX_AVATARS = 4;
       (click)="open.emit()"
       [attr.aria-label]="manageLabel()"
       [title]="manageLabel()"
-      class="group inline-flex items-center gap-2 max-w-full min-w-0 -ml-1 px-1 py-0.5 rounded-md text-xs text-surface-500 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+      class="touch-target -my-2.5 md:my-0 group inline-flex items-center gap-2 max-w-full min-w-0 -ml-1 px-1 py-0.5 rounded-md text-xs text-surface-500 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
       @if (avatars().length) {
         <!-- The ring rides on the avatar's own round element, not on a wrapper: a
              wrapper's box does not hug the circle, so the outline read as a square. -->

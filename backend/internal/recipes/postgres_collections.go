@@ -294,7 +294,59 @@ func (r *PostgresRepository) ListCollections(viewerID uuid.UUID, filter Collecti
 	if err := decodeCollectionShareSummary(collections); err != nil {
 		return nil, 0, err
 	}
+	if err := r.attachCollectionCovers(viewerID, collections); err != nil {
+		return nil, 0, err
+	}
 	return collections, total, nil
+}
+
+// maxCollectionCovers is how many recipe images illustrate a collection.
+const maxCollectionCovers = 4
+
+// attachCollectionCovers fills Covers for a page of collections the viewer can access. The
+// drafts of other people stay hidden, as in ListCollectionRecipes.
+func (r *PostgresRepository) attachCollectionCovers(viewerID uuid.UUID, cols []Collection) error {
+	ids := make([]uuid.UUID, len(cols))
+	index := make(map[uuid.UUID]int, len(cols))
+	for i := range cols {
+		ids[i], index[cols[i].ID] = cols[i].ID, i
+		cols[i].Covers = []CollectionCover{}
+	}
+	rows, err := r.conn.Query(
+		`SELECT c.id, cover.recipe_id, cover.image_id
+		 FROM unnest($1::uuid[]) AS c(id)
+		 CROSS JOIN LATERAL (
+			SELECT rec.id AS recipe_id, img.id AS image_id, ci.created_at
+			FROM `+collectionItemTable+` ci
+			JOIN `+table+` rec ON rec.id = ci.recipe_id AND rec.deleted_at IS NULL
+				AND (rec.status <> '`+StatusDraft+`' OR rec.user_id = $2)
+			CROSS JOIN LATERAL (
+				SELECT id FROM `+imageTable+`
+				WHERE recipe_id = rec.id AND role <> 'video'
+				ORDER BY (role = 'cover') DESC, position LIMIT 1
+			) img
+			WHERE ci.collection_id = c.id
+			ORDER BY ci.created_at DESC, rec.id
+			LIMIT $3
+		 ) cover
+		 ORDER BY c.id, cover.created_at DESC, cover.recipe_id`,
+		pq.Array(ids), viewerID, maxCollectionCovers,
+	)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			id    uuid.UUID
+			cover CollectionCover
+		)
+		if err := rows.Scan(&id, &cover.RecipeID, &cover.ImageID); err != nil {
+			return err
+		}
+		cols[index[id]].Covers = append(cols[index[id]].Covers, cover)
+	}
+	return rows.Err()
 }
 
 // ListCollectionAuthors returns the distinct owners of the collections the viewer can

@@ -20,7 +20,7 @@ The person must already have a Flav account. They receive the invitation in thei
 
 **What you create is shared with all your families by default**: recipes, collections, menus, shopping lists and wishes. Everyone in the family can see **and edit** them.
 
-- To choose, use **Shared with** when creating or editing. With no family selected, the item is private.
+- To choose, use **Shared with** when creating or editing. For a menu or a shopping list, that is the **⋮** menu, once it is open. With no family selected, the item is private.
 - What you created before joining a family is not shared with it. Open the item and share it if you wish.
 - **When you leave a family**, you no longer see what the others shared with it, but they keep access to what you shared. Remove those shares first if you do not want that. If you are the only one managing the family, name another admin before leaving.
 
@@ -51,4 +51,4 @@ Only the author can share or delete an item, or choose which recipes a collectio
 
 ## Check what you share
 
-The **Sharing** page, in the **Family** group of the menu, lists the people and families that can reach your recipes and collections. Click a name to see the details and remove shares, one by one or several at once.
+The **Sharing** page, in the **Family** group of the menu, lists the people and families that can reach your recipes, collections, menus, shopping lists and wishes. Click a name to see the details and remove shares, one by one or several at once.

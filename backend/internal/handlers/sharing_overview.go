@@ -11,7 +11,7 @@ import (
 //
 //	@ID				GetSharingOverview
 //	@Summary		Sharing supervision overview
-//	@Description	Recipient-axis view of the authenticated user's recipe & collection sharing: every user and family group that reaches at least one of their recipes or collections, each with a tally of how many recipes/collections they reach, whether the whole notebook is shared, and the strongest permission held. Drill into a recipient with the /recipients/{userId} and /families/{familyId} sub-routes.
+//	@Description	Recipient-axis view of the authenticated user's sharing: every user and family group that reaches at least one of their recipes, collections, meal plans, shopping lists or (families only) wishes, each with a tally per kind, whether the whole notebook is shared, and the strongest permission held. Drill into a recipient with the /recipients/{userId} and /families/{familyId} sub-routes.
 //	@Tags			Recipe Sharing
 //	@Produce		json
 //	@Security		Bearer
@@ -38,7 +38,7 @@ func GetSharingOverview(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				GetSharingWithUser
 //	@Summary		What one user reaches of yours
-//	@Description	Lists every recipe and collection a given user reaches through the authenticated user's user-to-user grants, each tagged with the granting permission, plus whether the whole notebook is shared. Recipes reached only via the notebook grant are not enumerated: the notebook flag stands for all of them (revoke it via DELETE /user/notebook/shares/{userId}).
+//	@Description	Lists every recipe, collection, meal plan and shopping list a given user reaches through the authenticated user's user-to-user grants, each tagged with the granting permission, plus whether the whole notebook is shared. Recipes reached only via the notebook grant are not enumerated: the notebook flag stands for all of them (revoke it via DELETE /user/notebook/shares/{userId}).
 //	@Tags			Recipe Sharing
 //	@Produce		json
 //	@Security		Bearer
@@ -70,7 +70,7 @@ func GetSharingWithUser(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				GetSharingWithFamily
 //	@Summary		What one family reaches of yours
-//	@Description	Lists every recipe and collection the authenticated user has granted to a given family group. Family grants are always edit-strength, so no permission is reported.
+//	@Description	Lists every recipe, collection, meal plan, shopping list and wish the authenticated user has granted to a given family group. Family grants are always edit-strength, so no permission is reported.
 //	@Tags			Recipe Sharing
 //	@Produce		json
 //	@Security		Bearer

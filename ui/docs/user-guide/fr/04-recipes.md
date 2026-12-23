@@ -4,7 +4,7 @@ La page **Recettes** rassemble toutes les recettes que vous pouvez voir : les v�
 
 ## Trouver une recette
 
-Tapez un mot dans la recherche, changez le **Tri** ou ouvrez les **Filtres** : origine, famille, auteur, statut, type de plat, régime, type de cuisine, tags, difficulté, prix, scores, temps total et calories. Si vous cochez plusieurs régimes, seules les recettes qui les respectent tous s'affichent. **Réinitialiser** efface les filtres.
+Tapez un mot dans la recherche, changez le **Tri** ou ouvrez les **Filtres** : origine, famille, type de plat, régime, tags et temps total. **Plus de filtres** ajoute l'auteur, le statut, le type de cuisine, la difficulté, le prix, les scores et les calories. Si vous cochez plusieurs régimes, seules les recettes qui les respectent tous s'affichent. **Réinitialiser** efface les filtres. Quand vous ouvrez une recette puis revenez en arrière, vous retrouvez votre recherche et votre place dans la liste.
 
 ## Écrire une recette
 
@@ -19,11 +19,11 @@ Cliquez sur **Nouvelle recette**. Seul le titre est obligatoire ; vous pourrez c
 - **Source** et **Note** : d'où vient la recette, et vos remarques.
 - **Partagé avec** : les familles qui peuvent voir la recette. Toutes les vôtres sont cochées d'office.
 
-Faites glisser les ingrédients, les ustensiles et les étapes par leur poignée pour changer leur ordre. Terminez par **Enregistrer**.
+Faites glisser les ingrédients, les ustensiles et les étapes par leur poignée pour changer leur ordre. Terminez par **Enregistrer**. Si vous quittez la page avant, Flav vous prévient que vos modifications seront perdues.
 
 > **Votre note n'est pas privée.** Toute personne qui peut voir la recette peut aussi lire sa note.
 
-Le **statut** (brouillon, publiée, archivée) est une étiquette pour vous organiser et filtrer la liste. Il ne masque pas la recette : pour la garder pour vous, retirez les familles dans **Partagé avec**.
+Le **statut** vous aide à vous organiser. Un **brouillon** reste privé, quels que soient ses partages : le partage commence à la publication. Les recettes publiées et archivées sont visibles par les personnes avec qui elles sont partagées. Pour en garder une pour vous, retirez les familles dans **Partagé avec**.
 
 ## Photos et vidéos
 
@@ -31,15 +31,18 @@ Dans le formulaire, déposez vos fichiers dans la zone **Images** ou cliquez des
 
 Par défaut, une recette accepte 20 images (JPEG, PNG, WebP ou GIF, 10 Mo chacune) et 5 vidéos (MP4 ou WebM, 200 Mo chacune). Sur une recette existante, les photos sont ajoutées et retirées aussitôt, sans attendre **Enregistrer**.
 
+Sur la page de la recette, cliquez sur une image pour l'ouvrir en plein écran, puis faites glisser ou utilisez les flèches pour parcourir les autres photos et les vidéos. Une image à fond transparent, comme une assiette détourée en PNG, est affichée en entier au lieu d'être recadrée.
+
 ## Cuisiner
 
 - **Changer le nombre de personnes** : utilisez les boutons **−** et **+** à côté des ingrédients. Les quantités suivent ; la recette elle-même n'est pas modifiée.
-- **Cuisiner** : ouvre le mode cuisine, un affichage plein écran avec les ingrédients et les étapes en grand. L'écran de votre appareil reste allumé si le navigateur le permet. Quittez avec **Fermer** ou Échap.
+- **Cuisiner** : ouvre le mode cuisine, un affichage plein écran avec les ingrédients et les étapes en grand. Touchez le numéro d'une étape pour la cocher. Quand une étape a une durée, un bouton lance son minuteur, qui sonne à la fin. Pour finir, **J'ai cuisiné cette recette** indique à Flav que vous l'avez faite, ce qui améliore les suggestions. L'écran de votre appareil reste allumé si le navigateur le permet. Quittez avec **Fermer** ou Échap : les étapes cochées et les minuteurs sont alors perdus.
 
 ## Aller plus loin
 
-- **Ajouter à un menu** ou **Ajouter à une liste de courses** : choisissez la destination et le nombre de personnes.
-- **Étoile** : ajoute la recette à vos favoris.
+- **Ajouter à un menu** ou **Ajouter à une liste de courses** : la destination en cours est déjà choisie ; prenez-en une autre ou une nouvelle si vous voulez, puis le nombre de personnes.
+- **Ajouter aux souhaits** (menu ⋮ sur téléphone) : garde l'idée dans les [souhaits](09-wishes.md) de la famille.
+- **Étoile** : ajoute la recette à vos favoris, qu'elle soit de vous ou non.
 - **Exporter en PDF** : télécharge un fichier à imprimer, avec les quantités d'origine de la recette.
 - **Partager** : voir [Famille et partage](06-family-and-sharing.md). Seul l'auteur peut partager une recette.
 - **Dupliquer** (menu ⋮) : crée une copie dans vos recettes, photos comprises. Pratique pour faire votre propre version de la recette de quelqu'un d'autre. Vos modifications ne touchent pas l'originale, et la copie est partagée avec toutes vos familles tant que vous n'en décidez pas autrement.

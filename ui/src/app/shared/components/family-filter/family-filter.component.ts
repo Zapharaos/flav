@@ -24,6 +24,7 @@ import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-a
       optionLabel="label"
       optionValue="value"
       [showClear]="true"
+      [ariaLabel]="'family.filter.label' | translate"
       [placeholder]="'family.filter.all' | translate"
       [styleClass]="'text-sm ' + styleClass()"
       appendTo="body">

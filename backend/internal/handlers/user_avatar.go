@@ -71,6 +71,7 @@ func UploadAvatar(w http.ResponseWriter, r *http.Request) {
 //	@Tags			Users, Images
 //	@Produce		octet-stream
 //	@Security		Bearer
+//	@Param			size	query	integer	false	"longest side wanted, in pixels; omit for the original"
 //	@Success		200	{file}		binary					"file"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
@@ -98,7 +99,7 @@ func DownloadAvatar(w http.ResponseWriter, r *http.Request) {
 	if u.AvatarMime != nil {
 		mime = *u.AvatarMime
 	}
-	render.StreamReader(w, r, rc, "avatar", mime, -1)
+	writeImage(w, r, rc, *u.AvatarKey, "avatar", mime, -1)
 }
 
 // DownloadUserAvatar godoc
@@ -109,7 +110,8 @@ func DownloadAvatar(w http.ResponseWriter, r *http.Request) {
 //	@Tags			Users, Images
 //	@Produce		octet-stream
 //	@Security		Bearer
-//	@Param			id	path	string	true	"user id"	format(uuid)
+//	@Param			id		path	string	true	"user id"	format(uuid)
+//	@Param			size	query	integer	false	"longest side wanted, in pixels; omit for the original"
 //	@Success		200	{file}		binary					"file"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
@@ -140,7 +142,7 @@ func DownloadUserAvatar(w http.ResponseWriter, r *http.Request) {
 	if u.AvatarMime != nil {
 		mime = *u.AvatarMime
 	}
-	render.StreamReader(w, r, rc, "avatar", mime, -1)
+	writeImage(w, r, rc, *u.AvatarKey, "avatar", mime, -1)
 }
 
 // DeleteAvatar godoc

@@ -46,10 +46,10 @@ const GROUPS: { label: string; links: AdminLink[] }[] = [
   imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex flex-col gap-8">
+    <div class="flex flex-col gap-8 max-md:gap-4">
       <header class="flex flex-col gap-1">
         <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'admin.title' | translate }}</h1>
-        <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'admin.subtitle' | translate }}</p>
+        <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'admin.subtitle' | translate }}</p>
       </header>
 
       <div class="grid grid-cols-1 lg:grid-cols-[13rem_minmax(0,1fr)] gap-6 lg:gap-10 items-start">

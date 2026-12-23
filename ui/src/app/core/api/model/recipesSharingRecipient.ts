@@ -12,10 +12,12 @@
 export interface RecipesSharingRecipient { 
     collectionCount?: number;
     email?: string;
+    mealPlanCount?: number;
     name?: string;
     notebookShared?: boolean;
     permission?: string;
     recipeCount?: number;
+    shoppingListCount?: number;
     userId?: string;
 }
 

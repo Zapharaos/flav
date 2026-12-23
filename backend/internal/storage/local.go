@@ -28,16 +28,20 @@ func (l *LocalStorage) Save(key string, r io.Reader) (int64, error) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 		return 0, err
 	}
-	f, err := os.Create(p)
+	// Written aside then renamed, so a concurrent Open never sees a partial file.
+	f, err := os.CreateTemp(filepath.Dir(p), ".tmp-*")
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
-
 	n, err := io.Copy(f, r)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), p)
+	}
 	if err != nil {
-		// Best-effort cleanup of the partial file.
-		_ = os.Remove(p)
+		_ = os.Remove(f.Name())
 		return 0, err
 	}
 	return n, nil

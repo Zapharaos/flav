@@ -35,6 +35,8 @@ export class ComboboxComponent {
   readonly multiple = input(false);
   readonly options = input<string[]>([]);
   readonly placeholder = input('');
+  /** Id of the text field, for a `<label for>`. Without it, the placeholder names the field. */
+  readonly inputId = input<string>();
   readonly imageKind = input<ComboboxImageKind>(null);
   readonly idResolver = input<((name: string) => string | undefined) | null>(null);
   /** Show the selected value's thumbnail inside the field (single mode). Turn
@@ -81,6 +83,9 @@ export class ComboboxComponent {
 
   protected createLabel(): string {
     return this.translate.instant('combobox.create', { name: this.query().trim() });
+  }
+  protected removeLabel(name: string): string {
+    return this.translate.instant('combobox.remove', { name });
   }
   protected emptyLabel(): string {
     return this.translate.instant('common.noResults');

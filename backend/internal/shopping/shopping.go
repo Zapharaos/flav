@@ -26,9 +26,12 @@ func RecipeItems(rec recipes.RecipeWithRelations, servings *int) []planning.Shop
 			break
 		}
 	}
-	sv := rec.Servings
+	sv := &rec.Servings
 	if servings != nil {
-		sv = *servings
+		sv = servings
+	}
+	if *sv <= 0 {
+		sv = nil // a recipe without a number of persons: the column only takes positive ones
 	}
 	items := make([]planning.ShoppingListItemInput, 0, len(rec.Ingredients))
 	for _, ing := range rec.Ingredients {
@@ -46,7 +49,7 @@ func RecipeItems(rec recipes.RecipeWithRelations, servings *int) []planning.Shop
 			SourceRecipeID:       &recipeID,
 			SourceRecipeTitle:    rec.Title,
 			SourceRecipeImageID:  coverImageID,
-			SourceRecipeServings: &sv,
+			SourceRecipeServings: sv,
 		})
 	}
 	return items

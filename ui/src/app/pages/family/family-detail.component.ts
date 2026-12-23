@@ -13,6 +13,7 @@ import {
   FamilyFamilyMember,
 } from '@core/api';
 import { FamiliesStore, FamilyFacade } from '@core/family';
+import { ImageCache } from '@core/images/image-cache.service';
 import { LanguageService } from '@core/i18n/language.service';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
@@ -51,6 +52,7 @@ export class FamilyDetailComponent implements OnInit {
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly language = inject(LanguageService);
+  private readonly images = inject(ImageCache);
 
   /** Bound from the `:groupId` route param via `withComponentInputBinding`. */
   readonly groupId = input.required<string>();
@@ -103,7 +105,7 @@ export class FamilyDetailComponent implements OnInit {
   /** Membership changed, so the cached group list feeding the family selectors is stale. */
   private backToList(): void {
     this.store.invalidate();
-    void this.router.navigate(['/app/profile/family']);
+    void this.router.navigate(['/app/family']);
   }
 
   /** Invitation expiry, in the active locale (the `date` pipe was stuck on en-US). */
@@ -171,6 +173,7 @@ export class FamilyDetailComponent implements OnInit {
    * avatar re-downloads, and invalidate the cached list the group cards read from.
    */
   private afterAvatarChange(toastKey: string): void {
+    this.images.drop(`family:${this.groupId()}:`);
     this.avatarVersion.update((v) => v + 1);
     this.store.invalidate();
     this.toast(toastKey);

@@ -37,7 +37,7 @@ export class DashboardService extends BaseService {
 
     /**
      * Home-screen dashboard
-     * Aggregates the authenticated user\&#39;s home screen in a single call: newly shared/family recipes, the most recently updated meal plan and shopping list, the nearest not-yet-cooked scheduled entries (\&quot;cooking soon\&quot;), one random accessible recipe, a short ranked suggestion feed, active meal wishes, and the unread-notification count. Each section is best-effort and independent.
+     * Aggregates the authenticated user\&#39;s home screen in a single call: newly shared/family recipes, the most recently updated meal plan and shopping list, the nearest not-yet-cooked scheduled entries (\&quot;cooking soon\&quot;), a short ranked suggestion feed, active meal wishes, and the unread-notification count. Each section is best-effort and independent.
      * @endpoint get /api/v1/user/dashboard
      * @param familyIds comma-separated family group ids restricting the family-flavored sections
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

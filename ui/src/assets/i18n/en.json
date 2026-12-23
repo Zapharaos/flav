@@ -29,7 +29,15 @@
     "or": "or",
     "noResults": "No results",
     "close": "Close",
-    "optional": "optional"
+    "optional": "optional",
+    "retry": "Retry",
+    "unsaved": {
+      "header": "Unsaved changes",
+      "message": "If you leave this page, your changes will be lost.",
+      "leave": "Leave without saving",
+      "stay": "Stay on the page"
+    },
+    "swipeHint": "Swipe a line to the left to delete it."
   },
   "imageFetch": {
     "searching": "Searching for an image…",
@@ -57,7 +65,7 @@
     "mealPlans": "Menus",
     "shoppingLists": "Shopping lists",
     "wishes": "Wishes",
-    "references": "References",
+    "references": "Cuisines and tags",
     "notifications": "Notifications",
     "family": "Family",
     "sharing": "Sharing",
@@ -71,11 +79,10 @@
     "short": {
       "dashboard": "Home",
       "recipes": "Recipes",
-      "favorites": "Favorites",
-      "wishes": "Wishes",
       "shoppingLists": "Shopping",
-      "notifications": "Alerts",
-      "search": "Search"
+      "search": "Search",
+      "mealPlans": "Menus",
+      "more": "More"
     }
   },
   "dashboard": {
@@ -83,7 +90,6 @@
     "subtitle": "A snapshot of your kitchen: what's new, what's planned, and ideas.",
     "empty": "Nothing to show yet. Start by creating or exploring recipes.",
     "seeAll": "See all",
-    "refresh": "Refresh",
     "counts": {
       "mine": "My recipes",
       "family": "Family",
@@ -91,42 +97,33 @@
       "total": "Total"
     },
     "newRecipes": {
-      "title": "New recipes",
-      "empty": "No new recipes shared with you."
+      "title": "New recipes"
     },
     "cookingSoon": {
       "title": "Cooking soon",
-      "empty": "No upcoming planned meals.",
       "hiddenRecipe": "Recipe not accessible",
-      "servings": "{{ count }} serving(s)"
+      "servings": "{{ count }} serving || {{ count }} servings"
     },
     "latestMealPlan": {
       "title": "Latest menu",
       "empty": "No active menu.",
-      "entries": "{{ count }} recipe(s)"
+      "entries": "{{ count }} recipe || {{ count }} recipes"
     },
     "latestShoppingList": {
       "title": "Latest shopping list",
       "empty": "No active shopping list.",
-      "items": "{{ count }} item(s)"
+      "items": "{{ count }} item || {{ count }} items"
     },
     "suggestions": {
       "title": "Suggestions",
-      "empty": "No suggestions right now.",
       "reason": {
         "neverCooked": "Never cooked",
         "longAgo": "Rediscover",
         "recent": "Recently cooked"
       }
     },
-    "random": {
-      "title": "Random recipe",
-      "empty": "No accessible recipe.",
-      "another": "Another one"
-    },
     "wishes": {
       "title": "Wishes",
-      "empty": "No wishes right now.",
       "hiddenRecipe": "Recipe not accessible"
     }
   },
@@ -139,7 +136,7 @@
     "author": "Author",
     "me": "Me",
     "sharedWithFamily": "Visible to your family",
-    "sharedWithCount": "Shared with {{ count }} people",
+    "sharedWithCount": "Shared with {{ count }} person || Shared with {{ count }} people",
     "privateRecipe": "Recipe not shared in the family",
     "filter": {
       "label": "Origin",
@@ -155,7 +152,7 @@
     "subtitle": "Share your recipes and planning with your households.",
     "emptyTitle": "You're not in a family yet",
     "emptyDescription": "Create a family group to share recipes, menus and shopping lists with the people you live with.",
-    "memberCount": "{{count}} members",
+    "memberCount": "{{count}} member || {{count}} members",
     "createAnother": "Create another family",
     "backToList": "All families",
     "notFound": "This family group no longer exists, or you are not a member of it.",
@@ -210,7 +207,9 @@
       "disbanded": "Family disbanded.",
       "avatarUpdated": "Family picture updated.",
       "avatarRemoved": "Family picture removed."
-    }
+    },
+    "leaveHint": "If you leave the family, you lose access to what it shares.",
+    "leaveHintAdmin": "Leaving the family removes your access to what it shares. Disbanding it removes the access of every member."
   },
   "toast": {
     "success": "Success",
@@ -348,9 +347,7 @@
       "account": "Account",
       "security": "Security",
       "sessions": "Sessions",
-      "mcp": "MCP",
-      "family": "Family",
-      "sharing": "Sharing"
+      "mcp": "MCP"
     },
     "avatar": "Profile picture",
     "avatarDesc": "Shown next to your name across the app and to people you share recipes with.",
@@ -425,7 +422,7 @@
         "copy": "Copy",
         "download": "Download",
         "saved": "I have saved them",
-        "remaining": "{{ count }} recovery code(s) left",
+        "remaining": "{{ count }} recovery code left || {{ count }} recovery codes left",
         "low": "Few recovery codes left: generate new ones.",
         "regenerate": "Regenerate recovery codes"
       },
@@ -549,7 +546,7 @@
     "users": {
       "title": "Users",
       "searchPlaceholder": "Search by name or email…",
-      "count": "{{ count }} user(s)",
+      "count": "{{ count }} user || {{ count }} users",
       "name": "Name",
       "email": "Email",
       "createdAt": "Created",
@@ -756,7 +753,7 @@
       "activity": {
         "title": "Recent activity",
         "description": "The latest events from the audit trail.",
-        "suspicious": "{{ count }} suspicious login(s) in the last 7 days"
+        "suspicious": "{{ count }} suspicious login in the last 7 days || {{ count }} suspicious logins in the last 7 days"
       },
       "signups": {
         "title": "New users",
@@ -830,7 +827,7 @@
       "country": "Country",
       "device": "Device",
       "ip": "IP address",
-      "eventsCount": "{{ count }} event(s)",
+      "eventsCount": "{{ count }} event || {{ count }} events",
       "empty": "No event matches these filters.",
       "suspiciousEmpty": "No suspicious login.",
       "viewHistory": "History",
@@ -978,14 +975,14 @@
   },
   "share": {
     "title": "Sharing",
-      "summary": {
-        "with": "Shared with {{what}}",
-        "and": " and ",
-        "person": "1 person",
-        "people": "{{count}} people",
-        "empty": "Private — nobody else can see this",
-        "manage": "Manage sharing"
-      },
+    "summary": {
+      "with": "Shared with {{what}}",
+      "and": " and ",
+      "person": "1 person",
+      "people": "{{count}} person || {{count}} people",
+      "empty": "Private — nobody else can see this",
+      "manage": "Manage sharing"
+    },
     "linkLabel": "Link",
     "recipients": "Recipients",
     "addPerson": "Add a person",
@@ -1011,12 +1008,11 @@
     "title": "Sharing",
     "subtitle": "Audit and fix what you share: who reaches what, and through which channel.",
     "emptyTitle": "You're not sharing anything yet",
-    "emptyDescription": "As soon as you share a recipe or a collection, the recipient person or family shows up here.",
+    "emptyDescription": "As soon as you share a recipe, a collection, a menu, a shopping list or a wish, the person or family appears here.",
     "section": {
       "people": "People",
       "families": "Families"
     },
-    "summary": "{{recipes}} recipe(s) · {{collections}} collection(s)",
     "badge": {
       "notebook": "Whole notebook"
     },
@@ -1028,7 +1024,10 @@
     "detail": {
       "recipes": "Recipes",
       "collections": "Collections",
-      "empty": "No more direct shares with this recipient."
+      "empty": "No more direct shares with this recipient.",
+      "mealPlans": "Menus",
+      "shoppingLists": "Shopping lists",
+      "wishes": "Wishes"
     },
     "filter": {
       "all": "Sharing: all",
@@ -1041,15 +1040,22 @@
     },
     "confirm": {
       "header": "Confirm removal",
-      "recipe": "Stop sharing the recipe \"{{title}}\" with this recipient?",
-      "collection": "Stop sharing the collection \"{{title}}\" with this recipient?",
       "notebook": "Stop sharing your whole notebook with this person?",
-      "bulk": "Remove sharing for the {{count}} selected item(s)?"
+      "bulk": "Stop sharing the selected item? || Stop sharing the {{ count }} selected items?",
+      "item": "Stop sharing “{{title}}” with this recipient?"
     },
     "toast": {
       "revoked": "Access revoked.",
       "notebookStopped": "Notebook sharing stopped.",
-      "bulkResult": "{{applied}} share(s) removed, {{skipped}} skipped."
+      "bulkRevoked": "{{ count }} share removed. || {{ count }} shares removed.",
+      "bulkSkipped": "{{ count }} share skipped. || {{ count }} shares skipped."
+    },
+    "count": {
+      "recipes": "{{ count }} recipe || {{ count }} recipes",
+      "collections": "{{ count }} collection || {{ count }} collections",
+      "mealPlans": "{{ count }} menu || {{ count }} menus",
+      "shoppingLists": "{{ count }} shopping list || {{ count }} shopping lists",
+      "wishes": "{{ count }} wish || {{ count }} wishes"
     }
   },
   "notebook": {
@@ -1060,7 +1066,7 @@
   "recipes": {
     "title": "My recipes",
     "subtitle": "Create, organize and cook your recipes.",
-    "count": "{{ count }} recipe(s)",
+    "count": "{{ count }} recipe || {{ count }} recipes",
     "author": "Author",
     "createdAt": "Date added",
     "new": "New",
@@ -1167,7 +1173,6 @@
       "title": "Filters",
       "sort": "Sort",
       "clear": "Reset",
-      "apply": "Apply",
       "totalTime": "Total time",
       "calories": "Calories / serving",
       "min": "Min",
@@ -1177,7 +1182,9 @@
         "all": "All",
         "onlyPrivate": "Private only",
         "onlyShared": "Shared only"
-      }
+      },
+      "more": "More filters",
+      "show": "Show {{ count }} recipe || Show {{ count }} recipes"
     },
     "images": {
       "title": "Images",
@@ -1195,7 +1202,7 @@
         "upload": "Upload a video",
         "empty": "No videos yet.",
         "uploaded": "Video uploaded.",
-        "counter": "{{count}} / {{max}} video(s)",
+        "counter": "{{count}} / {{max}} video || {{count}} / {{max}} videos",
         "errorSize": "The video exceeds {{max}} MB.",
         "errorMime": "Video format not accepted.",
         "errorCount": "Maximum number of videos reached."
@@ -1222,7 +1229,11 @@
       "sectionTimes": "Times",
       "sectionScores": "Scores",
       "sectionClassification": "Classification",
-      "sectionSource": "Source & note"
+      "sectionSource": "Source & note",
+      "draftPrivate": "A draft stays private: sharing starts when you publish it.",
+      "removeIngredient": "Remove ingredient {{ number }}",
+      "removeUtensil": "Remove utensil {{ number }}",
+      "removeStep": "Remove step {{ number }}"
     },
     "field": {
       "title": "Title",
@@ -1261,7 +1272,8 @@
       "createOption": "Create “{{name}}”",
       "typeToCreate": "Type a name to create it.",
       "ingredient": "Ingredient",
-      "utensil": "Utensil"
+      "utensil": "Utensil",
+      "stepDuration": "Step duration in minutes"
     },
     "hint": {
       "status": "Draft = private, Published = visible, Archived = hidden from lists.",
@@ -1274,11 +1286,23 @@
       "prepTime": "Hands-on preparation time, in minutes.",
       "cookTime": "Cooking time, in minutes.",
       "restTime": "Resting/waiting time (marinating, chilling, proofing…), in minutes. Counted in the total time."
-    }
+    },
+    "addToWishes": "Add to wishes",
+    "cookStepDone": "Step {{ step }} done",
+    "cookedIt": "I cooked this recipe",
+    "cookedSaved": "Recipe recorded as cooked today.",
+    "fewerServings": "One serving less",
+    "moreServings": "One serving more",
+    "timerStart": "Start {{ minutes }} min",
+    "timerDone": "Time is up",
+    "timerStop": "Stop the timer, {{ left }} left",
+    "openMedia": "View full screen",
+    "previousMedia": "Previous",
+    "nextMedia": "Next"
   },
   "references": {
-    "title": "References",
-    "subtitle": "Your personal cuisine types, recipe types and tags.",
+    "title": "Cuisines and tags",
+    "subtitle": "The cuisines and tags you sort your recipes with.",
     "name": "Name",
     "add": "Add",
     "empty": "No references yet.",
@@ -1288,15 +1312,15 @@
     "deleteConfirmHeader": "Delete reference",
     "kind": {
       "cuisine": "Cuisine type",
-      "category": "Recipe type",
       "tag": "Tags"
     },
-    "color": "Color",
     "desc": {
       "cuisine": "The origin or culinary style of a dish (e.g. Italian, Thai, French). Assigned one per recipe.",
-      "category": "Your own way of grouping recipes, independent of the fixed course list (e.g. quick, family, batch-cooking).",
       "tag": "Free-form keywords to find recipes later (e.g. spicy, no-oven, leftovers). Add as many as you like."
-    }
+    },
+    "rename": "Rename {{ name }}",
+    "renamed": "Name changed.",
+    "deleteNamed": "Delete {{ name }}"
   },
   "collections": {
     "title": "Collections",
@@ -1309,7 +1333,7 @@
     "deleted": "Collection deleted.",
     "name": "Name",
     "description": "Description",
-    "recipeCount": "{{ count }} recipe(s)",
+    "recipeCount": "{{ count }} recipe || {{ count }} recipes",
     "addRecipes": "Add recipes",
     "remove": "Remove",
     "emptyRecipes": "No recipes in this collection.",
@@ -1320,13 +1344,13 @@
   },
   "mealPlans": {
     "title": "Menus",
-    "subtitle": "An ordered list of recipes and notes.",
+    "subtitle": "Your meals, day by day.",
     "create": "New menu",
     "defaultName": "Menu – {{date}}",
     "empty": "No menus yet.",
     "name": "Name",
     "description": "Description",
-    "entryCount": "{{ count }} entry(ies)",
+    "entryCount": "{{ count }} entry || {{ count }} entries",
     "deleted": "Menu deleted.",
     "deleteConfirm": "Delete this menu?",
     "deleteConfirmHeader": "Delete menu",
@@ -1337,7 +1361,6 @@
     "addTextBtn": "Add text",
     "recipe": "Recipe",
     "dragEntry": "Drag to reorder",
-    "emptyEntries": "No entries yet.",
     "createShoppingList": "Create shopping list",
     "createListHint": "A shopping list will be created from this plan's recipes. Free-text entries are ignored.",
     "filterActive": "In progress",
@@ -1353,33 +1376,43 @@
     "entries": "Entries",
     "edit": "Edit menu",
     "updated": "Menu updated.",
-    "recipeCount": "{{ count }} recipe(s)",
-    "privateRecipeCount": "{{ count }} recipe(s) not shared in the family",
+    "recipeCount": "{{ count }} recipe || {{ count }} recipes",
+    "privateRecipeCount": "{{ count }} recipe not shared in the family || {{ count }} recipes not shared in the family",
     "searchPlaceholder": "Search a plan…",
     "addFreeTextNamed": "Add “{{name}}” as text",
     "servings": "Persons",
     "servingsHint": "Number of persons for this entry (defaults to the recipe's servings)",
     "servingsDefault": "Recipe default",
     "schedulePlaceholder": "Pick a date & time",
-    "editEntry": "Edit entry"
+    "editEntry": "Edit entry",
+    "addOn": "Add a recipe on {{ day }}",
+    "elsewhere": "{{ count }} meal planned in another week || {{ count }} meals planned in other weeks",
+    "nextWeek": "Next week",
+    "previousWeek": "Previous week",
+    "thisWeek": "Today",
+    "unscheduled": "To schedule",
+    "all": "All menus",
+    "short": "Menu",
+    "addToShopping": "Add to shopping list",
+    "nothingToAdd": "Nothing to add",
+    "alreadyOnList": "The recipes of this menu are already on the shopping list."
   },
   "shoppingLists": {
     "title": "Shopping lists",
-    "subtitle": "Check items off together in real time.",
+    "subtitle": "Check items off as you go: the list updates for everyone.",
     "create": "New list",
     "defaultName": "Shopping list – {{date}}",
     "empty": "No shopping lists yet.",
     "name": "Name",
     "description": "Description",
-    "itemCount": "{{ count }} item(s)",
+    "itemCount": "{{ count }} item || {{ count }} items",
     "items": "Items",
     "edit": "Edit list",
     "updated": "List updated.",
-    "privateRecipeCount": "{{ count }} recipe(s) not shared in the family",
+    "privateRecipeCount": "{{ count }} recipe not shared in the family || {{ count }} recipes not shared in the family",
     "deleted": "List deleted.",
     "deleteConfirm": "Delete this list?",
     "deleteConfirmHeader": "Delete list",
-    "itemName": "Item",
     "qty": "Quantity",
     "unit": "Unit",
     "add": "Add",
@@ -1387,7 +1420,7 @@
     "fromRecipe": "From a recipe",
     "fromMealPlan": "From a menu",
     "generated": "Items generated.",
-    "addedCount": "{{count}} item(s) added.",
+    "addedCount": "{{count}} item added. || {{count}} items added.",
     "viewByRecipe": "By recipe",
     "viewByIngredient": "By ingredient",
     "manuallyAdded": "Manually added",
@@ -1397,7 +1430,7 @@
     "removeRecipe": "Remove this recipe",
     "removeRecipeConfirm": "Remove all items from “{{recipe}}”?",
     "removeRecipeConfirmHeader": "Remove recipe",
-    "removedCount": "{{count}} item(s) removed.",
+    "removedCount": "{{count}} item removed. || {{count}} items removed.",
     "shareHint": "Give “Edit” so the other person can check items off and add their own.",
     "filterActive": "In progress",
     "filterArchived": "History",
@@ -1405,20 +1438,21 @@
     "archive": "Finish",
     "restore": "Reopen",
     "shopMode": "Go shopping",
-    "shopModeTitle": "Shopping",
     "archived": "Shopping list completed.",
     "restored": "Shopping list reopened.",
     "completed": "Completed",
-    "importFrom": "Import:",
-    "ingredientCount": "ingredient(s)",
-    "recipeServings": "serving(s)",
+    "ingredientCount": "{{ count }} ingredient || {{ count }} ingredients",
     "servingsShort": "ppl",
-    "remaining": "left",
-    "remainingUnknown": "to check",
-    "totalLabel": "Total: {{qty}} {{unit}}",
     "changeServings": "Change servings",
     "servingsResetWarning": "The checked items from this recipe will be reset.",
-    "servingsUpdated": "Servings updated."
+    "servingsUpdated": "Servings updated.",
+    "stillToBuy": "{{qty}} {{unit}} left",
+    "addPlaceholder": "Add an item…",
+    "import": "Import",
+    "all": "All lists",
+    "remaining": "{{count}} item left || {{count}} items left",
+    "finishConfirmHeader": "Finish the list?",
+    "finishConfirm": "{{count}} item is not ticked. The list will move to the history, where you can reopen it. || {{count}} items are not ticked. The list will move to the history, where you can reopen it."
   },
   "wishes": {
     "title": "Wishes",
@@ -1456,15 +1490,14 @@
     "servings": "Persons",
     "markFulfilledOnAdd": "Mark this wish as done",
     "addedToMealPlan": "Added to the menu.",
-    "addedToShoppingList": "{{ count }} item(s) added to the shopping list.",
+    "addedToShoppingList": "{{ count }} item added to the shopping list. || {{ count }} items added to the shopping list.",
     "noMealPlans": "No editable menus.",
     "noShoppingLists": "No editable shopping lists.",
     "searchMealPlan": "Search a menu…",
     "searchShoppingList": "Search a list…",
     "filterStatus": "Status",
-    "total": "{{ count }} wish(es)",
+    "total": "{{ count }} wish || {{ count }} wishes",
     "byMe": "You",
-    "filterSource": "Origin",
     "statusPending": "Pending",
     "statusDone": "Done",
     "colWish": "Wish",
@@ -1472,7 +1505,9 @@
     "statusAll": "All",
     "shareFamily": "Share with my family",
     "shareHintOn": "Everyone in your household will see this wish.",
-    "shareHintOff": "Kept private — only you will see this wish."
+    "shareHintOff": "Kept private — only you will see this wish.",
+    "searchPlaceholder": "Search wishes…",
+    "emptySearch": "No wish matches this search."
   },
   "shared": {
     "recipes": {
@@ -1515,7 +1550,8 @@
       "family_member_joined": "joined the family",
       "family_member_left": "left the family",
       "family_member_removed": "removed you from the family"
-    }
+    },
+    "markRead": "Mark as read"
   },
   "help": {
     "toc": "Contents",
@@ -1528,7 +1564,7 @@
       "navigation": "Finding your way around",
       "dashboard": "Home",
       "recipes": "Recipes",
-      "collections-favorites-references": "Collections, favorites and references",
+      "collections-favorites-references": "Collections, favorites, cuisines and tags",
       "family-and-sharing": "Family and sharing",
       "meal-plans": "Menus",
       "shopping-lists": "Shopping lists",
@@ -1540,7 +1576,8 @@
     }
   },
   "combobox": {
-    "create": "Create “{{name}}”"
+    "create": "Create “{{name}}”",
+    "remove": "Remove {{ name }}"
   },
   "cmd": {
     "open": "Search",

@@ -10,6 +10,10 @@ To add a note or change something later, open the **⋮** menu of the wish and c
 
 > Everyone who sees a wish can edit it, mark it as done or delete it.
 
+## Find a wish
+
+Search by recipe name, free text or note, and filter by status or author. Click a column title to sort the list. On a touch screen, swipe a wish to the left to add it to a menu or delete it.
+
 ## Turn a wish into a meal
 
 When the wish is a recipe, its **⋮** menu offers:

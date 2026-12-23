@@ -13,6 +13,7 @@ const (
 	shoppingShareTable = "shopping_list_shares"
 	recipeTable        = "recipes"
 	usersTable         = "users"
+	lastCookedTable    = "recipe_last_cooked"
 )
 
 // PostgresRepository implements Repository against a PostgreSQL database.

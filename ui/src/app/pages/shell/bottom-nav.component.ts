@@ -1,33 +1,34 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { Drawer } from 'primeng/drawer';
 
 import { CommandPaletteService } from '@core/search';
 
-import { MAIN_GROUPS, MOBILE_PRIMARY_PATHS, NavItem, NOTIFICATIONS_NAV } from './shell-nav';
+import { MAIN_GROUPS, MOBILE_PRIMARY_PATHS, NavItem } from './shell-nav';
+import { SidebarNavComponent } from './sidebar-nav.component';
 import { SidebarStore } from './sidebar.store';
 
 /**
- * Mobile-only bottom tab bar: the four primary features, notifications and a
- * search action, icon + tiny label. Secondary navigation and profile live in the topbar burger
- * menu ({@link MobileMenuComponent}). Hidden at `md`+ where the sidebar takes over.
+ * The only navigation bar on a phone: the four primary features, the search and "More", a
+ * drawer with the content of the desktop sidebar (every page, notifications, profile).
+ * Hidden at `md`+ where the sidebar takes over.
  */
 @Component({
   selector: 'app-bottom-nav',
-  imports: [RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [Drawer, RouterLink, RouterLinkActive, SidebarNavComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './bottom-nav.component.html',
 })
 export class BottomNavComponent {
   protected readonly palette = inject(CommandPaletteService);
   protected readonly unread = inject(SidebarStore).unread;
-  protected readonly notifications = NOTIFICATIONS_NAV;
+  protected readonly menuOpen = signal(false);
 
   private readonly allItems = MAIN_GROUPS.flatMap((g) => g.items);
 
-  /** The primary tabs, in the order declared by MOBILE_PRIMARY_PATHS, then notifications. */
-  protected readonly primary: readonly NavItem[] = [
-    ...MOBILE_PRIMARY_PATHS.map((path) => this.allItems.find((item) => item.path === path)),
-    NOTIFICATIONS_NAV,
-  ].filter((item): item is NavItem => item != null);
+  /** The primary tabs, in the order declared by MOBILE_PRIMARY_PATHS. */
+  protected readonly primary: readonly NavItem[] = MOBILE_PRIMARY_PATHS.map((path) =>
+    this.allItems.find((item) => item.path === path),
+  ).filter((item): item is NavItem => item != null);
 }

@@ -20,7 +20,7 @@ La personne doit déjà avoir un compte Flav. Elle reçoit l'invitation dans ses
 
 **Ce que vous créez est partagé d'office avec toutes vos familles** : recettes, collections, menus, listes de courses et souhaits. Chaque membre peut les voir **et les modifier**.
 
-- Pour choisir, utilisez **Partagé avec** à la création ou à la modification. Sans aucune famille, l'élément est privé.
+- Pour choisir, utilisez **Partagé avec** à la création ou à la modification. Pour un menu ou une liste de courses, passez par le menu **⋮**, une fois l'élément ouvert. Sans aucune famille, l'élément est privé.
 - Ce que vous avez créé avant de rejoindre une famille n'est pas partagé avec elle. Ouvrez l'élément et partagez-le si vous le souhaitez.
 - **Quand vous quittez une famille**, vous ne voyez plus ce que les autres y ont partagé, mais eux gardent l'accès à ce que vous y avez partagé. Si cela ne vous convient pas, retirez d'abord ces partages. Si vous êtes seul à gérer la famille, nommez un autre admin avant de partir.
 
@@ -51,4 +51,4 @@ Seul l'auteur peut partager ou supprimer un élément, ou choisir les recettes d
 
 ## Vérifier ce que vous partagez
 
-La page **Partage**, dans le groupe **Famille** du menu, liste les personnes et les familles qui accèdent à vos recettes et à vos collections. Cliquez sur un nom pour voir le détail et retirer des partages, un par un ou plusieurs à la fois.
+La page **Partage**, dans le groupe **Famille** du menu, liste les personnes et les familles qui accèdent à vos recettes, collections, menus, listes de courses et souhaits. Cliquez sur un nom pour voir le détail et retirer des partages, un par un ou plusieurs à la fois.

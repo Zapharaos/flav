@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Zapharaos/flav/backend/internal/family"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
@@ -210,6 +211,24 @@ func (r *PostgresRepository) ListWishAuthors(viewerID uuid.UUID) ([]dbutils.Auth
 	return dbutils.ScanAuthors(rows)
 }
 
+// orderBy returns the ORDER BY clause, from a closed set of columns. The titles the viewer
+// cannot read sort as empty: their rank would tell what they are.
+func (f WishFilter) orderBy() string {
+	dir := " DESC"
+	if strings.EqualFold(f.SortDir, "asc") {
+		dir = " ASC"
+	}
+	switch f.SortBy {
+	case "wish":
+		return `lower(CASE WHEN w.recipe_id IS NULL THEN w.label WHEN ` + wishRecipeVisible +
+			` THEN COALESCE(rc.title, '') ELSE '' END)` + dir + `, w.created_at DESC, w.id`
+	case "author":
+		return `lower(ou.first_name || ' ' || ou.last_name)` + dir + `, w.created_at DESC, w.id`
+	default:
+		return `w.created_at` + dir + `, w.id`
+	}
+}
+
 // ListWishes returns the unified pool visible to viewerID, filtered and paginated.
 func (r *PostgresRepository) ListWishes(viewerID uuid.UUID, filter WishFilter) ([]Wish, int64, error) {
 	// $1 = viewer; the optional source filter reuses $1 (no new arg). Naming family groups
@@ -239,9 +258,16 @@ func (r *PostgresRepository) ListWishes(viewerID uuid.UUID, filter WishFilter) (
 		where += fmt.Sprintf(` AND (w.fulfilled_at IS NOT NULL) = $%d`, len(args))
 	}
 
+	if s := strings.TrimSpace(filter.Search); s != "" {
+		args = append(args, "%"+s+"%")
+		where += fmt.Sprintf(` AND (w.label ILIKE $%[1]d OR w.note ILIKE $%[1]d OR (`+wishRecipeVisible+` AND rc.title ILIKE $%[1]d))`, len(args))
+	}
+
 	var total int64
 	if err := r.conn.QueryRow(
-		`SELECT count(*) FROM `+wishTable+` w WHERE `+where,
+		`SELECT count(*) FROM `+wishTable+` w
+		 LEFT JOIN `+recipeTable+` rc ON rc.id = w.recipe_id AND rc.deleted_at IS NULL
+		 WHERE `+where,
 		args...,
 	).Scan(&total); err != nil {
 		return nil, 0, err
@@ -254,7 +280,7 @@ func (r *PostgresRepository) ListWishes(viewerID uuid.UUID, filter WishFilter) (
 	rows, err := r.conn.Query(
 		fmt.Sprintf(`SELECT `+wishSelect+wishJoins+`
 		 WHERE `+where+`
-		 ORDER BY w.created_at DESC
+		 ORDER BY `+filter.orderBy()+`
 		 LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2),
 		append(args, limit, filter.Offset)...,
 	)

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PrimeTemplate } from 'primeng/api';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MultiSelect } from 'primeng/multiselect';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 
@@ -26,7 +26,7 @@ import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-a
  */
 @Component({
   selector: 'app-family-shares-select',
-  imports: [FormsModule, MultiSelect, PrimeTemplate, ToggleSwitch, FamilyAvatarComponent],
+  imports: [FormsModule, TranslatePipe, MultiSelect, PrimeTemplate, ToggleSwitch, FamilyAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (soleFamily(); as f) {
@@ -38,6 +38,7 @@ import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-a
           sizeClass="w-7 h-7 text-[10px]" />
         <span class="text-sm truncate flex-1 min-w-0">{{ f.label }}</span>
         <p-toggleswitch
+          [ariaLabel]="f.label"
           [ngModel]="value().length > 0"
           [ngModelOptions]="{ standalone: true }"
           [disabled]="disabled()"
@@ -53,6 +54,7 @@ import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-a
       [showToggleAll]="true"
       [showHeader]="false"
       [disabled]="disabled()"
+      [ariaLabel]="'family.shares.label' | translate"
       [placeholder]="privateLabel()"
       [selectedItemsLabel]="selectedLabel()"
       [maxSelectedLabels]="2"

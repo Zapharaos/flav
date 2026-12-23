@@ -5,7 +5,7 @@ import (
 )
 
 // SharingOverview aggregates, for one owner, every user and family group that reaches at
-// least one of the owner's recipes or collections, with per-recipient tallies. It is the
+// least one of the owner's recipes, collections, meal plans, shopping lists or wishes, with per-recipient tallies. It is the
 // recipient-axis view used by the sharing-supervision screen.
 func (r *PostgresRepository) SharingOverview(ownerID uuid.UUID) (SharingOverview, error) {
 	recipients, err := r.sharingRecipients(ownerID)
@@ -20,12 +20,14 @@ func (r *PostgresRepository) SharingOverview(ownerID uuid.UUID) (SharingOverview
 }
 
 // sharingRecipients rolls up the owner's user-to-user grants (single recipe, whole notebook,
-// named collection) into one row per recipient.
+// named collection, meal plan, shopping list) into one row per recipient.
 func (r *PostgresRepository) sharingRecipients(ownerID uuid.UUID) ([]SharingRecipient, error) {
 	rows, err := r.conn.Query(
 		`SELECT u.id, u.email, (u.first_name || ' ' || u.last_name) AS name,
 		        count(*) FILTER (WHERE k.kind = 'recipe')     AS recipe_count,
 		        count(*) FILTER (WHERE k.kind = 'collection')  AS collection_count,
+		        count(*) FILTER (WHERE k.kind = 'meal_plan')   AS meal_plan_count,
+		        count(*) FILTER (WHERE k.kind = 'shopping')    AS shopping_list_count,
 		        bool_or(k.kind = 'notebook')                   AS notebook_shared,
 		        max(k.rank)                                    AS perm_rank
 		 FROM (
@@ -42,6 +44,18 @@ func (r *PostgresRepository) sharingRecipients(ownerID uuid.UUID) ([]SharingReci
 		       FROM `+collectionShareTable+` cs
 		       JOIN `+collectionTable+` c ON c.id = cs.collection_id
 		       WHERE c.user_id = $1
+		     UNION ALL
+		     SELECT s.shared_with_id, 'meal_plan',
+		            CASE s.permission WHEN 'edit' THEN 2 ELSE 1 END
+		       FROM meal_plan_shares s
+		       JOIN meal_plans mp ON mp.id = s.meal_plan_id
+		       WHERE mp.user_id = $1 AND mp.archived_at IS NULL
+		     UNION ALL
+		     SELECT s.shared_with_id, 'shopping',
+		            CASE s.permission WHEN 'edit' THEN 2 ELSE 1 END
+		       FROM shopping_list_shares s
+		       JOIN shopping_lists sl ON sl.id = s.shopping_list_id
+		       WHERE sl.user_id = $1 AND sl.archived_at IS NULL
 		 ) k
 		 JOIN users u ON u.id = k.shared_with_id
 		 GROUP BY u.id, u.email, name
@@ -57,7 +71,7 @@ func (r *PostgresRepository) sharingRecipients(ownerID uuid.UUID) ([]SharingReci
 	for rows.Next() {
 		var s SharingRecipient
 		if err := rows.Scan(&s.UserID, &s.Email, &s.Name, &s.RecipeCount,
-			&s.CollectionCount, &s.NotebookShared, &s.PermRank); err != nil {
+			&s.CollectionCount, &s.MealPlanCount, &s.ShoppingCount, &s.NotebookShared, &s.PermRank); err != nil {
 			return nil, err
 		}
 		s.Permission = permissionFromRank(s.PermRank)
@@ -72,7 +86,10 @@ func (r *PostgresRepository) sharingFamilies(ownerID uuid.UUID) ([]SharingFamily
 	rows, err := r.conn.Query(
 		`SELECT fg.id, fg.name,
 		        count(*) FILTER (WHERE k.kind = 'recipe')    AS recipe_count,
-		        count(*) FILTER (WHERE k.kind = 'collection') AS collection_count
+		        count(*) FILTER (WHERE k.kind = 'collection') AS collection_count,
+		        count(*) FILTER (WHERE k.kind = 'meal_plan') AS meal_plan_count,
+		        count(*) FILTER (WHERE k.kind = 'shopping')  AS shopping_list_count,
+		        count(*) FILTER (WHERE k.kind = 'wish')      AS wish_count
 		 FROM (
 		     SELECT rfs.family_group_id, 'recipe'::text AS kind
 		       FROM `+recipeFamilyShareTable+` rfs
@@ -83,6 +100,21 @@ func (r *PostgresRepository) sharingFamilies(ownerID uuid.UUID) ([]SharingFamily
 		       FROM `+collectionFamilyShareTable+` cfs
 		       JOIN `+collectionTable+` c ON c.id = cfs.collection_id
 		       WHERE c.user_id = $1
+		     UNION ALL
+		     SELECT s.family_group_id, 'meal_plan'
+		       FROM meal_plan_family_shares s
+		       JOIN meal_plans mp ON mp.id = s.meal_plan_id
+		       WHERE mp.user_id = $1 AND mp.archived_at IS NULL
+		     UNION ALL
+		     SELECT s.family_group_id, 'shopping'
+		       FROM shopping_list_family_shares s
+		       JOIN shopping_lists sl ON sl.id = s.shopping_list_id
+		       WHERE sl.user_id = $1 AND sl.archived_at IS NULL
+		     UNION ALL
+		     SELECT s.family_group_id, 'wish'
+		       FROM wish_family_shares s
+		       JOIN wishes w ON w.id = s.wish_id
+		       WHERE w.user_id = $1
 		 ) k
 		 JOIN family_groups fg ON fg.id = k.family_group_id
 		 GROUP BY fg.id, fg.name
@@ -97,7 +129,8 @@ func (r *PostgresRepository) sharingFamilies(ownerID uuid.UUID) ([]SharingFamily
 	out := []SharingFamily{}
 	for rows.Next() {
 		var s SharingFamily
-		if err := rows.Scan(&s.FamilyID, &s.Name, &s.RecipeCount, &s.CollectionCount); err != nil {
+		if err := rows.Scan(&s.FamilyID, &s.Name, &s.RecipeCount, &s.CollectionCount,
+			&s.MealPlanCount, &s.ShoppingCount, &s.WishCount); err != nil {
 			return nil, err
 		}
 		out = append(out, s)
@@ -148,7 +181,22 @@ func (r *PostgresRepository) SharingWithUser(ownerID, recipientID uuid.UUID) (Us
 	if err != nil {
 		return detail, err
 	}
-	detail.Collections, err = scanSharingItems(colRows)
+	if detail.Collections, err = scanSharingItems(colRows); err != nil {
+		return detail, err
+	}
+
+	if detail.MealPlans, err = r.sharingItems(
+		`SELECT mp.id, mp.name, s.permission
+		 FROM meal_plan_shares s JOIN meal_plans mp ON mp.id = s.meal_plan_id
+		 WHERE mp.user_id = $1 AND s.shared_with_id = $2 AND mp.archived_at IS NULL
+		 ORDER BY lower(mp.name)`, ownerID, recipientID); err != nil {
+		return detail, err
+	}
+	detail.ShoppingLists, err = r.sharingItems(
+		`SELECT sl.id, sl.name, s.permission
+		 FROM shopping_list_shares s JOIN shopping_lists sl ON sl.id = s.shopping_list_id
+		 WHERE sl.user_id = $1 AND s.shared_with_id = $2 AND sl.archived_at IS NULL
+		 ORDER BY lower(sl.name)`, ownerID, recipientID)
 	return detail, err
 }
 
@@ -184,8 +232,42 @@ func (r *PostgresRepository) SharingWithFamily(ownerID, familyID uuid.UUID) (Fam
 	if err != nil {
 		return detail, err
 	}
-	detail.Collections, err = scanSharingItems(colRows)
+	if detail.Collections, err = scanSharingItems(colRows); err != nil {
+		return detail, err
+	}
+
+	if detail.MealPlans, err = r.sharingItems(
+		`SELECT mp.id, mp.name, '' AS permission
+		 FROM meal_plan_family_shares s JOIN meal_plans mp ON mp.id = s.meal_plan_id
+		 WHERE mp.user_id = $1 AND s.family_group_id = $2 AND mp.archived_at IS NULL
+		 ORDER BY lower(mp.name)`, ownerID, familyID); err != nil {
+		return detail, err
+	}
+	if detail.ShoppingLists, err = r.sharingItems(
+		`SELECT sl.id, sl.name, '' AS permission
+		 FROM shopping_list_family_shares s JOIN shopping_lists sl ON sl.id = s.shopping_list_id
+		 WHERE sl.user_id = $1 AND s.family_group_id = $2 AND sl.archived_at IS NULL
+		 ORDER BY lower(sl.name)`, ownerID, familyID); err != nil {
+		return detail, err
+	}
+	detail.Wishes, err = r.sharingItems(
+		`SELECT w.id, COALESCE(NULLIF(w.label, ''), rc.title, '') AS title, '' AS permission
+		 FROM wish_family_shares s
+		 JOIN wishes w ON w.id = s.wish_id
+		 LEFT JOIN `+table+` rc ON rc.id = w.recipe_id AND rc.deleted_at IS NULL
+		   AND `+RecipeAccessibleSQL("rc.id", "rc.user_id", "$1")+`
+		 WHERE w.user_id = $1 AND s.family_group_id = $2
+		 ORDER BY lower(COALESCE(NULLIF(w.label, ''), rc.title, ''))`, ownerID, familyID)
 	return detail, err
+}
+
+// sharingItems runs a drill-down query returning (id, title, permission) rows.
+func (r *PostgresRepository) sharingItems(query string, args ...any) ([]SharingItem, error) {
+	rows, err := r.conn.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	return scanSharingItems(rows)
 }
 
 // scanSharingItems reads (id, title, permission) rows and always closes them.

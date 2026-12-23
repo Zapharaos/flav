@@ -195,7 +195,7 @@ export class RecipeSharingService extends BaseService {
 
     /**
      * Sharing supervision overview
-     * Recipient-axis view of the authenticated user\&#39;s recipe &amp; collection sharing: every user and family group that reaches at least one of their recipes or collections, each with a tally of how many recipes/collections they reach, whether the whole notebook is shared, and the strongest permission held. Drill into a recipient with the /recipients/{userId} and /families/{familyId} sub-routes.
+     * Recipient-axis view of the authenticated user\&#39;s sharing: every user and family group that reaches at least one of their recipes, collections, meal plans, shopping lists or (families only) wishes, each with a tally per kind, whether the whole notebook is shared, and the strongest permission held. Drill into a recipient with the /recipients/{userId} and /families/{familyId} sub-routes.
      * @endpoint get /api/v1/user/sharing/overview
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -251,7 +251,7 @@ export class RecipeSharingService extends BaseService {
 
     /**
      * What one family reaches of yours
-     * Lists every recipe and collection the authenticated user has granted to a given family group. Family grants are always edit-strength, so no permission is reported.
+     * Lists every recipe, collection, meal plan, shopping list and wish the authenticated user has granted to a given family group. Family grants are always edit-strength, so no permission is reported.
      * @endpoint get /api/v1/user/sharing/families/{familyId}
      * @param familyId family group id
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -311,7 +311,7 @@ export class RecipeSharingService extends BaseService {
 
     /**
      * What one user reaches of yours
-     * Lists every recipe and collection a given user reaches through the authenticated user\&#39;s user-to-user grants, each tagged with the granting permission, plus whether the whole notebook is shared. Recipes reached only via the notebook grant are not enumerated: the notebook flag stands for all of them (revoke it via DELETE /user/notebook/shares/{userId}).
+     * Lists every recipe, collection, meal plan and shopping list a given user reaches through the authenticated user\&#39;s user-to-user grants, each tagged with the granting permission, plus whether the whole notebook is shared. Recipes reached only via the notebook grant are not enumerated: the notebook flag stands for all of them (revoke it via DELETE /user/notebook/shares/{userId}).
      * @endpoint get /api/v1/user/sharing/recipients/{userId}
      * @param userId recipient user id
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

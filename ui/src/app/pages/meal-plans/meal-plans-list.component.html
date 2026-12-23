@@ -1,16 +1,16 @@
-    <div class="flex flex-col gap-6">
-      <header class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-col gap-6 max-md:gap-4">
+      <header class="flex sm:flex-wrap items-center justify-between gap-3">
         <div class="flex flex-col gap-1">
           <h1 class="text-xl font-semibold tracking-tight m-0">{{ 'mealPlans.title' | translate }}</h1>
-          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'mealPlans.subtitle' | translate }}</p>
+          <p class="max-md:hidden text-sm text-surface-500 dark:text-surface-400 m-0">{{ 'mealPlans.subtitle' | translate }}</p>
         </div>
         @if (!archived()) {
-          <p-button icon="pi pi-plus" [label]="'mealPlans.create' | translate" (onClick)="openCreate()" />
+          <p-button icon="pi pi-plus" [label]="'mealPlans.create' | translate" [ariaLabel]="'mealPlans.create' | translate" styleClass="max-sm:[&_.p-button-label]:hidden" [loading]="creating()" (onClick)="create()" />
         }
       </header>
 
       <!-- Active / Archived tabs (left) + filters (right) -->
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-surface-200 dark:border-surface-800 -mt-2">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-surface-200 dark:border-surface-800 md:-mt-2">
         <nav class="flex items-center gap-4">
           <button type="button" (click)="onTabChange(false)"
             class="relative -mb-px h-9 px-1 text-sm border-b-2 transition-colors"
@@ -26,16 +26,8 @@
           </button>
         </nav>
 
-        @if (hasSharedPlans() || hasFamilies()) {
-          <div class="flex items-center gap-2 flex-wrap pb-2 sm:justify-end">
-            <app-source-filter [value]="sourceFilter()" (valueChange)="onSourceChange($event)" />
-            @if (hasFamilies() && (sourceFilter().length === 0 || sourceFilter().includes('family'))) {
-              <app-family-filter [value]="familyIdsFilter()" (valueChange)="onFamilyIdsChange($event)" />
-            }
-            @if (authorOptions().length > 1) {
-              <app-author-filter [authors]="authorOptions()" [value]="authorIdsFilter()" (valueChange)="onAuthorIdsChange($event)" [placeholder]="'author.filter.placeholder' | translate" />
-            }
-          </div>
+        @if (sourceFilter().length || (hasSharedPlans() && plans().length > 5)) {
+          <app-source-filter class="pb-2" [value]="sourceFilter()" (valueChange)="onSourceChange($event)" />
         }
       </div>
 
@@ -113,7 +105,8 @@
         <!-- Mobile: stacked cards (the table above is desktop-only) -->
         <div class="md:hidden flex flex-col gap-2">
           @for (p of plans(); track p.id) {
-            <div class="rounded-xl border border-surface-200 dark:border-surface-800 p-3 flex items-start gap-3 active:bg-surface-50 dark:active:bg-surface-800/30 transition-colors cursor-pointer" (click)="open(p)">
+            <app-swipe-row class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden" [actions]="swipeActions(p)">
+            <div class="p-3 flex items-start gap-3 active:bg-surface-50 dark:active:bg-surface-800/30 transition-colors cursor-pointer" (click)="open(p)">
               <i class="pi pi-calendar text-primary-500 mt-0.5 shrink-0"></i>
               <div class="flex-1 min-w-0 flex flex-col gap-1">
                 <div class="flex items-center gap-2 flex-wrap">
@@ -142,20 +135,21 @@
                 <app-card-menu [items]="menuItems(p)" />
               </div>
             </div>
+            </app-swipe-row>
           }
         </div>
       }
     </div>
 
-    <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="dialogOpen()" (visibleChange)="dialogOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="(editingId() ? 'mealPlans.edit' : 'mealPlans.create') | translate">
+    <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="dialogOpen()" (visibleChange)="dialogOpen.set($event)" [modal]="true" [style]="{ width: '28rem' }" [header]="'mealPlans.edit' | translate">
       <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
         <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.name' | translate }}</label>
-          <input pInputText formControlName="name" class="w-full" />
+          <label for="meal-plans-list-name" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.name' | translate }}</label>
+          <input id="meal-plans-list-name" pInputText formControlName="name" class="w-full" />
         </div>
         <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.description' | translate }}</label>
-          <textarea pTextarea formControlName="description" rows="2" class="w-full"></textarea>
+          <label for="meal-plans-list-description" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.description' | translate }}</label>
+          <textarea id="meal-plans-list-description" pTextarea formControlName="description" rows="2" class="w-full"></textarea>
         </div>
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>

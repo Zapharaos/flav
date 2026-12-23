@@ -13,7 +13,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   template: `
     @if (label(); as key) {
       <span
-        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
         [class]="chipClass()">
         <i class="pi text-[9px]" [class]="icon()"></i>
         {{ key | translate }}

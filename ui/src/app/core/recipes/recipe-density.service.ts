@@ -8,7 +8,7 @@ const STORAGE_KEY = 'flav_recipes_density';
 /** Full responsive grid class per density — literal strings so Tailwind keeps them. */
 const GRID_CLASSES: Record<RecipeDensity, string> = {
   compact: 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4',
-  comfortable: 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4',
+  comfortable: 'grid grid-cols-2 lg:grid-cols-3 gap-4',
   large: 'grid grid-cols-1 sm:grid-cols-2 gap-4',
 };
 

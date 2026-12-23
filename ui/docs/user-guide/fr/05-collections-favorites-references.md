@@ -1,4 +1,4 @@
-# Collections, favoris et références
+# Collections, favoris, cuisines et tags
 
 Trois façons d'organiser vos recettes.
 
@@ -8,7 +8,7 @@ Cliquez sur l'étoile d'une recette, la vôtre ou celle de quelqu'un d'autre, po
 
 ## Collections
 
-Une collection est un dossier : « Noël », « Pique-niques », « Dîners rapides »… Une recette peut se trouver dans plusieurs collections.
+Une collection est un dossier : « Noël », « Pique-niques », « Dîners rapides »… Une recette peut se trouver dans plusieurs collections. La page **Collections** montre chacune avec les images de ses dernières recettes.
 
 1. Dans **Collections**, cliquez sur **Nouvelle collection** et donnez-lui un nom.
 2. Choisissez dans **Partagé avec** les familles qui peuvent la voir. Toutes les vôtres sont cochées d'office.
@@ -18,11 +18,11 @@ Une collection contient vos propres recettes. **Partager une collection donne ac
 
 Supprimer une collection ne supprime pas les recettes.
 
-## Références
+## Cuisines et tags
 
-La page **Références** regroupe les listes qui vous sont propres :
+La page **Cuisines et tags** regroupe les listes qui vous sont propres :
 
 - **Type de cuisine** : l'origine du plat (italienne, thaï…). Un seul par recette.
 - **Tags** : des mots-clés libres (épicé, restes, sans four…). Autant que vous voulez.
 
-Vous pouvez les créer ici avec une couleur, ou simplement en tapant un nouveau nom dans le formulaire de recette. Supprimer une référence la retire de vos recettes, qui sont conservées.
+Vous pouvez les créer ici, ou simplement en tapant un nouveau nom dans le formulaire de recette. Le crayon permet d'en renommer un dans toutes vos recettes. Si vous en supprimez un, il disparaît de vos recettes, qui sont conservées.

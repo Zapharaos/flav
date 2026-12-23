@@ -19,9 +19,11 @@ import {
   RecipesRecipeIngredient,
   RecipesRecipeWithRelations,
   RecipesService,
+  WishesService,
 } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { IMAGE_MEDIUM } from '@core/images/image-cache.service';
 import { environment } from '@environments/environment';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
@@ -32,6 +34,7 @@ import { ShareSummaryComponent } from '@shared/components/share-summary/share-su
 import { VocabService } from '@shared/vocab/vocab.service';
 import { LanguageService } from '@core/i18n/language.service';
 import { RecipeCoverComponent } from './recipe-cover.component';
+import { LightboxSlide, RecipeLightboxComponent } from './recipe-lightbox.component';
 import { CookIngredientLine, RecipeCookModeComponent } from './recipe-cook-mode.component';
 import { AddTargetKind, RecipeAddTargetDialogComponent } from './recipe-add-target-dialog.component';
 
@@ -77,6 +80,7 @@ interface TimeRow {
     CardMenuComponent,
     ShareSummaryComponent,
     RecipeCoverComponent,
+    RecipeLightboxComponent,
     RecipeCookModeComponent,
     RecipeAddTargetDialogComponent,
   ],
@@ -85,6 +89,7 @@ interface TimeRow {
 })
 export class RecipeViewComponent {
   private readonly recipesApi = inject(RecipesService);
+  private readonly wishesApi = inject(WishesService);
   private readonly authService = inject(AuthService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -116,16 +121,33 @@ export class RecipeViewComponent {
    * (always — copies any accessible recipe into the viewer's own book), delete
    * (owner only). Depends on the active language so labels re-translate on switch.
    */
-  protected readonly menuItems = computed<CardMenuItem[]>(() => this.buildMenu(false));
+  protected readonly menuItems = computed<CardMenuItem[]>(() => this.buildMenu());
 
-  /**
-   * Desktop variant: export and share also live here. On desktop they have no
-   * icon button of their own in the header, whereas the mobile row keeps them
-   * beside the ellipsis, so duplicating them there would be redundant.
-   */
-  protected readonly desktopMenuItems = computed<CardMenuItem[]>(() => this.buildMenu(true));
+  /** On mobile, the actions without a button of their own come first in the menu. */
+  protected readonly mobileMenuItems = computed<CardMenuItem[]>(() => [
+    {
+      label: this.translate.instant('recipes.addToWishes'),
+      icon: 'pi-heart',
+      action: () => this.addWish(),
+    },
+    ...(this.owns() && !this.readonly()
+      ? [
+          {
+            label: this.translate.instant('share.title'),
+            icon: 'pi-share-alt',
+            action: () => this.share.emit(),
+          },
+        ]
+      : []),
+    {
+      label: this.translate.instant('recipes.export'),
+      icon: 'pi-print',
+      action: () => this.exportPdf(),
+    },
+    ...(this.readonly() ? [] : this.menuItems()),
+  ]);
 
-  private buildMenu(withQuickActions: boolean): CardMenuItem[] {
+  private buildMenu(): CardMenuItem[] {
     this.language.current();
     const items: CardMenuItem[] = [];
     if (this.mayEdit()) {
@@ -140,20 +162,6 @@ export class RecipeViewComponent {
       icon: 'pi-copy',
       action: () => this.copy.emit(),
     });
-    if (withQuickActions) {
-      items.push({
-        label: this.translate.instant('recipes.export'),
-        icon: 'pi-print',
-        action: () => this.exportPdf(),
-      });
-      if (this.owns()) {
-        items.push({
-          label: this.translate.instant('share.title'),
-          icon: 'pi-upload',
-          action: () => this.share.emit(),
-        });
-      }
-    }
     if (this.owns()) {
       items.push({
         label: this.translate.instant('common.delete'),
@@ -192,6 +200,32 @@ export class RecipeViewComponent {
   protected readonly mediaVideos = computed(() =>
     (this.recipe()?.images ?? []).filter((img) => img.role === 'video'),
   );
+
+  /** Everything the full-screen viewer goes through: the main image, the others, the videos. */
+  protected readonly slides = computed<LightboxSlide[]>(() => {
+    const recipeId = this.recipe().id;
+    const media = (this.recipe().images ?? []).filter((m) => m.id);
+    if (!recipeId) {
+      return [];
+    }
+    const photos = media.filter((m) => m.role !== 'video');
+    const main = photos.find((m) => m.role === 'cover') ?? photos[0];
+    return [
+      ...(main ? [main] : []),
+      ...photos.filter((m) => m !== main),
+      ...media.filter((m) => m.role === 'video'),
+    ].map((m) =>
+      m.role === 'video'
+        ? { id: m.id!, videoUrl: this.mediaUrl(recipeId, m.id!) }
+        : { id: m.id!, load: () => this.recipesApi.downloadRecipeImage(recipeId, m.id!) },
+    );
+  });
+  /** First slide of the open viewer; null when it is closed. */
+  protected readonly lightboxStart = signal<number | null>(null);
+
+  protected openMedia(image: RecipesRecipeImage): void {
+    this.lightboxStart.set(this.slides().findIndex((s) => s.id === image.id));
+  }
 
   protected readonly orderedSteps = computed(() =>
     [...(this.recipe()?.steps ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
@@ -298,6 +332,19 @@ export class RecipeViewComponent {
     return /^https?:\/\//i.test(url) ? url : `https://${url}`;
   }
 
+  /** The official colors of the Nutri-Score and Green-Score grades. */
+  protected gradeClass(grade: string): string {
+    return (
+      {
+        a: 'bg-[#038141] text-white',
+        b: 'bg-[#85BB2F] text-black',
+        c: 'bg-[#FECB02] text-black',
+        d: 'bg-[#EE8100] text-black',
+        e: 'bg-[#E63E11] text-black',
+      }[grade.toLowerCase()] ?? 'bg-surface-200 dark:bg-surface-700'
+    );
+  }
+
   /** Fixed 1..3 scale used to render the difficulty bars and price symbols. */
   protected readonly levels = [1, 2, 3] as const;
 
@@ -330,6 +377,27 @@ export class RecipeViewComponent {
   protected openAdd(kind: AddTargetKind): void {
     this.addKind.set(kind);
     this.addOpen.set(true);
+  }
+
+  protected readonly wishing = signal(false);
+
+  /** Add the recipe to the viewer's wishes, shared with their families like any new wish. */
+  protected addWish(): void {
+    const id = this.recipe().id;
+    if (!id || this.wishing()) {
+      return;
+    }
+    this.wishing.set(true);
+    this.wishesApi.createWish({ recipeId: id }).subscribe({
+      next: () => {
+        this.wishing.set(false);
+        this.toast('wishes.added');
+      },
+      error: (err: ApiError) => {
+        this.wishing.set(false);
+        this.error(err);
+      },
+    });
   }
 
   /** Export the recipe as a PDF and trigger a browser download. Self-contained. */
@@ -404,7 +472,7 @@ export class RecipeViewComponent {
     for (const img of r.images ?? []) {
       if (img.id) {
         const imageId = img.id;
-        map.set(imageId, () => this.recipesApi.downloadRecipeImage(recipeId, imageId));
+        map.set(imageId, () => this.recipesApi.downloadRecipeImage(recipeId, imageId, IMAGE_MEDIUM));
       }
     }
     return map;

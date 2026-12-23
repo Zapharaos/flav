@@ -2,6 +2,8 @@ package recipes
 
 import (
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 // TestSharingOverview exercises the recipient-axis supervision view: an owner sharing one
@@ -62,5 +64,52 @@ func TestSharingOverview(t *testing.T) {
 	}
 	if detail.Recipes[0].Permission != SharePermRead {
 		t.Errorf("detail recipe permission = %q, want read", detail.Recipes[0].Permission)
+	}
+}
+
+// TestSharingOverviewPlanning checks that a family or a person reached only through a meal
+// plan, a shopping list or a wish shows up, and that archived entities do not count.
+func TestSharingOverviewPlanning(t *testing.T) {
+	repo, owner := newTestRepo(t)
+	viewer := insertUser(t, repo.conn)
+	fam := makeFamilyWith(t, repo, owner, viewer)
+
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := repo.conn.Exec(query, args...); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	plan, old, list, wish := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	exec(`INSERT INTO meal_plans (id, user_id, name, updated_at) VALUES ($1, $2, 'Week', now())`, plan, owner)
+	exec(`INSERT INTO meal_plans (id, user_id, name, updated_at, archived_at) VALUES ($1, $2, 'Old', now(), now())`, old, owner)
+	exec(`INSERT INTO shopping_lists (id, user_id, name, updated_at) VALUES ($1, $2, 'Market', now())`, list, owner)
+	exec(`INSERT INTO wishes (id, user_id, label, updated_at) VALUES ($1, $2, 'Pizza', now())`, wish, owner)
+	for _, p := range []uuid.UUID{plan, old} {
+		exec(`INSERT INTO meal_plan_family_shares (id, meal_plan_id, family_group_id, created_at) VALUES ($1, $2, $3, now())`, uuid.New(), p, fam)
+	}
+	exec(`INSERT INTO shopping_list_family_shares (id, shopping_list_id, family_group_id, created_at) VALUES ($1, $2, $3, now())`, uuid.New(), list, fam)
+	exec(`INSERT INTO wish_family_shares (id, wish_id, family_group_id, created_at) VALUES ($1, $2, $3, now())`, uuid.New(), wish, fam)
+	exec(`INSERT INTO shopping_list_shares (shopping_list_id, owner_id, shared_with_id, permission, updated_at) VALUES ($1, $2, $3, 'edit', now())`, list, owner, viewer)
+
+	ov, err := repo.SharingOverview(owner)
+	if err != nil || len(ov.Families) != 1 || len(ov.Recipients) != 1 {
+		t.Fatalf("overview = %+v, %v", ov, err)
+	}
+	if f := ov.Families[0]; f.MealPlanCount != 1 || f.ShoppingCount != 1 || f.WishCount != 1 || f.RecipeCount != 0 {
+		t.Errorf("family = %+v", f)
+	}
+	if u := ov.Recipients[0]; u.ShoppingCount != 1 || u.MealPlanCount != 0 || u.Permission != SharePermEdit {
+		t.Errorf("recipient = %+v", u)
+	}
+
+	fd, err := repo.SharingWithFamily(owner, fam)
+	if err != nil || len(fd.MealPlans) != 1 || fd.MealPlans[0].ID != plan || len(fd.ShoppingLists) != 1 ||
+		len(fd.Wishes) != 1 || fd.Wishes[0].Title != "Pizza" {
+		t.Errorf("family detail = %+v, %v", fd, err)
+	}
+	ud, err := repo.SharingWithUser(owner, viewer)
+	if err != nil || len(ud.ShoppingLists) != 1 || len(ud.MealPlans) != 0 {
+		t.Errorf("user detail = %+v, %v", ud, err)
 	}
 }

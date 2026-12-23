@@ -22,6 +22,7 @@ import { ApiError } from '@core/auth';
 import { RecipeFacade, RecipeQuery } from '@core/recipes';
 import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
+import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
 import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
 import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { absoluteUrl } from '@shared/utils/url';
@@ -33,6 +34,7 @@ import { RecipeListingComponent } from '../recipes/recipe-listing.component';
 @Component({
   selector: 'app-collection-detail',
   imports: [
+    CardMenuComponent,
     FamilySharesSelectComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -205,6 +207,21 @@ export class CollectionDetailComponent implements OnInit {
       },
       error: (err: ApiError) => this.error(err),
     });
+  }
+
+  /** The owner's actions, behind the three dots on a phone. */
+  protected menuItems(): CardMenuItem[] {
+    return [
+      { label: this.translate.instant('common.edit'), icon: 'pi-pencil', action: () => this.openEdit() },
+      { label: this.translate.instant('share.title'), icon: 'pi-share-alt', action: () => this.openShare() },
+      {
+        label: this.translate.instant('common.delete'),
+        icon: 'pi-trash',
+        danger: true,
+        separatorBefore: true,
+        action: () => this.confirmDelete(),
+      },
+    ];
   }
 
   protected openShare(): void {

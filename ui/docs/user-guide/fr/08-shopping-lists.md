@@ -2,13 +2,13 @@
 
 ## Créer une liste
 
-Le plus rapide est d'ouvrir un [menu](07-meal-plans.md) et de cliquer sur **Créer une liste de courses**. Vous pouvez aussi :
+Le plus rapide est d'ouvrir un [menu](07-meal-plans.md) et de cliquer sur **Ajouter aux courses**. Vous pouvez aussi :
 
-- cliquer sur **Nouvelle liste** dans la page **Listes de courses**, puis ajouter les articles un par un avec une quantité et une unité ;
-- dans une liste ouverte, utiliser **Importer : Depuis une recette** ou **Depuis un menu** ;
+- cliquer sur **Nouvelle liste** dans la page **Listes de courses** : elle s'ouvre aussitôt, avec la date du jour pour nom, et elle est partagée avec vos familles. Il reste à taper un article dans **Ajouter un article…** : la quantité et l'unité apparaissent à côté ;
+- dans une liste ouverte, ouvrir **Importer**, puis choisir **Depuis une recette** ou **Depuis un menu** ;
 - partir d'une recette, avec **Ajouter à une liste de courses**.
 
-Une même liste peut réunir plusieurs recettes, plusieurs menus et des articles ajoutés à la main.
+Une même liste peut réunir plusieurs recettes, plusieurs menus et des articles ajoutés à la main. Si une seule liste est en cours, **Listes de courses** l'ouvre directement ; **Toutes les listes** affiche les autres et l'historique.
 
 ## Comment Flav fait les totaux
 
@@ -20,11 +20,13 @@ Deux affichages sont proposés : **Par ingrédient** pour faire les courses, **P
 
 ## Au magasin
 
-Cliquez sur **Je fais mes courses** : la liste occupe tout l'écran et n'affiche que ce qu'il faut cocher. L'écran reste allumé si le navigateur le permet.
+Cliquez sur **Je fais mes courses** : la liste occupe tout l'écran et n'affiche que ce qu'il faut cocher, une ligne par ingrédient. Le nombre d'articles restants et **Terminer** restent en bas. L'écran reste allumé si le navigateur le permet.
 
-Vous pouvez cocher la même liste à plusieurs, si chacun a le droit de la modifier. Rechargez la page pour voir ce que les autres ont coché.
+Vous pouvez cocher la même liste à plusieurs, si chacun a le droit de la modifier. Ce que les autres cochent apparaît sur votre écran en une dizaine de secondes.
 
 ## Ajuster une liste
+
+Pour supprimer une ligne, cliquez sur sa croix, ou glissez-la vers la gauche sur un écran tactile.
 
 Dans l'affichage **Par recette** :
 
@@ -35,4 +37,6 @@ Modifier une recette ne modifie pas les listes déjà créées : retirez la rece
 
 ## Terminer une liste
 
-**Terminer** déplace la liste dans l'onglet **Historique**, où vous seul pouvez encore la voir. **Rouvrir** la fait revenir. Seul l'auteur peut terminer, partager ou supprimer une liste.
+**Terminer** se trouve à côté de **Je fais mes courses**, et en bas de l'écran pendant les courses. Flav demande confirmation s'il reste des articles à cocher. **Terminer** déplace la liste dans l'onglet **Historique**, où vous seul pouvez encore la voir. **Rouvrir** la fait revenir. Seul l'auteur peut terminer, partager ou supprimer une liste.
+
+Une liste que vous oubliez de terminer l'est toute seule un jour après son dernier article coché.

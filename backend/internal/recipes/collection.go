@@ -41,6 +41,9 @@ type Collection struct {
 	dbutils.ModelTimes
 
 	RecipeCount int `json:"recipeCount" db:"recipe_count"`
+	// Covers are the images of a few recipes the viewer can see in the collection, newest
+	// first, to illustrate it. Populated by ListCollections only.
+	Covers []CollectionCover `json:"covers" db:"-"`
 	// Fields populated by the unified listing query.
 	OwnerEmail string `json:"ownerEmail" db:"owner_email"`
 	OwnerName  string `json:"ownerName" db:"owner_name"`
@@ -64,6 +67,18 @@ type Collection struct {
 	// decodeCollectionShareSummary and cleared so they never reach the JSON response.
 	FamilySharesRaw []byte `json:"-" db:"family_shares"`
 	SharedWithRaw   []byte `json:"-" db:"shared_with"`
+}
+
+// CollectionCover points to the main image of a recipe, of a collection or a meal plan.
+type CollectionCover struct {
+	RecipeID uuid.UUID `json:"recipeId"`
+	ImageID  uuid.UUID `json:"imageId"`
+}
+
+// IngredientThumb points to the image of an ingredient.
+type IngredientThumb struct {
+	IngredientID uuid.UUID `json:"ingredientId"`
+	ImageID      uuid.UUID `json:"imageId"`
 }
 
 // CollectionInput is the create/update payload for a collection.

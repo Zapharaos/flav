@@ -313,6 +313,20 @@ func (mr *MockRepositoryMockRecorder) ListShoppingLists(viewerID, filter any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListShoppingLists", reflect.TypeOf((*MockRepository)(nil).ListShoppingLists), viewerID, filter)
 }
 
+// MarkRecipeCooked mocks base method.
+func (m *MockRepository) MarkRecipeCooked(userID, recipeID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MarkRecipeCooked", userID, recipeID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// MarkRecipeCooked indicates an expected call of MarkRecipeCooked.
+func (mr *MockRepositoryMockRecorder) MarkRecipeCooked(userID, recipeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkRecipeCooked", reflect.TypeOf((*MockRepository)(nil).MarkRecipeCooked), userID, recipeID)
+}
+
 // PatchMealPlanEntry mocks base method.
 func (m *MockRepository) PatchMealPlanEntry(actorID, mealPlanID, entryID uuid.UUID, patch planning.MealPlanEntryPatch) error {
 	m.ctrl.T.Helper()

@@ -5,7 +5,8 @@ import "github.com/google/uuid"
 // The "sharing overview" is the recipient-axis mirror of the per-entity share lists: instead
 // of "who can see THIS recipe", it answers "what does THIS person / family see of mine, and
 // through which grant". It is a read-only aggregation over the recipe/notebook/collection
-// share tables and the recipe/collection family-grant tables — no table of its own.
+// share tables, the meal-plan and shopping-list ones, and the family-grant tables — no table
+// of its own. Archived plans and lists are left out: recipients do not see them.
 
 // SharingOverview is the top-level supervision payload for an owner: every user and every
 // family group that reaches at least one of the owner's recipes or collections, each with a
@@ -25,6 +26,8 @@ type SharingRecipient struct {
 	Email           string    `json:"email" db:"email"`
 	RecipeCount     int64     `json:"recipeCount" db:"recipe_count"`
 	CollectionCount int64     `json:"collectionCount" db:"collection_count"`
+	MealPlanCount   int64     `json:"mealPlanCount" db:"meal_plan_count"`
+	ShoppingCount   int64     `json:"shoppingListCount" db:"shopping_list_count"`
 	NotebookShared  bool      `json:"notebookShared" db:"notebook_shared"`
 	Permission      string    `json:"permission" db:"-"`
 	PermRank        int       `json:"-" db:"perm_rank"`
@@ -37,6 +40,9 @@ type SharingFamily struct {
 	Name            string    `json:"name" db:"name"`
 	RecipeCount     int64     `json:"recipeCount" db:"recipe_count"`
 	CollectionCount int64     `json:"collectionCount" db:"collection_count"`
+	MealPlanCount   int64     `json:"mealPlanCount" db:"meal_plan_count"`
+	ShoppingCount   int64     `json:"shoppingListCount" db:"shopping_list_count"`
+	WishCount       int64     `json:"wishCount" db:"wish_count"`
 }
 
 // SharingItem is one recipe or collection a recipient reaches, tagged with the grant that
@@ -56,10 +62,15 @@ type UserSharingDetail struct {
 	NotebookPermission string        `json:"notebookPermission,omitempty"`
 	Recipes            []SharingItem `json:"recipes"`
 	Collections        []SharingItem `json:"collections"`
+	MealPlans          []SharingItem `json:"mealPlans"`
+	ShoppingLists      []SharingItem `json:"shoppingLists"`
 }
 
 // FamilySharingDetail is the drill-down for one family group.
 type FamilySharingDetail struct {
-	Recipes     []SharingItem `json:"recipes"`
-	Collections []SharingItem `json:"collections"`
+	Recipes       []SharingItem `json:"recipes"`
+	Collections   []SharingItem `json:"collections"`
+	MealPlans     []SharingItem `json:"mealPlans"`
+	ShoppingLists []SharingItem `json:"shoppingLists"`
+	Wishes        []SharingItem `json:"wishes"`
 }

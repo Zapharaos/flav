@@ -6,10 +6,11 @@ import { Dialog } from 'primeng/dialog';
 import { Skeleton } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
-import { forkJoin, Observable } from 'rxjs';
+import { forkJoin, map, Observable, switchMap } from 'rxjs';
 
 import {
   CollectionsService,
+  MealPlansService,
   RecipeCollectionsService,
   RecipeSharingService,
   RecipesFamilySharingDetail,
@@ -18,6 +19,8 @@ import {
   RecipesSharingOverview,
   RecipesSharingRecipient,
   RecipesUserSharingDetail,
+  ShoppingListsService,
+  WishesService,
 } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
@@ -26,12 +29,16 @@ import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-a
 
 type DetailKind = 'user' | 'family';
 
+/** What can be shared, in display order. Wishes are only ever shared with families. */
+const ITEM_KINDS = ['recipes', 'collections', 'mealPlans', 'shoppingLists', 'wishes'] as const;
+type ItemKind = (typeof ITEM_KINDS)[number];
+type Detail = RecipesUserSharingDetail & RecipesFamilySharingDetail;
+
 /**
  * Sharing supervision — recipient-axis audit of everything the user shares.
- * Lives under Profile (owner-side management, next to Family). Lists every
- * person and family group that can reach at least one recipe or collection,
- * with drill-down to the exact entities and one-click (confirmed) revocation,
- * including bulk revocation of a selection.
+ * Lists every person and family group the user shares something with, with
+ * drill-down to the exact entities and one-click (confirmed) revocation, including
+ * bulk revocation of a selection.
  */
 @Component({
   selector: 'app-sharing-overview',
@@ -52,6 +59,9 @@ export class SharingOverviewComponent implements OnInit {
   private readonly sharingApi = inject(RecipeSharingService);
   private readonly collectionsApi = inject(RecipeCollectionsService);
   private readonly collectionsFamilyApi = inject(CollectionsService);
+  private readonly mealPlansApi = inject(MealPlansService);
+  private readonly shoppingListsApi = inject(ShoppingListsService);
+  private readonly wishesApi = inject(WishesService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
@@ -70,37 +80,26 @@ export class SharingOverviewComponent implements OnInit {
   protected readonly detailLoading = signal(false);
   protected readonly detailRecipient = signal<RecipesSharingRecipient | null>(null);
   protected readonly detailFamily = signal<RecipesSharingFamily | null>(null);
-  protected readonly userDetail = signal<RecipesUserSharingDetail | null>(null);
-  protected readonly familyDetail = signal<RecipesFamilySharingDetail | null>(null);
+  protected readonly detail = signal<Detail | null>(null);
 
-  /** Selection for bulk revocation, keyed by entity id. */
-  protected readonly selectedRecipeIds = signal<Set<string>>(new Set());
-  protected readonly selectedCollectionIds = signal<Set<string>>(new Set());
+  /** Selection for bulk revocation, as `kind:id`. */
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly busy = signal(false);
 
-  protected readonly detailRecipes = computed<RecipesSharingItem[]>(() =>
-    this.detailKind() === 'user'
-      ? (this.userDetail()?.recipes ?? [])
-      : (this.familyDetail()?.recipes ?? []),
+  /** The kinds that hold something, each with its items. */
+  protected readonly sections = computed(() =>
+    ITEM_KINDS.map((kind) => ({ kind, items: this.detail()?.[kind] ?? [] })).filter(
+      (s) => s.items.length > 0,
+    ),
   );
-  protected readonly detailCollections = computed<RecipesSharingItem[]>(() =>
-    this.detailKind() === 'user'
-      ? (this.userDetail()?.collections ?? [])
-      : (this.familyDetail()?.collections ?? []),
-  );
-  protected readonly notebookShared = computed(
-    () => this.detailKind() === 'user' && !!this.userDetail()?.notebookShared,
-  );
-  protected readonly selectionCount = computed(
-    () => this.selectedRecipeIds().size + this.selectedCollectionIds().size,
-  );
+  protected readonly notebookShared = computed(() => !!this.detail()?.notebookShared);
 
   ngOnInit(): void {
     this.load();
   }
 
   private load(): void {
-    this.loading.set(true);
+    this.loading.set(!this.overview());
     this.sharingApi.getSharingOverview().subscribe({
       next: (o) => {
         this.overview.set(o);
@@ -114,40 +113,51 @@ export class SharingOverviewComponent implements OnInit {
     });
   }
 
+  /** "3 recipes · 1 menu": only what is shared. */
+  protected summary(r: RecipesSharingRecipient & RecipesSharingFamily): string {
+    const counts: Record<ItemKind, number | undefined> = {
+      recipes: r.recipeCount,
+      collections: r.collectionCount,
+      mealPlans: r.mealPlanCount,
+      shoppingLists: r.shoppingListCount,
+      wishes: r.wishCount,
+    };
+    return ITEM_KINDS.filter((kind) => counts[kind])
+      .map((kind) => this.translate.instant('sharing.count.' + kind, { count: counts[kind] }))
+      .join(' · ');
+  }
+
   // ── Open drill-down ─────────────────────────────────────────────────────
   protected openUser(r: RecipesSharingRecipient): void {
-    if (!r.userId) return;
-    this.resetSelection();
     this.detailKind.set('user');
     this.detailRecipient.set(r);
     this.detailFamily.set(null);
-    this.userDetail.set(null);
-    this.detailOpen.set(true);
-    this.detailLoading.set(true);
-    this.sharingApi.getSharingWithUser(r.userId).subscribe({
-      next: (d) => {
-        this.userDetail.set(d);
-        this.detailLoading.set(false);
-      },
-      error: (err: ApiError) => {
-        this.error(err);
-        this.detailLoading.set(false);
-      },
-    });
+    this.openDetail();
   }
 
   protected openFamily(f: RecipesSharingFamily): void {
-    if (!f.familyId) return;
-    this.resetSelection();
     this.detailKind.set('family');
     this.detailFamily.set(f);
     this.detailRecipient.set(null);
-    this.familyDetail.set(null);
+    this.openDetail();
+  }
+
+  private openDetail(): void {
+    this.selected.set(new Set());
+    this.detail.set(null);
     this.detailOpen.set(true);
     this.detailLoading.set(true);
-    this.sharingApi.getSharingWithFamily(f.familyId).subscribe({
+    this.loadDetail();
+  }
+
+  private loadDetail(): void {
+    const userId = this.detailRecipient()?.userId;
+    const request: Observable<Detail> = userId
+      ? this.sharingApi.getSharingWithUser(userId)
+      : this.sharingApi.getSharingWithFamily(this.detailFamily()!.familyId!);
+    request.subscribe({
       next: (d) => {
-        this.familyDetail.set(d);
+        this.detail.set(d);
         this.detailLoading.set(false);
       },
       error: (err: ApiError) => {
@@ -157,48 +167,57 @@ export class SharingOverviewComponent implements OnInit {
     });
   }
 
-  private resetSelection(): void {
-    this.selectedRecipeIds.set(new Set());
-    this.selectedCollectionIds.set(new Set());
+  protected isSelected(kind: ItemKind, id?: string): boolean {
+    return this.selected().has(`${kind}:${id}`);
   }
 
-  protected toggleRecipe(id: string | undefined, checked: boolean): void {
-    if (!id) return;
-    const next = new Set(this.selectedRecipeIds());
-    checked ? next.add(id) : next.delete(id);
-    this.selectedRecipeIds.set(next);
+  protected toggle(kind: ItemKind, id: string | undefined, checked: boolean): void {
+    const next = new Set(this.selected());
+    if (checked) {
+      next.add(`${kind}:${id}`);
+    } else {
+      next.delete(`${kind}:${id}`);
+    }
+    this.selected.set(next);
   }
 
-  protected toggleCollection(id: string | undefined, checked: boolean): void {
-    if (!id) return;
-    const next = new Set(this.selectedCollectionIds());
-    checked ? next.add(id) : next.delete(id);
-    this.selectedCollectionIds.set(next);
-  }
-
-  protected isRecipeSelected(id?: string): boolean {
-    return !!id && this.selectedRecipeIds().has(id);
-  }
-
-  protected isCollectionSelected(id?: string): boolean {
-    return !!id && this.selectedCollectionIds().has(id);
-  }
-
-  // ── Single revocation (confirmed) ───────────────────────────────────────
-  protected confirmUnshareRecipe(item: RecipesSharingItem): void {
-    if (!item.id) return;
+  // ── Revocation (always confirmed) ───────────────────────────────────────
+  protected confirmUnshare(kind: ItemKind, item: RecipesSharingItem): void {
     this.confirmRevoke(
-      this.translate.instant('sharing.confirm.recipe', { title: item.title ?? '' }),
-      () => this.revokeRecipe(item.id!),
+      this.translate.instant('sharing.confirm.item', { title: item.title ?? '' }),
+      () => this.runRevoke(this.revoke(kind, item.id!), () => this.toast('sharing.toast.revoked')),
     );
   }
 
-  protected confirmUnshareCollection(item: RecipesSharingItem): void {
-    if (!item.id) return;
-    this.confirmRevoke(
-      this.translate.instant('sharing.confirm.collection', { title: item.title ?? '' }),
-      () => this.revokeCollection(item.id!),
-    );
+  private revoke(kind: ItemKind, id: string): Observable<unknown> {
+    const userId = this.detailRecipient()?.userId;
+    const familyId = this.detailFamily()?.familyId ?? '';
+    switch (kind) {
+      case 'recipes':
+        return userId
+          ? this.sharingApi.unshareRecipe(id, userId)
+          : this.sharingApi.unshareRecipeFromFamily(id, familyId);
+      case 'collections':
+        return userId
+          ? this.collectionsApi.unshareCollection(id, userId)
+          : this.collectionsFamilyApi.unshareCollectionFromFamily(id, familyId);
+      case 'mealPlans':
+        return userId
+          ? this.mealPlansApi.unshareMealPlan(id, userId)
+          : this.mealPlansApi.unshareMealPlanFromFamily(id, familyId);
+      case 'shoppingLists':
+        return userId
+          ? this.shoppingListsApi.unshareShoppingList(id, userId)
+          : this.shoppingListsApi.unshareShoppingListFromFamily(id, familyId);
+      case 'wishes':
+        return this.wishesApi.listWishFamilyShares(id).pipe(
+          switchMap((ids) =>
+            this.wishesApi.setWishFamilyShares(id, {
+              familyIds: (ids ?? []).filter((other) => other !== familyId),
+            }),
+          ),
+        );
+    }
   }
 
   protected confirmStopNotebook(): void {
@@ -210,8 +229,7 @@ export class SharingOverviewComponent implements OnInit {
         next: () => {
           this.busy.set(false);
           this.toast('sharing.toast.notebookStopped');
-          // Reflect locally, then refresh the overview tallies.
-          this.userDetail.update((d) => (d ? { ...d, notebookShared: false } : d));
+          this.loadDetail();
           this.load();
         },
         error: (err: ApiError) => {
@@ -222,99 +240,71 @@ export class SharingOverviewComponent implements OnInit {
     });
   }
 
-  private revokeRecipe(id: string): void {
-    const req =
-      this.detailKind() === 'user'
-        ? this.sharingApi.unshareRecipe(id, this.detailRecipient()!.userId!)
-        : this.sharingApi.unshareRecipeFromFamily(id, this.detailFamily()!.familyId!);
-    this.runRevoke(req, () => this.dropRecipe(id));
-  }
-
-  private revokeCollection(id: string): void {
-    const req =
-      this.detailKind() === 'user'
-        ? this.collectionsApi.unshareCollection(id, this.detailRecipient()!.userId!)
-        : this.collectionsFamilyApi.unshareCollectionFromFamily(id, this.detailFamily()!.familyId!);
-    this.runRevoke(req, () => this.dropCollection(id));
-  }
-
-  // ── Bulk revocation of the current selection (confirmed) ────────────────
   protected confirmBulkUnshare(): void {
-    const count = this.selectionCount();
-    if (count === 0) return;
+    const count = this.selected().size;
     this.confirmRevoke(this.translate.instant('sharing.confirm.bulk', { count }), () =>
       this.bulkUnshare(),
     );
   }
 
   private bulkUnshare(): void {
-    const recipeIds = [...this.selectedRecipeIds()];
-    const collectionIds = [...this.selectedCollectionIds()];
-    const audience =
-      this.detailKind() === 'user'
-        ? { userIds: [this.detailRecipient()!.userId!] }
-        : { familyIds: [this.detailFamily()!.familyId!] };
+    const ids = (kind: ItemKind) =>
+      (this.detail()?.[kind] ?? []).map((i) => i.id!).filter((id) => this.isSelected(kind, id));
+    const userId = this.detailRecipient()?.userId;
+    const audience = userId
+      ? { userIds: [userId] }
+      : { familyIds: [this.detailFamily()!.familyId!] };
 
     const calls: Observable<{ applied?: number; skipped?: number }>[] = [];
-    if (recipeIds.length) {
-      calls.push(this.sharingApi.bulkUnshareRecipes({ recipeIds, ...audience }));
+    if (ids('recipes').length) {
+      calls.push(this.sharingApi.bulkUnshareRecipes({ recipeIds: ids('recipes'), ...audience }));
     }
-    if (collectionIds.length) {
-      calls.push(this.collectionsApi.bulkUnshareCollections({ collectionIds, ...audience }));
+    if (ids('collections').length) {
+      calls.push(
+        this.collectionsApi.bulkUnshareCollections({ collectionIds: ids('collections'), ...audience }),
+      );
     }
-    if (!calls.length) return;
-
-    this.busy.set(true);
-    forkJoin(calls).subscribe({
-      next: (results) => {
-        const applied = results.reduce((s, r) => s + (r.applied ?? 0), 0);
-        const skipped = results.reduce((s, r) => s + (r.skipped ?? 0), 0);
-        this.busy.set(false);
-        this.messages.add({
-          severity: 'success',
-          summary: this.translate.instant('toast.success'),
-          detail: this.translate.instant('sharing.toast.bulkResult', { applied, skipped }),
-        });
-        recipeIds.forEach((id) => this.dropRecipe(id));
-        collectionIds.forEach((id) => this.dropCollection(id));
-        this.resetSelection();
-        this.load();
+    // The others have no bulk endpoint.
+    for (const kind of ['mealPlans', 'shoppingLists', 'wishes'] as const) {
+      calls.push(...ids(kind).map((id) => this.revoke(kind, id).pipe(map(() => ({ applied: 1 })))));
+    }
+    let applied = 0;
+    let skipped = 0;
+    this.runRevoke(
+      forkJoin(calls).pipe(
+        map((results) => {
+          applied = results.reduce((sum, r) => sum + (r.applied ?? 0), 0);
+          skipped = results.reduce((sum, r) => sum + (r.skipped ?? 0), 0);
+        }),
+      ),
+      () => {
+        this.toast('sharing.toast.bulkRevoked', { count: applied });
+        if (skipped) {
+          this.toast('sharing.toast.bulkSkipped', { count: skipped }, 'warn');
+        }
       },
-      error: (err: ApiError) => {
-        this.busy.set(false);
-        this.error(err);
-      },
-    });
+    );
   }
 
+  /** Run a revocation, then show what is really left: also on failure, a bulk one may be half done. */
   private runRevoke(req: Observable<unknown>, onDone: () => void): void {
     this.busy.set(true);
+    const reload = () => {
+      this.busy.set(false);
+      this.selected.set(new Set());
+      this.loadDetail();
+      this.load();
+    };
     req.subscribe({
       next: () => {
-        this.busy.set(false);
-        this.toast('sharing.toast.revoked');
         onDone();
-        this.load();
+        reload();
       },
       error: (err: ApiError) => {
-        this.busy.set(false);
         this.error(err);
+        reload();
       },
     });
-  }
-
-  private dropRecipe(id: string): void {
-    const drop = (items?: RecipesSharingItem[]) => (items ?? []).filter((i) => i.id !== id);
-    this.userDetail.update((d) => (d ? { ...d, recipes: drop(d.recipes) } : d));
-    this.familyDetail.update((d) => (d ? { ...d, recipes: drop(d.recipes) } : d));
-    this.toggleRecipe(id, false);
-  }
-
-  private dropCollection(id: string): void {
-    const drop = (items?: RecipesSharingItem[]) => (items ?? []).filter((i) => i.id !== id);
-    this.userDetail.update((d) => (d ? { ...d, collections: drop(d.collections) } : d));
-    this.familyDetail.update((d) => (d ? { ...d, collections: drop(d.collections) } : d));
-    this.toggleCollection(id, false);
   }
 
   private confirmRevoke(message: string, accept: () => void): void {
@@ -329,11 +319,11 @@ export class SharingOverviewComponent implements OnInit {
     });
   }
 
-  private toast(key: string): void {
+  private toast(key: string, params?: object, severity: 'success' | 'warn' = 'success'): void {
     this.messages.add({
-      severity: 'success',
-      summary: this.translate.instant('toast.success'),
-      detail: this.translate.instant(key),
+      severity,
+      summary: this.translate.instant(severity === 'warn' ? 'toast.info' : 'toast.success'),
+      detail: this.translate.instant(key, params),
     });
   }
 

@@ -41,7 +41,6 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
         path: '/app/favorites',
         icon: 'pi pi-star',
         labelKey: 'nav.favorites',
-        shortLabelKey: 'nav.short.favorites',
       },
       { path: '/app/collections', icon: 'pi pi-folder', labelKey: 'nav.collections' },
       { path: '/app/references', icon: 'pi pi-tags', labelKey: 'nav.references' },
@@ -55,9 +54,13 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
         path: '/app/wishes',
         icon: 'pi pi-heart',
         labelKey: 'nav.wishes',
-        shortLabelKey: 'nav.short.wishes',
       },
-      { path: '/app/meal-plans', icon: 'pi pi-calendar', labelKey: 'nav.mealPlans' },
+      {
+        path: '/app/meal-plans',
+        icon: 'pi pi-calendar',
+        labelKey: 'nav.mealPlans',
+        shortLabelKey: 'nav.short.mealPlans',
+      },
       {
         path: '/app/shopping-lists',
         icon: 'pi pi-shopping-cart',
@@ -70,18 +73,17 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
     id: 'family',
     labelKey: 'nav.group.family',
     items: [
-      { path: '/app/profile/family', icon: 'pi pi-users', labelKey: 'nav.family' },
-      { path: '/app/profile/sharing', icon: 'pi pi-share-alt', labelKey: 'nav.sharing' },
+      { path: '/app/family', icon: 'pi pi-users', labelKey: 'nav.family' },
+      { path: '/app/sharing', icon: 'pi pi-share-alt', labelKey: 'nav.sharing' },
     ],
   },
 ];
 
-/** First bottom link, carrying the unread badge. Also shown in the mobile bottom bar. */
+/** First bottom link, carrying the unread badge. */
 export const NOTIFICATIONS_NAV: NavItem = {
   path: '/app/notifications',
   icon: 'pi pi-bell',
   labelKey: 'nav.notifications',
-  shortLabelKey: 'nav.short.notifications',
 };
 
 /** Administration & settings, pinned just above the profile footer. */
@@ -93,11 +95,11 @@ export const BOTTOM_NAV: readonly NavItem[] = [
 
 /**
  * The four features surfaced directly in the mobile bottom tab bar. Everything
- * else is reachable through the topbar burger menu. Paths must exist in MAIN_GROUPS.
+ * else is reachable through its "More" menu. Paths must exist in MAIN_GROUPS.
  */
 export const MOBILE_PRIMARY_PATHS: readonly string[] = [
   '/app/dashboard',
   '/app/recipes',
-  '/app/favorites',
+  '/app/meal-plans',
   '/app/shopping-lists',
 ];

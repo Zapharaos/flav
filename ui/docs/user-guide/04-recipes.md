@@ -4,7 +4,7 @@ The **Recipes** page lists every recipe you can see: yours, those your families 
 
 ## Find a recipe
 
-Type a word in the search box, change the **Sort** order, or open **Filters**: origin, family, author, status, course, diet, cuisine type, tags, difficulty, price, scores, total time and calories. With several diets ticked, only recipes that match all of them are shown. **Reset** clears the filters.
+Type a word in the search box, change the **Sort** order, or open **Filters**: origin, family, course, diet, tags and total time. **More filters** adds author, status, cuisine type, difficulty, price, scores and calories. With several diets ticked, only recipes that match all of them are shown. **Reset** clears the filters. When you open a recipe and go back, you find your search and your place in the list again.
 
 ## Write a recipe
 
@@ -19,11 +19,11 @@ Click **New recipe**. Only the title is required; everything else can be added l
 - **Source link** and **Note**: where the recipe comes from, and your remarks.
 - **Shared with**: the families that can see the recipe. All of yours are ticked by default.
 
-Drag ingredients, utensils and steps by their handle to reorder them. Finish with **Save**.
+Drag ingredients, utensils and steps by their handle to reorder them. Finish with **Save**. If you leave the page before saving, Flav warns you that your changes will be lost.
 
 > **Your note is not private.** Anyone who can see the recipe can also read its note.
 
-The **status** (draft, published, archived) is a label to sort your recipes and filter the list. It does not hide a recipe: to keep one to yourself, remove the families in **Shared with**.
+The **status** helps you sort your recipes. A **draft** stays private, whoever it is shared with: sharing starts when you publish it. Published and archived recipes are visible to the people they are shared with. To keep one of those to yourself, remove the families in **Shared with**.
 
 ## Photos and videos
 
@@ -31,15 +31,18 @@ In the form, drop your files in the **Images** area or click it to browse. The s
 
 By default, a recipe accepts 20 images (JPEG, PNG, WebP or GIF, 10 MB each) and 5 videos (MP4 or WebM, 200 MB each). On an existing recipe, photos are added and removed immediately, without waiting for **Save**.
 
+On the recipe page, click a picture to open it full screen, then swipe or use the arrows to go through the other photos and the videos. A picture with a transparent background, such as a plate cut out as a PNG, is shown whole instead of cropped.
+
 ## Cook a recipe
 
 - **Change the number of people**: use the **−** and **+** buttons next to the ingredients. The quantities follow; the recipe itself is not changed.
-- **Cook**: opens cook mode, a full-screen view with the ingredients and the steps in large type. Your device's screen stays on if the browser allows it. Close it with **Close** or Esc.
+- **Cook**: opens cook mode, a full-screen view with the ingredients and the steps in large type. Tap the number of a step to tick it off. When a step has a duration, a button starts its timer, which beeps at the end. At the end, **I cooked this recipe** tells Flav you made it, for better suggestions. Your device's screen stays on if the browser allows it. Leave with **Close** or Esc: the ticks and timers are then lost.
 
 ## Do more with a recipe
 
-- **Add to a menu** or **Add to a shopping list**: choose the target and the number of people.
-- **Star**: adds the recipe to your favorites.
+- **Add to a menu** or **Add to a shopping list**: the one in progress is already chosen; pick another or a new one if you like, and the number of people.
+- **Add to wishes** (⋮ menu on a phone): keeps the idea in the family's [wishes](09-wishes.md).
+- **Star**: adds the recipe to your favorites, whether it is yours or not.
 - **Export PDF**: downloads a file to print, with the recipe's original quantities.
 - **Share**: see [Family and sharing](06-family-and-sharing.md). Only the author can share a recipe.
 - **Duplicate** (⋮ menu): creates a copy in your own recipes, with its photos. Handy for making your own version of someone else's recipe. Your changes do not affect the original, and the copy is shared with all your families until you decide otherwise.

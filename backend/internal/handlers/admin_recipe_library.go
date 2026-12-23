@@ -210,7 +210,7 @@ func DeleteIngredientImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if storage.R() != nil {
-		if delErr := storage.R().Delete(img.StorageKey); delErr != nil {
+		if delErr := imagesvc.DeleteBlob(img.StorageKey); delErr != nil {
 			zap.L().Warn("Failed to delete ingredient image blob", zap.String("key", img.StorageKey), zap.Error(delErr))
 		}
 	}
@@ -410,7 +410,7 @@ func DeleteUtensilImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if storage.R() != nil {
-		if delErr := storage.R().Delete(img.StorageKey); delErr != nil {
+		if delErr := imagesvc.DeleteBlob(img.StorageKey); delErr != nil {
 			zap.L().Warn("Failed to delete utensil image blob", zap.String("key", img.StorageKey), zap.Error(delErr))
 		}
 	}

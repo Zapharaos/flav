@@ -508,3 +508,107 @@ func TestListCollectionsPagination(t *testing.T) {
 		t.Errorf("Normalize did not clamp limit: %d", f.Limit)
 	}
 }
+
+// TestRepoCollectionCovers checks which images illustrate a listed collection: the cover
+// first, never a video, and not the drafts of someone else.
+func TestRepoCollectionCovers(t *testing.T) {
+	repo, owner := newTestRepo(t)
+	viewer := insertUser(t, repo.conn)
+	colID, err := repo.CreateCollection(owner, CollectionInput{Name: "Covers", FamilyIDs: &[]uuid.UUID{}})
+	if err != nil {
+		t.Fatalf("CreateCollection: %v", err)
+	}
+	if _, err := repo.ShareCollection(owner, colID, viewer, SharePermRead); err != nil {
+		t.Fatalf("ShareCollection: %v", err)
+	}
+	add := func(status string, roles ...string) map[string]uuid.UUID {
+		in := sampleInput()
+		in.Status = status
+		rid, err := repo.Create(owner, in)
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		if err := repo.AddRecipeToCollection(owner, colID, rid); err != nil {
+			t.Fatalf("AddRecipeToCollection: %v", err)
+		}
+		ids := map[string]uuid.UUID{}
+		for _, role := range roles {
+			img := RecipeImage{ID: uuid.New(), RecipeID: rid, UserID: owner, Role: role, FileName: "x", StorageKey: uuid.NewString()}
+			if err := repo.CreateRecipeImage(img); err != nil {
+				t.Fatalf("CreateRecipeImage: %v", err)
+			}
+			ids[role] = img.ID
+		}
+		return ids
+	}
+	published := add(StatusPublished, ImageGallery, ImageCover)
+	draft := add(StatusDraft, ImageCover)
+	add(StatusPublished, ImageVideo)
+
+	covers := func(user uuid.UUID) map[uuid.UUID]bool {
+		cols, _, err := repo.ListCollections(user, CollectionListFilter{Search: "Covers"})
+		if err != nil || len(cols) != 1 {
+			t.Fatalf("ListCollections = %d collections (err %v), want 1", len(cols), err)
+		}
+		got := map[uuid.UUID]bool{}
+		for _, c := range cols[0].Covers {
+			got[c.ImageID] = true
+		}
+		return got
+	}
+	if got := covers(owner); len(got) != 2 || !got[published[ImageCover]] || !got[draft[ImageCover]] {
+		t.Errorf("owner covers = %v, want the published and the draft covers", got)
+	}
+	if got := covers(viewer); len(got) != 1 || !got[published[ImageCover]] {
+		t.Errorf("viewer covers = %v, want only the published cover", got)
+	}
+}
+
+// TestRepoThumbs covers the pictures of the dashboard: the order asked, the cover before the
+// other images, never a video, and only up to the limit.
+func TestRepoThumbs(t *testing.T) {
+	repo, owner := newTestRepo(t)
+	recipe := func(roles ...string) (uuid.UUID, map[string]uuid.UUID) {
+		rid, err := repo.Create(owner, sampleInput())
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		ids := map[string]uuid.UUID{}
+		for _, role := range roles {
+			img := RecipeImage{ID: uuid.New(), RecipeID: rid, UserID: owner, Role: role, FileName: "x", StorageKey: uuid.NewString()}
+			if err := repo.CreateRecipeImage(img); err != nil {
+				t.Fatalf("CreateRecipeImage: %v", err)
+			}
+			ids[role] = img.ID
+		}
+		return rid, ids
+	}
+	a, aImgs := recipe(ImageGallery, ImageCover)
+	b, _ := recipe(ImageVideo)
+	c, cImgs := recipe(ImageGallery)
+
+	covers, err := repo.RecipeCovers([]uuid.UUID{c, b, a}, 5)
+	if err != nil || len(covers) != 2 || covers[0].ImageID != cImgs[ImageGallery] || covers[1].ImageID != aImgs[ImageCover] {
+		t.Fatalf("RecipeCovers = %v (err %v), want c then the cover of a", covers, err)
+	}
+	if covers, err = repo.RecipeCovers([]uuid.UUID{a, c}, 1); err != nil || len(covers) != 1 || covers[0].RecipeID != a {
+		t.Fatalf("RecipeCovers(limit 1) = %v (err %v), want a only", covers, err)
+	}
+
+	var ingredients []uuid.UUID
+	for range 2 {
+		id, err := repo.CreateIngredient(owner, "Thumb "+uuid.NewString())
+		if err != nil {
+			t.Fatalf("CreateIngredient: %v", err)
+		}
+		ingredients = append(ingredients, id)
+	}
+	img := IngredientImage{ID: uuid.New(), IngredientID: ingredients[1], FileName: "x", StorageKey: uuid.NewString()}
+	if err := repo.CreateIngredientImage(img); err != nil {
+		t.Fatalf("CreateIngredientImage: %v", err)
+	}
+	thumbs, err := repo.IngredientThumbs(ingredients, 5)
+	if err != nil || len(thumbs) != 1 || thumbs[0].ImageID != img.ID {
+		t.Fatalf("IngredientThumbs = %v (err %v), want the second ingredient only", thumbs, err)
+	}
+}

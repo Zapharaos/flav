@@ -9,7 +9,9 @@
  */
 import { PlanningUpcomingEntry } from './planningUpcomingEntry';
 import { WishesWish } from './wishesWish';
+import { RecipesCollectionCover } from './recipesCollectionCover';
 import { RecipesRecipeWithRelations } from './recipesRecipeWithRelations';
+import { RecipesIngredientThumb } from './recipesIngredientThumb';
 import { PlanningMealPlan } from './planningMealPlan';
 import { PlanningShoppingList } from './planningShoppingList';
 import { RecipesSourceCounts } from './recipesSourceCounts';
@@ -25,15 +27,16 @@ export interface HandlersDashboardResponse {
      * LatestMealPlan / LatestShoppingList are the viewer\'s most recently updated active entities (own or accessible), for quick access. Nil when none exist.
      */
     latestMealPlan?: PlanningMealPlan;
+    /**
+     * LatestMealPlanCovers / LatestShoppingListThumbs illustrate the two above: a few pictures of the plan\'s recipes, and of the ingredients, those left to buy first.
+     */
+    latestMealPlanCovers?: Array<RecipesCollectionCover>;
     latestShoppingList?: PlanningShoppingList;
+    latestShoppingListThumbs?: Array<RecipesIngredientThumb>;
     /**
      * NewRecipes are the most recently created recipes shared with the viewer (family or explicit share), newest first — never the viewer\'s own.
      */
     newRecipes?: Array<RecipesRecipeWithRelations>;
-    /**
-     * RandomRecipe is one random accessible recipe (the \"surprise me\" pick). Nil when the viewer has no accessible recipe.
-     */
-    randomRecipe?: RecipesRecipeWithRelations;
     /**
      * RecipeCounts are the recipe KPIs: accessible recipes split by origin (mine / family / shared) plus the total.
      */

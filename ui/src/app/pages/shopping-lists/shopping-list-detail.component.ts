@@ -2,17 +2,19 @@
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   HostListener,
   inject,
   input,
   OnInit,
   signal,
 } from '@angular/core';
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin, Observable } from 'rxjs';
+import { filter, forkJoin, interval, Observable, Subscription } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
@@ -50,10 +52,14 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
 import { ShareSummaryComponent } from '@shared/components/share-summary/share-summary.component';
 import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
 import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
+import { SwipeAction, SwipeRowComponent } from '@shared/components/swipe-row/swipe-row.component';
 import { absoluteUrl } from '@shared/utils/url';
 import { canEdit, isOwner } from '@shared/utils/permission';
 import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.component';
+
+/** How often the list is read again, to see what the others checked. */
+const REFRESH_MS = 10_000;
 
 @Component({
   selector: 'app-shopping-list-detail',
@@ -78,6 +84,7 @@ import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.com
     UserAvatarComponent,
     ComboboxComponent,
     LibraryThumbComponent,
+    SwipeRowComponent,
     RecipeCoverComponent,
     RecipePickerDialogComponent,
   ],
@@ -91,16 +98,8 @@ export class ShoppingListDetailComponent implements OnInit {
   private readonly libraryLookup = inject(LibraryLookupService);
   private readonly language = inject(LanguageService);
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
 
-  /** Go back to the previous in-app page, falling back to the shopping-list list. */
-  protected goBack(): void {
-    if (history.length > 1) {
-      this.location.back();
-    } else {
-      void this.router.navigate(['/app/shopping-lists']);
-    }
-  }
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   /** Set from `?share=1` (quick action from the list) to auto-open the share dialog once loaded. */
   private autoShare = false;
@@ -144,7 +143,7 @@ export class ShoppingListDetailComponent implements OnInit {
   protected readonly shareOpen = signal(false);
   protected readonly sharing = signal(false);
   protected readonly shares = signal<PlanningShoppingListShare[]>([]);
-  protected newName = '';
+  protected readonly newName = signal('');
   protected newQty: number | null = null;
   protected newUnit = '';
 
@@ -212,6 +211,8 @@ export class ShoppingListDetailComponent implements OnInit {
   private wakeLock: WakeLockSentinel | null = null;
 
   protected enterShoppingMode(): void {
+    // In a shop, one line per product: not the same onion once per recipe.
+    this.setViewMode('ingredient');
     this.shoppingMode.set(true);
     this.requestWakeLock();
   }
@@ -233,6 +234,9 @@ export class ShoppingListDetailComponent implements OnInit {
   /** Re-acquire the screen wake lock when returning to the tab (locks drop on hide). */
   @HostListener('document:visibilitychange')
   protected onVisibilityChange(): void {
+    if (document.visibilityState === 'visible' && this.list()) {
+      this.refresh();
+    }
     if (this.shoppingMode() && document.visibilityState === 'visible' && !this.wakeLock) {
       this.requestWakeLock();
     }
@@ -257,20 +261,35 @@ export class ShoppingListDetailComponent implements OnInit {
   protected readonly items = computed(() =>
     [...(this.list()?.items ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
   );
-  /** Stable reorder putting unchecked lines first, checked ones last. */
-  private uncheckedFirst<T>(items: T[], checked: (t: T) => boolean | undefined): T[] {
-    return [...items].sort((a, b) => Number(!!checked(a)) - Number(!!checked(b)));
+  /**
+   * Lines shown at the bottom: those already checked when the list was opened or the view
+   * changed. A line checked since then stays in place, so nothing moves under the finger.
+   */
+  private readonly sunk = signal<ReadonlySet<string>>(new Set());
+
+  private sinkChecked(): void {
+    const checked = (this.list()?.byIngredient ?? []).filter((ing) => this.checkedView(ing));
+    this.sunk.set(new Set(checked.map((ing) => this.aggKey(ing))));
+  }
+
+  protected setViewMode(mode: 'recipe' | 'ingredient'): void {
+    this.sinkChecked();
+    this.viewMode.set(mode);
+  }
+
+  private sinkLast(items: PlanningAggregatedIngredient[]): PlanningAggregatedIngredient[] {
+    const isSunk = (ing: PlanningAggregatedIngredient) =>
+      Number(this.sunk().has(this.aggKey(this.globalFor(ing))));
+    return [...items].sort((a, b) => isSunk(a) - isSunk(b));
   }
 
   /**
    * Backend-computed "by recipe" view; the manual bucket (no recipeId) sorts last.
-   * Within each recipe, remaining (unchecked) ingredients are floated above the
-   * checked ones — matching the checkbox state the row actually shows (global).
    */
   protected readonly byRecipe = computed<PlanningRecipeGroup[]>(() =>
     (this.list()?.byRecipe ?? []).map((g) => ({
       ...g,
-      ingredients: this.uncheckedFirst(g.ingredients ?? [], (ing) => this.globalFor(ing).checked),
+      ingredients: this.sinkLast(g.ingredients ?? []),
     })),
   );
   /** Recipe ids already contributing to this list — highlighted in the recipe picker. */
@@ -279,9 +298,9 @@ export class ShoppingListDetailComponent implements OnInit {
       .map((g) => g.recipeId)
       .filter((id): id is string => !!id),
   );
-  /** Backend "by ingredient" view (alphabetical); unchecked lines floated above checked. */
+  /** Backend "by ingredient" view (alphabetical). */
   protected readonly byIngredient = computed<PlanningAggregatedIngredient[]>(() =>
-    this.uncheckedFirst(this.list()?.byIngredient ?? [], (ing) => ing.checked),
+    this.sinkLast(this.list()?.byIngredient ?? []),
   );
 
   /**
@@ -292,7 +311,7 @@ export class ShoppingListDetailComponent implements OnInit {
    */
   private readonly globalByItemId = computed(() => {
     const map = new Map<string, PlanningAggregatedIngredient>();
-    for (const ing of this.byIngredient()) {
+    for (const ing of this.list()?.byIngredient ?? []) {
       for (const s of ing.sources ?? []) {
         if (s.itemId) {
           map.set(s.itemId, ing);
@@ -320,6 +339,13 @@ export class ShoppingListDetailComponent implements OnInit {
     this.families.ensureLoaded();
     this.autoShare = this.route.snapshot.queryParamMap.get('share') === '1';
     this.load();
+    interval(REFRESH_MS)
+      .pipe(
+        filter(() => document.visibilityState === 'visible' && !!this.list() && !this.archived()),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.refresh());
+    this.destroyRef.onDestroy(() => this.refreshing?.unsubscribe());
     this.libraryLookup.refresh('ingredient').subscribe((list) => {
       this.ingredientNames.set(list.map((i) => i.name ?? '').filter(Boolean));
     });
@@ -353,46 +379,62 @@ export class ShoppingListDetailComponent implements OnInit {
     this.expanded.set(next);
   }
 
-  /** Aggregated lines (by aggKey) with an in-flight check toggle: optimistic + disabled. */
-  protected readonly pendingChecks = signal<ReadonlySet<string>>(new Set());
-  protected checkPending(ing: PlanningAggregatedIngredient): boolean {
-    return this.pendingChecks().has(this.aggKey(ing));
-  }
-  /** Optimistic checkbox state: the toggled target while pending, else the real value. */
+  /** Checks not yet confirmed by the list read back from the server: line key → wanted state. */
+  private readonly pendingChecks = signal<ReadonlyMap<string, boolean>>(new Map());
+  /** Among them, those the server has saved: the next read of the list contains them. */
+  private readonly savedChecks = new Set<string>();
+  private readonly sendingChecks = new Set<string>();
+  private refreshing?: Subscription;
+
   protected checkedView(ing: PlanningAggregatedIngredient): boolean {
-    return this.checkPending(ing) ? !ing.checked : !!ing.checked;
+    return this.pendingChecks().get(this.aggKey(ing)) ?? !!ing.checked;
   }
-  private setCheckPending(key: string, on: boolean): void {
-    const next = new Set(this.pendingChecks());
-    on ? next.add(key) : next.delete(key);
+
+  private clearPending(keys: string[]): void {
+    const next = new Map(this.pendingChecks());
+    for (const key of keys) {
+      next.delete(key);
+      this.savedChecks.delete(key);
+    }
     this.pendingChecks.set(next);
   }
 
-  /**
-   * Check/uncheck an aggregated ingredient. There is no persisted entity for the
-   * group, so we patch every underlying source item in parallel, then refetch the
-   * detail to pick up the backend-recalculated views.
-   */
+  /** Check/uncheck an aggregated ingredient, shown at once and saved in the background. */
   protected toggleAggregated(ing: PlanningAggregatedIngredient): void {
-    if (!this.editable() || this.checkPending(ing)) {
-      return;
-    }
     const itemIds = (ing.sources ?? []).map((s) => s.itemId).filter((id): id is string => !!id);
-    if (!itemIds.length) {
+    if (!this.editable() || !itemIds.length) {
       return;
     }
     const key = this.aggKey(ing);
-    const checked = !ing.checked;
-    this.setCheckPending(key, true);
+    this.pendingChecks.set(new Map(this.pendingChecks()).set(key, !this.checkedView(ing)));
+    this.savedChecks.delete(key);
+    if (!this.sendingChecks.has(key)) {
+      this.sendCheck(key, itemIds);
+    }
+  }
+
+  /**
+   * There is no persisted entity for an aggregated line, so every underlying item is
+   * patched, then the list is read again for the recalculated views.
+   */
+  private sendCheck(key: string, itemIds: string[]): void {
+    const checked = !!this.pendingChecks().get(key);
+    this.sendingChecks.add(key);
     forkJoin(
       itemIds.map((itemId) => this.api.updateShoppingListItem(this.id(), itemId, { checked })),
     ).subscribe({
       next: () => {
-        this.setCheckPending(key, false);
+        this.sendingChecks.delete(key);
+        if (this.pendingChecks().get(key) !== checked) {
+          this.sendCheck(key, itemIds); // toggled again meanwhile
+          return;
+        }
+        this.savedChecks.add(key);
         this.refresh();
       },
       error: (err: ApiError) => {
-        this.setCheckPending(key, false);
+        this.sendingChecks.delete(key);
+        this.clearPending([key]);
         this.error(err);
         this.refresh();
       },
@@ -433,7 +475,25 @@ export class ShoppingListDetailComponent implements OnInit {
 
   /** Silent refetch of the detail (no full-page spinner) to sync the recalculated views. */
   private refresh(): void {
-    this.api.getShoppingList(this.id()).subscribe({ next: (l) => this.list.set(l) });
+    this.refreshing?.unsubscribe();
+    const saved = [...this.savedChecks];
+    this.refreshing = this.api.getShoppingList(this.id()).subscribe({
+      next: (l) => {
+        this.list.set(l);
+        // A line toggled again since is no longer in savedChecks: keep what the user sees.
+        this.clearPending(saved.filter((key) => this.savedChecks.has(key)));
+      },
+      error: () => {},
+    });
+  }
+
+  /** Show the list returned by a change; a read started before it would be outdated. */
+  private apply(l: PlanningShoppingListDetail): void {
+    this.refreshing?.unsubscribe();
+    this.list.set(l);
+    if (this.savedChecks.size) {
+      this.refresh();
+    }
   }
 
   /** Remove every item sourced from a recipe in one call (only for real recipe groups). */
@@ -455,7 +515,7 @@ export class ShoppingListDetailComponent implements OnInit {
         this.api.removeShoppingListRecipe(this.id(), recipeId).subscribe({
           next: (result) => {
             if (result.list) {
-              this.list.set(result.list);
+              this.apply(result.list);
             }
             this.messages.add({
               severity: 'success',
@@ -471,7 +531,7 @@ export class ShoppingListDetailComponent implements OnInit {
   }
 
   protected addItem(): void {
-    const name = this.newName.trim();
+    const name = this.newName().trim();
     if (!name) {
       return;
     }
@@ -484,8 +544,8 @@ export class ShoppingListDetailComponent implements OnInit {
       })
       .subscribe({
         next: (d) => {
-          this.list.set(d);
-          this.newName = '';
+          this.apply(d);
+          this.newName.set('');
           this.newQty = null;
           this.newUnit = '';
         },
@@ -505,7 +565,7 @@ export class ShoppingListDetailComponent implements OnInit {
     this.api.addShoppingListItemsFromRecipe(this.id(), recipeId).subscribe({
       next: (d) => {
         if (d.list) {
-          this.list.set(d.list);
+          this.apply(d.list);
         }
         // The picker closes itself on a grid pick; leaving it open lets the
         // randomizer "add & redraw" loop keep going.
@@ -538,7 +598,7 @@ export class ShoppingListDetailComponent implements OnInit {
     this.api.replaceShoppingListItemsFromRecipe(this.id(), recipeId, servings).subscribe({
       next: (res) => {
         if (res.list) {
-          this.list.set(res.list);
+          this.apply(res.list);
         }
         this.savingServings.set(false);
         this.servingsGroup.set(null);
@@ -598,7 +658,7 @@ export class ShoppingListDetailComponent implements OnInit {
     this.api.addShoppingListItemsFromMealPlan(this.id(), p.id).subscribe({
       next: (d) => {
         if (d.list) {
-          this.list.set(d.list);
+          this.apply(d.list);
         }
         this.mealPlanPickerOpen.set(false);
         this.toast('shoppingLists.generated');
@@ -639,6 +699,61 @@ export class ShoppingListDetailComponent implements OnInit {
     }
     return items;
   });
+
+  protected readonly importItems = computed<CardMenuItem[]>(() => {
+    this.language.current(); // re-translate the labels on language change
+    return [
+      {
+        label: this.translate.instant('shoppingLists.fromRecipe'),
+        icon: 'pi pi-book',
+        action: () => this.openRecipeSuggestions(),
+      },
+      {
+        label: this.translate.instant('shoppingLists.fromMealPlan'),
+        icon: 'pi pi-calendar',
+        action: () => this.openMealPlanPicker(),
+      },
+    ];
+  });
+
+  /** Lines left to buy. */
+  protected readonly remaining = computed(
+    () => (this.list()?.byIngredient ?? []).filter((ing) => !this.checkedView(ing)).length,
+  );
+  /** Nothing left to buy: finishing the list becomes the main action. */
+  protected readonly allChecked = computed(
+    () => !!this.list()?.byIngredient?.length && this.remaining() === 0,
+  );
+
+  protected swipeActions(ing: PlanningAggregatedIngredient): SwipeAction[] {
+    return this.canManage()
+      ? [
+          {
+            label: this.translate.instant('common.delete'),
+            icon: 'pi pi-trash',
+            danger: true,
+            action: () => this.removeAggregated(ing),
+          },
+        ]
+      : [];
+  }
+
+  /** Close the list; ask first when something is left to buy. */
+  protected finish(): void {
+    const count = this.remaining();
+    if (!count) {
+      this.toggleArchive();
+      return;
+    }
+    this.confirmation.confirm({
+      header: this.translate.instant('shoppingLists.finishConfirmHeader'),
+      message: this.translate.instant('shoppingLists.finishConfirm', { count }),
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
+      acceptLabel: this.translate.instant('shoppingLists.archive'),
+      rejectLabel: this.translate.instant('common.cancel'),
+      accept: () => this.toggleArchive(),
+    });
+  }
 
   /** "Updated" timestamp: date + time, since a list can change several times a day. */
   protected formatUpdated(iso?: string): string {
@@ -725,7 +840,7 @@ export class ShoppingListDetailComponent implements OnInit {
         next: (detail) => {
           this.savingMeta.set(false);
           this.editOpen.set(false);
-          this.list.set(detail);
+          this.apply(detail);
           this.toast('shoppingLists.updated');
         },
         error: (err: ApiError) => {
@@ -743,7 +858,8 @@ export class ShoppingListDetailComponent implements OnInit {
       : this.api.archiveShoppingList(id);
     req.subscribe({
       next: (detail) => {
-        this.list.set(detail);
+        this.apply(detail);
+        this.exitShoppingMode();
         this.toast(this.archived() ? 'shoppingLists.archived' : 'shoppingLists.restored');
       },
       // A 400 shopping-list-name-conflict on restore is surfaced with its localized message.
@@ -775,6 +891,7 @@ export class ShoppingListDetailComponent implements OnInit {
     this.api.getShoppingList(this.id()).subscribe({
       next: (l) => {
         this.list.set(l);
+        this.sinkChecked();
         this.loading.set(false);
         // The header summarizes who has access, so the grants are page data now —
         // not something the share dialog fetches on open. Owner-only: recipients

@@ -8,12 +8,12 @@
 | Recipes | Recipes | All the recipes you can see: yours, your family's and those shared with you |
 | | Favorites | Your starred recipes |
 | | Collections | Recipes grouped into folders |
-| | References | Your cuisine types and tags |
+| | Cuisines and tags | The cuisine types and tags you sort your recipes with |
 | Planning | Wishes | Ideas for meals to cook later |
 | | Menus | What you are going to cook, and when |
 | | Shopping lists | What you need to buy |
 | Family | Family | Your families and their members |
-| | Sharing | Who can see your recipes and collections |
+| | Sharing | Who can see your recipes, collections, menus, lists and wishes |
 
 Click the name of a group to collapse or expand it. Your browser remembers your choice, and the group of the page you are on always stays open.
 
@@ -29,8 +29,9 @@ Press **Ctrl + K** (**Cmd + K** on a Mac) or the **/** key, or click **Search** 
 
 ## On a phone
 
-- The bar at the bottom gives access to **Home**, **Recipes**, **Favorites**, **Shopping**, **Alerts** (your notifications, with a dot when some are unread) and **Search**.
-- The button at the top right opens the full menu, and your picture next to it opens your profile.
+- The bar at the bottom gives access to **Home**, **Recipes**, **Menus**, **Shopping** and **Search**.
+- **More**, at the end of the bar, opens the full menu, with your notifications and your profile. A dot tells you that some notifications are unread.
+- To leave more room for the content, some buttons only show their icon: **+** creates or adds, the funnel opens the filters.
 
 ## Common elements
 

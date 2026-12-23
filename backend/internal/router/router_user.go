@@ -194,6 +194,9 @@ func (router *Router) buildRecipeDetails() func(r chi.Router) {
 		r.Put("/favorite", handlers.AddFavorite)
 		r.Delete("/favorite", handlers.RemoveFavorite)
 
+		// "I cooked it", outside any meal plan.
+		r.Put("/cooked", handlers.MarkRecipeCooked)
+
 		// Print-ready PDF export (access-scoped).
 		r.Get("/export/pdf", handlers.ExportRecipePDF)
 

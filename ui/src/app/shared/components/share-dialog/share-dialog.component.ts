@@ -131,7 +131,7 @@ import { ShareEntry, ShareRequest } from './share-types';
                     [groupId]="f.id"
                     [name]="f.name ?? ''"
                     [hasAvatar]="!!f.avatarKey"
-                    sizeClass="w-9 h-9 text-[11px]" />
+                    sizeClass="w-9 h-9 text-xs" />
                   <div class="flex flex-col min-w-0 flex-1">
                     <span class="text-sm font-medium truncate">{{ f.name }}</span>
                     <span class="text-xs text-surface-500">{{ 'source.family' | translate }}</span>
@@ -150,7 +150,7 @@ import { ShareEntry, ShareRequest } from './share-types';
                 <app-user-avatar
                   [userId]="s.userId"
                   [name]="s.name || s.email || ''"
-                  sizeClass="w-9 h-9 text-[11px]" />
+                  sizeClass="w-9 h-9 text-xs" />
                 <div class="flex flex-col min-w-0 flex-1">
                   <span class="text-sm font-medium truncate">{{ s.name || s.email }}</span>
                   <span class="text-xs text-surface-500 truncate">{{ s.email }}</span>

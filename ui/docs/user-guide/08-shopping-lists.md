@@ -2,13 +2,13 @@
 
 ## Create a list
 
-The quickest way is to open a [menu](07-meal-plans.md) and click **Create shopping list**. You can also:
+The quickest way is to open a [menu](07-meal-plans.md) and click **Add to shopping list**. You can also:
 
-- click **New list** on the **Shopping lists** page, then add items one by one with a quantity and a unit;
-- in an open list, use **Import: From a recipe** or **From a menu**;
+- click **New list** on the **Shopping lists** page: it opens at once, named after today and shared with your families. Then type an item in **Add an item…**: the quantity and the unit appear next to it;
+- in an open list, open **Import**, then choose **From a recipe** or **From a menu**;
 - start from a recipe with **Add to a shopping list**.
 
-A list can mix several recipes, several menus and items added by hand.
+A list can mix several recipes, several menus and items added by hand. With a single list in progress, **Shopping lists** opens it directly; **All lists** shows the others and the history.
 
 ## How Flav adds up ingredients
 
@@ -20,11 +20,13 @@ Two views are available: **By ingredient** for shopping, **By recipe** to check 
 
 ## At the shop
 
-Click **Go shopping**: the list fills the screen and only shows what you need to tick. The screen stays on if the browser allows it.
+Click **Go shopping**: the list fills the screen and only shows what you need to tick, one line per ingredient. The number of items left and **Finish** stay at the bottom. The screen stays on if the browser allows it.
 
-Several people can tick the same list if they have the right to edit it. Reload the page to see what the others have ticked.
+Several people can tick the same list if they have the right to edit it. What the others tick appears on your screen within about ten seconds.
 
 ## Adjust a list
+
+To delete a line, click its cross, or swipe it to the left on a touch screen.
 
 In the **By recipe** view:
 
@@ -35,4 +37,6 @@ Changing a recipe does not change the lists already created: remove the recipe f
 
 ## Finish a list
 
-**Finish** moves the list to the **History** tab, where only you can still see it. **Reopen** brings it back. Only the author can finish, share or delete a list.
+**Finish** is next to **Go shopping**, and at the bottom of the screen while you shop. Flav asks you to confirm if some items are not ticked. **Finish** moves the list to the **History** tab, where only you can still see it. **Reopen** brings it back. Only the author can finish, share or delete a list.
+
+A list you forget to finish does so by itself one day after its last item is ticked.

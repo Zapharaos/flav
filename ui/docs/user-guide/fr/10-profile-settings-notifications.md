@@ -44,10 +44,6 @@ Les appareils connectés à votre compte, avec leur pays. **Révoquer** déconne
 
 Les clés qui permettent à un assistant IA d'utiliser Flav : voir [Connecter un assistant IA](11-ai-assistant.md).
 
-### Famille et Partage
-
-Voir [Famille et partage](06-family-and-sharing.md).
-
 ## Paramètres
 
 - **Thème** : clair, sombre ou identique à celui de votre appareil.

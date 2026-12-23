@@ -302,7 +302,7 @@ func toolImageDelete(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageIDI
 		return nil, deleteOutput{}, toolErr(err, "image_delete")
 	}
 	if storage.R() != nil {
-		if delErr := storage.R().Delete(img.StorageKey); delErr != nil {
+		if delErr := imagesvc.DeleteBlob(img.StorageKey); delErr != nil {
 			zap.L().Warn("mcp: delete recipe image blob failed", zap.String("key", img.StorageKey), zap.Error(delErr))
 		}
 	}

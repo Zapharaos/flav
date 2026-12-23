@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
@@ -10,12 +9,12 @@ import {
 } from '@angular/core';
 
 import { FamilyFacade } from '@core/family';
+import { IMAGE_SMALL, ImageCache } from '@core/images/image-cache.service';
 
 /**
  * Round avatar for a family group, fetched by id from the authenticated
  * `GET /user/families/{groupId}/avatar` endpoint (raw bytes behind a Bearer token,
- * so a plain `<img src>` can't carry the header — we fetch the blob and wrap it in
- * an object URL). Falls back to the group's initials, then a generic users icon.
+ * so a plain `<img src>` can't carry the header), shared through {@link ImageCache}. Falls back to the group's initials, then a generic users icon.
  *
  * Pass `hasAvatar` from the group's `avatarKey` to skip a request that would 404.
  * Bump `version` to force a re-fetch after an upload or removal.
@@ -66,35 +65,19 @@ export class FamilyAvatarComponent {
       .toUpperCase(),
   );
 
-  private currentObjectUrl: string | null = null;
-
   constructor() {
-    const destroyRef = inject(DestroyRef);
+    const cache = inject(ImageCache);
     effect((onCleanup) => {
       const id = this.groupId();
-      this.version(); // dependency: re-fetch when bumped
-      this.revoke();
+      const version = this.version();
       this.url.set(null);
       if (!id || this.hasAvatar() === false) {
         return;
       }
-      const sub = this.facade.downloadAvatar(id).subscribe({
-        next: (blob) => {
-          this.revoke();
-          this.currentObjectUrl = URL.createObjectURL(blob);
-          this.url.set(this.currentObjectUrl);
-        },
-        error: () => this.url.set(null),
-      });
+      const sub = cache
+        .get(`family:${id}:${version}`, () => this.facade.downloadAvatar(id, IMAGE_SMALL))
+        .subscribe({ next: (url) => this.url.set(url), error: () => this.url.set(null) });
       onCleanup(() => sub.unsubscribe());
     });
-    destroyRef.onDestroy(() => this.revoke());
-  }
-
-  private revoke(): void {
-    if (this.currentObjectUrl) {
-      URL.revokeObjectURL(this.currentObjectUrl);
-      this.currentObjectUrl = null;
-    }
   }
 }
