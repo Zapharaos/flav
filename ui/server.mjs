@@ -12,8 +12,8 @@ const api = new URL(process.env.API_PROXY_TARGET || 'http://localhost:3000');
 const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'", // theme script in index.html
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", // PrimeNG injects styles
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'", // PrimeNG injects styles
+  "font-src 'self'",
   "img-src 'self' data: blob: https:", // map tiles and flags
   "media-src 'self' blob:",
   "object-src 'none'",

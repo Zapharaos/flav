@@ -1,0 +1,30 @@
+# Build only: checks that the images of release.yml still build
+name: Build
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Backend image
+            image: flav
+            context: backend
+          - name: UI image
+            image: flav-ui
+            context: ui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          cache-from: type=gha,scope=${{ matrix.image }}

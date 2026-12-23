@@ -7,7 +7,7 @@ Flav is a self-hosted recipe manager. It is a monolith: one backend process, no 
 | `backend/` | Go API + MCP server, PostgreSQL migrations | `backend/` (`go ...`, `make ...`) |
 | `ui/` | Angular 21 app, user guide in `ui/docs/user-guide` | `ui/` (`npm ...`) |
 | `deploy/` | Self-hosting with the prebuilt GHCR images (`compose.yml`, `deploy.sh`) | `deploy/` |
-| `.github/` | `ci.yml` (checks), `release.yml` (images), Dependabot | n/a |
+| `.github/` | `ci.yml` (tests), `build.yml` (image builds of the PRs), `release.yml` (published images), Dependabot | n/a |
 
 Read `backend/CLAUDE.md` before changing the backend; it holds the domain rules.
 
@@ -30,9 +30,14 @@ go build ./... && go vet ./... && gofmt -l . && go test ./...
 
 # ui/
 npm start         # :4200, proxies /api to :3000
-npm run build     # the UI check; there are no UI tests
+npm run build     # the UI check
 npm test          # server.mjs (production server: /api proxy, headers), after a build
+npm run e2e       # Playwright (e2e/): main flows on the real backend, after a build
 ```
+
+`npm run e2e` starts the backend and the built UI itself, on ports 3100 and 4100. Once, before the first run:
+`npx playwright install chromium` in `ui/`, and
+`docker compose -f docker-compose.dev.yml exec postgres createdb -U postgres flav_e2e` in `backend/`.
 
 DB integration tests need `FLAV_TEST_DB_DSN`. Use a separate database, not `flav`,
 and `-p 1` if it is empty (packages race to migrate it).
