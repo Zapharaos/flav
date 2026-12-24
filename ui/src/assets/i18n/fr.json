@@ -202,11 +202,13 @@
       "title": "Partagé d'office",
       "hint": "Choisissez ce qui est partagé avec cette famille dès que vous le créez. Ce choix ne concerne que vous.",
       "recipes": "Recettes et collections",
-      "planning": "Menus, listes de courses et souhaits"
+      "recipesHint": "La famille les voit, sans pouvoir les modifier.",
+      "planning": "Menus, listes de courses et souhaits",
+      "planningHint": "La famille les voit et les modifie avec vous."
     },
     "shareExisting": {
       "title": "Partager vos recettes avec {{family}} ?",
-      "message": "Vous avez {{ count }} recette. Toute la famille pourra la voir et la modifier. || Vous avez {{ count }} recettes. Toute la famille pourra les voir et les modifier.",
+      "message": "Vous avez {{ count }} recette. Toute la famille pourra la voir, sans la modifier. || Vous avez {{ count }} recettes. Toute la famille pourra les voir, sans les modifier.",
       "accept": "Tout partager",
       "choose": "Choisir…",
       "acceptSome": "Partager {{ count }} recette || Partager {{ count }} recettes",
@@ -329,7 +331,7 @@
     "more": {
       "family": {
         "title": "Partagé comme vous le décidez",
-        "text": "Partagez une recette, un menu ou une liste avec votre famille ou avec une seule personne, en lecture ou en modification."
+        "text": "Votre famille lit vos recettes et prépare les menus avec vous. Partagez aussi avec une seule personne, en lecture ou en modification."
       },
       "wishes": {
         "title": "Une réponse à « on mange quoi ? »",

@@ -1,6 +1,7 @@
 package recipes
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -337,4 +338,47 @@ func TestRepoNotebookShare(t *testing.T) {
 	if _, _, found, _ := repo.GetSharedRecipe(viewer, second); found {
 		t.Error("second should be inaccessible after notebook revoke")
 	}
+}
+
+// A family reads the recipes and collections of its members; editing takes a user share.
+func TestFamilyGrantIsReadOnly(t *testing.T) {
+	repo, owner := newTestRepo(t)
+	member := insertUser(t, repo.conn)
+	familyIDs := []uuid.UUID{makeFamilyWith(t, repo, owner, member)}
+
+	input := sampleInput()
+	input.Status, input.FamilyIDs = StatusPublished, &familyIDs
+	id, err := repo.Create(owner, input)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	colID, err := repo.CreateCollection(owner, CollectionInput{Name: "Tarts " + uuid.NewString()[:8], FamilyIDs: &familyIDs})
+	if err != nil {
+		t.Fatalf("CreateCollection: %v", err)
+	}
+	patch := RecipePatch{}
+	patch.Title.Present, patch.Title.Value = true, "Less sugar"
+
+	check := func(want string, wantErr error) {
+		t.Helper()
+		if _, perm, found, err := repo.GetSharedRecipe(member, id); err != nil || !found || perm != want {
+			t.Errorf("recipe permission = %q (found %v, %v), want %q", perm, found, err, want)
+		}
+		if col, found, err := repo.GetCollection(member, colID); err != nil || !found || col.Permission != want {
+			t.Errorf("collection permission = %q (found %v, %v), want %q", col.Permission, found, err, want)
+		}
+		if err := repo.PatchShared(member, id, patch); !errors.Is(err, wantErr) {
+			t.Errorf("PatchShared = %v, want %v", err, wantErr)
+		}
+	}
+	check(SharePermRead, ErrShareForbidden)
+
+	// The strongest grant wins.
+	if _, err := repo.ShareNotebook(owner, member, SharePermEdit); err != nil {
+		t.Fatalf("ShareNotebook: %v", err)
+	}
+	if _, err := repo.ShareCollection(owner, colID, member, SharePermEdit); err != nil {
+		t.Fatalf("ShareCollection: %v", err)
+	}
+	check(SharePermEdit, nil)
 }

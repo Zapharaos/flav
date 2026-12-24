@@ -21,7 +21,7 @@ The person must first create a Flav account, and you must use the address of tha
 The author of the recipe has not shared it with you. Ask them to do so.
 
 **Someone in the family changed my recipe.**
-Family members can edit what is shared with them. To avoid it, remove the family from the recipe and share it with each person in **Read** instead.
+The family can only read your recipes. The person has the **Edit** right through a personal share: of the recipe, of a collection that holds it, or of your whole notebook. The **Sharing** page shows which one: stop it there, or set it back to **Read** in the share window.
 
 ## Recipes
 

@@ -80,8 +80,7 @@ var collectionUnifiedSelect = collectionSelect + `,
 	(ou.first_name || ' ' || ou.last_name) AS owner_name,
 	CASE
 	    WHEN c.user_id = $1 THEN '` + permOwner + `'
-	    WHEN fam.ok IS NOT NULL OR s.permission = '` + SharePermEdit + `' THEN '` + SharePermEdit + `'
-	    ELSE s.permission
+	    ELSE COALESCE(s.permission, '` + SharePermRead + `') -- a family grant is read-only
 	END AS permission,
 	(fam.ok IS NOT NULL) AS shared_with_family,
 	(SELECT count(*) FROM ` + collectionShareTable + ` s2 WHERE s2.collection_id = c.id) AS share_count,

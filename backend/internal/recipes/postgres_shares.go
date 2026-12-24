@@ -235,7 +235,7 @@ func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID
 		return ownerID, "", false, nil
 	}
 
-	// A family grant is always edit-strength.
+	// A family grant on a recipe is read-only: editing takes a user share.
 	rows, err := r.conn.Query(
 		`SELECT permission FROM `+shareTable+` WHERE recipe_id = $1 AND shared_with_id = $2
 		 UNION ALL
@@ -245,7 +245,7 @@ func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID
 		     JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
 		     WHERE ci.recipe_id = $1 AND cs.shared_with_id = $2
 		 UNION ALL
-		 SELECT 'edit'
+		 SELECT 'read'
 		 FROM `+recipeFamilyShareTable+` rfs
 		 JOIN family_members fm ON fm.family_group_id = rfs.family_group_id
 		 WHERE rfs.recipe_id = $1 AND fm.user_id = $2`,

@@ -14,11 +14,11 @@ La personne doit déjà avoir un compte Flav. Elle reçoit l'invitation dans ses
 |---|---|
 | Propriétaire | A créé la famille ; mêmes droits qu'un admin, et personne ne peut le retirer ni changer son rôle |
 | Admin | Renomme la famille, change son image, invite et retire des membres, nomme des admins, dissout la famille |
-| Membre | Voit et modifie ce qui est partagé avec la famille |
+| Membre | Voit ce qui est partagé avec la famille, et modifie ses menus, listes de courses et souhaits |
 
 ## Ce que voit une famille
 
-**Ce que vous créez est partagé d'office avec toutes vos familles** : recettes, collections, menus, listes de courses et souhaits. Chaque membre peut les voir **et les modifier**.
+**Ce que vous créez est partagé d'office avec toutes vos familles** : recettes, collections, menus, listes de courses et souhaits. Chaque membre peut les voir. Les menus, listes de courses et souhaits se **modifient** aussi à plusieurs, alors qu'une recette ou une collection ne peut être changée que par son auteur.
 
 - Pour changer cela, ouvrez la famille et utilisez les interrupteurs de **Partagé d'office** : un pour les recettes et collections, un pour les menus, listes de courses et souhaits. Par exemple, partagez vos recettes avec vos parents, mais pas vos menus. Ce choix ne concerne que vous et ne change pas ce qui est déjà partagé.
 - Pour choisir élément par élément, utilisez **Partagé avec** en créant une recette, une collection ou un souhait. Ensuite, ou pour un menu ou une liste de courses, ouvrez l'élément et cliquez sur **Partager** (dans le menu **⋮**) ; pour un souhait, modifiez-le. Sans aucune famille, seules les personnes avec qui vous le partagez y ont accès.
@@ -39,13 +39,16 @@ Le **lien** affiché dans cette fenêtre ne donne aucun accès à lui seul : il 
 
 **Partager le carnet**, sur la page **Recettes**, donne à une personne l'accès à toutes les recettes que vous avez créées, présentes et futures. Celles de votre famille ne sont pas incluses.
 
+C'est aussi le moyen de laisser quelqu'un, par exemple votre conjoint, modifier vos recettes : partagez votre carnet avec cette personne et choisissez **Édition**.
+
 ## Ce que permet chaque niveau
 
 | | Lecture | Édition | Famille |
 |---|---|---|---|
 | Voir l'élément, y compris la note d'une recette | Oui | Oui | Oui |
 | Dupliquer une recette, l'exporter, la mettre au menu | Oui | Oui | Oui |
-| Modifier le contenu, cocher des articles | Non | Oui | Oui |
+| Modifier une recette | Non | Oui | Non |
+| Modifier un menu ou une liste de courses, cocher des articles | Non | Oui | Oui |
 | Partager, supprimer | Non | Non | Non |
 
 Seul l'auteur peut partager ou supprimer un élément, ou choisir les recettes d'une collection : pour une collection, le droit **Édition** porte sur les recettes qu'elle contient. Les souhaits font exception : toute personne qui voit un souhait peut le modifier et le supprimer.

@@ -81,7 +81,7 @@ func (r *PostgresRepository) sharingRecipients(ownerID uuid.UUID) ([]SharingReci
 }
 
 // sharingFamilies rolls up the owner's family grants (recipe + collection) into one row per
-// family group. Family grants carry no permission (always edit).
+// family group. Family grants carry no permission.
 func (r *PostgresRepository) sharingFamilies(ownerID uuid.UUID) ([]SharingFamily, error) {
 	rows, err := r.conn.Query(
 		`SELECT fg.id, fg.name,
@@ -201,7 +201,7 @@ func (r *PostgresRepository) SharingWithUser(ownerID, recipientID uuid.UUID) (Us
 }
 
 // SharingWithFamily is the drill-down for one family group: every recipe and collection the
-// owner has granted to it. No permission (family grants are always edit).
+// owner has granted to it. Family grants carry no permission.
 func (r *PostgresRepository) SharingWithFamily(ownerID, familyID uuid.UUID) (FamilySharingDetail, error) {
 	var detail FamilySharingDetail
 

@@ -91,7 +91,7 @@ func (router *Router) buildUser() func(r chi.Router) {
 		})
 
 		// ── Family ───────────────────────────────────────────────────────────────
-		// Family groups — automatic edit-permission sharing within a household.
+		// Family groups — automatic sharing within a household.
 		// A user may belong to several groups (multi-membership).
 		r.Route("/families", func(r chi.Router) {
 			r.Group(router.buildFamily())

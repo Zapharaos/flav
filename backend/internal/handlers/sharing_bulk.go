@@ -11,7 +11,7 @@ import (
 
 // bulkShareRequest is the body for the bulk share/unshare endpoints: a set of entity ids to
 // act on, and the recipients (users and/or family groups) to grant or revoke. Permission is
-// used by the share endpoints only (user grants; family grants are always edit) and defaults
+// used by the share endpoints only (user grants; family grants are always read) and defaults
 // to read.
 type bulkShareRequest struct {
 	RecipeIDs     []uuid.UUID `json:"recipeIds"`
@@ -54,7 +54,7 @@ func decodeBulkShare(w http.ResponseWriter, r *http.Request, ownerID uuid.UUID, 
 //
 //	@ID				BulkShareRecipes
 //	@Summary		Share many recipes with many recipients
-//	@Description	Grants the given users (at the given permission) and family groups access to every listed recipe in one call. Recipes the caller does not own are skipped. Family grants are always edit-strength; the caller must belong to each family group.
+//	@Description	Grants the given users (at the given permission) and family groups access to every listed recipe in one call. Recipes the caller does not own are skipped. Family grants are read-only; the caller must belong to each family group.
 //	@Tags			Recipe Sharing
 //	@Accept			json
 //	@Produce		json

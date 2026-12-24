@@ -1,5 +1,5 @@
 // Package family manages family groups — sets of users whose content is
-// automatically shared with edit permission. A user may belong to several groups
+// automatically shared: recipes to read, planning to edit. A user may belong to several groups
 // (multi-membership); within a single group a user appears at most once.
 package family
 

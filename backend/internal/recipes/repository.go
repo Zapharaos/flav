@@ -148,7 +148,7 @@ type Repository interface {
 
 	// --- Recipe family grants ---
 	//
-	// A family grant is always edit-strength, so unlike the user-facing shares it
+	// A family grant on a recipe is always read-only, so unlike the user-facing shares it
 	// carries no permission column.
 
 	// ListRecipeFamilyShares lists the family groups a recipe is shared with (owner-scoped).

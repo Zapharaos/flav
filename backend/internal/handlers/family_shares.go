@@ -13,8 +13,9 @@ import (
 )
 
 // Family sharing is the counterpart of the per-user share sub-resources
-// (/{id}/shares): a grant targets a whole family group instead of one user, is always
-// edit-strength, and always exposes the owner's note. Absence of any grant means the
+// (/{id}/shares): a grant targets a whole family group instead of one user, has a
+// fixed strength (read for recipes and collections, edit for the planning entities and
+// wishes), and always exposes the owner's note. Absence of any grant means the
 // entity is family-private.
 //
 // Each entity exposes the same three routes:

@@ -21,7 +21,7 @@ La personne doit d'abord créer un compte Flav, et vous devez utiliser l'adresse
 L'auteur de la recette ne l'a pas partagée avec vous. Demandez-lui de le faire.
 
 **Quelqu'un de la famille a modifié ma recette.**
-Les membres de la famille peuvent modifier ce qui est partagé avec eux. Pour l'éviter, retirez la famille de la recette et partagez-la plutôt avec chaque personne en **Lecture**.
+La famille peut seulement lire vos recettes. La personne a le droit **Édition** par un partage personnel : celui de la recette, d'une collection qui la contient ou de tout votre carnet. La page **Partage** montre lequel : retirez-le, ou repassez-le en **Lecture** depuis la fenêtre de partage.
 
 ## Recettes
 

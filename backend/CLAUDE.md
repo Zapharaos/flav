@@ -122,7 +122,10 @@ only course and diet are controlled this way.
   `recipe_family_shares`, `collection_family_shares`, `meal_plan_family_shares`,
   `shopping_list_family_shares`, `wish_family_shares` — keyed `(entity_id,
   family_group_id)`. **No row = family-private.** Unlike the per-user share tables a
-  family grant carries no `permission` (always edit).
+  family grant carries no `permission`: it is **read-only on recipes and collections**
+  (they have an author, and there is no history to undo a change) and edit on meal plans,
+  shopping lists and wishes. To let someone edit a recipe, share it with them as a user
+  (recipe, collection or whole notebook, `edit`); the strongest grant wins.
   - Written two ways: declaratively via the entity's create/update `familyIds`, or one
     group at a time via the `/{id}/family-shares` sub-resource (`GET`, `PUT` to replace
     the set, `PUT`/`DELETE /{familyId}` to toggle one). Wishes only get `GET`/`PUT`.

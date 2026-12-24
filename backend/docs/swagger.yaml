@@ -10181,8 +10181,8 @@ paths:
       - application/json
       description: Grants the given users (at the given permission) and family groups
         access to every listed recipe in one call. Recipes the caller does not own
-        are skipped. Family grants are always edit-strength; the caller must belong
-        to each family group.
+        are skipped. Family grants are read-only; the caller must belong to each family
+        group.
       operationId: BulkShareRecipes
       parameters:
       - description: recipeIds + userIds/familyIds + permission
@@ -10584,8 +10584,9 @@ paths:
   /api/v1/user/sharing/families/{familyId}:
     get:
       description: Lists every recipe, collection, meal plan, shopping list and wish
-        the authenticated user has granted to a given family group. Family grants
-        are always edit-strength, so no permission is reported.
+        the authenticated user has granted to a given family group. A family grant
+        has a fixed strength (read for recipes and collections, edit for the rest),
+        so no permission is reported.
       operationId: GetSharingWithFamily
       parameters:
       - description: family group id
