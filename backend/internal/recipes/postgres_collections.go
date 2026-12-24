@@ -112,8 +112,7 @@ func decodeCollectionShareSummary(cols []Collection) error {
 // --- Owner-side collection management -----------------------------------------
 
 // CreateCollection creates a named collection for userID. A nil input.FamilyIDs grants
-// it to every family group the owner belongs to (the historical family_private = false
-// default); an empty slice keeps it private.
+// it to the family groups the owner shares recipes with by default; an empty slice keeps it private.
 func (r *PostgresRepository) CreateCollection(userID uuid.UUID, input CollectionInput) (uuid.UUID, error) {
 	id := uuid.New()
 	now := utils.GetNowTZ()
@@ -146,7 +145,7 @@ func (r *PostgresRepository) CreateCollection(userID uuid.UUID, input Collection
 
 // setCollectionFamilyGrantsTx mirrors setRecipeFamilyGrantsTx for collections.
 func setCollectionFamilyGrantsTx(tx *sql.Tx, collectionID, ownerID uuid.UUID, familyIDs *[]uuid.UUID) error {
-	return dbutils.SetFamilyGrantsTx(tx, collectionFamilyShareTable, "collection_id", collectionID, ownerID, familyIDs)
+	return dbutils.SetFamilyGrantsTx(tx, collectionFamilyShareTable, "collection_id", dbutils.ShareRecipes, collectionID, ownerID, familyIDs)
 }
 
 // ListCollectionFamilyShares returns the family groups a collection is shared with,

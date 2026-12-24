@@ -134,7 +134,7 @@ func (r *PostgresRepository) ListNotebookShares(ownerID uuid.UUID) ([]NotebookSh
 // setRecipeFamilyGrantsTx writes a recipe's family grants inside an open transaction.
 // See dbutils.SetFamilyGrantsTx for the nil-vs-empty familyIDs semantics.
 func setRecipeFamilyGrantsTx(tx *sql.Tx, recipeID, ownerID uuid.UUID, familyIDs *[]uuid.UUID) error {
-	return dbutils.SetFamilyGrantsTx(tx, recipeFamilyShareTable, "recipe_id", recipeID, ownerID, familyIDs)
+	return dbutils.SetFamilyGrantsTx(tx, recipeFamilyShareTable, "recipe_id", dbutils.ShareRecipes, recipeID, ownerID, familyIDs)
 }
 
 // ListRecipeFamilyShares returns the family groups a recipe is shared with, scoped to

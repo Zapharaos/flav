@@ -198,6 +198,12 @@
       "private": "Private (no family)",
       "none": "You don't belong to any family group yet."
     },
+    "shareDefaults": {
+      "title": "Shared by default",
+      "hint": "Choose what is shared with this family as soon as you create it. This choice is yours only.",
+      "recipes": "Recipes and collections",
+      "planning": "Menus, shopping lists and wishes"
+    },
     "shareExisting": {
       "title": "Share your recipes with {{family}}?",
       "message": "You have {{ count }} recipe. Everyone in the family will be able to see and edit it. || You have {{ count }} recipes. Everyone in the family will be able to see and edit them.",

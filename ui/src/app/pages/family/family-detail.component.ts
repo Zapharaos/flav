@@ -6,11 +6,13 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Skeleton } from 'primeng/skeleton';
+import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import {
   FamilyFamilyGroupDetail,
   FamilyFamilyInvitation,
   FamilyFamilyMember,
+  FamilyShareDefaults,
 } from '@core/api';
 import { FamiliesStore, FamilyFacade } from '@core/family';
 import { ImageCache } from '@core/images/image-cache.service';
@@ -36,6 +38,7 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
     ButtonModule,
     InputText,
     Skeleton,
+    ToggleSwitch,
     FamilyAvatarComponent,
     FamilyRoleBadgeComponent,
     UserAvatarComponent,
@@ -178,6 +181,24 @@ export class FamilyDetailComponent implements OnInit {
     this.store.invalidate();
     this.toast(toastKey);
     this.load();
+  }
+
+  /** Saved at once, like the switches of the settings. */
+  protected setShareDefaults(change: FamilyShareDefaults): void {
+    const f = { ...this.family()!, ...change };
+    this.family.set(f);
+    this.facade
+      .setShareDefaults(this.groupId(), {
+        shareRecipes: f.shareRecipes,
+        sharePlanning: f.sharePlanning,
+      })
+      .subscribe({
+        next: () => this.store.invalidate(),
+        error: (err: ApiError) => {
+          this.error(err);
+          this.load();
+        },
+      });
   }
 
   protected startRename(): void {

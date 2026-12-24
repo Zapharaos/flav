@@ -124,7 +124,7 @@ func (r *PostgresRepository) DeleteGroup(groupID, adminID uuid.UUID) error {
 // ListMemberContexts returns every group and role the user belongs to.
 func (r *PostgresRepository) ListMemberContexts(userID uuid.UUID) ([]MemberContext, error) {
 	rows, err := r.conn.Query(
-		`SELECT family_group_id, role FROM `+memberTable+` WHERE user_id = $1 ORDER BY joined_at`,
+		`SELECT family_group_id, role, share_recipes, share_planning FROM `+memberTable+` WHERE user_id = $1 ORDER BY joined_at`,
 		userID,
 	)
 	if err != nil {
@@ -134,7 +134,7 @@ func (r *PostgresRepository) ListMemberContexts(userID uuid.UUID) ([]MemberConte
 	var out []MemberContext
 	for rows.Next() {
 		var ctx MemberContext
-		if err := rows.Scan(&ctx.GroupID, &ctx.Role); err != nil {
+		if err := rows.Scan(&ctx.GroupID, &ctx.Role, &ctx.ShareRecipes, &ctx.SharePlanning); err != nil {
 			return nil, err
 		}
 		out = append(out, ctx)
@@ -146,9 +146,9 @@ func (r *PostgresRepository) ListMemberContexts(userID uuid.UUID) ([]MemberConte
 func (r *PostgresRepository) GetMemberContextIn(userID, groupID uuid.UUID) (MemberContext, bool, error) {
 	var ctx MemberContext
 	err := r.conn.QueryRow(
-		`SELECT family_group_id, role FROM `+memberTable+` WHERE user_id = $1 AND family_group_id = $2`,
+		`SELECT family_group_id, role, share_recipes, share_planning FROM `+memberTable+` WHERE user_id = $1 AND family_group_id = $2`,
 		userID, groupID,
-	).Scan(&ctx.GroupID, &ctx.Role)
+	).Scan(&ctx.GroupID, &ctx.Role, &ctx.ShareRecipes, &ctx.SharePlanning)
 	if errors.Is(err, sql.ErrNoRows) {
 		return MemberContext{}, false, nil
 	}
@@ -166,8 +166,9 @@ const memberSelect = `m.id, m.family_group_id, m.user_id, m.role, m.invited_by_i
 
 const memberJoin = ` FROM ` + memberTable + ` m LEFT JOIN ` + usersTable + ` u ON u.id = m.user_id`
 
-// groupDetail loads the full detail (members + pending invitations) of a group.
-func (r *PostgresRepository) groupDetail(groupID uuid.UUID) (FamilyGroupDetail, bool, error) {
+// groupDetail loads the full detail (members + pending invitations) of a group for one of its members.
+func (r *PostgresRepository) groupDetail(viewer MemberContext) (FamilyGroupDetail, bool, error) {
+	groupID := viewer.GroupID
 	group, found, err := r.GetGroup(groupID)
 	if err != nil || !found {
 		return FamilyGroupDetail{}, false, err
@@ -185,6 +186,7 @@ func (r *PostgresRepository) groupDetail(groupID uuid.UUID) (FamilyGroupDetail, 
 
 	return FamilyGroupDetail{
 		FamilyGroup:        group,
+		ShareDefaults:      viewer.ShareDefaults,
 		Members:            members,
 		PendingInvitations: invitations,
 	}, true, nil
@@ -192,11 +194,11 @@ func (r *PostgresRepository) groupDetail(groupID uuid.UUID) (FamilyGroupDetail, 
 
 // GetFamily returns the full detail of a single group the user belongs to.
 func (r *PostgresRepository) GetFamily(userID, groupID uuid.UUID) (FamilyGroupDetail, bool, error) {
-	_, member, err := r.GetMemberContextIn(userID, groupID)
+	ctx, member, err := r.GetMemberContextIn(userID, groupID)
 	if err != nil || !member {
 		return FamilyGroupDetail{}, false, err
 	}
-	return r.groupDetail(groupID)
+	return r.groupDetail(ctx)
 }
 
 // ListMyFamilies returns the full detail of every group the user belongs to.
@@ -207,7 +209,7 @@ func (r *PostgresRepository) ListMyFamilies(userID uuid.UUID) ([]FamilyGroupDeta
 	}
 	details := make([]FamilyGroupDetail, 0, len(contexts))
 	for _, ctx := range contexts {
-		detail, found, err := r.groupDetail(ctx.GroupID)
+		detail, found, err := r.groupDetail(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -368,6 +370,25 @@ func (r *PostgresRepository) SetMemberRole(groupID, actorID, targetUserID uuid.U
 		role, groupID, targetUserID,
 	)
 	return err
+}
+
+// SetShareDefaults changes what userID shares by default with the group.
+func (r *PostgresRepository) SetShareDefaults(groupID, userID uuid.UUID, defaults ShareDefaults) error {
+	result, err := r.conn.Exec(
+		`UPDATE `+memberTable+` SET share_recipes = $1, share_planning = $2 WHERE family_group_id = $3 AND user_id = $4`,
+		defaults.ShareRecipes, defaults.SharePlanning, groupID, userID,
+	)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrNotMember
+	}
+	return nil
 }
 
 // --- Invitations --------------------------------------------------------------

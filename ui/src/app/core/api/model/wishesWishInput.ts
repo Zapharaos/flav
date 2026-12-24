@@ -11,7 +11,7 @@
 
 export interface WishesWishInput { 
     /**
-     * FamilyIDs are the family groups this wish is shared with. Omit (null) on create to default to every family the author belongs to; send [] to keep it private (the old `private: true`). On update, null leaves the current grants untouched. Groups the author does not belong to are ignored.
+     * FamilyIDs are the family groups this wish is shared with. Omit (null) on create to use the families the author shares with by default; send [] to keep it private (the old `private: true`). On update, null leaves the current grants untouched. Groups the author does not belong to are ignored.
      */
     familyIds?: Array<string>;
     label?: string;

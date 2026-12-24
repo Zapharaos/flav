@@ -28,7 +28,7 @@ type mealPlanCreateInput struct {
 	Name        string   `json:"name" jsonschema:"Name, unique among the user's active meal plans"`
 	Description string   `json:"description,omitempty"`
 	Private     bool     `json:"private,omitempty" jsonschema:"When true, keep it visible to the user only (not any of their families)"`
-	FamilyIDs   []string `json:"familyIds,omitempty" jsonschema:"Family ids (UUIDs, see family_list) to share it with; omit to share with all the user's families, ignored when private is true"`
+	FamilyIDs   []string `json:"familyIds,omitempty" jsonschema:"Family ids (UUIDs, see family_list) to share it with; omit to share with the user's default families, ignored when private is true"`
 }
 
 type mealPlanUpdateInput struct {

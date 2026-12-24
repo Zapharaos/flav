@@ -337,6 +337,20 @@ func (mr *MockRepositoryMockRecorder) SetMemberRole(groupID, actorID, targetUser
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetMemberRole", reflect.TypeOf((*MockRepository)(nil).SetMemberRole), groupID, actorID, targetUserID, role)
 }
 
+// SetShareDefaults mocks base method.
+func (m *MockRepository) SetShareDefaults(groupID, userID uuid.UUID, defaults family.ShareDefaults) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetShareDefaults", groupID, userID, defaults)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetShareDefaults indicates an expected call of SetShareDefaults.
+func (mr *MockRepositoryMockRecorder) SetShareDefaults(groupID, userID, defaults any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetShareDefaults", reflect.TypeOf((*MockRepository)(nil).SetShareDefaults), groupID, userID, defaults)
+}
+
 // UpdateGroupName mocks base method.
 func (m *MockRepository) UpdateGroupName(groupID, adminID uuid.UUID, name string) error {
 	m.ctrl.T.Helper()

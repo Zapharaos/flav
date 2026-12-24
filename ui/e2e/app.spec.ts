@@ -148,11 +148,16 @@ test('chooses the families that see a wish or a recipe', async ({ page, request 
   }
 
   try {
+    // Parents get the recipes by default, not the planning
+    await page.goto(`/app/family/${families[1]}`);
+    const saving = page.waitForResponse((r) => r.url().endsWith('/share-defaults'));
+    await page.getByRole('switch', { name: 'Menus, shopping lists and wishes' }).click();
+    expect((await saving).status()).toBe(204);
+
     await page.goto('/app/wishes');
     await page.getByRole('button', { name: 'Add a wish' }).first().click();
     const picker = page.getByRole('dialog', { name: 'Add a wish' });
     await expect(picker.getByRole('button', { name: home })).toHaveAttribute('aria-pressed', 'true');
-    await picker.getByRole('button', { name: parents }).click();
     await expect(picker.getByRole('button', { name: parents })).toHaveAttribute('aria-pressed', 'false');
 
     await picker.getByRole('button', { name: 'Free text' }).click();

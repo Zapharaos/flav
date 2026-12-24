@@ -4,7 +4,7 @@ La page **Souhaits** est la boîte à idées de la famille : « refaire ce curry
 
 ## Ajouter un souhait
 
-Cliquez sur **Ajouter un souhait**, puis choisissez une recette ou écrivez un **Texte libre**. Le souhait est partagé d'office avec toutes vos familles ; dans la même fenêtre, **Partagé avec** permet de choisir lesquelles, ou de le garder pour vous.
+Cliquez sur **Ajouter un souhait**, puis choisissez une recette ou écrivez un **Texte libre**. Le souhait est partagé d'office avec vos familles ; dans la même fenêtre, **Partagé avec** permet de choisir lesquelles, ou de le garder pour vous.
 
 Pour ajouter une note ou modifier un souhait plus tard, ouvrez son menu **⋮** et choisissez **Modifier le souhait**.
 

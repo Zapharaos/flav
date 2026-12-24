@@ -123,16 +123,10 @@ export class CollectionsListComponent implements OnInit {
   });
 
   private readonly families = inject(FamiliesStore);
-  /** Groups a new collection is shared with; `null` = untouched, the server then takes them all. */
+  /** Groups a new collection is shared with; `null` = untouched, the server then applies the defaults. */
   private readonly familyIdsSel = signal<string[] | null>(null);
-  protected readonly familyIdsValue = computed(() => this.familyIdsSel() ?? this.allFamilyIds());
+  protected readonly familyIdsValue = computed(() => this.familyIdsSel() ?? this.families.recipeDefaults());
   protected readonly hasAnyFamily = computed(() => this.families.families().length > 0);
-  private allFamilyIds(): string[] {
-    return this.families
-      .families()
-      .map((f) => f.id)
-      .filter((id): id is string => !!id);
-  }
   protected onFormFamilyIdsChange(ids: string[]): void {
     this.familyIdsSel.set(ids);
   }

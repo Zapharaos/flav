@@ -420,6 +420,7 @@ func (router *Router) buildFamily() func(r chi.Router) {
 			r.Put("/", handlers.UpdateFamilyName)
 			r.Delete("/", handlers.DeleteFamily)
 			r.Post("/leave", handlers.LeaveFamily)
+			r.Put("/share-defaults", handlers.UpdateFamilyShareDefaults)
 			// Group avatar (single-image; upload/delete require admin, download is member-open).
 			r.Route("/avatar", func(r chi.Router) {
 				r.Get("/", handlers.DownloadFamilyAvatar)

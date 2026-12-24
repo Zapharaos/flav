@@ -198,6 +198,12 @@
       "private": "Privé (aucune famille)",
       "none": "Vous n'appartenez à aucun groupe famille."
     },
+    "shareDefaults": {
+      "title": "Partagé d'office",
+      "hint": "Choisissez ce qui est partagé avec cette famille dès que vous le créez. Ce choix ne concerne que vous.",
+      "recipes": "Recettes et collections",
+      "planning": "Menus, listes de courses et souhaits"
+    },
     "shareExisting": {
       "title": "Partager vos recettes avec {{family}} ?",
       "message": "Vous avez {{ count }} recette. Toute la famille pourra la voir et la modifier. || Vous avez {{ count }} recettes. Toute la famille pourra les voir et les modifier.",

@@ -37,7 +37,7 @@ func shoppingListFamilyJoinFor(viewer string) string {
 // --- Owner-side shopping-list management --------------------------------------
 
 // CreateShoppingList creates a named shopping list for userID. A nil input.FamilyIDs
-// grants it to every family group the owner belongs to; an empty slice keeps it private.
+// grants it to the family groups the owner shares lists with by default; an empty slice keeps it private.
 func (r *PostgresRepository) CreateShoppingList(userID uuid.UUID, input ShoppingListInput) (uuid.UUID, error) {
 	id := uuid.New()
 	now := utils.GetNowTZ()
@@ -59,7 +59,7 @@ func (r *PostgresRepository) CreateShoppingList(userID uuid.UUID, input Shopping
 		return uuid.Nil, err
 	}
 
-	if err := dbutils.SetFamilyGrantsTx(tx, shoppingListFamilyShareTable, "shopping_list_id", id, userID, input.FamilyIDs); err != nil {
+	if err := dbutils.SetFamilyGrantsTx(tx, shoppingListFamilyShareTable, "shopping_list_id", dbutils.SharePlanning, id, userID, input.FamilyIDs); err != nil {
 		return uuid.Nil, err
 	}
 	if err := tx.Commit(); err != nil {

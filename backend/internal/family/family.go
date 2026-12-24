@@ -73,9 +73,19 @@ type FamilyInvitation struct {
 	GroupName        string `json:"groupName,omitempty" db:"group_name"`
 }
 
+// ShareDefaults says what a member shares with the group by default when creating it. It is
+// personal: a group's detail only ever carries the viewer's own.
+type ShareDefaults struct {
+	// ShareRecipes covers recipes and collections.
+	ShareRecipes bool `json:"shareRecipes"`
+	// SharePlanning covers meal plans, shopping lists and wishes.
+	SharePlanning bool `json:"sharePlanning"`
+}
+
 // FamilyGroupDetail is the full view returned by GetFamily / ListMyFamilies.
 type FamilyGroupDetail struct {
 	FamilyGroup
+	ShareDefaults
 	Members            []FamilyMember     `json:"members"`
 	PendingInvitations []FamilyInvitation `json:"pendingInvitations"`
 }
@@ -99,4 +109,5 @@ type GroupRef struct {
 type MemberContext struct {
 	GroupID uuid.UUID
 	Role    string
+	ShareDefaults
 }

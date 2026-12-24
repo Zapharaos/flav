@@ -23,7 +23,7 @@ type shoppingListCreateInput struct {
 	Description string   `json:"description,omitempty"`
 	MealPlanID  string   `json:"mealPlanId,omitempty" jsonschema:"Fill the list with the ingredients of this meal plan (UUID)"`
 	Private     bool     `json:"private,omitempty" jsonschema:"When true, keep it visible to the user only (not any of their families)"`
-	FamilyIDs   []string `json:"familyIds,omitempty" jsonschema:"Family ids (UUIDs, see family_list) to share it with; omit to share with all the user's families, ignored when private is true"`
+	FamilyIDs   []string `json:"familyIds,omitempty" jsonschema:"Family ids (UUIDs, see family_list) to share it with; omit to share with the user's default families, ignored when private is true"`
 }
 
 type shoppingListUpdateInput struct {

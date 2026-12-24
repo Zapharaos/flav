@@ -120,7 +120,7 @@ func registerTools(s toolRegistry) {
 	}, toolRecipeCreate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_copy",
-		Description: "Duplicate a recipe the user can read, with its images, into a new recipe they own and can change. Use it before changing the recipe of someone else. Like a new recipe, the copy is visible to all the user's families unless it is a draft. An image that cannot be copied is left out: compare the images with those of the source.",
+		Description: "Duplicate a recipe the user can read, with its images, into a new recipe they own and can change. Use it before changing the recipe of someone else. Like a new recipe, the copy is visible to the families the user shares recipes with by default, unless it is a draft. An image that cannot be copied is left out: compare the images with those of the source.",
 		Annotations: additive,
 	}, toolRecipeCopy)
 	addTool(s, &mcpsdk.Tool{
@@ -245,7 +245,7 @@ func registerTools(s toolRegistry) {
 	}, toolMealPlanGet)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "meal_plan_create",
-		Description: "Create an empty meal plan, then fill it with meal_plan_entry_add. Shared with all the user's families unless private or familyIds is set.",
+		Description: "Create an empty meal plan, then fill it with meal_plan_entry_add. Shared with the families the user chose as default in the app unless private or familyIds is set.",
 		Annotations: additive,
 	}, toolMealPlanCreate)
 	addTool(s, &mcpsdk.Tool{
@@ -282,7 +282,7 @@ func registerTools(s toolRegistry) {
 	}, toolCollectionList)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "collection_create",
-		Description: "Create an empty collection. Shared with all the user's families unless private or familyIds is set.",
+		Description: "Create an empty collection. Shared with the families the user chose as default in the app unless private or familyIds is set.",
 		Annotations: additive,
 	}, toolCollectionCreate)
 	addTool(s, &mcpsdk.Tool{
@@ -319,7 +319,7 @@ func registerTools(s toolRegistry) {
 	}, toolShoppingListGet)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "shopping_list_create",
-		Description: "Create a shopping list, empty or filled with the ingredients of a meal plan (mealPlanId), scaled to the servings of each entry. Shared with all the user's families unless private or familyIds is set.",
+		Description: "Create a shopping list, empty or filled with the ingredients of a meal plan (mealPlanId), scaled to the servings of each entry. Shared with the families the user chose as default in the app unless private or familyIds is set.",
 		Annotations: additive,
 	}, toolShoppingListCreate)
 	addTool(s, &mcpsdk.Tool{

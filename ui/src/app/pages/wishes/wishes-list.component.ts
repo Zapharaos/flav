@@ -91,15 +91,8 @@ export class WishesListComponent implements OnInit {
 
   protected readonly myId = computed(() => this.auth.currentUser()?.id);
 
-  /** Every group the user belongs to — the universe the share selectors offer. */
-  protected readonly allFamilyIds = computed(() =>
-    this.families
-      .families()
-      .map((f) => f.id)
-      .filter((id): id is string => !!id),
-  );
   /** Gates the family sharing controls: one group is enough to share with it. */
-  protected readonly hasFamilies = computed(() => this.allFamilyIds().length > 0);
+  protected readonly hasFamilies = computed(() => this.families.families().length > 0);
 
   protected readonly wishes = signal<WishesWish[]>([]);
   protected readonly total = signal(0);
@@ -155,14 +148,14 @@ export class WishesListComponent implements OnInit {
   // ── Add wish (via the shared recipe picker: recipe, suggestions or free text) ─
   /**
    * Family grants for wishes created from the picker. `null` = untouched, so the
-   * create call omits `familyIds` and the server defaults to every family the
-   * author belongs to (the old `private: false`). A concrete array overrides it;
+   * create call omits `familyIds` and the server applies the author's default
+   * families. A concrete array overrides it;
    * `[]` means private.
    */
   protected readonly newFamilyIds = signal<string[] | null>(null);
-  /** What the picker's selector shows: the explicit choice, else every family. */
+  /** What the picker's selector shows: the explicit choice, else the default families. */
   protected readonly newFamilyIdsDisplay = computed(
-    () => this.newFamilyIds() ?? this.allFamilyIds(),
+    () => this.newFamilyIds() ?? this.families.planningDefaults(),
   );
   protected readonly recipePickerOpen = signal(false);
   /** Recipe ids already in the current page — marked in the picker. */

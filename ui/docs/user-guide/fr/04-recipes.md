@@ -17,7 +17,7 @@ Cliquez sur **Nouvelle recette**. Seul le titre est obligatoire ; vous pourrez c
 - **Temps** : préparation, cuisson et repos, en minutes.
 - **Type de cuisine** et **Tags** : choisissez ou tapez pour créer.
 - **Source** et **Note** : d'où vient la recette, et vos remarques.
-- **Partagé avec** : les familles qui peuvent voir la recette. Toutes les vôtres sont cochées d'office.
+- **Partagé avec** : les familles qui peuvent voir la recette. Celles avec qui vous [partagez d'office](06-family-and-sharing.md) sont déjà cochées.
 
 Faites glisser les ingrédients, les ustensiles et les étapes par leur poignée pour changer leur ordre. Terminez par **Enregistrer**. Si vous quittez la page avant, Flav vous prévient que vos modifications seront perdues.
 
@@ -51,5 +51,5 @@ Sur la page de la recette, cliquez sur une image pour l'ouvrir en plein écran, 
 - **Étoile** : ajoute la recette à vos favoris, qu'elle soit de vous ou non.
 - **Exporter en PDF** : télécharge un fichier à imprimer, avec les quantités d'origine de la recette.
 - **Partager** : voir [Famille et partage](06-family-and-sharing.md). Seul l'auteur peut partager une recette.
-- **Dupliquer** (menu ⋮) : crée une copie dans vos recettes, photos comprises. Pratique pour faire votre propre version de la recette de quelqu'un d'autre. Vos modifications ne touchent pas l'originale, et la copie est partagée avec toutes vos familles tant que vous n'en décidez pas autrement.
+- **Dupliquer** (menu ⋮) : crée une copie dans vos recettes, photos comprises. Pratique pour faire votre propre version de la recette de quelqu'un d'autre. Vos modifications ne touchent pas l'originale, et la copie est partagée avec vos familles comme toute nouvelle recette, tant que vous n'en décidez pas autrement.
 - **Modifier** et **Supprimer** (menu ⋮) : vous pouvez modifier la recette si vous en avez le droit ; seul l'auteur peut la supprimer ou changer ses photos.

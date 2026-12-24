@@ -22,7 +22,7 @@ export interface RecipesRecipeInput {
     diets?: Array<RecipesRecipeInput.DietsEnum>;
     difficulty?: string;
     /**
-     * FamilyIDs are the family groups this recipe is shared with. Omit (null) on create to default to every family the author belongs to; send [] to keep it private. On update, null leaves the current grants untouched — use [] to revoke them all. Every id must be a group the author belongs to (validated in the handler).
+     * FamilyIDs are the family groups this recipe is shared with. Omit (null) on create to use the families the author shares with by default; send [] to keep it private. On update, null leaves the current grants untouched — use [] to revoke them all. Every id must be a group the author belongs to (validated in the handler).
      */
     familyIds?: Array<string>;
     fatG?: number;

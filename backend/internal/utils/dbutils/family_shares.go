@@ -23,17 +23,22 @@ func ScanUUIDs(rows *sql.Rows) ([]uuid.UUID, error) {
 	return out, rows.Err()
 }
 
+// The family_members columns holding what a member shares by default with that family.
+const (
+	ShareRecipes  = "share_recipes"  // recipes and collections
+	SharePlanning = "share_planning" // meal plans, shopping lists and wishes
+)
+
 // SetFamilyGrantsTx writes an entity's family grants inside an open transaction,
 // replacing any existing ones.
 //
-// familyIDs == nil means "default": the entity is granted to every family group the
-// owner currently belongs to. This preserves the pre-grant behaviour, where an entity
-// with family_private = false was visible to all of its owner's families. A non-nil
+// familyIDs == nil means "default": the entity is granted to the family groups the owner
+// shares with by default (defaultColumn: ShareRecipes or SharePlanning). A non-nil
 // (possibly empty) slice replaces the grants with exactly that set — [] makes the
 // entity family-private.
 //
 // The caller must have verified that the owner belongs to every listed family group.
-func SetFamilyGrantsTx(tx *sql.Tx, table, fkColumn string, entityID, ownerID uuid.UUID, familyIDs *[]uuid.UUID) error {
+func SetFamilyGrantsTx(tx *sql.Tx, table, fkColumn, defaultColumn string, entityID, ownerID uuid.UUID, familyIDs *[]uuid.UUID) error {
 	if _, err := tx.Exec(`DELETE FROM `+table+` WHERE `+fkColumn+` = $1`, entityID); err != nil {
 		return err
 	}
@@ -43,7 +48,7 @@ func SetFamilyGrantsTx(tx *sql.Tx, table, fkColumn string, entityID, ownerID uui
 		_, err := tx.Exec(
 			`INSERT INTO `+table+` (id, `+fkColumn+`, family_group_id, created_at)
 			 SELECT gen_random_uuid(), $1, fm.family_group_id, $2
-			 FROM family_members fm WHERE fm.user_id = $3
+			 FROM family_members fm WHERE fm.user_id = $3 AND fm.`+defaultColumn+`
 			 ON CONFLICT DO NOTHING`,
 			entityID, now, ownerID,
 		)

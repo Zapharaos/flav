@@ -50,6 +50,9 @@ type Repository interface {
 	// the demotion would leave the group with no admin or owner.
 	SetMemberRole(groupID, actorID, targetUserID uuid.UUID, role string) error
 
+	// SetShareDefaults changes what userID shares by default with the group.
+	SetShareDefaults(groupID, userID uuid.UUID, defaults ShareDefaults) error
+
 	// --- Invitations ---
 
 	// CreateInvitation creates an invitation for invitedUserID. Returns

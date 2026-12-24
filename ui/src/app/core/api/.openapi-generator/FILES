@@ -49,6 +49,7 @@ model/familyFamilyGroupDetail.ts
 model/familyFamilyInvitation.ts
 model/familyFamilyMember.ts
 model/familyGroupRef.ts
+model/familyShareDefaults.ts
 model/handlersAuthConfigResponse.ts
 model/handlersBulkShareRequest.ts
 model/handlersChangeEmailRequest.ts

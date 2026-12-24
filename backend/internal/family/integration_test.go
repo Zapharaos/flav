@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Zapharaos/flav/backend/internal/utils/dbutils"
 	"github.com/Zapharaos/flav/backend/migrations"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -95,5 +96,39 @@ func TestOwnerCannotBeRemoved(t *testing.T) {
 	}
 	if err := repo.RemoveMember(groupID, owner, member); err != nil {
 		t.Errorf("owner removing an admin: %v", err)
+	}
+}
+
+func TestShareDefaultsArePersonalAndApplied(t *testing.T) {
+	repo, groupID, owner, member := newTestGroup(t)
+	conn := repo.(*PostgresRepository).conn
+
+	if err := repo.SetShareDefaults(groupID, owner, ShareDefaults{ShareRecipes: true}); err != nil {
+		t.Fatalf("SetShareDefaults: %v", err)
+	}
+	if err := repo.SetShareDefaults(groupID, uuid.New(), ShareDefaults{}); !errors.Is(err, ErrNotMember) {
+		t.Errorf("SetShareDefaults by a stranger = %v, want ErrNotMember", err)
+	}
+	for user, want := range map[uuid.UUID]ShareDefaults{owner: {ShareRecipes: true}, member: {ShareRecipes: true, SharePlanning: true}} {
+		if f, _, err := repo.GetFamily(user, groupID); err != nil || f.ShareDefaults != want {
+			t.Errorf("defaults = %+v (%v), want %+v", f.ShareDefaults, err, want)
+		}
+	}
+
+	// Only the matching default grants the new item to the family.
+	planID := uuid.New()
+	conn.MustExec(`INSERT INTO meal_plans (id, user_id, name, updated_at) VALUES ($1, $2, 'Week', now())`, planID, owner)
+	for column, want := range map[string]int{dbutils.ShareRecipes: 1, dbutils.SharePlanning: 0} {
+		tx := conn.MustBegin()
+		if err := dbutils.SetFamilyGrantsTx(tx.Tx, "meal_plan_family_shares", "meal_plan_id", column, planID, owner, nil); err != nil {
+			t.Fatalf("SetFamilyGrantsTx: %v", err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		var got int
+		if err := conn.Get(&got, `SELECT count(*) FROM meal_plan_family_shares WHERE meal_plan_id = $1`, planID); err != nil || got != want {
+			t.Errorf("%s: %d grants (%v), want %d", column, got, err, want)
+		}
 	}
 }

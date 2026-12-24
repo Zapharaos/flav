@@ -14,6 +14,7 @@ export * from './familyFamilyGroupDetail';
 export * from './familyFamilyInvitation';
 export * from './familyFamilyMember';
 export * from './familyGroupRef';
+export * from './familyShareDefaults';
 export * from './handlersAuthConfigResponse';
 export * from './handlersBulkShareRequest';
 export * from './handlersChangeEmailRequest';
