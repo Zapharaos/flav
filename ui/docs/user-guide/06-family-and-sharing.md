@@ -22,7 +22,7 @@ The person must already have a Flav account. They receive the invitation in thei
 
 - To change that, open the family and use the switches under **Shared by default**: one for recipes and collections, one for menus, shopping lists and wishes. For example, share your recipes with your parents, but not your menus. The choice is yours only, and does not change what is already shared.
 - To choose for one item, use **Shared with** when creating a recipe, a collection or a wish. Later, or for a menu or a shopping list, open it and click **Share** (in the **⋮** menu); for a wish, edit it. With no family selected, the item is private to you and the people you share it with.
-- When you accept an invitation, Flav offers to share the recipes you already have with the family. The rest of what you created before joining stays unshared: open the item and share it if you wish.
+- When you accept an invitation, Flav offers to share the recipes you already have with the family: all of them, or those you pick with **Choose…**. Drafts stay hidden until you publish them. The rest of what you created before joining stays unshared: open the item and share it if you wish.
 - **When you leave a family**, you no longer see what the others shared with it, but they keep access to what you shared. Remove those shares first if you do not want that. If you are the only one managing the family, name another admin before leaving.
 
 ## Share with one person

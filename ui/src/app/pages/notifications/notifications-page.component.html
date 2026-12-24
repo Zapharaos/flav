@@ -56,3 +56,7 @@
         }
       }
     </div>
+
+    @if (joined(); as j) {
+      <app-share-existing-dialog [familyId]="j.id" [familyName]="j.name" [total]="j.recipes" (closed)="showFamilies()" />
+    }

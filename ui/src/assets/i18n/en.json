@@ -208,8 +208,12 @@
       "title": "Share your recipes with {{family}}?",
       "message": "You have {{ count }} recipe. Everyone in the family will be able to see and edit it. || You have {{ count }} recipes. Everyone in the family will be able to see and edit them.",
       "accept": "Share all",
+      "choose": "Choose…",
+      "acceptSome": "Share {{ count }} recipe || Share {{ count }} recipes",
+      "selectAll": "Select all",
+      "noMatch": "No recipe matches your search.",
       "reject": "Not now",
-      "done": "Your recipes are shared with the family."
+      "done": "Recipes shared with the family."
     },
     "toast": {
       "created": "Family created.",

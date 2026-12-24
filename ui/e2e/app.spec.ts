@@ -200,7 +200,10 @@ test('offers to share the existing recipes when joining a family', async ({ page
   await fillLogin(page, guest.password, guest.email);
   const headers = { Authorization: `Bearer ${(await (await signedIn).json()).token}` };
   await expect(page).toHaveURL(/\/app\//);
-  const recipe = await (await request.post('/api/v1/user/recipes', { headers, data: { title: unique('Tart'), status: 'published' } })).json();
+  const recipes: string[] = [];
+  for (const title of ['Tart', 'Crème brûlée']) {
+    recipes.push((await (await request.post('/api/v1/user/recipes', { headers, data: { title, status: 'published' } })).json()).id);
+  }
 
   const login = await request.post('/api/v1/auth/token', { data: admin });
   const asAdmin = { Authorization: `Bearer ${(await login.json()).token}` };
@@ -210,15 +213,23 @@ test('offers to share the existing recipes when joining a family', async ({ page
     await page.goto('/app/notifications');
     await page.getByRole('button', { name: 'Accept' }).click();
 
-    const question = page.getByRole('alertdialog', { name: `Share your recipes with ${family}?` });
-    await expect(question).toContainText('You have 1 recipe.');
-    const shares = `/api/v1/user/recipes/${recipe.id}/family-shares`;
-    expect(await (await request.get(shares, { headers })).json()).toEqual([]);
-    await question.getByRole('button', { name: 'Share all' }).click();
-    await expect(page.getByText('Your recipes are shared with the family.')).toBeVisible();
-    expect(await (await request.get(shares, { headers })).json()).toEqual([id]);
+    const question = page.getByRole('dialog', { name: `Share your recipes with ${family}?` });
+    await expect(question).toContainText('You have 2 recipes.');
+    const shares = async (recipe: string) =>
+      (await request.get(`/api/v1/user/recipes/${recipe}/family-shares`, { headers })).json();
+    expect(await shares(recipes[0])).toEqual([]);
+
+    // Everything is ticked at first; the search ignores accents and keeps the ticks it hides
+    await question.getByRole('button', { name: 'Choose…' }).click();
+    await question.getByPlaceholder('Search a recipe…').fill('creme');
+    await question.getByRole('checkbox', { name: 'Crème brûlée' }).uncheck();
+    await question.getByRole('button', { name: 'Share 1 recipe' }).click();
+    await expect(page.getByText('Recipes shared with the family.')).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/family/);
+    expect(await shares(recipes[0])).toEqual([id]);
+    expect(await shares(recipes[1])).toEqual([]);
   } finally {
     await request.delete(`/api/v1/user/families/${id}`, { headers: asAdmin });
-    await request.delete(`/api/v1/user/recipes/${recipe.id}`, { headers });
+    for (const recipe of recipes) await request.delete(`/api/v1/user/recipes/${recipe}`, { headers });
   }
 });
