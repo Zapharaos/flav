@@ -157,6 +157,8 @@ test('chooses the families that see a wish or a recipe', async ({ page, request 
     await page.goto('/app/wishes');
     await page.getByRole('button', { name: 'Add a wish' }).first().click();
     const picker = page.getByRole('dialog', { name: 'Add a wish' });
+    // Once open, the dialog moves the focus to its search: typing before that would lose the Enter below
+    await expect(picker.getByPlaceholder('Search a recipe…')).toBeFocused();
     await expect(picker.getByRole('button', { name: home })).toHaveAttribute('aria-pressed', 'true');
     await expect(picker.getByRole('button', { name: parents })).toHaveAttribute('aria-pressed', 'false');
 
