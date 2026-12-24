@@ -1170,6 +1170,16 @@
     "cook": "Cuisiner",
     "duplicate": "Dupliquer",
     "duplicated": "Recette dupliquée.",
+    "version": {
+      "make": "Faire ma version",
+      "intro": "Vous obtenez une copie de cette recette, que vous pouvez modifier. L'originale ne change pas.",
+      "show": "Montrer ma version à {{author}}",
+      "showHint": "Vos familles qui voient l'originale la verront aussi. Décochez pour la garder pour vous.",
+      "create": "Créer ma version",
+      "created": "Votre version est prête. Modifiez ce que vous voulez.",
+      "of": "Version de",
+      "list": "Versions :"
+    },
     "cookMode": "Mode cuisine",
     "gallery": "Galerie",
     "addToPlan": "Ajouter à un menu",

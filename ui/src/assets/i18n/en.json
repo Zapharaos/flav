@@ -1170,6 +1170,16 @@
     "cook": "Cook",
     "duplicate": "Duplicate",
     "duplicated": "Recipe duplicated.",
+    "version": {
+      "make": "Make my version",
+      "intro": "You get a copy of this recipe that you can change. The original stays as it is.",
+      "show": "Show my version to {{author}}",
+      "showHint": "Your families that see the original will see it too. Uncheck to keep it to yourself.",
+      "create": "Create my version",
+      "created": "Your version is ready. Change what you like.",
+      "of": "Version of",
+      "list": "Versions:"
+    },
     "cookMode": "Cook mode",
     "gallery": "Gallery",
     "addToPlan": "Add to a menu",

@@ -252,7 +252,7 @@ func OpenIngredientImage(imageID uuid.UUID) (recipes.IngredientImage, io.ReadClo
 // Image copying is best-effort: the recipe copy is already committed, so a failure
 // to copy an individual image is logged and skipped rather than aborting the whole
 // operation (a recipe missing an image is still useful).
-func CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error) {
+func CopyRecipe(viewerID, recipeID uuid.UUID, private bool) (uuid.UUID, error) {
 	// Load the source (this enforces the viewer's access) with steps and images.
 	src, _, found, err := recipes.R().GetSharedRecipe(viewerID, recipeID)
 	if err != nil {
@@ -262,7 +262,7 @@ func CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error) {
 		return uuid.Nil, recipes.ErrNotFound
 	}
 
-	newID, err := recipes.R().CopyRecipe(viewerID, recipeID)
+	newID, err := recipes.R().CopyRecipe(viewerID, recipeID, private)
 	if err != nil {
 		return uuid.Nil, err
 	}

@@ -8,6 +8,7 @@
  * Do not edit the class manually.
  */
 import { RecipesRecipeStep } from './recipesRecipeStep';
+import { RecipesVersionRef } from './recipesVersionRef';
 import { RecipesReference } from './recipesReference';
 import { RecipesRecipeImage } from './recipesRecipeImage';
 import { RecipesRecipeIngredient } from './recipesRecipeIngredient';
@@ -42,6 +43,10 @@ export interface HandlersSharedRecipeResponse {
     note?: string;
     nutriScore?: string;
     /**
+     * Original is the recipe this one is a version of; Versions are the ones made from it. Both are filled by GetRecipe only, with what the viewer can open.
+     */
+    original?: RecipesVersionRef;
+    /**
      * OwnerName is the display name (first + last) of the recipe\'s owner (UserID), populated on the viewer read paths so the UI can show who owns each recipe.
      */
     ownerName?: string;
@@ -70,6 +75,7 @@ export interface HandlersSharedRecipeResponse {
     updatedAt?: string;
     userId?: string;
     utensils?: Array<RecipesRecipeUtensil>;
+    versions?: Array<RecipesVersionRef>;
 }
 export namespace HandlersSharedRecipeResponse {
     export const CourseEnum = {

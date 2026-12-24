@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Location } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 
 import {
+  HandlersSharedRecipeResponse,
   RecipesRecipeShare,
-  RecipesRecipeWithRelations,
   RecipesService,
   RecipeSharingService,
 } from '@core/api';
@@ -20,6 +20,7 @@ import { absoluteUrl } from '@shared/utils/url';
 import { canEdit } from '@shared/utils/permission';
 import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
 import { ShareEntry, ShareRequest } from '@shared/components/share-dialog/share-types';
+import { MakeVersionDialogComponent } from './make-version-dialog.component';
 import { RecipeDetailSkeletonComponent } from './recipe-detail-skeleton.component';
 import { RecipeViewComponent } from './recipe-view.component';
 
@@ -27,6 +28,7 @@ import { RecipeViewComponent } from './recipe-view.component';
   selector: 'app-recipe-detail',
   imports: [
     TranslatePipe,
+    MakeVersionDialogComponent,
     RecipeDetailSkeletonComponent,
     ShareDialogComponent,
     RecipeViewComponent,
@@ -34,7 +36,7 @@ import { RecipeViewComponent } from './recipe-view.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-detail.component.html',
 })
-export class RecipeDetailComponent implements OnInit {
+export class RecipeDetailComponent {
   private readonly recipesApi = inject(RecipesService);
   private readonly sharingApi = inject(RecipeSharingService);
   private readonly facade = inject(RecipeFacade);
@@ -49,11 +51,12 @@ export class RecipeDetailComponent implements OnInit {
   /** Absolute URL of this page, offered for copy / native share. */
   protected readonly shareUrl = computed(() => absoluteUrl('/app/recipes/' + this.id()));
 
-  protected readonly recipe = signal<RecipesRecipeWithRelations | null>(null);
+  protected readonly recipe = signal<HandlersSharedRecipeResponse | null>(null);
   /** Viewer's effective permission on this recipe ('owner' | 'edit' | 'read'). */
   protected readonly permission = signal<string | undefined>(undefined);
   protected readonly loading = signal(false);
   protected readonly copying = signal(false);
+  protected readonly versionOpen = signal(false);
 
   /** The viewer owns the recipe (empty permission = the owner's own read). */
   protected readonly owns = computed(() => {
@@ -117,8 +120,12 @@ export class RecipeDetailComponent implements OnInit {
     })),
   );
 
-  ngOnInit(): void {
-    this.load();
+  constructor() {
+    // The router keeps this component when going from a recipe to one of its versions.
+    effect(() => {
+      this.id();
+      untracked(() => this.load());
+    });
   }
 
   /** Go back to the previous in-app page, falling back to the recipe list. */
@@ -222,18 +229,29 @@ export class RecipeDetailComponent implements OnInit {
     }
   }
 
-  /** Copy an accessible (shared/family) recipe into the viewer's own book. */
+  /** Duplicate one's own recipe at once; for someone else's, ask who sees the version. */
   protected copy(): void {
+    if (this.owns()) {
+      this.doCopy(false);
+    } else {
+      this.versionOpen.set(true);
+    }
+  }
+
+  protected doCopy(keepPrivate: boolean): void {
+    const version = !this.owns();
     const r = this.recipe();
     if (!r?.id || this.copying()) {
       return;
     }
     this.copying.set(true);
-    this.recipesApi.copyRecipe(r.id).subscribe({
+    this.recipesApi.copyRecipe(r.id, keepPrivate).subscribe({
       next: (copy) => {
         this.copying.set(false);
-        this.toast('shared.recipes.copied');
-        void this.router.navigate(['/app/recipes', copy.id]);
+        this.versionOpen.set(false);
+        this.toast(version ? 'recipes.version.created' : 'shared.recipes.copied');
+        // A version is made to be changed: open it in the form.
+        void this.router.navigate(['/app/recipes', copy.id, ...(version ? ['edit'] : [])]);
       },
       error: (err: ApiError) => {
         this.copying.set(false);

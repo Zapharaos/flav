@@ -230,6 +230,23 @@ test('offers to share the existing recipes when joining a family', async ({ page
     await expect(page).toHaveURL(/\/app\/family/);
     expect(await shares(recipes[0])).toEqual([id]);
     expect(await shares(recipes[1])).toEqual([]);
+
+    // The recipe of a relative is read-only: making a version of it is the way to change it.
+    const tart = `Admin tart ${id}`;
+    const original = await (
+      await request.post('/api/v1/user/recipes', { headers: asAdmin, data: { title: tart, status: 'published', familyIds: [id] } })
+    ).json();
+    await page.goto(`/app/recipes/${original.id}`);
+    await page.getByRole('button', { name: 'Actions', exact: true }).first().click();
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toHaveCount(0);
+    await page.getByText('Make my version', { exact: true }).click();
+    await page.getByRole('button', { name: 'Create my version' }).click();
+    await expect(page).toHaveURL(/\/app\/recipes\/[^/]+\/edit/);
+    await page.goto(page.url().replace('/edit', ''));
+    await page.getByRole('link', { name: tart }).click();
+    await expect(page).toHaveURL(new RegExp(original.id));
+    await expect(page.getByRole('main').getByRole('link', { name: 'Lea Guest' })).toBeVisible();
+    await request.delete(`/api/v1/user/recipes/${original.id}`, { headers: asAdmin });
   } finally {
     await request.delete(`/api/v1/user/families/${id}`, { headers: asAdmin });
     for (const recipe of recipes) await request.delete(`/api/v1/user/recipes/${recipe}`, { headers });

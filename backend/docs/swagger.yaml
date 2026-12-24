@@ -606,6 +606,12 @@ definitions:
         type: string
       nutriScore:
         type: string
+      original:
+        allOf:
+        - $ref: '#/definitions/recipes.VersionRef'
+        description: |-
+          Original is the recipe this one is a version of; Versions are the ones made from it.
+          Both are filled by GetRecipe only, with what the viewer can open.
       ownerName:
         description: |-
           OwnerName is the display name (first + last) of the recipe's owner (UserID),
@@ -658,6 +664,10 @@ definitions:
       utensils:
         items:
           $ref: '#/definitions/recipes.RecipeUtensil'
+        type: array
+      versions:
+        items:
+          $ref: '#/definitions/recipes.VersionRef'
         type: array
     type: object
   handlers.shoppingListGenerationResult:
@@ -2342,6 +2352,17 @@ definitions:
       name:
         type: string
       note:
+        type: string
+    type: object
+  recipes.VersionRef:
+    properties:
+      id:
+        type: string
+      ownerName:
+        type: string
+      title:
+        type: string
+      userId:
         type: string
     type: object
   recipes.Vocabulary:
@@ -8903,9 +8924,11 @@ paths:
       - Recipes
   /api/v1/user/recipes/{id}/copy:
     post:
-      description: Deep-copies a recipe accessible to the authenticated user (owned
-        or shared with them) into their own collection as a new, independent recipe,
-        including its images.
+      description: 'Deep-copies a recipe accessible to the authenticated user (owned
+        or shared with them) into their own collection, including its images. A copy
+        of someone else''s recipe is a version: it stays linked to the original and,
+        unless private, is shared with the original''s author and with the user''s
+        families that see the original.'
       operationId: CopyRecipe
       parameters:
       - description: recipe id
@@ -8914,6 +8937,10 @@ paths:
         name: id
         required: true
         type: string
+      - description: share the copy with nobody
+        in: query
+        name: private
+        type: boolean
       produces:
       - application/json
       responses:
@@ -8921,6 +8948,10 @@ paths:
           description: the created copy
           schema:
             $ref: '#/definitions/recipes.RecipeWithRelations'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
         "401":
           description: Unauthorized
           schema:

@@ -51,5 +51,6 @@ Sur la page de la recette, cliquez sur une image pour l'ouvrir en plein écran, 
 - **Étoile** : ajoute la recette à vos favoris, qu'elle soit de vous ou non.
 - **Exporter en PDF** : télécharge un fichier à imprimer, avec les quantités d'origine de la recette.
 - **Partager** : voir [Famille et partage](06-family-and-sharing.md). Seul l'auteur peut partager une recette.
-- **Dupliquer** (menu ⋮) : crée une copie dans vos recettes, photos comprises. Pratique pour faire votre propre version de la recette de quelqu'un d'autre. Vos modifications ne touchent pas l'originale, et la copie est partagée avec vos familles comme toute nouvelle recette, tant que vous n'en décidez pas autrement.
+- **Faire ma version** (menu ⋮, sur la recette de quelqu'un d'autre) : crée une copie que vous pouvez modifier, photos comprises. L'originale ne change pas, et chaque page mène à l'autre. Votre version est visible par l'auteur et par vos familles qui voient l'originale ; décochez **Montrer ma version** pour la garder pour vous. Dans les listes de recettes, chacun voit l'originale et ses propres versions : pour trouver celle de quelqu'un d'autre, ouvrez l'originale ou filtrez par auteur.
+- **Dupliquer** (menu ⋮, sur une de vos recettes) : crée une copie à part, photos comprises.
 - **Modifier** et **Supprimer** (menu ⋮) : vous pouvez modifier la recette si vous en avez le droit ; seul l'auteur peut la supprimer ou changer ses photos.

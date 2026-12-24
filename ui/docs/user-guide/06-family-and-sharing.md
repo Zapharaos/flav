@@ -46,7 +46,7 @@ This is also how to let someone, such as your partner, change your recipes: shar
 | | Read | Edit | Family |
 |---|---|---|---|
 | See it, including the note of a recipe | Yes | Yes | Yes |
-| Duplicate a recipe, export it, plan it | Yes | Yes | Yes |
+| Make one's own version of a recipe, export it, plan it | Yes | Yes | Yes |
 | Change a recipe | No | Yes | No |
 | Change a menu or a shopping list, tick items | No | Yes | Yes |
 | Share it, delete it | No | No | No |

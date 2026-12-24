@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -19,6 +20,7 @@ import {
   RecipesRecipeIngredient,
   RecipesRecipeWithRelations,
   RecipesService,
+  RecipesVersionRef,
   WishesService,
 } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
@@ -72,6 +74,7 @@ interface TimeRow {
   selector: 'app-recipe-view',
   imports: [
     DatePipe,
+    RouterLink,
     TranslatePipe,
     ButtonModule,
     AuthImageComponent,
@@ -97,6 +100,10 @@ export class RecipeViewComponent {
   protected readonly language = inject(LanguageService);
 
   readonly recipe = input.required<RecipesRecipeWithRelations>();
+  /** The recipe this one is a version of, when the viewer can open it. */
+  readonly original = input<RecipesVersionRef>();
+  /** Versions other people (or the viewer) made of this recipe. */
+  readonly versions = input<RecipesVersionRef[]>([]);
   /** Hide every action affordance and interactive control that mutates state. */
   readonly readonly = input(false);
   /** The viewer owns the recipe (drives delete/share/favorite visibility). */
@@ -156,7 +163,7 @@ export class RecipeViewComponent {
       });
     }
     items.push({
-      label: this.translate.instant('recipes.duplicate'),
+      label: this.translate.instant(this.owns() ? 'recipes.duplicate' : 'recipes.version.make'),
       icon: 'pi-copy',
       action: () => this.copy.emit(),
     });

@@ -484,10 +484,10 @@ func (r *PostgresRepository) CountAccessibleBySource(viewerID uuid.UUID) (Source
 	if c.Mine, err = count(sq.Eq{"user_id": viewerID}); err != nil {
 		return SourceCounts{}, err
 	}
-	if c.Family, err = count(familyScope(viewerID, nil)); err != nil {
+	if c.Family, err = count(sq.And{familyScope(viewerID, nil), withoutVersions(viewerID)}); err != nil {
 		return SourceCounts{}, err
 	}
-	if c.Shared, err = count(explicitShareScope(viewerID)); err != nil {
+	if c.Shared, err = count(sq.And{explicitShareScope(viewerID), withoutVersions(viewerID)}); err != nil {
 		return SourceCounts{}, err
 	}
 	c.Total = c.Mine + c.Family + c.Shared
@@ -507,6 +507,10 @@ func (r *PostgresRepository) ListAccessibleRecipes(viewerID uuid.UUID, filter Li
 	where := sq.And{
 		sq.Eq{"deleted_at": nil},
 		accessScope(viewerID, filter.Sources, filter.FamilyIDs),
+	}
+	// Asking for someone's recipes by name includes the versions they made.
+	if len(filter.AuthorIDs) == 0 {
+		where = append(where, withoutVersions(viewerID))
 	}
 	if len(excludeIDs) > 0 {
 		where = append(where, sq.Expr("id <> ALL(?)", pq.Array(excludeIDs)))
@@ -653,6 +657,9 @@ func (r *PostgresRepository) ListSharedWithMe(viewerID uuid.UUID, filter ListFil
 		sq.NotEq{"user_id": viewerID},
 		sharedScope(viewerID),
 	}, filter.predicates()...)
+	if len(filter.AuthorIDs) == 0 {
+		where = append(where, withoutVersions(viewerID))
+	}
 
 	recs, total, err := r.pageRecipesWhere(where, filter)
 	if err != nil {
@@ -761,29 +768,4 @@ func (r *PostgresRepository) PatchShared(editorID, recipeID uuid.UUID, patch Rec
 		return ErrShareForbidden
 	}
 	return r.Patch(ownerID, recipeID, patch)
-}
-
-// CopyRecipe deep-copies a recipe the viewer can access (as owner or via any
-// grant) into the viewer's own collection and returns the new recipe's id. The
-// copy is fully owned by and independent from the viewer. Image blobs are NOT
-// copied here (the persistence layer has no storage access) — imagesvc.CopyRecipe
-// wraps this to also duplicate images.
-func (r *PostgresRepository) CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error) {
-	ownerID, _, found, err := r.recipeAccess(viewerID, recipeID)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if !found {
-		return uuid.Nil, ErrNotFound
-	}
-	rec, ok, err := r.Get(ownerID, recipeID)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if !ok {
-		return uuid.Nil, ErrNotFound
-	}
-	// The note travels with the copy: the viewer could read it on the source, so there is
-	// nothing to hide on a recipe that becomes theirs.
-	return r.Create(viewerID, recipeToInput(rec))
 }

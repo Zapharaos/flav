@@ -20,6 +20,11 @@ type recipeIDInput struct {
 	ID string `json:"id" jsonschema:"The recipe id (UUID)"`
 }
 
+type recipeCopyInput struct {
+	ID      string `json:"id" jsonschema:"The recipe id (UUID)"`
+	Private bool   `json:"private,omitempty" jsonschema:"Share the copy with nobody"`
+}
+
 type recipeOutput struct {
 	Recipe recipeDTO `json:"recipe"`
 }
@@ -307,7 +312,7 @@ func toolRecipeCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeC
 	return getRecipeOutput(user.ID, id)
 }
 
-func toolRecipeCopy(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeIDInput) (*mcpsdk.CallToolResult, recipeOutput, error) {
+func toolRecipeCopy(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeCopyInput) (*mcpsdk.CallToolResult, recipeOutput, error) {
 	user, ok := userFromCtx(ctx)
 	if !ok {
 		return nil, recipeOutput{}, errUnauthenticated
@@ -316,7 +321,7 @@ func toolRecipeCopy(ctx context.Context, _ *mcpsdk.CallToolRequest, in recipeIDI
 	if err != nil {
 		return nil, recipeOutput{}, err
 	}
-	copyID, err := imagesvc.CopyRecipe(user.ID, id)
+	copyID, err := imagesvc.CopyRecipe(user.ID, id, in.Private)
 	if errors.Is(err, recipes.ErrNotFound) {
 		return nil, recipeOutput{}, errors.New("recipe not found")
 	}

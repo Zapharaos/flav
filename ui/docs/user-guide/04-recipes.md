@@ -51,5 +51,6 @@ On the recipe page, click a picture to open it full screen, then swipe or use th
 - **Star**: adds the recipe to your favorites, whether it is yours or not.
 - **Export PDF**: downloads a file to print, with the recipe's original quantities.
 - **Share**: see [Family and sharing](06-family-and-sharing.md). Only the author can share a recipe.
-- **Duplicate** (⋮ menu): creates a copy in your own recipes, with its photos. Handy for making your own version of someone else's recipe. Your changes do not affect the original, and the copy is shared with your families like any new recipe, until you decide otherwise.
+- **Make my version** (⋮ menu, on someone else's recipe): creates a copy that you can change, with its photos. The original stays as it is, and the two pages link to each other. Your version is visible to the author and to your families that see the original; uncheck **Show my version** to keep it to yourself. In the recipe lists, each person sees the original and their own versions: to find someone else's, open the original or filter by author.
+- **Duplicate** (⋮ menu, on a recipe of yours): creates a separate copy, with its photos.
 - **Edit** and **Delete** (⋮ menu): editing is possible if you have the right to; only the author can delete the recipe or change its photos.

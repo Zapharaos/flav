@@ -126,6 +126,12 @@ only course and diet are controlled this way.
   (they have an author, and there is no history to undo a change) and edit on meal plans,
   shopping lists and wishes. To let someone edit a recipe, share it with them as a user
   (recipe, collection or whole notebook, `edit`); the strongest grant wins.
+  - Copying **someone else's** recipe makes a *version* (`recipes.original_id`,
+    `postgres_versions.go`): shared with the copier's families that see the original and
+    with its author, or with nobody (`?private=true`). Listings hide other people's
+    versions while the original can be opened (`withoutVersions`), except under an author
+    filter; `GET /recipes/{id}` returns `original` and `versions`. A copy of one's own
+    recipe is a plain recipe.
   - Written two ways: declaratively via the entity's create/update `familyIds`, or one
     group at a time via the `/{id}/family-shares` sub-resource (`GET`, `PUT` to replace
     the set, `PUT`/`DELETE /{familyId}` to toggle one). Wishes only get `GET`/`PUT`.

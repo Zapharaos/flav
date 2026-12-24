@@ -73,6 +73,10 @@ func CreateRecipe(w http.ResponseWriter, r *http.Request) {
 type sharedRecipeResponse struct {
 	recipes.RecipeWithRelations
 	Permission string `json:"permission"`
+	// Original is the recipe this one is a version of; Versions are the ones made from it.
+	// Both are filled by GetRecipe only, with what the viewer can open.
+	Original *recipes.VersionRef  `json:"original,omitempty"`
+	Versions []recipes.VersionRef `json:"versions,omitempty"`
 }
 
 // GetRecipe godoc
@@ -109,8 +113,13 @@ func GetRecipe(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+	original, versions, err := recipes.R().RecipeVersions(viewerID, id)
+	if err != nil {
+		render.Error(w, r, err, "Get recipe versions")
+		return
+	}
 
-	render.JSON(w, r, sharedRecipeResponse{RecipeWithRelations: rec, Permission: permission})
+	render.JSON(w, r, sharedRecipeResponse{RecipeWithRelations: rec, Permission: permission, Original: original, Versions: versions})
 }
 
 // GetRecipePreview godoc
@@ -455,12 +464,14 @@ func PatchRecipe(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				CopyRecipe
 //	@Summary		Copy a recipe into your collection
-//	@Description	Deep-copies a recipe accessible to the authenticated user (owned or shared with them) into their own collection as a new, independent recipe, including its images.
+//	@Description	Deep-copies a recipe accessible to the authenticated user (owned or shared with them) into their own collection, including its images. A copy of someone else's recipe is a version: it stays linked to the original and, unless private, is shared with the original's author and with the user's families that see the original.
 //	@Tags			Recipes
 //	@Produce		json
 //	@Security		Bearer
-//	@Param			id	path		string	true	"recipe id"	format(uuid)
+//	@Param			id		path		string	true	"recipe id"	format(uuid)
+//	@Param			private	query		boolean	false	"share the copy with nobody"
 //	@Success		200	{object}	recipes.RecipeWithRelations	"the created copy"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
 //	@Failure		401	{string}	string					"Unauthorized"
 //	@Failure		404	{string}	string					"Not Found"
 //	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
@@ -476,7 +487,13 @@ func CopyRecipe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	newID, err := imagesvc.CopyRecipe(viewerID, id)
+	private, err := parseOptBool(r.URL.Query().Get("private"))
+	if err != nil {
+		render.BadRequest(w, r, err)
+		return
+	}
+
+	newID, err := imagesvc.CopyRecipe(viewerID, id, private != nil && *private)
 	if err != nil {
 		if errors.Is(err, recipes.ErrNotFound) {
 			w.WriteHeader(http.StatusNotFound)

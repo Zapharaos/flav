@@ -46,7 +46,7 @@ C'est aussi le moyen de laisser quelqu'un, par exemple votre conjoint, modifier 
 | | Lecture | Édition | Famille |
 |---|---|---|---|
 | Voir l'élément, y compris la note d'une recette | Oui | Oui | Oui |
-| Dupliquer une recette, l'exporter, la mettre au menu | Oui | Oui | Oui |
+| Faire sa version d'une recette, l'exporter, la mettre au menu | Oui | Oui | Oui |
 | Modifier une recette | Non | Oui | Non |
 | Modifier un menu ou une liste de courses, cocher des articles | Non | Oui | Oui |
 | Partager, supprimer | Non | Non | Non |

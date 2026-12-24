@@ -8,6 +8,8 @@
 
         <app-recipe-view
           [recipe]="r"
+          [original]="r.original"
+          [versions]="r.versions ?? []"
           [owns]="owns()"
           [mayEdit]="mayEdit()"
           [copying]="copying()"
@@ -19,6 +21,11 @@
           (edit)="edit()"
           (copy)="copy()" />
       </div>
+
+      @if (versionOpen()) {
+        <app-make-version-dialog [author]="r.original?.ownerName || r.ownerName || ''" [busy]="copying()"
+          (create)="doCopy($event)" (closed)="versionOpen.set(false)" />
+      }
 
       <app-share-dialog
         [visible]="shareOpen()"
