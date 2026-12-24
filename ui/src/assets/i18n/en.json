@@ -198,6 +198,13 @@
       "private": "Private (no family)",
       "none": "You don't belong to any family group yet."
     },
+    "shareExisting": {
+      "title": "Share your recipes with {{family}}?",
+      "message": "You have {{ count }} recipe. Everyone in the family will be able to see and edit it. || You have {{ count }} recipes. Everyone in the family will be able to see and edit them.",
+      "accept": "Share all",
+      "reject": "Not now",
+      "done": "Your recipes are shared with the family."
+    },
     "toast": {
       "created": "Family created.",
       "renamed": "Family renamed.",

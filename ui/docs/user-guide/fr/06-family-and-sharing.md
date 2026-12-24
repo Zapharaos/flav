@@ -21,7 +21,7 @@ La personne doit déjà avoir un compte Flav. Elle reçoit l'invitation dans ses
 **Ce que vous créez est partagé d'office avec toutes vos familles** : recettes, collections, menus, listes de courses et souhaits. Chaque membre peut les voir **et les modifier**.
 
 - Pour choisir, utilisez **Partagé avec** en créant une recette, une collection ou un souhait. Ensuite, ou pour un menu ou une liste de courses, ouvrez l'élément et cliquez sur **Partager** (dans le menu **⋮**) ; pour un souhait, modifiez-le. Sans aucune famille, seules les personnes avec qui vous le partagez y ont accès.
-- Ce que vous avez créé avant de rejoindre une famille n'est pas partagé avec elle. Ouvrez l'élément et partagez-le si vous le souhaitez.
+- Quand vous acceptez une invitation, Flav vous propose de partager avec la famille les recettes que vous avez déjà. Le reste de ce que vous avez créé avant n'est pas partagé : ouvrez l'élément et partagez-le si vous le souhaitez.
 - **Quand vous quittez une famille**, vous ne voyez plus ce que les autres y ont partagé, mais eux gardent l'accès à ce que vous y avez partagé. Si cela ne vous convient pas, retirez d'abord ces partages. Si vous êtes seul à gérer la famille, nommez un autre admin avant de partir.
 
 ## Partager avec une personne

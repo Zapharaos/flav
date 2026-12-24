@@ -2,21 +2,28 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { Paginator, PaginatorState } from 'primeng/paginator';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Skeleton } from 'primeng/skeleton';
+import { concatMap, last, range } from 'rxjs';
 
-import { NotificationsNotification, NotificationsService } from '@core/api';
-import { FamilyFacade } from '@core/family';
+import { NotificationsNotification, NotificationsService, RecipeSharingService } from '@core/api';
+import { ApiError } from '@core/auth';
+import { FamiliesStore, FamilyFacade } from '@core/family';
+import { apiErrorMessage } from '@core/i18n/error-message';
 import { LanguageService } from '@core/i18n/language.service';
+import { RecipeFacade } from '@core/recipes';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { notificationLink, notificationResource } from './notification-target';
 
 const UNREAD_ONLY_KEY = 'notifications.unreadOnly';
 
 const PAGE_SIZE = 25;
+/** Most recipes the server returns at once. */
+const RECIPES_PER_REQUEST = 200;
 
 @Component({
   selector: 'app-notifications-page',
@@ -27,6 +34,12 @@ const PAGE_SIZE = 25;
 export class NotificationsPageComponent implements OnInit {
   private readonly api = inject(NotificationsService);
   private readonly family = inject(FamilyFacade);
+  private readonly families = inject(FamiliesStore);
+  private readonly recipes = inject(RecipeFacade);
+  private readonly sharing = inject(RecipeSharingService);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly messages = inject(MessageService);
+  private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
   protected readonly language = inject(LanguageService);
 
@@ -72,8 +85,58 @@ export class NotificationsPageComponent implements OnInit {
     }
     this.family.acceptInvitation(n.familyInvitationId).subscribe(() => {
       this.markRead(n);
+      this.families.invalidate();
       void this.router.navigate(['/app/family']);
+      this.offerExistingRecipes(n);
     });
+  }
+
+  /** Only new recipes are shared by default: ask about the ones written before joining. */
+  private offerExistingRecipes(n: NotificationsNotification): void {
+    this.recipes.list({ limit: 1 }).subscribe(({ total }) => {
+      if (!total || !n.familyGroupId) {
+        return;
+      }
+      const params = { count: total, family: n.familyGroupName };
+      this.confirmation.confirm({
+        header: this.translate.instant('family.shareExisting.title', params),
+        message: this.translate.instant('family.shareExisting.message', params),
+        rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
+        acceptLabel: this.translate.instant('family.shareExisting.accept'),
+        rejectLabel: this.translate.instant('family.shareExisting.reject'),
+        accept: () => this.shareAllRecipes(n.familyGroupId!, total),
+      });
+    });
+  }
+
+  private shareAllRecipes(familyId: string, total: number): void {
+    range(0, Math.ceil(total / RECIPES_PER_REQUEST))
+      .pipe(
+        concatMap((page) =>
+          this.recipes.list({ limit: RECIPES_PER_REQUEST, offset: page * RECIPES_PER_REQUEST }),
+        ),
+        concatMap(({ items }) =>
+          this.sharing.bulkShareRecipes({
+            recipeIds: (items ?? []).map((r) => r.id!),
+            familyIds: [familyId],
+          }),
+        ),
+        last(),
+      )
+      .subscribe({
+        next: () =>
+          this.messages.add({
+            severity: 'success',
+            summary: this.translate.instant('toast.success'),
+            detail: this.translate.instant('family.shareExisting.done'),
+          }),
+        error: (err: ApiError) =>
+          this.messages.add({
+            severity: 'error',
+            summary: this.translate.instant('toast.error'),
+            detail: apiErrorMessage(this.translate, err),
+          }),
+      });
   }
 
   /** Decline a pending family invitation carried by a `family_invited` notification. */

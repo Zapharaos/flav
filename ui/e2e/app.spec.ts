@@ -6,8 +6,8 @@ const admin = { email: 'admin', password: 'admin' };
 /** The database is kept between runs: names must not repeat. */
 const unique = (name: string) => `${name} ${Date.now()}`;
 
-async function fillLogin(page: Page, password: string): Promise<void> {
-  await page.getByLabel('Email address').fill(admin.email);
+async function fillLogin(page: Page, password: string, email = admin.email): Promise<void> {
+  await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
@@ -179,5 +179,41 @@ test('chooses the families that see a wish or a recipe', async ({ page, request 
   } finally {
     // The database is kept between runs: leftover families would pile up in every selector
     for (const id of families) await request.delete(`/api/v1/user/families/${id}`, { headers });
+  }
+});
+
+test('offers to share the existing recipes when joining a family', async ({ page, request }) => {
+  const guest = { email: `guest-${Date.now()}@example.com`, password: 'guest-password' };
+  const family = unique('Home');
+  const registered = await request.post('/api/v1/auth/register', {
+    data: { email: guest.email, firstName: 'Lea', lastName: 'Guest', password: guest.password, confirmation: guest.password },
+  });
+  expect(registered.status()).toBe(201);
+
+  const signedIn = page.waitForResponse((r) => r.url().endsWith('/auth/token'));
+  await page.goto('/login');
+  await fillLogin(page, guest.password, guest.email);
+  const headers = { Authorization: `Bearer ${(await (await signedIn).json()).token}` };
+  await expect(page).toHaveURL(/\/app\//);
+  const recipe = await (await request.post('/api/v1/user/recipes', { headers, data: { title: unique('Tart'), status: 'published' } })).json();
+
+  const login = await request.post('/api/v1/auth/token', { data: admin });
+  const asAdmin = { Authorization: `Bearer ${(await login.json()).token}` };
+  const { id } = await (await request.post('/api/v1/user/families', { headers: asAdmin, data: { name: family } })).json();
+  try {
+    await request.post(`/api/v1/user/families/${id}/invitations`, { headers: asAdmin, data: { email: guest.email } });
+    await page.goto('/app/notifications');
+    await page.getByRole('button', { name: 'Accept' }).click();
+
+    const question = page.getByRole('alertdialog', { name: `Share your recipes with ${family}?` });
+    await expect(question).toContainText('You have 1 recipe.');
+    const shares = `/api/v1/user/recipes/${recipe.id}/family-shares`;
+    expect(await (await request.get(shares, { headers })).json()).toEqual([]);
+    await question.getByRole('button', { name: 'Share all' }).click();
+    await expect(page.getByText('Your recipes are shared with the family.')).toBeVisible();
+    expect(await (await request.get(shares, { headers })).json()).toEqual([id]);
+  } finally {
+    await request.delete(`/api/v1/user/families/${id}`, { headers: asAdmin });
+    await request.delete(`/api/v1/user/recipes/${recipe.id}`, { headers });
   }
 });
