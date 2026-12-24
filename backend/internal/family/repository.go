@@ -40,14 +40,18 @@ type Repository interface {
 	// ListMembers returns all members of a group.
 	ListMembers(groupID uuid.UUID) ([]FamilyMember, error)
 	// RemoveMember removes targetUserID from the group (actorID must be admin and not the target).
+	// Returns ErrForbidden when the target is the owner.
 	RemoveMember(groupID, actorID, targetUserID uuid.UUID) error
 	// LeaveGroup removes userID from the group. Returns ErrLastAdmin when the user is
-	// the only admin and other members remain. Deletes the group if it becomes empty.
+	// the only admin or owner and other members remain. Deletes the group if it becomes empty.
 	LeaveGroup(groupID, userID uuid.UUID) error
 	// SetMemberRole changes targetUserID's role to admin or member (actorID must be
 	// admin or owner). The owner's role cannot be changed. Returns ErrLastAdmin when
 	// the demotion would leave the group with no admin or owner.
 	SetMemberRole(groupID, actorID, targetUserID uuid.UUID, role string) error
+
+	// SetShareDefaults changes what userID shares by default with the group.
+	SetShareDefaults(groupID, userID uuid.UUID, defaults ShareDefaults) error
 
 	// --- Invitations ---
 

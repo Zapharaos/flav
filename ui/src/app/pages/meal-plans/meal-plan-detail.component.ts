@@ -32,7 +32,6 @@ import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/ca
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { ShareSummaryComponent } from '@shared/components/share-summary/share-summary.component';
 import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
-import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { SwipeAction, SwipeRowComponent } from '@shared/components/swipe-row/swipe-row.component';
 import { absoluteUrl } from '@shared/utils/url';
 import { canEdit, isOwner } from '@shared/utils/permission';
@@ -46,7 +45,6 @@ const DEFAULT_MEAL_HOUR = 19;
 @Component({
   selector: 'app-meal-plan-detail',
   imports: [
-    FamilySharesSelectComponent,
     FormsModule,
     NgTemplateOutlet,
     RouterLink,
@@ -112,8 +110,6 @@ export class MealPlanDetailComponent implements OnInit {
   protected readonly editable = computed(() => canEdit(this.plan()?.permission));
 
   private readonly families = inject(FamiliesStore);
-  /** Groups the plan is shared with; empty = private. */
-  protected readonly editFamilyIds = signal<string[]>([]);
   /**
    * Family grants are the owner's call — an edit-permission recipient gets a 403.
    * Hide the selector and omit the field for everyone else.
@@ -409,7 +405,7 @@ export class MealPlanDetailComponent implements OnInit {
     // not see or change who has access.
     items.push({
       label: this.translate.instant('share.title'),
-      icon: 'pi pi-share-alt',
+      icon: 'pi pi-share-ios',
       action: () => this.openShare(),
     });
     if (this.editable()) {
@@ -495,7 +491,6 @@ export class MealPlanDetailComponent implements OnInit {
     }
     this.editName = p.name ?? '';
     this.editDescription = p.description ?? '';
-    this.editFamilyIds.set(p.familyIds ?? []);
     this.editOpen.set(true);
   }
 
@@ -509,8 +504,6 @@ export class MealPlanDetailComponent implements OnInit {
       .updateMealPlan(this.id(), {
         name,
         description: this.editDescription.trim() || undefined,
-        // Omitted for non-owners: the backend 403s, and [] would revoke every grant.
-        ...(this.canShareFamilies() ? { familyIds: this.editFamilyIds() } : {}),
       })
       .subscribe({
         next: (detail) => {

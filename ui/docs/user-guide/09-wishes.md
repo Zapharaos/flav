@@ -4,7 +4,7 @@ The **Wishes** page is the family's idea box: "make that curry again", "try the 
 
 ## Add a wish
 
-Click **Add a wish**, then choose a recipe or write a **Free text**. The wish is shared with all your families by default; use **Shared with** in the same window to choose, or to keep it to yourself.
+Click **Add a wish**, then choose a recipe or write a **Free text**. The wish is shared with your families by default; use **Shared with** in the same window to choose, or to keep it to yourself.
 
 To add a note or change something later, open the **⋮** menu of the wish and choose **Edit wish**.
 

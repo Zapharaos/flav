@@ -3,7 +3,7 @@
 ## Sharing
 
 **My family does not see one of my recipes.**
-You probably created it before joining the family. Open it, click **Share** and turn on the switch of your family.
+You probably created it before joining the family. Open it, click **Share**, then your family.
 
 **I want to keep a recipe to myself.**
 Set it to **Draft**, or edit it and remove every family in **Shared with**. In that second case, also check that it is not in a shared collection, and that you do not share your whole notebook: the **Sharing** page shows it all.
@@ -21,7 +21,7 @@ The person must first create a Flav account, and you must use the address of tha
 The author of the recipe has not shared it with you. Ask them to do so.
 
 **Someone in the family changed my recipe.**
-Family members can edit what is shared with them. To avoid it, remove the family from the recipe and share it with each person in **Read** instead.
+The family can only read your recipes. The person has the **Edit** right through a personal share: of the recipe, of a collection that holds it, or of your whole notebook. The **Sharing** page shows which one: stop it there, or set it back to **Read** in the share window.
 
 ## Recipes
 

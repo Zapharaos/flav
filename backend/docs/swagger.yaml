@@ -238,6 +238,12 @@ definitions:
         items:
           $ref: '#/definitions/family.FamilyInvitation'
         type: array
+      sharePlanning:
+        description: SharePlanning covers meal plans, shopping lists and wishes.
+        type: boolean
+      shareRecipes:
+        description: ShareRecipes covers recipes and collections.
+        type: boolean
       updatedAt:
         type: string
     type: object
@@ -295,6 +301,15 @@ definitions:
         type: string
       name:
         type: string
+    type: object
+  family.ShareDefaults:
+    properties:
+      sharePlanning:
+        description: SharePlanning covers meal plans, shopping lists and wishes.
+        type: boolean
+      shareRecipes:
+        description: ShareRecipes covers recipes and collections.
+        type: boolean
     type: object
   handlers.DashboardResponse:
     properties:
@@ -1097,7 +1112,7 @@ definitions:
       familyIds:
         description: |-
           FamilyIDs are the family groups this plan is shared with. Omit (null) on create to
-          default to every family the owner belongs to; send [] to keep it private. On
+          use the families the owner shares with by default; send [] to keep it private. On
           update, null leaves the current grants untouched.
         items:
           type: string
@@ -1278,7 +1293,7 @@ definitions:
       familyIds:
         description: |-
           FamilyIDs are the family groups this list is shared with. Omit (null) on create to
-          default to every family the owner belongs to; send [] to keep it private. On
+          use the families the owner shares with by default; send [] to keep it private. On
           update, null leaves the current grants untouched.
         items:
           type: string
@@ -1497,7 +1512,7 @@ definitions:
       familyIds:
         description: |-
           FamilyIDs are the family groups this collection is shared with. Omit (null) on
-          create to default to every family the owner belongs to; send [] to keep it
+          create to use the families the owner shares with by default; send [] to keep it
           private. On update, null leaves the current grants untouched.
         items:
           type: string
@@ -1751,7 +1766,7 @@ definitions:
       familyIds:
         description: |-
           FamilyIDs are the family groups this recipe is shared with. Omit (null) on create
-          to default to every family the author belongs to; send [] to keep it private. On
+          to use the families the author shares with by default; send [] to keep it private. On
           update, null leaves the current grants untouched — use [] to revoke them all.
           Every id must be a group the author belongs to (validated in the handler).
         items:
@@ -2686,7 +2701,7 @@ definitions:
       familyIds:
         description: |-
           FamilyIDs are the family groups this wish is shared with. Omit (null) on create to
-          default to every family the author belongs to; send [] to keep it private (the old
+          use the families the author shares with by default; send [] to keep it private (the old
           `private: true`). On update, null leaves the current grants untouched. Groups the
           author does not belong to are ignored.
         items:
@@ -6504,6 +6519,51 @@ paths:
       summary: Change a member's role
       tags:
       - Family
+  /api/v1/user/families/{groupId}/share-defaults:
+    put:
+      consumes:
+      - application/json
+      description: 'Sets whether the caller''s new recipes and collections, and their
+        new meal plans, shopping lists and wishes, are shared with the family when
+        created without familyIds. Personal: the other members keep their own choice.
+        What already exists is not changed.'
+      operationId: UpdateFamilyShareDefaults
+      parameters:
+      - description: family group ID
+        in: path
+        name: groupId
+        required: true
+        type: string
+      - description: both choices
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/family.ShareDefaults'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Choose what you share by default with a family
+      tags:
+      - Family
   /api/v1/user/ingredients:
     get:
       description: Lists ingredients from the shared, app-level library. Optional
@@ -10121,8 +10181,8 @@ paths:
       - application/json
       description: Grants the given users (at the given permission) and family groups
         access to every listed recipe in one call. Recipes the caller does not own
-        are skipped. Family grants are always edit-strength; the caller must belong
-        to each family group.
+        are skipped. Family grants are read-only; the caller must belong to each family
+        group.
       operationId: BulkShareRecipes
       parameters:
       - description: recipeIds + userIds/familyIds + permission
@@ -10524,8 +10584,9 @@ paths:
   /api/v1/user/sharing/families/{familyId}:
     get:
       description: Lists every recipe, collection, meal plan, shopping list and wish
-        the authenticated user has granted to a given family group. Family grants
-        are always edit-strength, so no permission is reported.
+        the authenticated user has granted to a given family group. A family grant
+        has a fixed strength (read for recipes and collections, edit for the rest),
+        so no permission is reported.
       operationId: GetSharingWithFamily
       parameters:
       - description: family group id

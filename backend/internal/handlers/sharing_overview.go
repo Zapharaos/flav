@@ -70,7 +70,7 @@ func GetSharingWithUser(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID				GetSharingWithFamily
 //	@Summary		What one family reaches of yours
-//	@Description	Lists every recipe, collection, meal plan, shopping list and wish the authenticated user has granted to a given family group. Family grants are always edit-strength, so no permission is reported.
+//	@Description	Lists every recipe, collection, meal plan, shopping list and wish the authenticated user has granted to a given family group. A family grant has a fixed strength (read for recipes and collections, edit for the rest), so no permission is reported.
 //	@Tags			Recipe Sharing
 //	@Produce		json
 //	@Security		Bearer

@@ -84,13 +84,13 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
   private readonly families = inject(FamiliesStore);
   /**
    * Explicit family grants, or `null` while the user hasn't touched the selector.
-   * On create, `null` omits `familyIds` so the server defaults to every group (the
-   * old `familyPrivate: false`); sending `[]` instead would silently make it private.
+   * On create, `null` omits `familyIds` so the server applies the user's default
+   * groups; sending `[]` instead would silently make it private.
    */
   private readonly familyIdsSel = signal<string[] | null>(null);
-  /** What the selector shows: the explicit choice, else every group. */
+  /** What the selector shows: the explicit choice, else the default groups. */
   protected readonly familyIdsValue = computed(
-    () => this.familyIdsSel() ?? this.families.families().map((f) => f.id).filter((i): i is string => !!i),
+    () => this.familyIdsSel() ?? this.families.recipeDefaults(),
   );
   /** False when editing someone else's recipe via an 'edit' grant. */
   private readonly ownsRecipe = signal(true);

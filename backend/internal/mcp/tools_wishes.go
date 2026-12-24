@@ -30,7 +30,7 @@ type wishCreateInput struct {
 	Label     string   `json:"label,omitempty" jsonschema:"Free-text wish (e.g. 'craving sushi'); required when recipeId is omitted"`
 	Note      string   `json:"note,omitempty" jsonschema:"Optional annotation"`
 	Private   bool     `json:"private,omitempty" jsonschema:"When true, keep this wish visible to you only (not any of your families)"`
-	FamilyIDs []string `json:"familyIds,omitempty" jsonschema:"Family group ids (UUIDs) to share this wish with; omit to share with all your families, ignored when private is true"`
+	FamilyIDs []string `json:"familyIds,omitempty" jsonschema:"Family group ids (UUIDs) to share this wish with; omit to share with your default families, ignored when private is true"`
 }
 
 type wishUpdateInput struct {

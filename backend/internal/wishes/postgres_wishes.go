@@ -74,8 +74,7 @@ func decodeWishFamilyShares(list []Wish) error {
 }
 
 // setWishFamilyGrantsTx replaces a wish's family grants inside an open transaction.
-// nil familyIDs = grant to every group the AUTHOR belongs to (the historical
-// `private = false` default); a non-nil slice grants exactly those groups, silently
+// nil familyIDs = grant to the groups the AUTHOR shares with by default; a non-nil slice grants exactly those groups, silently
 // dropping any the author does not belong to.
 //
 // Unlike the other entities the actor may not be the author (a wish is mutable by
@@ -90,7 +89,7 @@ func setWishFamilyGrantsTx(tx *sql.Tx, wishID, authorID uuid.UUID, familyIDs *[]
 		_, err := tx.Exec(
 			`INSERT INTO `+wishFamilyShareTable+` (id, wish_id, family_group_id, created_at)
 			 SELECT gen_random_uuid(), $1, fm.family_group_id, $2
-			 FROM family_members fm WHERE fm.user_id = $3
+			 FROM family_members fm WHERE fm.user_id = $3 AND fm.`+dbutils.SharePlanning+`
 			 ON CONFLICT DO NOTHING`,
 			wishID, now, authorID,
 		)
@@ -158,7 +157,7 @@ func (r *PostgresRepository) SetWishFamilyShares(viewerID, wishID uuid.UUID, fam
 }
 
 // CreateWish adds a wish authored by authorID. A nil input.FamilyIDs shares it with
-// every family the author belongs to; an empty slice keeps it private.
+// the author's default families; an empty slice keeps it private.
 func (r *PostgresRepository) CreateWish(authorID uuid.UUID, input WishInput) (uuid.UUID, error) {
 	if input.RecipeID != nil {
 		if err := r.assertRecipeAccessible(authorID, *input.RecipeID); err != nil {

@@ -91,7 +91,7 @@ func (router *Router) buildUser() func(r chi.Router) {
 		})
 
 		// ── Family ───────────────────────────────────────────────────────────────
-		// Family groups — automatic edit-permission sharing within a household.
+		// Family groups — automatic sharing within a household.
 		// A user may belong to several groups (multi-membership).
 		r.Route("/families", func(r chi.Router) {
 			r.Group(router.buildFamily())
@@ -420,6 +420,7 @@ func (router *Router) buildFamily() func(r chi.Router) {
 			r.Put("/", handlers.UpdateFamilyName)
 			r.Delete("/", handlers.DeleteFamily)
 			r.Post("/leave", handlers.LeaveFamily)
+			r.Put("/share-defaults", handlers.UpdateFamilyShareDefaults)
 			// Group avatar (single-image; upload/delete require admin, download is member-open).
 			r.Route("/avatar", func(r chi.Router) {
 				r.Get("/", handlers.DownloadFamilyAvatar)

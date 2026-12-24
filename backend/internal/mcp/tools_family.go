@@ -44,7 +44,7 @@ func toolFamilyList(ctx context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) 
 // parseFamilyIDs maps the (private, familyIds) pair of the tools onto the FamilyIDs of the
 // domain payloads: private wins and yields an empty slice (no family sees the item); an
 // explicit list is used once checked, as the repositories trust it; otherwise nil, meaning
-// "all the user's families" on create and "leave unchanged" on update.
+// "the user's default families" on create and "leave unchanged" on update.
 func parseFamilyIDs(userID uuid.UUID, private bool, familyIDs []string) (*[]uuid.UUID, error) {
 	if private {
 		return &[]uuid.UUID{}, nil

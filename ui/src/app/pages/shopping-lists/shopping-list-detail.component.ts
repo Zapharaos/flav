@@ -51,7 +51,6 @@ import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/ca
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { ShareSummaryComponent } from '@shared/components/share-summary/share-summary.component';
 import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
-import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { SwipeAction, SwipeRowComponent } from '@shared/components/swipe-row/swipe-row.component';
 import { absoluteUrl } from '@shared/utils/url';
 import { canEdit, isOwner } from '@shared/utils/permission';
@@ -64,7 +63,6 @@ const REFRESH_MS = 10_000;
 @Component({
   selector: 'app-shopping-list-detail',
   imports: [
-    FamilySharesSelectComponent,
     FormsModule,
     RouterLink,
     TranslatePipe,
@@ -157,8 +155,6 @@ export class ShoppingListDetailComponent implements OnInit {
   protected readonly editable = computed(() => canEdit(this.list()?.permission));
 
   private readonly families = inject(FamiliesStore);
-  /** Groups the list is shared with; empty = private. */
-  protected readonly editFamilyIds = signal<string[]>([]);
   /**
    * Family grants are the owner's call — an edit-permission recipient gets a 403.
    * Hide the selector and omit the field for everyone else.
@@ -678,7 +674,7 @@ export class ShoppingListDetailComponent implements OnInit {
     // not see or change who has access.
     items.push({
       label: this.translate.instant('share.title'),
-      icon: 'pi pi-share-alt',
+      icon: 'pi pi-share-ios',
       action: () => this.openShare(),
     });
     if (this.editable()) {
@@ -819,7 +815,6 @@ export class ShoppingListDetailComponent implements OnInit {
     }
     this.editName = l.name ?? '';
     this.editDescription = l.description ?? '';
-    this.editFamilyIds.set(l.familyIds ?? []);
     this.editOpen.set(true);
   }
 
@@ -833,8 +828,6 @@ export class ShoppingListDetailComponent implements OnInit {
       .updateShoppingList(this.id(), {
         name,
         description: this.editDescription.trim() || undefined,
-        // Omitted for non-owners: the backend 403s, and [] would revoke every grant.
-        ...(this.canShareFamilies() ? { familyIds: this.editFamilyIds() } : {}),
       })
       .subscribe({
         next: (detail) => {

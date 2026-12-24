@@ -19,6 +19,14 @@ export interface FamilyFamilyGroupDetail {
     members?: Array<FamilyFamilyMember>;
     name?: string;
     pendingInvitations?: Array<FamilyFamilyInvitation>;
+    /**
+     * SharePlanning covers meal plans, shopping lists and wishes.
+     */
+    sharePlanning?: boolean;
+    /**
+     * ShareRecipes covers recipes and collections.
+     */
+    shareRecipes?: boolean;
     updatedAt?: string;
 }
 

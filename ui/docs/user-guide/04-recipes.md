@@ -17,7 +17,7 @@ Click **New recipe**. Only the title is required; everything else can be added l
 - **Times**: preparation, cooking and rest, in minutes.
 - **Cuisine type** and **Tags**: pick or type to create.
 - **Source link** and **Note**: where the recipe comes from, and your remarks.
-- **Shared with**: the families that can see the recipe. All of yours are ticked by default.
+- **Shared with**: the families that can see the recipe. Those you [share with by default](06-family-and-sharing.md) are already ticked.
 
 Drag ingredients, utensils and steps by their handle to reorder them. Finish with **Save**. If you leave the page before saving, Flav warns you that your changes will be lost.
 
@@ -51,5 +51,5 @@ On the recipe page, click a picture to open it full screen, then swipe or use th
 - **Star**: adds the recipe to your favorites, whether it is yours or not.
 - **Export PDF**: downloads a file to print, with the recipe's original quantities.
 - **Share**: see [Family and sharing](06-family-and-sharing.md). Only the author can share a recipe.
-- **Duplicate** (⋮ menu): creates a copy in your own recipes, with its photos. Handy for making your own version of someone else's recipe. Your changes do not affect the original, and the copy is shared with all your families until you decide otherwise.
+- **Duplicate** (⋮ menu): creates a copy in your own recipes, with its photos. Handy for making your own version of someone else's recipe. Your changes do not affect the original, and the copy is shared with your families like any new recipe, until you decide otherwise.
 - **Edit** and **Delete** (⋮ menu): editing is possible if you have the right to; only the author can delete the recipe or change its photos.

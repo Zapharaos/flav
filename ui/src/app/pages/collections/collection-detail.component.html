@@ -24,7 +24,7 @@
             }
             @if (owns()) {
               <p-button class="hidden md:block" size="small" severity="secondary" icon="pi pi-pencil" [label]="'common.edit' | translate" (onClick)="openEdit()" />
-              <p-button class="hidden md:block" size="small" severity="secondary" icon="pi pi-share-alt" [label]="'share.title' | translate" (onClick)="openShare()" />
+              <p-button class="hidden md:block" size="small" severity="secondary" icon="pi pi-share-ios" [label]="'share.title' | translate" (onClick)="openShare()" />
               <p-button class="hidden md:block" size="small" severity="danger" [text]="true" icon="pi pi-trash" [ariaLabel]="'common.delete' | translate" (onClick)="confirmDelete()" />
               <app-card-menu class="md:hidden" [items]="menuItems()" />
             }
@@ -98,15 +98,6 @@
           <div class="flex flex-col gap-1.5">
             <label for="collection-detail-description" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'collections.description' | translate }}</label>
             <textarea id="collection-detail-description" pTextarea formControlName="description" rows="2" class="w-full"></textarea>
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
-            @if (canShareFamilies()) {
-              <app-family-shares-select [value]="editFamilyIds()" (valueChange)="editFamilyIds.set($event)" />
-              <span class="text-xs text-surface-400">{{ 'family.shares.hint' | translate }}</span>
-            } @else {
-              <span class="text-xs text-surface-400">{{ 'family.shares.none' | translate }}</span>
-            }
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="editOpen.set(false)" />

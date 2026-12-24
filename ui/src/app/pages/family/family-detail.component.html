@@ -94,6 +94,28 @@
           </ul>
         </section>
 
+        <!-- What I share by default: personal, so for every member -->
+        <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <h2 class="text-base font-semibold m-0">{{ 'family.shareDefaults.title' | translate }}</h2>
+            <p class="text-sm text-surface-500 m-0">{{ 'family.shareDefaults.hint' | translate }}</p>
+          </div>
+          <div class="flex items-center justify-between gap-4">
+            <div class="flex flex-col gap-0.5">
+              <label for="share-recipes" class="text-sm font-medium">{{ 'family.shareDefaults.recipes' | translate }}</label>
+              <span class="text-xs text-surface-500">{{ 'family.shareDefaults.recipesHint' | translate }}</span>
+            </div>
+            <p-toggleswitch class="shrink-0" inputId="share-recipes" [ngModel]="f.shareRecipes" (ngModelChange)="setShareDefaults({ shareRecipes: $event })" />
+          </div>
+          <div class="flex items-center justify-between gap-4">
+            <div class="flex flex-col gap-0.5">
+              <label for="share-planning" class="text-sm font-medium">{{ 'family.shareDefaults.planning' | translate }}</label>
+              <span class="text-xs text-surface-500">{{ 'family.shareDefaults.planningHint' | translate }}</span>
+            </div>
+            <p-toggleswitch class="shrink-0" inputId="share-planning" [ngModel]="f.sharePlanning" (ngModelChange)="setShareDefaults({ sharePlanning: $event })" />
+          </div>
+        </section>
+
         <!-- Admin: invitations -->
         @if (isAdmin()) {
           <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-4">

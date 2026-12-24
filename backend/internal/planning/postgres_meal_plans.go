@@ -51,8 +51,7 @@ const mealPlanEntryAggJoin = ` LEFT JOIN LATERAL (
 // --- Owner-side meal-plan management ------------------------------------------
 
 // CreateMealPlan creates a named meal plan for userID. A nil input.FamilyIDs grants it
-// to every family group the owner belongs to (the historical family_private = false
-// default); an empty slice keeps it private.
+// to the family groups the owner shares menus with by default; an empty slice keeps it private.
 func (r *PostgresRepository) CreateMealPlan(userID uuid.UUID, input MealPlanInput) (uuid.UUID, error) {
 	id := uuid.New()
 	now := utils.GetNowTZ()
@@ -74,7 +73,7 @@ func (r *PostgresRepository) CreateMealPlan(userID uuid.UUID, input MealPlanInpu
 		return uuid.Nil, err
 	}
 
-	if err := dbutils.SetFamilyGrantsTx(tx, mealPlanFamilyShareTable, "meal_plan_id", id, userID, input.FamilyIDs); err != nil {
+	if err := dbutils.SetFamilyGrantsTx(tx, mealPlanFamilyShareTable, "meal_plan_id", dbutils.SharePlanning, id, userID, input.FamilyIDs); err != nil {
 		return uuid.Nil, err
 	}
 	if err := tx.Commit(); err != nil {

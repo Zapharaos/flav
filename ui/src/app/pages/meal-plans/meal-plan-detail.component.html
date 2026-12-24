@@ -268,15 +268,6 @@
             <label for="meal-plan-detail-description" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'mealPlans.description' | translate }}</label>
             <textarea id="meal-plan-detail-description" pTextarea [(ngModel)]="editDescription" name="editDescription" rows="2" class="w-full"></textarea>
           </div>
-          <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
-            @if (canShareFamilies()) {
-              <app-family-shares-select [value]="editFamilyIds()" (valueChange)="editFamilyIds.set($event)" />
-              <span class="text-xs text-surface-400">{{ 'family.shares.hint' | translate }}</span>
-            } @else {
-              <span class="text-xs text-surface-400">{{ 'family.shares.none' | translate }}</span>
-            }
-          </div>
           <div class="flex justify-end gap-2 pt-2">
             <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="editOpen.set(false)" />
             <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="savingMeta()" [disabled]="savingMeta() || !editName.trim()" />

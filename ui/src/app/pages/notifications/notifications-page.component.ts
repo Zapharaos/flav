@@ -9,10 +9,12 @@ import { ToggleSwitch } from 'primeng/toggleswitch';
 import { Skeleton } from 'primeng/skeleton';
 
 import { NotificationsNotification, NotificationsService } from '@core/api';
-import { FamilyFacade } from '@core/family';
+import { FamiliesStore, FamilyFacade } from '@core/family';
 import { LanguageService } from '@core/i18n/language.service';
+import { RecipeFacade } from '@core/recipes';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { notificationLink, notificationResource } from './notification-target';
+import { ShareExistingDialogComponent } from './share-existing-dialog.component';
 
 const UNREAD_ONLY_KEY = 'notifications.unreadOnly';
 
@@ -20,13 +22,15 @@ const PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [DatePipe, FormsModule, TranslatePipe, ButtonModule, Paginator, ToggleSwitch, Skeleton, UserAvatarComponent],
+  imports: [DatePipe, FormsModule, TranslatePipe, ButtonModule, Paginator, ToggleSwitch, Skeleton, ShareExistingDialogComponent, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notifications-page.component.html',
 })
 export class NotificationsPageComponent implements OnInit {
   private readonly api = inject(NotificationsService);
   private readonly family = inject(FamilyFacade);
+  private readonly families = inject(FamiliesStore);
+  private readonly recipes = inject(RecipeFacade);
   private readonly router = inject(Router);
   protected readonly language = inject(LanguageService);
 
@@ -72,8 +76,29 @@ export class NotificationsPageComponent implements OnInit {
     }
     this.family.acceptInvitation(n.familyInvitationId).subscribe(() => {
       this.markRead(n);
-      void this.router.navigate(['/app/family']);
+      this.families.invalidate();
+      this.offerExistingRecipes(n);
     });
+  }
+
+  /** The family just joined, while its member is asked about the recipes they already have. */
+  protected readonly joined = signal<{ id: string; name: string; recipes: number } | null>(null);
+
+  private offerExistingRecipes(n: NotificationsNotification): void {
+    this.recipes.list({ limit: 1 }).subscribe({
+      next: ({ total }) => {
+        if (total && n.familyGroupId) {
+          this.joined.set({ id: n.familyGroupId, name: n.familyGroupName ?? '', recipes: total });
+        } else {
+          this.showFamilies();
+        }
+      },
+      error: () => this.showFamilies(),
+    });
+  }
+
+  protected showFamilies(): void {
+    void this.router.navigate(['/app/family']);
   }
 
   /** Decline a pending family invitation carried by a `family_invited` notification. */

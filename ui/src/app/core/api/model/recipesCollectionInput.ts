@@ -12,7 +12,7 @@
 export interface RecipesCollectionInput { 
     description?: string;
     /**
-     * FamilyIDs are the family groups this collection is shared with. Omit (null) on create to default to every family the owner belongs to; send [] to keep it private. On update, null leaves the current grants untouched.
+     * FamilyIDs are the family groups this collection is shared with. Omit (null) on create to use the families the owner shares with by default; send [] to keep it private. On update, null leaves the current grants untouched.
      */
     familyIds?: Array<string>;
     name?: string;

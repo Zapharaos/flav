@@ -487,6 +487,45 @@ func PromoteFamilyMember(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// UpdateFamilyShareDefaults godoc
+//
+//	@ID				UpdateFamilyShareDefaults
+//	@Summary		Choose what you share by default with a family
+//	@Description	Sets whether the caller's new recipes and collections, and their new meal plans, shopping lists and wishes, are shared with the family when created without familyIds. Personal: the other members keep their own choice. What already exists is not changed.
+//	@Tags			Family
+//	@Accept			json
+//	@Security		Bearer
+//	@Param			groupId	path	string					true	"family group ID"
+//	@Param			body	body	family.ShareDefaults	true	"both choices"
+//	@Success		204	"No Content"
+//	@Failure		400	{object}	render.ErrorResponse	"Bad Request"
+//	@Failure		401	{string}	string					"Unauthorized"
+//	@Failure		404	{object}	render.ErrorResponse	"Not Found"
+//	@Failure		500	{object}	render.ErrorResponse	"Internal Server Error"
+//	@Router			/api/v1/user/families/{groupId}/share-defaults [put]
+func UpdateFamilyShareDefaults(w http.ResponseWriter, r *http.Request) {
+	userID, ok := GetUserIDFromContext(r)
+	if !ok {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	groupID, _, ok := parseGroupID(w, r, userID)
+	if !ok {
+		return
+	}
+
+	var body family.ShareDefaults
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		render.BadRequest(w, r, nil)
+		return
+	}
+	if err := family.R().SetShareDefaults(groupID, userID, body); err != nil {
+		render.Error(w, r, err, "UpdateFamilyShareDefaults")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // ListFamilyInvitations godoc
 //
 //	@ID				ListFamilyInvitations

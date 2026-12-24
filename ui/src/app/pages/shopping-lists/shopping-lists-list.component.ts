@@ -23,7 +23,6 @@ import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/ca
 import { absoluteUrl } from '@shared/utils/url';
 import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
 import { ShareEntry, ShareRequest } from '@shared/components/share-dialog/share-types';
-import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
 import { SourceFilterComponent, SourceFilterValue } from '@shared/components/source-filter/source-filter.component';
 import { SwipeAction, SwipeRowComponent } from '@shared/components/swipe-row/swipe-row.component';
@@ -32,7 +31,7 @@ import { canEdit, isOwner } from '@shared/utils/permission';
 
 @Component({
   selector: 'app-shopping-lists-list',
-  imports: [ReactiveFormsModule, TranslatePipe, ButtonModule, Dialog, InputText, Textarea, Skeleton, AccessCellComponent, CardMenuComponent, FamilySharesSelectComponent, ShareDialogComponent, SourceBadgeComponent, SourceFilterComponent, SwipeRowComponent, UserAvatarComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, ButtonModule, Dialog, InputText, Textarea, Skeleton, AccessCellComponent, CardMenuComponent, ShareDialogComponent, SourceBadgeComponent, SourceFilterComponent, SwipeRowComponent, UserAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shopping-lists-list.component.html',
 })
@@ -95,29 +94,6 @@ export class ShoppingListsListComponent implements OnInit {
   });
 
   private readonly families = inject(FamiliesStore);
-  /**
-   * Explicit family grants, or `null` while the user hasn't touched the selector.
-   * `null` omits `familyIds` from the payload: on create the server shares with every
-   * group, on update it leaves the grants untouched. Sending `[]` would mean private.
-   */
-  private readonly familyIdsSel = signal<string[] | null>(null);
-  /** What the selector shows: the explicit choice, else the loaded/default set. */
-  protected readonly familyIdsValue = computed(
-    () => this.familyIdsSel() ?? this.loadedFamilyIds(),
-  );
-  /** Grants fetched for the entity being edited, or every group when creating. */
-  private readonly loadedFamilyIds = signal<string[]>([]);
-  /**
-   * Family grants are the owner's call: the backend 403s when an edit-permission
-   * recipient touches them. Hide the selector and omit the field for non-owners.
-   */
-  protected readonly editingOwned = signal(true);
-  protected readonly canShareFamilies = computed(
-    () => this.editingOwned() && this.families.families().length > 0,
-  );
-  protected onFormFamilyIdsChange(ids: string[]): void {
-    this.familyIdsSel.set(ids);
-  }
   /** Id of the list being edited via the dialog; null when creating a new one. */
   protected readonly editingId = signal<string | null>(null);
 
@@ -150,17 +126,6 @@ export class ShoppingListsListComponent implements OnInit {
       name: l.name ?? '',
       description: l.description ?? '',
     });
-    this.editingOwned.set((l.source ?? 'mine') === 'mine');
-    this.familyIdsSel.set(null);
-    // `familyIds` is always [] in the list payload (avoiding an N+1) — [] there means
-    // "not populated", not "private". Fetch the real grants before showing them.
-    this.loadedFamilyIds.set([]);
-    if (this.editingOwned()) {
-      this.api.listShoppingListFamilyShares(l.id).subscribe({
-        next: (ids) => this.loadedFamilyIds.set(ids ?? []),
-        error: () => {},
-      });
-    }
     this.dialogOpen.set(true);
   }
 
@@ -187,7 +152,7 @@ export class ShoppingListsListComponent implements OnInit {
       items.push({ label: this.translate.instant('common.edit'), icon: 'pi pi-pencil', action: () => this.openEditList(l) });
     }
     if (this.owns(l)) {
-      items.push({ label: this.translate.instant('share.title'), icon: 'pi pi-share-alt', action: () => this.openShareDialog(l) });
+      items.push({ label: this.translate.instant('share.title'), icon: 'pi pi-share-ios', action: () => this.openShareDialog(l) });
     }
     if (this.owns(l)) {
       items.push({
@@ -375,14 +340,9 @@ export class ShoppingListsListComponent implements OnInit {
     }
     this.saving.set(true);
     const { name, description } = this.form.getRawValue();
-    // Omit familyIds entirely when the user may not set them: sending [] would
-    // silently revoke every family grant.
     const body = {
       name,
       description: description || undefined,
-      ...(this.canShareFamilies() && this.familyIdsSel() !== null
-        ? { familyIds: this.familyIdsSel()! }
-        : {}),
     };
     this.api.updateShoppingList(this.editingId()!, body).subscribe({
       next: () => {

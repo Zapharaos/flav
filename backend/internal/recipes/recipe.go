@@ -205,7 +205,7 @@ type RecipeInput struct {
 	Description string `json:"description"`
 	Cuisine     string `json:"cuisine"`
 	// FamilyIDs are the family groups this recipe is shared with. Omit (null) on create
-	// to default to every family the author belongs to; send [] to keep it private. On
+	// to use the families the author shares with by default; send [] to keep it private. On
 	// update, null leaves the current grants untouched — use [] to revoke them all.
 	// Every id must be a group the author belongs to (validated in the handler).
 	FamilyIDs *[]uuid.UUID `json:"familyIds" swaggertype:"array,string"`

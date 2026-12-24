@@ -48,16 +48,11 @@
         </div>
       </div>
 
-      <!-- Family-sharing toggle (wishes only): framed positively (default shared),
-           with a hint spelling out who sees the wish. Bound to the inverse of the
-           `private` flag so "on" = shared. -->
+      <!-- Who sees the wish (wishes only). -->
       @if (showFamilySelect()) {
-        <div class="flex items-center justify-end gap-2.5 border-t border-surface-100 dark:border-surface-800 pt-2.5">
-          <span class="text-sm text-surface-600 dark:text-surface-300 inline-flex items-center gap-1 shrink-0">
-            <i class="pi pi-users text-xs"></i>{{ 'family.shares.label' | translate }}
-          </span>
-          <app-family-shares-select [value]="familyIds()" (valueChange)="familyIds.set($event)" class="max-sm:flex-1 max-sm:min-w-0"
-            styleClass="w-full sm:w-56" />
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-surface-100 dark:border-surface-800 pt-3">
+          <span class="text-sm text-surface-600 dark:text-surface-300 shrink-0">{{ 'family.shares.label' | translate }}</span>
+          <app-family-shares-select [value]="familyIds()" (valueChange)="familyIds.set($event)" class="min-w-0" />
         </div>
       }
 

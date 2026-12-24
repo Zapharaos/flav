@@ -5,6 +5,7 @@ import {
   FamilyFamilyGroupDetail,
   FamilyFamilyInvitation,
   FamilyFamilyMember,
+  FamilyShareDefaults,
   FamilyService as FamilyApi,
 } from '@core/api';
 
@@ -45,6 +46,11 @@ export class FamilyFacade {
 
   leaveFamily(groupId: string): Observable<unknown> {
     return this.api.leaveFamily(groupId);
+  }
+
+  /** What the user shares by default with the group; the other members keep their own choice. */
+  setShareDefaults(groupId: string, defaults: FamilyShareDefaults): Observable<unknown> {
+    return this.api.updateFamilyShareDefaults(groupId, defaults);
   }
 
   listMembers(groupId: string): Observable<FamilyFamilyMember[]> {

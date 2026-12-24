@@ -108,7 +108,7 @@ type SharedRecipe struct {
 func recipeToInput(rec RecipeWithRelations) RecipeInput {
 	// FamilyIDs is deliberately left nil: the source's grants belong to its original
 	// owner's families and mean nothing to the copier, so the copy takes the create
-	// default (shared with every family the new owner belongs to).
+	// default (the new owner's default families).
 	in := RecipeInput{
 		Title:           rec.Title,
 		Description:     rec.Description,

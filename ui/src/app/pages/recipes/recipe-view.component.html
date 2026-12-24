@@ -135,7 +135,7 @@
       <p-button [text]="true" [rounded]="true" icon="pi pi-print !text-xl !text-surface-400 group-hover:!text-primary-500 transition-colors" styleClass="group !bg-transparent hover:!bg-transparent" [title]="'recipes.export' | translate" [ariaLabel]="'recipes.export' | translate" [loading]="exporting()" (onClick)="exportPdf()" />
       <p-button [text]="true" [rounded]="true" [icon]="(r.isFavorite ? 'pi pi-star-fill' : 'pi pi-star') + ' !text-xl transition-colors ' + (r.isFavorite ? '!text-primary-500' : '!text-surface-400 group-hover:!text-primary-500')" styleClass="group !bg-transparent hover:!bg-transparent" [title]="(r.isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate" [ariaLabel]="(r.isFavorite ? 'recipes.unfavorite' : 'recipes.favorite') | translate" (onClick)="favorite.emit()" />
       @if (!readonly() && owns()) {
-        <p-button [text]="true" [rounded]="true" icon="pi pi-upload !text-xl !text-surface-400 group-hover:!text-primary-500 transition-colors" styleClass="group !bg-transparent hover:!bg-transparent" [title]="'share.title' | translate" [ariaLabel]="'share.title' | translate" (onClick)="share.emit()" />
+        <p-button [text]="true" [rounded]="true" icon="pi pi-share-ios !text-xl !text-surface-400 group-hover:!text-primary-500 transition-colors" styleClass="group !bg-transparent hover:!bg-transparent" [title]="'share.title' | translate" [ariaLabel]="'share.title' | translate" (onClick)="share.emit()" />
       }
     </div>
   </div>

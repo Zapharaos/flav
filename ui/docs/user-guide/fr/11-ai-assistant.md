@@ -49,7 +49,7 @@ Pour Claude Desktop, installez [Node.js](https://nodejs.org), puis ajoutez ceci 
 - Suggérer quoi cuisiner : Flav privilégie les recettes que vous n'avez pas faites récemment.
 - Ajouter des recettes à vos favoris et ranger vos recettes dans des collections.
 
-Un nouveau menu, une nouvelle liste de courses ou une nouvelle collection est partagé avec toutes vos familles, sauf si vous demandez à l'assistant de garder l'élément privé. L'assistant ne peut pas changer avec qui une recette, un menu, une liste ou une collection existante est partagé, ni gérer vos familles ou votre compte.
+Un nouveau menu, une nouvelle liste de courses ou une nouvelle collection est partagé avec vos familles d'office, sauf si vous demandez à l'assistant de garder l'élément privé. L'assistant ne peut pas changer avec qui une recette, un menu, une liste ou une collection existante est partagé, ni gérer vos familles ou votre compte.
 
 > Une recette ajoutée à une collection partagée devient visible pour toutes les personnes qui ont accès à cette collection.
 

@@ -196,8 +196,26 @@
       "label": "Shared with",
       "hint": "Set which family groups can see this. None means private.",
       "private": "Private (no family)",
-      "selected": "{0} families",
       "none": "You don't belong to any family group yet."
+    },
+    "shareDefaults": {
+      "title": "Shared by default",
+      "hint": "Choose what is shared with this family as soon as you create it. This choice is yours only.",
+      "recipes": "Recipes and collections",
+      "recipesHint": "The family sees them, without changing them.",
+      "planning": "Menus, shopping lists and wishes",
+      "planningHint": "The family sees and edits them with you."
+    },
+    "shareExisting": {
+      "title": "Share your recipes with {{family}}?",
+      "message": "You have {{ count }} recipe. Everyone in the family will be able to see it, but not change it. || You have {{ count }} recipes. Everyone in the family will be able to see them, but not change them.",
+      "accept": "Share all",
+      "choose": "Choose…",
+      "acceptSome": "Share {{ count }} recipe || Share {{ count }} recipes",
+      "selectAll": "Select all",
+      "noMatch": "No recipe matches your search.",
+      "reject": "Not now",
+      "done": "Recipes shared with the family."
     },
     "toast": {
       "created": "Family created.",
@@ -240,6 +258,7 @@
     "sso-password-not-allowed": "Your account uses an external sign-in (SSO). Your password is managed by your identity provider.",
     "sso-email-read-only": "Your email is managed by your identity provider (SSO) and cannot be changed here.",
     "recipe-collection-name-conflict": "A collection with this name already exists.",
+    "family-last-admin-cannot-leave": "You are the only one managing this family. Name another admin before leaving.",
     "meal-plan-name-conflict": "A menu with this name already exists.",
     "meal-plan-entry-servings-invalid": "The number of persons must be greater than 0.",
     "shopping-list-name-conflict": "A shopping list with this name already exists.",
@@ -312,7 +331,7 @@
     "more": {
       "family": {
         "title": "Shared the way you decide",
-        "text": "Share a recipe, a menu or a list with your family group or with one person, to read or to edit."
+        "text": "Your family reads your recipes and plans the menus with you. Share with one person too, to read or to edit."
       },
       "wishes": {
         "title": "An answer to “what do we eat?”",
@@ -1053,9 +1072,6 @@
       "manage": "Manage sharing"
     },
     "linkLabel": "Link",
-    "recipients": "Recipients",
-    "addPerson": "Add a person",
-    "grant": "Share",
     "revoke": "Stop sharing",
     "copyLink": "Copy",
     "copied": "Copied",
@@ -1063,7 +1079,6 @@
     "copyFailed": "Could not copy the link.",
     "linkHint": "The link alone grants no access — the recipient still needs a share above.",
     "add": "Share",
-    "empty": "Not shared with anyone yet.",
     "emailPlaceholder": "Recipient email",
     "shared": "Shared.",
     "revoked": "Access revoked.",

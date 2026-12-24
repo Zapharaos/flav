@@ -1,20 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { PrimeTemplate } from 'primeng/api';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { MultiSelect } from 'primeng/multiselect';
-import { ToggleSwitch } from 'primeng/toggleswitch';
+import { ChangeDetectionStrategy, Component, inject, input, OnInit, output } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { FamiliesStore } from '@core/family';
-import { LanguageService } from '@core/i18n/language.service';
 import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-avatar.component';
 
 /**
  * Picks the family groups an entity is shared with (`familyIds`). An empty
  * selection means private — no group can see it.
  *
- * With exactly one group there is nothing to *pick*, only to opt in or out, so
- * the multiselect collapses to a labelled switch reporting `[id]` or `[]`.
+ * One toggle chip per group, always visible: people have one to three families, and
+ * this control mostly sits in dialogs, where a dropdown would open a second layer.
  *
  * Note the create/update asymmetry the API imposes: omitting `familyIds` on
  * create defaults to *every* group, while omitting it on update leaves the
@@ -26,115 +21,54 @@ import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-a
  */
 @Component({
   selector: 'app-family-shares-select',
-  imports: [FormsModule, TranslatePipe, MultiSelect, PrimeTemplate, ToggleSwitch, FamilyAvatarComponent],
+  imports: [TranslatePipe, FamilyAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (soleFamily(); as f) {
-      <div class="flex items-center gap-3 rounded-lg border border-surface-200 dark:border-surface-800 px-3 py-2">
-        <app-family-avatar
-          [groupId]="f.value"
-          [name]="f.label"
-          [hasAvatar]="f.hasAvatar"
-          sizeClass="w-7 h-7 text-[10px]" />
-        <span class="text-sm truncate flex-1 min-w-0">{{ f.label }}</span>
-        <p-toggleswitch
-          [ariaLabel]="f.label"
-          [ngModel]="value().length > 0"
-          [ngModelOptions]="{ standalone: true }"
+    <div role="group" [attr.aria-label]="'family.shares.label' | translate" class="flex flex-wrap items-center gap-2">
+      @for (f of families(); track f.id) {
+        <button
+          type="button"
+          (click)="toggle(f.id!)"
           [disabled]="disabled()"
-          (ngModelChange)="valueChange.emit($event ? [f.value!] : [])" />
-      </div>
-    } @else {
-    <p-multiSelect
-      [options]="options()"
-      [ngModel]="value()"
-      (ngModelChange)="valueChange.emit($event)"
-      optionLabel="label"
-      optionValue="value"
-      [showToggleAll]="true"
-      [showHeader]="false"
-      [disabled]="disabled()"
-      [ariaLabel]="'family.shares.label' | translate"
-      [placeholder]="privateLabel()"
-      [selectedItemsLabel]="selectedLabel()"
-      [maxSelectedLabels]="2"
-      [styleClass]="'text-sm ' + styleClass()"
-      appendTo="body">
-      <!-- The closed control: PrimeNG renders plain labels, so re-render with avatars.
-           The template context holds the resolved option objects, not the raw values.
-           PrimeNG still shows the placeholder itself when nothing is selected. -->
-      <ng-template pTemplate="selectedItems" let-picked>
-        @if (picked?.length) {
-          <span class="flex items-center gap-1.5 flex-wrap">
-            @for (o of picked.slice(0, 2); track o.value) {
-              <span class="inline-flex items-center gap-1.5 min-w-0">
-                <app-family-avatar
-                  [groupId]="o.value"
-                  [name]="o.label"
-                  [hasAvatar]="o.hasAvatar"
-                  sizeClass="w-5 h-5 text-[9px]" />
-                <span class="truncate">{{ o.label }}</span>
-              </span>
-            }
-            @if (picked.length > 2) {
-              <span class="text-surface-500">+{{ picked.length - 2 }}</span>
-            }
-          </span>
-        }
-      </ng-template>
-      <ng-template pTemplate="item" let-option>
-        <span class="flex items-center gap-2 min-w-0">
-          <app-family-avatar
-            [groupId]="option.value"
-            [name]="option.label"
-            [hasAvatar]="option.hasAvatar"
-            sizeClass="w-6 h-6 text-[10px]" />
-          <span class="truncate">{{ option.label }}</span>
+          [attr.aria-pressed]="value().includes(f.id!)"
+          class="touch-target inline-flex items-center gap-2 max-w-full min-w-0 h-9 pl-1.5 pr-3 rounded-full border text-sm transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          [class]="
+            value().includes(f.id!)
+              ? 'border-primary-500 bg-primary-500/10 text-surface-900 dark:text-surface-0'
+              : 'border-surface-300 dark:border-surface-700 text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800'
+          ">
+          <app-family-avatar [groupId]="f.id" [name]="f.name ?? ''" [hasAvatar]="!!f.avatarKey" sizeClass="w-6 h-6 text-[10px]" />
+          <span class="truncate">{{ f.name }}</span>
+          <i class="pi !text-xs shrink-0" [class]="value().includes(f.id!) ? 'pi-check' : 'pi-plus'" aria-hidden="true"></i>
+        </button>
+      }
+      @if (showPrivate() && !value().length) {
+        <span class="inline-flex items-center gap-1.5 text-xs text-surface-500">
+          <i class="pi pi-lock !text-xs" aria-hidden="true"></i>{{ 'family.shares.private' | translate }}
         </span>
-      </ng-template>
-    </p-multiSelect>
-    }
+      }
+    </div>
   `,
 })
 export class FamilySharesSelectComponent implements OnInit {
   private readonly store = inject(FamiliesStore);
-  private readonly translate = inject(TranslateService);
-  private readonly language = inject(LanguageService);
 
   /** Selected group ids. Empty array = private. */
   readonly value = input<string[]>([]);
   readonly valueChange = output<string[]>();
   readonly disabled = input(false);
-  readonly styleClass = input('w-full');
+  /** Off where people are listed too: no family does not mean private there. */
+  readonly showPrivate = input(true);
+
+  protected readonly families = this.store.families;
 
   ngOnInit(): void {
     this.store.ensureLoaded();
   }
 
-  protected readonly options = computed(() =>
-    this.store
-      .families()
-      .map((f) => ({ label: f.name ?? '', value: f.id, hasAvatar: !!f.avatarKey })),
-  );
-
-  /** The only group the user belongs to, or null — picks the switch over the multiselect. */
-  protected readonly soleFamily = computed(() => {
-    const opts = this.options();
-    return opts.length === 1 ? opts[0] : null;
-  });
-
-
-  /** Shown when nothing is selected — the entity is visible to the owner only. */
-  protected readonly privateLabel = computed(() => {
-    this.language.current();
-    return this.translate.instant('family.shares.private');
-  });
-
-  protected readonly selectedLabel = computed(() => {
-    this.language.current();
-    return this.translate.instant('family.shares.selected');
-  });
-
-  /** True when the user belongs to no group: the control has nothing to offer. */
-  readonly hasFamilies = computed(() => this.store.families().length > 0);
+  /** Ids of groups the owner has left stay in the value: their grants are kept. */
+  protected toggle(id: string): void {
+    const ids = this.value();
+    this.valueChange.emit(ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]);
+  }
 }

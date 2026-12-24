@@ -11,7 +11,7 @@ Cliquez sur l'étoile d'une recette, la vôtre ou celle de quelqu'un d'autre, po
 Une collection est un dossier : « Noël », « Pique-niques », « Dîners rapides »… Une recette peut se trouver dans plusieurs collections. La page **Collections** montre chacune avec les images de ses dernières recettes.
 
 1. Dans **Collections**, cliquez sur **Nouvelle collection** et donnez-lui un nom.
-2. Choisissez dans **Partagé avec** les familles qui peuvent la voir. Toutes les vôtres sont cochées d'office.
+2. Choisissez dans **Partagé avec** les familles qui peuvent la voir. Celles avec qui vous [partagez d'office](06-family-and-sharing.md) sont déjà cochées.
 3. Ouvrez la collection et cliquez sur **Ajouter des recettes**.
 
 Une collection contient vos propres recettes. **Partager une collection donne accès à toutes les recettes qu'elle contient**, y compris celles que vous y ajouterez plus tard et même si elles ne sont pas partagées individuellement. Vérifiez son contenu avant de la partager.

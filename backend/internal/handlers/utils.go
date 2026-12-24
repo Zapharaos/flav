@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -249,6 +250,25 @@ func validateFamilyIDs(w http.ResponseWriter, r *http.Request, viewerID uuid.UUI
 		}
 	}
 	return true
+}
+
+// validateFamilyIDsUpdate is validateFamilyIDs for an existing entity: a group it is already
+// granted to stays valid after the owner has left that group, so saving keeps the grant.
+// listGrants is owner-scoped: it returns nothing when ownerID does not own the entity.
+func validateFamilyIDsUpdate(w http.ResponseWriter, r *http.Request, ownerID, entityID uuid.UUID, ids *[]uuid.UUID,
+	listGrants func(ownerID, entityID uuid.UUID) ([]uuid.UUID, error)) bool {
+	if ids == nil || len(*ids) == 0 {
+		return true
+	}
+	granted, err := listGrants(ownerID, entityID)
+	if err != nil {
+		render.Error(w, r, err, "validateFamilyIDsUpdate")
+		return false
+	}
+	added := slices.DeleteFunc(slices.Clone(*ids), func(id uuid.UUID) bool {
+		return slices.Contains(granted, id)
+	})
+	return validateFamilyIDs(w, r, ownerID, &added)
 }
 
 // ParseTimeQueryParam reads a query parameter from the URL and parses it as time.Time (RFC3339)

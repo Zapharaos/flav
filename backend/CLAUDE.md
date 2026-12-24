@@ -122,15 +122,22 @@ only course and diet are controlled this way.
   `recipe_family_shares`, `collection_family_shares`, `meal_plan_family_shares`,
   `shopping_list_family_shares`, `wish_family_shares` — keyed `(entity_id,
   family_group_id)`. **No row = family-private.** Unlike the per-user share tables a
-  family grant carries no `permission` (always edit).
+  family grant carries no `permission`: it is **read-only on recipes and collections**
+  (they have an author, and there is no history to undo a change) and edit on meal plans,
+  shopping lists and wishes. To let someone edit a recipe, share it with them as a user
+  (recipe, collection or whole notebook, `edit`); the strongest grant wins.
   - Written two ways: declaratively via the entity's create/update `familyIds`, or one
     group at a time via the `/{id}/family-shares` sub-resource (`GET`, `PUT` to replace
     the set, `PUT`/`DELETE /{familyId}` to toggle one). Wishes only get `GET`/`PUT`.
-  - `familyIds` is a **pointer**: `null`/omitted = "default" on create (every family the
-    owner belongs to, preserving the old `family_private = false`) and "leave unchanged"
+  - `familyIds` is a **pointer**: `null`/omitted = "default" on create and "leave unchanged"
     on update; `[]` = private. Handlers reject ids the caller does not belong to
-    (`validateFamilyIDs`); `PatchShared` additionally rejects `familyIds` from a non-owner
+    (`validateFamilyIDs`), except on update for a group the entity is already granted to
+    (`validateFamilyIDsUpdate`): leaving a family keeps the grants, and revoking one never
+    needs membership. `PatchShared` additionally rejects `familyIds` from a non-owner
     edit-recipient, since who to share with is an owner-only decision.
+  - The create default is per member and per family: `family_members.share_recipes` (recipes,
+    collections) and `share_planning` (menus, lists, wishes), both true until changed with
+    `PUT /families/{groupId}/share-defaults`. A group's detail only carries the viewer's own.
   - Consequence: joining a family no longer retroactively shares recipes created before
     you joined — grants are written at create/update time, not resolved at read time.
   - Reading: `familyScope` (recipes) and the `fam.ok IS NOT NULL` lateral joins

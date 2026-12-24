@@ -99,8 +99,7 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 		return uuid.Nil, err
 	}
 
-	// nil FamilyIDs → share with every family the author belongs to (the historical
-	// default); [] → keep it private.
+	// nil FamilyIDs → share with the author's default families; [] → keep it private.
 	if err := setRecipeFamilyGrantsTx(tx, id, userID, input.FamilyIDs); err != nil {
 		return uuid.Nil, err
 	}

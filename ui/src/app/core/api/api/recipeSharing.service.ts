@@ -55,7 +55,7 @@ export class RecipeSharingService extends BaseService {
 
     /**
      * Share many recipes with many recipients
-     * Grants the given users (at the given permission) and family groups access to every listed recipe in one call. Recipes the caller does not own are skipped. Family grants are always edit-strength; the caller must belong to each family group.
+     * Grants the given users (at the given permission) and family groups access to every listed recipe in one call. Recipes the caller does not own are skipped. Family grants are read-only; the caller must belong to each family group.
      * @endpoint post /api/v1/user/recipes/shares/bulk
      * @param request recipeIds + userIds/familyIds + permission
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -251,7 +251,7 @@ export class RecipeSharingService extends BaseService {
 
     /**
      * What one family reaches of yours
-     * Lists every recipe, collection, meal plan, shopping list and wish the authenticated user has granted to a given family group. Family grants are always edit-strength, so no permission is reported.
+     * Lists every recipe, collection, meal plan, shopping list and wish the authenticated user has granted to a given family group. A family grant has a fixed strength (read for recipes and collections, edit for the rest), so no permission is reported.
      * @endpoint get /api/v1/user/sharing/families/{familyId}
      * @param familyId family group id
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

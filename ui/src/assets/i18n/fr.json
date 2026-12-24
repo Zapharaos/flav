@@ -196,8 +196,26 @@
       "label": "Partagé avec",
       "hint": "Définissez les familles qui peuvent le voir. Aucune = privé.",
       "private": "Privé (aucune famille)",
-      "selected": "{0} familles",
       "none": "Vous n'appartenez à aucun groupe famille."
+    },
+    "shareDefaults": {
+      "title": "Partagé d'office",
+      "hint": "Choisissez ce qui est partagé avec cette famille dès que vous le créez. Ce choix ne concerne que vous.",
+      "recipes": "Recettes et collections",
+      "recipesHint": "La famille les voit, sans pouvoir les modifier.",
+      "planning": "Menus, listes de courses et souhaits",
+      "planningHint": "La famille les voit et les modifie avec vous."
+    },
+    "shareExisting": {
+      "title": "Partager vos recettes avec {{family}} ?",
+      "message": "Vous avez {{ count }} recette. Toute la famille pourra la voir, sans la modifier. || Vous avez {{ count }} recettes. Toute la famille pourra les voir, sans les modifier.",
+      "accept": "Tout partager",
+      "choose": "Choisir…",
+      "acceptSome": "Partager {{ count }} recette || Partager {{ count }} recettes",
+      "selectAll": "Tout sélectionner",
+      "noMatch": "Aucune recette ne correspond à votre recherche.",
+      "reject": "Pas maintenant",
+      "done": "Recettes partagées avec la famille."
     },
     "toast": {
       "created": "Famille créée.",
@@ -240,6 +258,7 @@
     "sso-password-not-allowed": "Votre compte utilise une connexion externe (SSO). Le mot de passe est géré par votre fournisseur d'identité.",
     "sso-email-read-only": "Votre adresse e-mail est gérée par votre fournisseur d'identité (SSO) et ne peut pas être modifiée ici.",
     "recipe-collection-name-conflict": "Une collection porte déjà ce nom.",
+    "family-last-admin-cannot-leave": "Vous êtes seul à gérer cette famille. Nommez un autre admin avant de partir.",
     "meal-plan-name-conflict": "Un menu porte déjà ce nom.",
     "meal-plan-entry-servings-invalid": "Le nombre de personnes doit être supérieur à 0.",
     "shopping-list-name-conflict": "Une liste de courses porte déjà ce nom.",
@@ -312,7 +331,7 @@
     "more": {
       "family": {
         "title": "Partagé comme vous le décidez",
-        "text": "Partagez une recette, un menu ou une liste avec votre famille ou avec une seule personne, en lecture ou en modification."
+        "text": "Votre famille lit vos recettes et prépare les menus avec vous. Partagez aussi avec une seule personne, en lecture ou en modification."
       },
       "wishes": {
         "title": "Une réponse à « on mange quoi ? »",
@@ -1053,9 +1072,6 @@
       "manage": "Gérer le partage"
     },
     "linkLabel": "Lien",
-    "recipients": "Destinataires",
-    "addPerson": "Ajouter une personne",
-    "grant": "Partager",
     "revoke": "Ne plus partager",
     "copyLink": "Copier",
     "copied": "Copié",
@@ -1063,7 +1079,6 @@
     "copyFailed": "Impossible de copier le lien.",
     "linkHint": "Le lien seul ne donne aucun accès — le destinataire doit figurer dans un partage ci-dessus.",
     "add": "Partager",
-    "empty": "Partagé avec personne pour l'instant.",
     "emailPlaceholder": "E-mail du destinataire",
     "shared": "Partagé.",
     "revoked": "Accès révoqué.",

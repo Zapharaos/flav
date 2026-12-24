@@ -135,7 +135,7 @@ type MealPlanInput struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// FamilyIDs are the family groups this plan is shared with. Omit (null) on create to
-	// default to every family the owner belongs to; send [] to keep it private. On
+	// use the families the owner shares with by default; send [] to keep it private. On
 	// update, null leaves the current grants untouched.
 	FamilyIDs *[]uuid.UUID `json:"familyIds" swaggertype:"array,string"`
 }

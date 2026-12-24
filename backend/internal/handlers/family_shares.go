@@ -13,8 +13,9 @@ import (
 )
 
 // Family sharing is the counterpart of the per-user share sub-resources
-// (/{id}/shares): a grant targets a whole family group instead of one user, is always
-// edit-strength, and always exposes the owner's note. Absence of any grant means the
+// (/{id}/shares): a grant targets a whole family group instead of one user, has a
+// fixed strength (read for recipes and collections, edit for the planning entities and
+// wishes), and always exposes the owner's note. Absence of any grant means the
 // entity is family-private.
 //
 // Each entity exposes the same three routes:
@@ -34,8 +35,9 @@ type familySharesRequest struct {
 }
 
 // decodeFamilySharesRequest reads the replace body and validates that the caller belongs
-// to every listed group.
-func decodeFamilySharesRequest(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID) ([]uuid.UUID, bool) {
+// to every newly listed group (see validateFamilyIDsUpdate).
+func decodeFamilySharesRequest(w http.ResponseWriter, r *http.Request, ownerID, entityID uuid.UUID,
+	listGrants func(ownerID, entityID uuid.UUID) ([]uuid.UUID, error)) ([]uuid.UUID, bool) {
 	var body familySharesRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		render.BadRequest(w, r, errors.New("invalid body"))
@@ -44,28 +46,31 @@ func decodeFamilySharesRequest(w http.ResponseWriter, r *http.Request, viewerID 
 	if body.FamilyIDs == nil {
 		body.FamilyIDs = []uuid.UUID{}
 	}
-	if !validateFamilyIDs(w, r, viewerID, &body.FamilyIDs) {
+	if !validateFamilyIDsUpdate(w, r, ownerID, entityID, &body.FamilyIDs, listGrants) {
 		return nil, false
 	}
 	return body.FamilyIDs, true
 }
 
-// parseEntityAndFamily parses the {id} and {familyId} path params and checks the caller
-// belongs to the family group.
-func parseEntityAndFamily(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID) (entityID, familyID uuid.UUID, ok bool) {
+// parseEntityAndFamily parses the {id} and {familyId} path params. Revoking needs nothing
+// more: an owner can still revoke a grant to a group they left.
+func parseEntityAndFamily(w http.ResponseWriter, r *http.Request) (entityID, familyID uuid.UUID, ok bool) {
 	entityID, ok = ParseParamUUID(w, r, "id")
 	if !ok {
 		return uuid.Nil, uuid.Nil, false
 	}
-	fid, ok := ParseParamUUID(w, r, "familyId")
+	familyID, ok = ParseParamUUID(w, r, "familyId")
+	return entityID, familyID, ok
+}
+
+// parseEntityAndOwnFamily is parseEntityAndFamily for a new grant: the caller must belong
+// to the family group.
+func parseEntityAndOwnFamily(w http.ResponseWriter, r *http.Request, viewerID uuid.UUID) (entityID, familyID uuid.UUID, ok bool) {
+	entityID, familyID, ok = parseEntityAndFamily(w, r)
 	if !ok {
 		return uuid.Nil, uuid.Nil, false
 	}
-	one := []uuid.UUID{fid}
-	if !validateFamilyIDs(w, r, viewerID, &one) {
-		return uuid.Nil, uuid.Nil, false
-	}
-	return entityID, fid, true
+	return entityID, familyID, validateFamilyIDs(w, r, viewerID, &[]uuid.UUID{familyID})
 }
 
 // renderFamilyShares writes a list result, mapping a not-found error to 404.
@@ -159,7 +164,7 @@ func SetRecipeFamilyShares(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ids, ok := decodeFamilySharesRequest(w, r, ownerID)
+	ids, ok := decodeFamilySharesRequest(w, r, ownerID, recipeID, recipes.R().ListRecipeFamilyShares)
 	if !ok {
 		return
 	}
@@ -188,7 +193,7 @@ func ShareRecipeWithFamily(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	recipeID, familyID, ok := parseEntityAndFamily(w, r, ownerID)
+	recipeID, familyID, ok := parseEntityAndOwnFamily(w, r, ownerID)
 	if !ok {
 		return
 	}
@@ -216,7 +221,7 @@ func UnshareRecipeFromFamily(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	recipeID, familyID, ok := parseEntityAndFamily(w, r, ownerID)
+	recipeID, familyID, ok := parseEntityAndFamily(w, r)
 	if !ok {
 		return
 	}
@@ -279,7 +284,7 @@ func SetCollectionFamilyShares(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ids, ok := decodeFamilySharesRequest(w, r, ownerID)
+	ids, ok := decodeFamilySharesRequest(w, r, ownerID, collectionID, recipes.R().ListCollectionFamilyShares)
 	if !ok {
 		return
 	}
@@ -308,7 +313,7 @@ func ShareCollectionWithFamily(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	collectionID, familyID, ok := parseEntityAndFamily(w, r, ownerID)
+	collectionID, familyID, ok := parseEntityAndOwnFamily(w, r, ownerID)
 	if !ok {
 		return
 	}
@@ -336,7 +341,7 @@ func UnshareCollectionFromFamily(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	collectionID, familyID, ok := parseEntityAndFamily(w, r, ownerID)
+	collectionID, familyID, ok := parseEntityAndFamily(w, r)
 	if !ok {
 		return
 	}
@@ -399,7 +404,7 @@ func SetMealPlanFamilyShares(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ids, ok := decodeFamilySharesRequest(w, r, ownerID)
+	ids, ok := decodeFamilySharesRequest(w, r, ownerID, planID, planning.R().ListMealPlanFamilyShares)
 	if !ok {
 		return
 	}
@@ -428,7 +433,7 @@ func ShareMealPlanWithFamily(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	planID, familyID, ok := parseEntityAndFamily(w, r, ownerID)
+	planID, familyID, ok := parseEntityAndOwnFamily(w, r, ownerID)
 	if !ok {
 		return
 	}
@@ -456,7 +461,7 @@ func UnshareMealPlanFromFamily(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	planID, familyID, ok := parseEntityAndFamily(w, r, ownerID)
+	planID, familyID, ok := parseEntityAndFamily(w, r)
 	if !ok {
 		return
 	}
@@ -519,7 +524,7 @@ func SetShoppingListFamilyShares(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ids, ok := decodeFamilySharesRequest(w, r, ownerID)
+	ids, ok := decodeFamilySharesRequest(w, r, ownerID, listID, planning.R().ListShoppingListFamilyShares)
 	if !ok {
 		return
 	}
@@ -548,7 +553,7 @@ func ShareShoppingListWithFamily(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	listID, familyID, ok := parseEntityAndFamily(w, r, ownerID)
+	listID, familyID, ok := parseEntityAndOwnFamily(w, r, ownerID)
 	if !ok {
 		return
 	}
@@ -576,7 +581,7 @@ func UnshareShoppingListFromFamily(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	listID, familyID, ok := parseEntityAndFamily(w, r, ownerID)
+	listID, familyID, ok := parseEntityAndFamily(w, r)
 	if !ok {
 		return
 	}

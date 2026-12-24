@@ -34,7 +34,8 @@ type SharingRecipient struct {
 }
 
 // SharingFamily summarises what one family group reaches through the owner's family grants.
-// Family grants carry no permission (always edit), so there is no Permission field.
+// Family grants carry no permission (recipes and collections: read, planning: edit), so there is no
+// Permission field.
 type SharingFamily struct {
 	FamilyID        uuid.UUID `json:"familyId" db:"family_id"`
 	Name            string    `json:"name" db:"name"`
@@ -46,7 +47,7 @@ type SharingFamily struct {
 }
 
 // SharingItem is one recipe or collection a recipient reaches, tagged with the grant that
-// grants it (the "reason"). Permission is empty for a family grant (always edit).
+// grants it (the "reason"). Permission is empty for a family grant.
 type SharingItem struct {
 	ID         uuid.UUID `json:"id" db:"id"`
 	Title      string    `json:"title" db:"title"`

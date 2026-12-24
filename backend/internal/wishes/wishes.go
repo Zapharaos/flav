@@ -113,7 +113,7 @@ type WishInput struct {
 	Label    string     `json:"label"`
 	Note     string     `json:"note"`
 	// FamilyIDs are the family groups this wish is shared with. Omit (null) on create to
-	// default to every family the author belongs to; send [] to keep it private (the old
+	// use the families the author shares with by default; send [] to keep it private (the old
 	// `private: true`). On update, null leaves the current grants untouched. Groups the
 	// author does not belong to are ignored.
 	FamilyIDs *[]uuid.UUID `json:"familyIds" swaggertype:"array,string"`

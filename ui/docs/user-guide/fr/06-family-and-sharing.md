@@ -14,14 +14,15 @@ La personne doit déjà avoir un compte Flav. Elle reçoit l'invitation dans ses
 |---|---|
 | Propriétaire | A créé la famille ; mêmes droits qu'un admin, et personne ne peut le retirer ni changer son rôle |
 | Admin | Renomme la famille, change son image, invite et retire des membres, nomme des admins, dissout la famille |
-| Membre | Voit et modifie ce qui est partagé avec la famille |
+| Membre | Voit ce qui est partagé avec la famille, et modifie ses menus, listes de courses et souhaits |
 
 ## Ce que voit une famille
 
-**Ce que vous créez est partagé d'office avec toutes vos familles** : recettes, collections, menus, listes de courses et souhaits. Chaque membre peut les voir **et les modifier**.
+**Ce que vous créez est partagé d'office avec toutes vos familles** : recettes, collections, menus, listes de courses et souhaits. Chaque membre peut les voir. Les menus, listes de courses et souhaits se **modifient** aussi à plusieurs, alors qu'une recette ou une collection ne peut être changée que par son auteur.
 
-- Pour choisir, utilisez **Partagé avec** à la création ou à la modification. Pour un menu ou une liste de courses, passez par le menu **⋮**, une fois l'élément ouvert. Sans aucune famille, l'élément est privé.
-- Ce que vous avez créé avant de rejoindre une famille n'est pas partagé avec elle. Ouvrez l'élément et partagez-le si vous le souhaitez.
+- Pour changer cela, ouvrez la famille et utilisez les interrupteurs de **Partagé d'office** : un pour les recettes et collections, un pour les menus, listes de courses et souhaits. Par exemple, partagez vos recettes avec vos parents, mais pas vos menus. Ce choix ne concerne que vous et ne change pas ce qui est déjà partagé.
+- Pour choisir élément par élément, utilisez **Partagé avec** en créant une recette, une collection ou un souhait. Ensuite, ou pour un menu ou une liste de courses, ouvrez l'élément et cliquez sur **Partager** (dans le menu **⋮**) ; pour un souhait, modifiez-le. Sans aucune famille, seules les personnes avec qui vous le partagez y ont accès.
+- Quand vous acceptez une invitation, Flav vous propose de partager avec la famille les recettes que vous avez déjà : toutes, ou celles que vous sélectionnez avec **Choisir…**. Les brouillons restent invisibles tant que vous ne les publiez pas. Le reste de ce que vous avez créé avant n'est pas partagé : ouvrez l'élément et partagez-le si vous le souhaitez.
 - **Quand vous quittez une famille**, vous ne voyez plus ce que les autres y ont partagé, mais eux gardent l'accès à ce que vous y avez partagé. Si cela ne vous convient pas, retirez d'abord ces partages. Si vous êtes seul à gérer la famille, nommez un autre admin avant de partir.
 
 ## Partager avec une personne
@@ -30,7 +31,7 @@ La personne doit déjà avoir un compte Flav. Elle reçoit l'invitation dans ses
 2. Saisissez l'adresse e-mail du compte Flav de la personne, puis **Partager**.
 3. Elle commence avec le droit **Lecture**. Choisissez **Édition** dans la liste si elle peut faire des modifications.
 
-Le bouton à côté d'un nom arrête le partage. Les interrupteurs au-dessus des noms font la même chose pour vos familles.
+Le bouton à côté d'un nom arrête le partage. En haut de la fenêtre, cliquez sur une famille pour partager avec elle ou arrêter.
 
 Le **lien** affiché dans cette fenêtre ne donne aucun accès à lui seul : il ouvre simplement la page pour les personnes qui y ont déjà accès.
 
@@ -38,13 +39,16 @@ Le **lien** affiché dans cette fenêtre ne donne aucun accès à lui seul : il 
 
 **Partager le carnet**, sur la page **Recettes**, donne à une personne l'accès à toutes les recettes que vous avez créées, présentes et futures. Celles de votre famille ne sont pas incluses.
 
+C'est aussi le moyen de laisser quelqu'un, par exemple votre conjoint, modifier vos recettes : partagez votre carnet avec cette personne et choisissez **Édition**.
+
 ## Ce que permet chaque niveau
 
 | | Lecture | Édition | Famille |
 |---|---|---|---|
 | Voir l'élément, y compris la note d'une recette | Oui | Oui | Oui |
 | Dupliquer une recette, l'exporter, la mettre au menu | Oui | Oui | Oui |
-| Modifier le contenu, cocher des articles | Non | Oui | Oui |
+| Modifier une recette | Non | Oui | Non |
+| Modifier un menu ou une liste de courses, cocher des articles | Non | Oui | Oui |
 | Partager, supprimer | Non | Non | Non |
 
 Seul l'auteur peut partager ou supprimer un élément, ou choisir les recettes d'une collection : pour une collection, le droit **Édition** porte sur les recettes qu'elle contient. Les souhaits font exception : toute personne qui voit un souhait peut le modifier et le supprimer.

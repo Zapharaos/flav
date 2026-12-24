@@ -22,7 +22,7 @@ type BulkShareResult struct {
 }
 
 // BulkShareRecipes grants userIDs and familyIDs access to every recipe in recipeIDs at the
-// given permission (permission applies to user grants only; family grants are always edit).
+// given permission (permission applies to user grants only; family grants are always read-only).
 func (r *PostgresRepository) BulkShareRecipes(ownerID uuid.UUID, recipeIDs, userIDs, familyIDs []uuid.UUID, permission string) (BulkShareResult, error) {
 	var res BulkShareResult
 	for _, rid := range recipeIDs {
