@@ -5,6 +5,14 @@
 Flav is a self-hosted recipe manager for you and your family. It keeps your recipes, meal plans, shopping lists and meal
 wishes in one place, and lets you choose what you share. Your data stays on your server.
 
+![The recipe list, with a photo of each dish](ui/src/assets/landing/recipes-en.webp)
+
+| Plan the week | Shop with one total per ingredient | Cook |
+|---|---|---|
+| <img src="ui/src/assets/landing/plan-en.webp" alt="A menu for the week, with a recipe on each day" width="520"> | <img src="ui/src/assets/landing/list-phone-en.webp" alt="The shopping list on a phone, grouped by ingredient" width="180"> | <img src="ui/src/assets/landing/cook-phone-en.webp" alt="Cook mode on a phone, with the ingredients and the steps" width="180"> |
+
+<sub>Demo data. See the [image sources](ui/src/assets/landing/CREDITS.md).</sub>
+
 ## Features
 
 - **Recipes**: ingredients scaled to the number of servings, steps, photos and videos, nutrition, cook mode, PDF export.

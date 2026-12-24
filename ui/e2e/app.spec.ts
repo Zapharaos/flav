@@ -18,6 +18,16 @@ async function login(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/app\//);
 }
 
+test('shows the public home page to signed-out visitors only', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Your recipes');
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+  await fillLogin(page, admin.password);
+  await expect(page).toHaveURL(/\/app\//);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+});
+
 test('logs in, without contacting another site', async ({ page, baseURL }) => {
   const external: string[] = [];
   page.on('request', (r) => {

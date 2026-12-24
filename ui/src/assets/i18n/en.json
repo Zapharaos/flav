@@ -280,6 +280,62 @@
     "sso-role-unknown": "The role mapping names a Flav role that does not exist.",
     "sso-client-secret-required": "Enter the client secret again when you change the issuer."
   },
+  "landing": {
+    "nav": "Main",
+    "hero": {
+      "title": "Your recipes, menus and shopping lists in one place",
+      "lead": "Flav is a recipe book for the whole household. Plan the week, get the shopping list, cook. It runs on your own server.",
+      "install": "Install Flav",
+      "alt": "The recipe list in Flav, with a photo of each dish",
+      "phoneAlt": "A recipe in Flav on a phone"
+    },
+    "plan": {
+      "title": "The whole week on one screen",
+      "text": "Put recipes on a day, or just write “leftovers”. When the menu looks right, one button turns it into a shopping list. Everyone in the family sees the same week.",
+      "alt": "A menu in Flav: seven days, with the recipes planned for lunch and dinner"
+    },
+    "shop": {
+      "title": "In the shop, one line per ingredient",
+      "text": "Five recipes need onions? You read one total, and tick it once. Flav installs on your phone like an app.",
+      "alt": "The shopping list on a phone, grouped by ingredient, with two items ticked"
+    },
+    "cook": {
+      "title": "At the stove, only the recipe",
+      "text": "Cook mode leaves the ingredients and the steps, in large type. Quantities follow the number of servings.",
+      "alt": "Cook mode on a phone: the ingredients and numbered steps of a shakshuka"
+    },
+    "recipes": {
+      "title": "Your recipes come in, and can leave",
+      "text": "Paste the link of a recipe page and Flav fills in the form. Export one recipe as a PDF, or all of them as a zip, whenever you want.",
+      "alt": "A shakshuka recipe in Flav: photo, ingredients and steps"
+    },
+    "more": {
+      "family": {
+        "title": "Shared the way you decide",
+        "text": "Share a recipe, a menu or a list with your family group or with one person, to read or to edit."
+      },
+      "wishes": {
+        "title": "An answer to “what do we eat?”",
+        "text": "Everyone adds what they feel like. A wish becomes a meal on the menu or a shopping list in one click."
+      },
+      "ai": {
+        "title": "Open to your AI assistant",
+        "text": "A built-in MCP server lets Claude and other clients read and write your recipes, menus and lists, with a token you can revoke."
+      },
+      "security": {
+        "title": "Ready for a real server",
+        "text": "Single sign-on with OpenID Connect, two-factor authentication, roles, permissions and an audit log."
+      }
+    },
+    "install": {
+      "title": "Run it at home",
+      "text": "You need Docker with Compose and a reverse proxy with HTTPS. Fill in the secrets in .env before the last command.",
+      "commands": "Install commands",
+      "guide": "Read the full guide",
+      "signIn": "Sign in to this server"
+    },
+    "footer": "Flav is free software under the MIT license."
+  },
   "auth": {
     "login": {
       "title": "Sign in",
