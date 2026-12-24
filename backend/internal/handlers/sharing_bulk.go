@@ -21,8 +21,9 @@ type bulkShareRequest struct {
 	Permission    string      `json:"permission"`
 }
 
-// decodeBulkShare decodes the body, validates the permission (share path only) and the family
-// membership, and rejects an empty recipient set. On any problem it writes the HTTP error and
+// decodeBulkShare decodes the body, validates the permission and the family membership (share
+// path only: an owner can still revoke from a group they left), and rejects an empty
+// recipient set. On any problem it writes the HTTP error and
 // returns ok=false.
 func decodeBulkShare(w http.ResponseWriter, r *http.Request, ownerID uuid.UUID, needPermission bool) (bulkShareRequest, bool) {
 	var body bulkShareRequest
@@ -42,9 +43,9 @@ func decodeBulkShare(w http.ResponseWriter, r *http.Request, ownerID uuid.UUID, 
 			render.BadRequest(w, r, recipes.ErrSharePermissionInvalid)
 			return body, false
 		}
-	}
-	if !validateFamilyIDs(w, r, ownerID, &body.FamilyIDs) {
-		return body, false
+		if !validateFamilyIDs(w, r, ownerID, &body.FamilyIDs) {
+			return body, false
+		}
 	}
 	return body, true
 }

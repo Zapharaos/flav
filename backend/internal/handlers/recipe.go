@@ -426,7 +426,7 @@ func PatchRecipe(w http.ResponseWriter, r *http.Request) {
 	// groups they belong to.
 	if patch.FamilyIDs.Present {
 		ids := patch.FamilyIDs.Value
-		if !validateFamilyIDs(w, r, editorID, &ids) {
+		if !validateFamilyIDsUpdate(w, r, editorID, id, &ids, recipes.R().ListRecipeFamilyShares) {
 			return
 		}
 	}

@@ -129,7 +129,9 @@ only course and diet are controlled this way.
   - `familyIds` is a **pointer**: `null`/omitted = "default" on create (every family the
     owner belongs to, preserving the old `family_private = false`) and "leave unchanged"
     on update; `[]` = private. Handlers reject ids the caller does not belong to
-    (`validateFamilyIDs`); `PatchShared` additionally rejects `familyIds` from a non-owner
+    (`validateFamilyIDs`), except on update for a group the entity is already granted to
+    (`validateFamilyIDsUpdate`): leaving a family keeps the grants, and revoking one never
+    needs membership. `PatchShared` additionally rejects `familyIds` from a non-owner
     edit-recipient, since who to share with is an owner-only decision.
   - Consequence: joining a family no longer retroactively shares recipes created before
     you joined — grants are written at create/update time, not resolved at read time.

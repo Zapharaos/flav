@@ -240,6 +240,7 @@
     "sso-password-not-allowed": "Votre compte utilise une connexion externe (SSO). Le mot de passe est géré par votre fournisseur d'identité.",
     "sso-email-read-only": "Votre adresse e-mail est gérée par votre fournisseur d'identité (SSO) et ne peut pas être modifiée ici.",
     "recipe-collection-name-conflict": "Une collection porte déjà ce nom.",
+    "family-last-admin-cannot-leave": "Vous êtes seul à gérer cette famille. Nommez un autre admin avant de partir.",
     "meal-plan-name-conflict": "Un menu porte déjà ce nom.",
     "meal-plan-entry-servings-invalid": "Le nombre de personnes doit être supérieur à 0.",
     "shopping-list-name-conflict": "Une liste de courses porte déjà ce nom.",

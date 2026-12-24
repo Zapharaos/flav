@@ -274,7 +274,7 @@ func UpdateShoppingList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !validateFamilyIDs(w, r, userID, input.FamilyIDs) {
+	if !validateFamilyIDsUpdate(w, r, userID, id, input.FamilyIDs, planning.R().ListShoppingListFamilyShares) {
 		return
 	}
 

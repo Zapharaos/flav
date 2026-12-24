@@ -240,6 +240,7 @@
     "sso-password-not-allowed": "Your account uses an external sign-in (SSO). Your password is managed by your identity provider.",
     "sso-email-read-only": "Your email is managed by your identity provider (SSO) and cannot be changed here.",
     "recipe-collection-name-conflict": "A collection with this name already exists.",
+    "family-last-admin-cannot-leave": "You are the only one managing this family. Name another admin before leaving.",
     "meal-plan-name-conflict": "A menu with this name already exists.",
     "meal-plan-entry-servings-invalid": "The number of persons must be greater than 0.",
     "shopping-list-name-conflict": "A shopping list with this name already exists.",

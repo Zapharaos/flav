@@ -232,12 +232,23 @@ func (r *PostgresRepository) ListMembers(groupID uuid.UUID) ([]FamilyMember, err
 }
 
 // RemoveMember removes targetUserID from the group (actorID must be admin and not target).
+// The owner cannot be removed.
 func (r *PostgresRepository) RemoveMember(groupID, actorID, targetUserID uuid.UUID) error {
 	if actorID == targetUserID {
 		return ErrCannotRemoveSelf
 	}
 	if err := r.requireAdmin(groupID, actorID); err != nil {
 		return err
+	}
+	target, found, err := r.GetMemberContextIn(targetUserID, groupID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrNotMember
+	}
+	if target.Role == RoleOwner {
+		return ErrForbidden
 	}
 	result, err := r.conn.Exec(
 		`DELETE FROM `+memberTable+` WHERE family_group_id = $1 AND user_id = $2`,
@@ -257,7 +268,7 @@ func (r *PostgresRepository) RemoveMember(groupID, actorID, targetUserID uuid.UU
 }
 
 // LeaveGroup removes userID from the group. Returns ErrLastAdmin when the user is
-// the only admin and other members remain. Deletes the group when it becomes empty.
+// the only admin or owner and other members remain. Deletes the group when it becomes empty.
 func (r *PostgresRepository) LeaveGroup(groupID, userID uuid.UUID) error {
 	ctx, found, err := r.GetMemberContextIn(userID, groupID)
 	if err != nil {
@@ -267,19 +278,19 @@ func (r *PostgresRepository) LeaveGroup(groupID, userID uuid.UUID) error {
 		return ErrNotMember
 	}
 
-	if ctx.Role == RoleAdmin {
-		var otherMemberCount, adminCount int
+	if ctx.Role == RoleAdmin || ctx.Role == RoleOwner {
+		var otherMemberCount, otherAdminCount int
 		err = r.conn.QueryRow(
 			`SELECT
 			   COUNT(*) FILTER (WHERE user_id <> $2),
-			   COUNT(*) FILTER (WHERE role = $3 AND user_id <> $2)
+			   COUNT(*) FILTER (WHERE role IN ($3, $4) AND user_id <> $2)
 			 FROM `+memberTable+` WHERE family_group_id = $1`,
-			groupID, userID, RoleAdmin,
-		).Scan(&otherMemberCount, &adminCount)
+			groupID, userID, RoleAdmin, RoleOwner,
+		).Scan(&otherMemberCount, &otherAdminCount)
 		if err != nil {
 			return err
 		}
-		if otherMemberCount > 0 && adminCount == 0 {
+		if otherMemberCount > 0 && otherAdminCount == 0 {
 			return ErrLastAdmin
 		}
 	}
