@@ -7,15 +7,17 @@ import (
 )
 
 func TestClientIP(t *testing.T) {
-	for name, tc := range map[string]struct{ remote, xff, want string }{
-		"direct":                      {"203.0.113.7:1234", "", "203.0.113.7"},
-		"direct client forging XFF":   {"203.0.113.7:1234", "198.51.100.1", "203.0.113.7"},
-		"behind proxies":              {"172.18.0.3:1234", "203.0.113.7, 100.89.137.1", "203.0.113.7"},
-		"forged entry before proxies": {"172.18.0.3:1234", "198.51.100.1, 203.0.113.7", "203.0.113.7"},
-		"LAN client":                  {"172.18.0.3:1234", "192.168.1.20", "192.168.1.20"},
-		"LAN client forging XFF":      {"172.18.0.3:1234", "198.51.100.1, 192.168.1.20", "192.168.1.20"},
-		"direct LAN client forging":   {"192.168.1.20:1234", "198.51.100.1", "192.168.1.20"},
-		"only trusted hops":           {"172.18.0.3:1234", "172.18.0.1", "172.18.0.3"},
+	for name, tc := range map[string]struct {
+		proxies           int
+		remote, xff, want string
+	}{
+		"direct":                   {0, "203.0.113.7:1234", "", "203.0.113.7"},
+		"direct client forging":    {0, "203.0.113.7:1234", "198.51.100.1", "203.0.113.7"},
+		"UI only":                  {1, "172.18.0.3:1234", "203.0.113.7", "203.0.113.7"},
+		"reverse proxy and UI":     {2, "172.18.0.3:1234", "203.0.113.7, 172.18.0.2", "203.0.113.7"},
+		"tunnel, proxy and UI":     {3, "172.18.0.3:1234", "203.0.113.7, 192.168.1.5, 172.18.0.2", "203.0.113.7"},
+		"forged entry":             {2, "172.18.0.3:1234", "198.51.100.1, 203.0.113.7, 172.18.0.2", "203.0.113.7"},
+		"fewer hops than expected": {3, "172.18.0.3:1234", "203.0.113.7", "172.18.0.3"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -26,7 +28,7 @@ func TestClientIP(t *testing.T) {
 				r.Header.Set("X-Forwarded-For", tc.xff)
 			}
 			var got string
-			ResolveClientIP([]string{"172.16.0.0/12", "100.64.0.0/10"})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			ResolveClientIP(tc.proxies)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 				got = ClientIP(r)
 			})).ServeHTTP(httptest.NewRecorder(), r)
 			if got != tc.want {

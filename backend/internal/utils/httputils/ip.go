@@ -8,18 +8,18 @@ import (
 	"github.com/go-chi/httprate"
 )
 
-// ResolveClientIP stores the client IP in the request context for ClientIP. It only
-// believes X-Forwarded-For hops added by the trusted proxies (IPs or CIDR prefixes), so
-// a client cannot forge its address. With none, the peer address is used.
-func ResolveClientIP(trustedProxies []string) func(http.Handler) http.Handler {
-	if len(trustedProxies) == 0 {
+// ResolveClientIP stores the client IP in the request context for ClientIP. It reads the
+// X-Forwarded-For entry added by the outermost of the trustedProxies proxies in front of the
+// API, so a client cannot forge its address. With none, the peer address is used.
+func ResolveClientIP(trustedProxies int) func(http.Handler) http.Handler {
+	if trustedProxies < 1 {
 		return middleware.ClientIPFromRemoteAddr
 	}
-	return middleware.ClientIPFromXFF(trustedProxies...)
+	return middleware.ClientIPFromXFFTrustedProxies(trustedProxies)
 }
 
 // ClientIP returns the IP resolved by ResolveClientIP, or the peer address (port
-// stripped) when every hop is a trusted proxy.
+// stripped) when X-Forwarded-For has fewer entries than trusted proxies.
 func ClientIP(r *http.Request) string {
 	if ip := middleware.GetClientIP(r.Context()); ip != "" {
 		return ip

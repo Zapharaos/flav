@@ -110,25 +110,12 @@ is gone from the app, but stays in that last dump.
 
 ## Client IP
 
-The login rate limit, the session list and the audit log need the real client IP. The web app server and your reverse
-proxy pass it in `X-Forwarded-For`, and the backend believes only the proxies in `FLAV_SERVER_TRUSTED_PROXIES`. By
-default these are loopback, `172.16.0.0/12` (Docker, this stack's fixed subnet included) and `100.64.0.0/10` (WireGuard
-overlays).
+The login rate limit, the session list and the audit log need the real client IP, which your proxies pass in
+`X-Forwarded-For`. `FLAV_TRUSTED_PROXIES` is the number of proxies in front of the API, the UI included. With one reverse
+proxy it is `2`. Add 1 per extra proxy (tunnel, CDN).
 
-- Reverse proxy on the same host, or behind a tunnel using that range: nothing to do.
-- Reverse proxy on another machine, or on a Docker network in `192.168.x`: set the whole list and add its address, as in
-  `.env.example`. List proxies only, never a network with real users: they could forge their IP.
-
-A missing proxy makes all users share its IP: ten logins per minute for everyone together, and the same address on every
-session. If the subnet is already used on your network, change it in `compose.override.yml`:
-
-```yaml
-networks:
-  default:
-    ipam:
-      config: !override
-        - subnet: 172.16.43.0/24   # stay inside the trusted proxies
-```
+Too low, all users share a proxy's IP: ten logins per minute for everyone together, and the same address on every session.
+Too high, a client can forge its IP.
 
 ## Single sign-on
 
@@ -180,7 +167,7 @@ put there what only concerns your server. Example, to reach the app through the 
 services:
   flav-ui:
     ports: !reset []
-    networks: [default, proxy]
+    networks: [proxy]
 networks:
   proxy:
     external: true
