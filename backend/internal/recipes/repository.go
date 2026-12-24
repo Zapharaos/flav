@@ -220,7 +220,11 @@ type Repository interface {
 	// CopyRecipe deep-copies an accessible recipe into the viewer's own collection
 	// and returns the new id. Image blobs are copied separately by
 	// imagesvc.CopyRecipe (which has storage access).
-	CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error)
+	// A copy of someone else's recipe stays linked to it, as a version.
+	CopyRecipe(viewerID, recipeID uuid.UUID, private bool) (uuid.UUID, error)
+	// RecipeVersions returns the original of a recipe (nil if none) and the versions made
+	// from it, limited to what the viewer can open.
+	RecipeVersions(viewerID, recipeID uuid.UUID) (*VersionRef, []VersionRef, error)
 
 	// --- Named collections (folders) — user-scoped ---
 	//

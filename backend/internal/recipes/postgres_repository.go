@@ -60,6 +60,11 @@ func NewPostgresRepository(dbClient *sqlx.DB) Repository {
 // Create resolves the by-name references/library entries, then inserts the recipe
 // and all its child collections in a single transaction.
 func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.UUID, error) {
+	return r.create(userID, input, nil)
+}
+
+// create is Create with an optional last step run in the same transaction.
+func (r *PostgresRepository) create(userID uuid.UUID, input RecipeInput, finish func(tx *sql.Tx, id uuid.UUID) error) (uuid.UUID, error) {
 	cuisineID, err := r.resolveCuisine(userID, input.Cuisine)
 	if err != nil {
 		return uuid.Nil, err
@@ -118,6 +123,11 @@ func (r *PostgresRepository) Create(userID uuid.UUID, input RecipeInput) (uuid.U
 	}
 	if err := replaceSteps(tx, id, input.Steps); err != nil {
 		return uuid.Nil, err
+	}
+	if finish != nil {
+		if err := finish(tx, id); err != nil {
+			return uuid.Nil, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

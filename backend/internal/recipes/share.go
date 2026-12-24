@@ -106,9 +106,7 @@ type SharedRecipe struct {
 // every by-name reference/library entry under the new owner). Images are not
 // carried over (their blobs belong to the original owner's storage).
 func recipeToInput(rec RecipeWithRelations) RecipeInput {
-	// FamilyIDs is deliberately left nil: the source's grants belong to its original
-	// owner's families and mean nothing to the copier, so the copy takes the create
-	// default (the new owner's default families).
+	// FamilyIDs is deliberately left nil: CopyRecipe decides who sees the copy.
 	in := RecipeInput{
 		Title:           rec.Title,
 		Description:     rec.Description,

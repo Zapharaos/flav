@@ -129,20 +129,32 @@ export class RecipesService extends BaseService {
 
     /**
      * Copy a recipe into your collection
-     * Deep-copies a recipe accessible to the authenticated user (owned or shared with them) into their own collection as a new, independent recipe, including its images.
+     * Deep-copies a recipe accessible to the authenticated user (owned or shared with them) into their own collection, including its images. A copy of someone else\&#39;s recipe is a version: it stays linked to the original and, unless private, is shared with the original\&#39;s author and with the user\&#39;s families that see the original.
      * @endpoint post /api/v1/user/recipes/{id}/copy
      * @param id recipe id
+     * @param _private share the copy with nobody
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public copyRecipe(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesRecipeWithRelations>;
-    public copyRecipe(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesRecipeWithRelations>>;
-    public copyRecipe(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesRecipeWithRelations>>;
-    public copyRecipe(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public copyRecipe(id: string, _private?: boolean, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<RecipesRecipeWithRelations>;
+    public copyRecipe(id: string, _private?: boolean, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<RecipesRecipeWithRelations>>;
+    public copyRecipe(id: string, _private?: boolean, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<RecipesRecipeWithRelations>>;
+    public copyRecipe(id: string, _private?: boolean, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling copyRecipe.');
         }
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'private',
+            <any>_private,
+            QueryParamStyle.Form,
+            false,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -177,6 +189,7 @@ export class RecipesService extends BaseService {
         return this.httpClient.request<RecipesRecipeWithRelations>('post', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

@@ -106,6 +106,7 @@ export * from './recipesUserSharingDetail';
 export * from './recipesUtensil';
 export * from './recipesUtensilImage';
 export * from './recipesUtensilInput';
+export * from './recipesVersionRef';
 export * from './recipesVocabulary';
 export * from './renderCountResponse';
 export * from './renderErrorResponse';

@@ -142,6 +142,7 @@ model/recipesUserSharingDetail.ts
 model/recipesUtensil.ts
 model/recipesUtensilImage.ts
 model/recipesUtensilInput.ts
+model/recipesVersionRef.ts
 model/recipesVocabulary.ts
 model/renderCountResponse.ts
 model/renderErrorResponse.ts

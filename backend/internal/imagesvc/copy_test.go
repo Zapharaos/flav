@@ -62,7 +62,7 @@ func TestCopyRecipeWithImages(t *testing.T) {
 	if _, err := recipes.R().ShareRecipe(owner, recipeID, viewer, recipes.SharePermRead); err != nil {
 		t.Fatalf("ShareRecipe: %v", err)
 	}
-	newID, err := CopyRecipe(viewer, recipeID)
+	newID, err := CopyRecipe(viewer, recipeID, false)
 	if err != nil {
 		t.Fatalf("CopyRecipe: %v", err)
 	}

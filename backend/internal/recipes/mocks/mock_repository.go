@@ -131,18 +131,18 @@ func (mr *MockRepositoryMockRecorder) BulkUnshareRecipes(ownerID, recipeIDs, use
 }
 
 // CopyRecipe mocks base method.
-func (m *MockRepository) CopyRecipe(viewerID, recipeID uuid.UUID) (uuid.UUID, error) {
+func (m *MockRepository) CopyRecipe(viewerID, recipeID uuid.UUID, private bool) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CopyRecipe", viewerID, recipeID)
+	ret := m.ctrl.Call(m, "CopyRecipe", viewerID, recipeID, private)
 	ret0, _ := ret[0].(uuid.UUID)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CopyRecipe indicates an expected call of CopyRecipe.
-func (mr *MockRepositoryMockRecorder) CopyRecipe(viewerID, recipeID any) *gomock.Call {
+func (mr *MockRepositoryMockRecorder) CopyRecipe(viewerID, recipeID, private any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CopyRecipe", reflect.TypeOf((*MockRepository)(nil).CopyRecipe), viewerID, recipeID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CopyRecipe", reflect.TypeOf((*MockRepository)(nil).CopyRecipe), viewerID, recipeID, private)
 }
 
 // CountAccessibleBySource mocks base method.
@@ -1050,6 +1050,22 @@ func (m *MockRepository) RecipeCovers(ids []uuid.UUID, limit int) ([]recipes.Col
 func (mr *MockRepositoryMockRecorder) RecipeCovers(ids, limit any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecipeCovers", reflect.TypeOf((*MockRepository)(nil).RecipeCovers), ids, limit)
+}
+
+// RecipeVersions mocks base method.
+func (m *MockRepository) RecipeVersions(viewerID, recipeID uuid.UUID) (*recipes.VersionRef, []recipes.VersionRef, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RecipeVersions", viewerID, recipeID)
+	ret0, _ := ret[0].(*recipes.VersionRef)
+	ret1, _ := ret[1].([]recipes.VersionRef)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// RecipeVersions indicates an expected call of RecipeVersions.
+func (mr *MockRepositoryMockRecorder) RecipeVersions(viewerID, recipeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecipeVersions", reflect.TypeOf((*MockRepository)(nil).RecipeVersions), viewerID, recipeID)
 }
 
 // RemoveFavorite mocks base method.

@@ -90,7 +90,7 @@ func TestRepoRecipeShareFlow(t *testing.T) {
 	}
 
 	// Copy into the viewer's own collection → independent, owned recipe.
-	copyID, err := repo.CopyRecipe(viewer, id)
+	copyID, err := repo.CopyRecipe(viewer, id, false)
 	if err != nil {
 		t.Fatalf("CopyRecipe: %v", err)
 	}
@@ -223,7 +223,7 @@ func TestRepoShareNoteFollowsAccess(t *testing.T) {
 	}
 
 	// It travels with a copy the recipient makes: the recipe is theirs now.
-	cpID, err := repo.CopyRecipe(viewer, id)
+	cpID, err := repo.CopyRecipe(viewer, id, false)
 	if err != nil {
 		t.Fatalf("CopyRecipe: %v", err)
 	}

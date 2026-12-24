@@ -120,7 +120,7 @@ func registerTools(s toolRegistry) {
 	}, toolRecipeCreate)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "recipe_copy",
-		Description: "Duplicate a recipe the user can read, with its images, into a new recipe they own and can change. Use it before changing the recipe of someone else. Like a new recipe, the copy is visible to the families the user shares recipes with by default, unless it is a draft. An image that cannot be copied is left out: compare the images with those of the source.",
+		Description: "Duplicate a recipe the user can read, with its images, into a new recipe they own and can change. Use it before changing the recipe of someone else. The copy of someone else's recipe stays linked to it, and its author and the user's families that see the original can read it, unless private is true. The copy of the user's own recipe is a plain new recipe, visible to the families they share recipes with by default unless it is a draft or private. An image that cannot be copied is left out: compare the images with those of the source.",
 		Annotations: additive,
 	}, toolRecipeCopy)
 	addTool(s, &mcpsdk.Tool{
