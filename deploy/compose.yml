@@ -41,6 +41,8 @@ services:
       FLAV_LOGGER_PRODUCTION: "true"
       # The UI and the API share one origin
       FLAV_CORS_ENABLED: "false"
+      # Proxies in front of the API, the UI included (see .env.example)
+      FLAV_SERVER_TRUSTED_PROXIES: ${FLAV_TRUSTED_PROXIES:-2}
       FLAV_POSTGRES_HOSTNAME: postgres
       FLAV_POSTGRES_PORT: "5432"
       FLAV_POSTGRES_DBNAME: ${POSTGRES_DB}
@@ -68,6 +70,8 @@ services:
     depends_on:
       flav:
         condition: service_healthy
+    networks:
+      - default   # explicit, so that a network added in compose.override.yml does not replace it
 
 volumes:
   db-data:
@@ -79,8 +83,3 @@ networks:
   backend:
     internal: true
   default:
-    ipam:
-      config:
-        # Fixed, and inside server.trusted_proxies: the backend only reads the client IP from proxies it trusts.
-        # Docker never picks 172.16.x by itself, so it does not clash with your other stacks.
-        - subnet: 172.16.42.0/24
