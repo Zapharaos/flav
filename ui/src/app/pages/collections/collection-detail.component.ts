@@ -24,7 +24,6 @@ import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { CardMenuComponent, CardMenuItem } from '@shared/components/card-menu/card-menu.component';
 import { ShareDialogComponent } from '@shared/components/share-dialog/share-dialog.component';
-import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { absoluteUrl } from '@shared/utils/url';
 import { canEdit, isOwner } from '@shared/utils/permission';
 import { SourceBadgeComponent } from '@shared/components/source-badge/source-badge.component';
@@ -35,7 +34,6 @@ import { RecipeListingComponent } from '../recipes/recipe-listing.component';
   selector: 'app-collection-detail',
   imports: [
     CardMenuComponent,
-    FamilySharesSelectComponent,
     ReactiveFormsModule,
     RouterLink,
     TranslatePipe,
@@ -91,8 +89,6 @@ export class CollectionDetailComponent implements OnInit {
   });
 
   private readonly families = inject(FamiliesStore);
-  /** Groups the collection is shared with; empty = private. */
-  protected readonly editFamilyIds = signal<string[]>([]);
 
   /** Owner of the collection: mutations that require ownership (share/delete). An
    * empty permission means the access-scoped get returned the owner's own copy. */
@@ -213,7 +209,7 @@ export class CollectionDetailComponent implements OnInit {
   protected menuItems(): CardMenuItem[] {
     return [
       { label: this.translate.instant('common.edit'), icon: 'pi-pencil', action: () => this.openEdit() },
-      { label: this.translate.instant('share.title'), icon: 'pi-share-alt', action: () => this.openShare() },
+      { label: this.translate.instant('share.title'), icon: 'pi-share-ios', action: () => this.openShare() },
       {
         label: this.translate.instant('common.delete'),
         icon: 'pi-trash',
@@ -267,7 +263,6 @@ export class CollectionDetailComponent implements OnInit {
       name: c?.name ?? '',
       description: c?.description ?? '',
     });
-    this.editFamilyIds.set(c?.familyIds ?? []);
     this.editOpen.set(true);
   }
 
@@ -281,8 +276,6 @@ export class CollectionDetailComponent implements OnInit {
       .updateCollection(this.id(), {
         name,
         description: description || undefined,
-        // Omitted for non-owners: the backend 403s, and [] would revoke every grant.
-        ...(this.canShareFamilies() ? { familyIds: this.editFamilyIds() } : {}),
       })
       .subscribe({
         next: (c) => {

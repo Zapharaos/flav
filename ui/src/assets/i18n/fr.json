@@ -196,7 +196,6 @@
       "label": "Partagé avec",
       "hint": "Définissez les familles qui peuvent le voir. Aucune = privé.",
       "private": "Privé (aucune famille)",
-      "selected": "{0} familles",
       "none": "Vous n'appartenez à aucun groupe famille."
     },
     "toast": {
@@ -1054,9 +1053,6 @@
       "manage": "Gérer le partage"
     },
     "linkLabel": "Lien",
-    "recipients": "Destinataires",
-    "addPerson": "Ajouter une personne",
-    "grant": "Partager",
     "revoke": "Ne plus partager",
     "copyLink": "Copier",
     "copied": "Copié",
@@ -1064,7 +1060,6 @@
     "copyFailed": "Impossible de copier le lien.",
     "linkHint": "Le lien seul ne donne aucun accès — le destinataire doit figurer dans un partage ci-dessus.",
     "add": "Partager",
-    "empty": "Partagé avec personne pour l'instant.",
     "emailPlaceholder": "E-mail du destinataire",
     "shared": "Partagé.",
     "revoked": "Accès révoqué.",

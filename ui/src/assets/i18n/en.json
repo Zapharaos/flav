@@ -196,7 +196,6 @@
       "label": "Shared with",
       "hint": "Set which family groups can see this. None means private.",
       "private": "Private (no family)",
-      "selected": "{0} families",
       "none": "You don't belong to any family group yet."
     },
     "toast": {
@@ -1054,9 +1053,6 @@
       "manage": "Manage sharing"
     },
     "linkLabel": "Link",
-    "recipients": "Recipients",
-    "addPerson": "Add a person",
-    "grant": "Share",
     "revoke": "Stop sharing",
     "copyLink": "Copy",
     "copied": "Copied",
@@ -1064,7 +1060,6 @@
     "copyFailed": "Could not copy the link.",
     "linkHint": "The link alone grants no access — the recipient still needs a share above.",
     "add": "Share",
-    "empty": "Not shared with anyone yet.",
     "emailPlaceholder": "Recipient email",
     "shared": "Shared.",
     "revoked": "Access revoked.",

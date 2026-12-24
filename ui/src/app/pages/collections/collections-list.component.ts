@@ -123,13 +123,10 @@ export class CollectionsListComponent implements OnInit {
   });
 
   private readonly families = inject(FamiliesStore);
+  /** Groups a new collection is shared with; `null` = untouched, the server then takes them all. */
   private readonly familyIdsSel = signal<string[] | null>(null);
-  protected readonly familyIdsValue = computed(() => this.familyIdsSel() ?? this.loadedFamilyIds());
-  private readonly loadedFamilyIds = signal<string[]>([]);
-  protected readonly editingOwned = signal(true);
-  protected readonly canShareFamilies = computed(
-    () => this.editingOwned() && this.families.families().length > 0,
-  );
+  protected readonly familyIdsValue = computed(() => this.familyIdsSel() ?? this.allFamilyIds());
+  protected readonly hasAnyFamily = computed(() => this.families.families().length > 0);
   private allFamilyIds(): string[] {
     return this.families
       .families()
@@ -228,9 +225,7 @@ export class CollectionsListComponent implements OnInit {
   protected openCreate(): void {
     this.editingId.set(null);
     this.form.reset({ name: '', description: '' });
-    this.editingOwned.set(true);
     this.familyIdsSel.set(null);
-    this.loadedFamilyIds.set(this.allFamilyIds());
     this.dialogOpen.set(true);
   }
 
@@ -240,15 +235,6 @@ export class CollectionsListComponent implements OnInit {
     }
     this.editingId.set(c.id);
     this.form.reset({ name: c.name ?? '', description: c.description ?? '' });
-    this.editingOwned.set((c.source ?? 'mine') === 'mine');
-    this.familyIdsSel.set(null);
-    this.loadedFamilyIds.set([]);
-    if (this.editingOwned()) {
-      this.collectionsApi.listCollectionFamilyShares(c.id).subscribe({
-        next: (ids) => this.loadedFamilyIds.set(ids ?? []),
-        error: () => {},
-      });
-    }
     this.dialogOpen.set(true);
   }
 
@@ -274,7 +260,7 @@ export class CollectionsListComponent implements OnInit {
       items.push({ label: this.translate.instant('common.edit'), icon: 'pi pi-pencil', action: () => this.openEditCollection(c) });
     }
     if (this.owns(c)) {
-      items.push({ label: this.translate.instant('share.title'), icon: 'pi pi-share-alt', action: () => this.openShareDialog(c) });
+      items.push({ label: this.translate.instant('share.title'), icon: 'pi pi-share-ios', action: () => this.openShareDialog(c) });
     }
     if (this.owns(c)) {
       items.push({
@@ -398,13 +384,7 @@ export class CollectionsListComponent implements OnInit {
     }
     this.saving.set(true);
     const { name, description } = this.form.getRawValue();
-    const body = {
-      name,
-      description: description || undefined,
-      ...(this.canShareFamilies() && this.familyIdsSel() !== null
-        ? { familyIds: this.familyIdsSel()! }
-        : {}),
-    };
+    const body = { name, description: description || undefined };
     const editId = this.editingId();
     if (editId) {
       this.api.updateCollection(editId, body).subscribe({
@@ -421,7 +401,7 @@ export class CollectionsListComponent implements OnInit {
       });
       return;
     }
-    this.api.createCollection(body).subscribe({
+    this.api.createCollection({ ...body, familyIds: this.familyIdsSel() ?? undefined }).subscribe({
       next: () => {
         this.saving.set(false);
         this.dialogOpen.set(false);

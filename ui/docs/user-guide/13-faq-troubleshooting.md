@@ -3,7 +3,7 @@
 ## Sharing
 
 **My family does not see one of my recipes.**
-You probably created it before joining the family. Open it, click **Share** and turn on the switch of your family.
+You probably created it before joining the family. Open it, click **Share**, then your family.
 
 **I want to keep a recipe to myself.**
 Set it to **Draft**, or edit it and remove every family in **Shared with**. In that second case, also check that it is not in a shared collection, and that you do not share your whole notebook: the **Sharing** page shows it all.

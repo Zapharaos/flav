@@ -123,15 +123,18 @@
           <label for="collections-list-description" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'collections.description' | translate }}</label>
           <textarea id="collections-list-description" pTextarea formControlName="description" rows="2" class="w-full"></textarea>
         </div>
-        <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
-          @if (canShareFamilies()) {
-            <app-family-shares-select [value]="familyIdsValue()" (valueChange)="onFormFamilyIdsChange($event)" />
-            <span class="text-xs text-surface-400">{{ 'family.shares.hint' | translate }}</span>
-          } @else {
-            <span class="text-xs text-surface-400">{{ 'family.shares.none' | translate }}</span>
-          }
-        </div>
+        <!-- Afterwards, access is managed in the share dialog. -->
+        @if (!editingId()) {
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'family.shares.label' | translate }}</label>
+            @if (hasAnyFamily()) {
+              <app-family-shares-select [value]="familyIdsValue()" (valueChange)="onFormFamilyIdsChange($event)" />
+              <span class="text-xs text-surface-400">{{ 'family.shares.hint' | translate }}</span>
+            } @else {
+              <span class="text-xs text-surface-400">{{ 'family.shares.none' | translate }}</span>
+            }
+          </div>
+        }
         <div class="flex justify-end gap-2 pt-2">
           <p-button type="button" size="small" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="dialogOpen.set(false)" />
           <p-button type="submit" size="small" [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving() || form.invalid" />

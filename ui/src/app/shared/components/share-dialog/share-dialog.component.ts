@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, model, output, signal } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
@@ -6,11 +6,10 @@ import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
-import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import { FamiliesStore } from '@core/family';
 import { VocabService } from '@shared/vocab/vocab.service';
-import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-avatar.component';
+import { FamilySharesSelectComponent } from '@shared/components/family-shares-select/family-shares-select.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
 import { ShareEntry, ShareRequest } from './share-types';
@@ -18,9 +17,8 @@ import { ShareEntry, ShareRequest } from './share-types';
 /**
  * The sharing dialog for every shareable entity.
  *
- * Top to bottom: the shareable link (readonly, copy button inside the field), the
- * invite form, then a single roster of everyone with access — family groups first
- * (a switch each), then people (their permission, and a revoke button).
+ * Top to bottom: the family groups (a toggle chip each, saved at once), the people
+ * (invite form, then their permission and a revoke button), and last the link.
  *
  * The parent owns all API calls and feeds `shares` / `familyIds` back in after
  * each mutation.
@@ -28,10 +26,10 @@ import { ShareEntry, ShareRequest } from './share-types';
  * Family sharing is opt-in via {@link showFamilies}: notebooks have no per-group
  * grants, and only the owner may change them elsewhere. A family grant carries no
  * permission and no include-note choice — it is always `edit` and always exposes
- * the owner's note — so a plain switch is its whole model.
+ * the owner's note — so a plain toggle is its whole model.
  *
  * When {@link shareUrl} is set, the footer offers the native share sheet (iOS /
- * Android, https only) and a copy fallback. The link grants nothing on its own.
+ * Android, https only). The link grants nothing on its own.
  */
 @Component({
   selector: 'app-share-dialog',
@@ -42,9 +40,8 @@ import { ShareEntry, ShareRequest } from './share-types';
     ButtonModule,
     Dialog,
     InputText,
-    ToggleSwitch,
     Select,
-    FamilyAvatarComponent,
+    FamilySharesSelectComponent,
     UserAvatarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,12 +59,89 @@ import { ShareEntry, ShareRequest } from './share-types';
         <!-- Optional lead paragraph (entity-specific sharing caveats). -->
         <ng-content />
 
+        <!-- Who has access: hidden in link-only mode, a recipient must not learn who else
+             the owner shared with. -->
+        @if (!linkOnly()) {
+          @if (showFamilies() && families().length) {
+            <section class="flex flex-col gap-2">
+              <h3 class="m-0 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'sharing.section.families' | translate }}</h3>
+              <app-family-shares-select
+                [value]="familyIds()"
+                [disabled]="!canManage() || familySaving()"
+                [showPrivate]="false"
+                (valueChange)="onFamiliesChange($event)" />
+            </section>
+          }
+
+          <section class="flex flex-col gap-2">
+            <h3 class="m-0 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'sharing.section.people' | translate }}</h3>
+            @if (canManage()) {
+              <form [formGroup]="form" (ngSubmit)="submit()" class="flex items-center gap-2">
+                <input
+                  pInputText
+                  pSize="small"
+                  type="email"
+                  formControlName="email"
+                  [placeholder]="'share.emailPlaceholder' | translate"
+                  [attr.aria-label]="'share.emailPlaceholder' | translate"
+                  class="flex-1 min-w-0" />
+                <p-button
+                  type="submit"
+                  size="small"
+                  [label]="'share.add' | translate"
+                  [loading]="saving()"
+                  [disabled]="saving() || form.invalid" />
+              </form>
+            }
+            @if (shares().length) {
+              <ul class="flex flex-col divide-y divide-surface-100 dark:divide-surface-800 list-none p-0 m-0">
+                @for (s of shares(); track s.userId) {
+                  <li class="flex items-center gap-3 py-2.5">
+                    <app-user-avatar
+                      [userId]="s.userId"
+                      [name]="s.name || s.email || ''"
+                      sizeClass="w-9 h-9 text-xs" />
+                    <div class="flex flex-col min-w-0 flex-1">
+                      <span class="text-sm font-medium truncate">{{ s.name || s.email }}</span>
+                      <span class="text-xs text-surface-500 truncate">{{ s.email }}</span>
+                    </div>
+                    @if (canManage() && s.email) {
+                      <!-- Re-sharing the same email updates the permission server-side. -->
+                      <p-select
+                        size="small"
+                        [options]="permissionOptions()"
+                        [ngModel]="s.permission || 'read'"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="setPermission(s, $event)"
+                        optionLabel="label"
+                        optionValue="value"
+                        appendTo="body"
+                        styleClass="w-28 shrink-0 text-xs" />
+                    } @else {
+                      <span class="shrink-0 text-xs text-surface-500">
+                        {{ 'share.permission.' + (s.permission || 'read') | translate }}
+                      </span>
+                    }
+                    @if (canManage()) {
+                      <p-button
+                        size="small"
+                        severity="danger"
+                        [text]="true"
+                        icon="pi pi-user-minus"
+                        [title]="'share.revoke' | translate"
+                        [ariaLabel]="'share.revoke' | translate"
+                        (onClick)="remove.emit(s.userId)" />
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+
         @if (shareUrl(); as url) {
           <section class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">
-              {{ 'share.linkLabel' | translate }}
-            </label>
-            <!-- Readonly and selectable; the inline button is the quickest path to the clipboard. -->
+            <h3 class="m-0 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'share.linkLabel' | translate }}</h3>
             <div class="flex items-center gap-2">
               <input
                 pInputText
@@ -75,6 +149,7 @@ import { ShareEntry, ShareRequest } from './share-types';
                 type="text"
                 readonly
                 [value]="url"
+                [attr.aria-label]="'share.linkLabel' | translate"
                 [title]="url"
                 (click)="selectAll($event)"
                 class="flex-1 min-w-0 text-xs text-surface-500" />
@@ -83,136 +158,25 @@ import { ShareEntry, ShareRequest } from './share-types';
                 severity="secondary"
                 [outlined]="true"
                 [icon]="copied() ? 'pi pi-check' : 'pi pi-copy'"
-                [title]="(copied() ? 'share.copied' : 'share.copyLink') | translate"
-                [attr.aria-label]="'share.copyLink' | translate"
+                [label]="(copied() ? 'share.copied' : 'share.copyLink') | translate"
                 (onClick)="copyLink(url)" />
             </div>
             <span class="text-xs text-surface-400">{{ 'share.linkHint' | translate }}</span>
           </section>
         }
-
-        @if (canManage() && !linkOnly()) {
-          <section class="flex flex-col gap-1.5">
-            <label class="text-xs font-medium uppercase tracking-wide text-surface-500">
-              {{ 'share.addPerson' | translate }}
-            </label>
-            <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-2">
-              <div class="flex items-center gap-2">
-                <input
-                  pInputText
-                  pSize="small"
-                  type="email"
-                  formControlName="email"
-                  [placeholder]="'share.emailPlaceholder' | translate"
-                  class="flex-1 min-w-0" />
-                <p-button
-                  type="submit"
-                  size="small"
-                  [label]="'share.add' | translate"
-                  [loading]="saving()"
-                  [disabled]="saving() || form.invalid" />
-              </div>
-            </form>
-          </section>
-        }
-
-        <!-- One roster: families first, then people. Hidden in link-only mode: a
-             recipient must not learn who else the owner shared with. -->
-        @if (!linkOnly()) {
-        <section class="flex flex-col gap-1.5">
-          <label class="text-xs font-medium uppercase tracking-wide text-surface-500">
-            {{ 'share.recipients' | translate }}
-          </label>
-          <ul class="flex flex-col divide-y divide-surface-100 dark:divide-surface-800">
-            @if (showFamilies()) {
-              @for (f of families(); track f.id) {
-                <li class="flex items-center gap-3 py-2.5">
-                  <app-family-avatar
-                    [groupId]="f.id"
-                    [name]="f.name ?? ''"
-                    [hasAvatar]="!!f.avatarKey"
-                    sizeClass="w-9 h-9 text-xs" />
-                  <div class="flex flex-col min-w-0 flex-1">
-                    <span class="text-sm font-medium truncate">{{ f.name }}</span>
-                    <span class="text-xs text-surface-500">{{ 'source.family' | translate }}</span>
-                  </div>
-                  <p-toggleswitch
-                    [ngModel]="isShared(f.id)"
-                    [ngModelOptions]="{ standalone: true }"
-                    [disabled]="!canManage() || familySaving()"
-                    (ngModelChange)="toggleFamily(f.id!)" />
-                </li>
-              }
-            }
-
-            @for (s of shares(); track s.userId) {
-              <li class="flex items-center gap-3 py-2.5">
-                <app-user-avatar
-                  [userId]="s.userId"
-                  [name]="s.name || s.email || ''"
-                  sizeClass="w-9 h-9 text-xs" />
-                <div class="flex flex-col min-w-0 flex-1">
-                  <span class="text-sm font-medium truncate">{{ s.name || s.email }}</span>
-                  <span class="text-xs text-surface-500 truncate">{{ s.email }}</span>
-                </div>
-                @if (canManage() && s.email) {
-                  <!-- Re-sharing the same email updates the permission server-side. -->
-                  <p-select
-                    size="small"
-                    [options]="permissionOptions()"
-                    [ngModel]="s.permission || 'read'"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="setPermission(s, $event)"
-                    optionLabel="label"
-                    optionValue="value"
-                    appendTo="body"
-                    styleClass="w-28 shrink-0 text-xs" />
-                } @else {
-                  <span class="shrink-0 text-xs text-surface-500">
-                    {{ 'share.permission.' + (s.permission || 'read') | translate }}
-                  </span>
-                }
-                @if (canManage()) {
-                  <p-button
-                    size="small"
-                    severity="danger"
-                    [text]="true"
-                    icon="pi pi-user-minus"
-                    [title]="'share.revoke' | translate"
-                    (onClick)="remove.emit(s.userId)" />
-                }
-              </li>
-            }
-
-            @if (isEmpty()) {
-              <li class="py-4 text-center text-sm text-surface-500">{{ 'share.empty' | translate }}</li>
-            }
-          </ul>
-        </section>
-        }
       </div>
 
       <ng-template pTemplate="footer">
         <div class="flex items-center justify-between gap-2 w-full">
-          <span class="flex items-center gap-2">
-            @if (shareUrl(); as url) {
-              @if (canNativeShare) {
-                <p-button
-                  size="small"
-                  icon="pi pi-share-alt"
-                  [label]="'share.sendLink' | translate"
-                  (onClick)="nativeShare(url)" />
-              }
-              <p-button
-                size="small"
-                severity="secondary"
-                [outlined]="true"
-                [icon]="copied() ? 'pi pi-check' : 'pi pi-copy'"
-                [label]="(copied() ? 'share.copied' : 'share.copyLink') | translate"
-                (onClick)="copyLink(url)" />
-            }
-          </span>
+          @if (canNativeShare && shareUrl(); as url) {
+            <p-button
+              size="small"
+              icon="pi pi-share-ios"
+              [label]="'share.sendLink' | translate"
+              (onClick)="nativeShare(url)" />
+          }
           <p-button
+            class="ml-auto"
             size="small"
             severity="secondary"
             [text]="true"
@@ -249,18 +213,13 @@ export class ShareDialogComponent {
   /** Absolute URL of the entity. Omit to hide the link row (e.g. the notebook). */
   readonly shareUrl = input<string>();
   /**
-   * Strip the dialog down to the link: no invite form, no roster. For recipients,
+   * Strip the dialog down to the link: no families, no people. For recipients,
    * who may pass the page on but may neither see nor change who has access.
    */
   readonly linkOnly = input(false);
 
   protected readonly families = this.store.families;
   protected readonly permissionOptions = this.vocab.permissionOptions;
-
-  /** Nothing has access yet: no people, and no families offered or granted. */
-  protected readonly isEmpty = computed(
-    () => this.shares().length === 0 && (!this.showFamilies() || this.families().length === 0),
-  );
 
   protected readonly form = new FormGroup({
     email: new FormControl('', {
@@ -304,12 +263,16 @@ export class ShareDialogComponent {
     this.add.emit({ email: entry.email, permission, update: true });
   }
 
-  protected isShared(id?: string): boolean {
-    return !!id && this.familyIds().includes(id);
-  }
-
-  protected toggleFamily(id: string): void {
-    this.isShared(id) ? this.revokeFamily.emit(id) : this.grantFamily.emit(id);
+  /** Each grant is saved on its own, so report the one group that was toggled. */
+  protected onFamiliesChange(ids: string[]): void {
+    const current = this.familyIds();
+    const added = ids.find((id) => !current.includes(id));
+    const removed = current.find((id) => !ids.includes(id));
+    if (added) {
+      this.grantFamily.emit(added);
+    } else if (removed) {
+      this.revokeFamily.emit(removed);
+    }
   }
 
   /** The OS share sheet. Present on iOS/Android Safari & Chrome, https only. */

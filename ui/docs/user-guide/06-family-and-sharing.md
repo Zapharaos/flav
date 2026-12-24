@@ -20,7 +20,7 @@ The person must already have a Flav account. They receive the invitation in thei
 
 **What you create is shared with all your families by default**: recipes, collections, menus, shopping lists and wishes. Everyone in the family can see **and edit** them.
 
-- To choose, use **Shared with** when creating or editing. For a menu or a shopping list, that is the **⋮** menu, once it is open. With no family selected, the item is private.
+- To choose, use **Shared with** when creating a recipe, a collection or a wish. Later, or for a menu or a shopping list, open it and click **Share** (in the **⋮** menu); for a wish, edit it. With no family selected, the item is private to you and the people you share it with.
 - What you created before joining a family is not shared with it. Open the item and share it if you wish.
 - **When you leave a family**, you no longer see what the others shared with it, but they keep access to what you shared. Remove those shares first if you do not want that. If you are the only one managing the family, name another admin before leaving.
 
@@ -30,7 +30,7 @@ The person must already have a Flav account. They receive the invitation in thei
 2. Enter the email address of the person's Flav account, then **Share**.
 3. They start with **Read**. Choose **Edit** in the list if they may make changes.
 
-The button next to a name stops the sharing. The switches above the names do the same for your families.
+The button next to a name stops the sharing. At the top of the window, click a family to share with it or to stop.
 
 The **link** shown in this window grants no access on its own: it only opens the page for people who already have access.
 

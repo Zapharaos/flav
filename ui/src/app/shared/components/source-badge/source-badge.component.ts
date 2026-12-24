@@ -36,7 +36,7 @@ export class SourceBadgeComponent {
   });
 
   protected readonly icon = computed(() =>
-    this.source() === 'family' ? 'pi-users' : 'pi-share-alt',
+    this.source() === 'family' ? 'pi-users' : 'pi-share-ios',
   );
 
   protected readonly chipClass = computed(() =>

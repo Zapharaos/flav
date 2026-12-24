@@ -74,7 +74,7 @@ export const MAIN_GROUPS: readonly NavGroup[] = [
     labelKey: 'nav.group.family',
     items: [
       { path: '/app/family', icon: 'pi pi-users', labelKey: 'nav.family' },
-      { path: '/app/sharing', icon: 'pi pi-share-alt', labelKey: 'nav.sharing' },
+      { path: '/app/sharing', icon: 'pi pi-share-ios', labelKey: 'nav.sharing' },
     ],
   },
 ];

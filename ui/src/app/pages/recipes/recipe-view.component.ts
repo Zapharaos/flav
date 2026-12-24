@@ -117,7 +117,7 @@ export class RecipeViewComponent {
   readonly edit = output<void>();
 
   /**
-   * Overflow menu behind the ellipsis trigger: edit (when permitted), duplicate
+   * Overflow menu behind the ellipsis trigger: edit (when permitted), share (owner only), duplicate
    * (always — copies any accessible recipe into the viewer's own book), delete
    * (owner only). Depends on the active language so labels re-translate on switch.
    */
@@ -130,15 +130,6 @@ export class RecipeViewComponent {
       icon: 'pi-heart',
       action: () => this.addWish(),
     },
-    ...(this.owns() && !this.readonly()
-      ? [
-          {
-            label: this.translate.instant('share.title'),
-            icon: 'pi-share-alt',
-            action: () => this.share.emit(),
-          },
-        ]
-      : []),
     {
       label: this.translate.instant('recipes.export'),
       icon: 'pi-print',
@@ -155,6 +146,13 @@ export class RecipeViewComponent {
         label: this.translate.instant('common.edit'),
         icon: 'pi-pencil',
         action: () => this.edit.emit(),
+      });
+    }
+    if (this.owns()) {
+      items.push({
+        label: this.translate.instant('share.title'),
+        icon: 'pi-share-ios',
+        action: () => this.share.emit(),
       });
     }
     items.push({

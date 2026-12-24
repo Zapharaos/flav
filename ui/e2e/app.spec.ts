@@ -134,3 +134,50 @@ test('goes from a menu to a shopping list', async ({ page, request }) => {
   await page.reload();
   await expect(line.getByRole('checkbox')).toBeChecked();
 });
+
+test('chooses the families that see a wish or a recipe', async ({ page, request }) => {
+  const label = unique('Curry');
+  const [home, parents] = [unique('Home'), unique('Parents')];
+  const signedIn = page.waitForResponse((r) => r.url().endsWith('/auth/token'));
+  await login(page); // its token is reused below: sign-ins are limited per minute
+  const { token } = await (await signedIn).json();
+  const headers = { Authorization: `Bearer ${token}` };
+  const families: string[] = [];
+  for (const name of [home, parents]) {
+    families.push((await (await request.post('/api/v1/user/families', { headers, data: { name } })).json()).id);
+  }
+
+  try {
+    await page.goto('/app/wishes');
+    await page.getByRole('button', { name: 'Add a wish' }).first().click();
+    const picker = page.getByRole('dialog', { name: 'Add a wish' });
+    await expect(picker.getByRole('button', { name: home })).toHaveAttribute('aria-pressed', 'true');
+    await picker.getByRole('button', { name: parents }).click();
+    await expect(picker.getByRole('button', { name: parents })).toHaveAttribute('aria-pressed', 'false');
+
+    await picker.getByRole('button', { name: 'Free text' }).click();
+    await picker.getByPlaceholder('e.g. Bread, wine…').fill(label);
+    const saved = page.waitForResponse((r) => r.url().endsWith('/wishes') && r.request().method() === 'POST');
+    await page.keyboard.press('Enter');
+    const wish = await (await saved).json();
+    const shares = await request.get(`/api/v1/user/wishes/${wish.id}/family-shares`, { headers });
+    expect(await shares.json()).toContain(families[0]);
+    expect(await shares.json()).not.toContain(families[1]);
+    await request.delete(`/api/v1/user/wishes/${wish.id}`, { headers });
+
+    // Same chips in the share dialog, where each click is saved at once
+    const recipe = await (await request.post('/api/v1/user/recipes', { headers, data: { title: label, status: 'published' } })).json();
+    await page.goto(`/app/recipes/${recipe.id}`);
+    await page.getByRole('button', { name: 'Sharing', exact: true }).first().click();
+    const parentsChip = page.getByRole('dialog').getByRole('button', { name: parents });
+    await expect(parentsChip).toHaveAttribute('aria-pressed', 'true');
+    await parentsChip.click();
+    await expect(parentsChip).toHaveAttribute('aria-pressed', 'false');
+    const recipeShares = await request.get(`/api/v1/user/recipes/${recipe.id}/family-shares`, { headers });
+    expect(await recipeShares.json()).not.toContain(families[1]);
+    await request.delete(`/api/v1/user/recipes/${recipe.id}`, { headers });
+  } finally {
+    // The database is kept between runs: leftover families would pile up in every selector
+    for (const id of families) await request.delete(`/api/v1/user/families/${id}`, { headers });
+  }
+});

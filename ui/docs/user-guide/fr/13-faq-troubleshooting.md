@@ -3,7 +3,7 @@
 ## Partage
 
 **Ma famille ne voit pas l'une de mes recettes.**
-Vous l'avez sans doute créée avant de rejoindre la famille. Ouvrez-la, cliquez sur **Partager** et activez l'interrupteur de votre famille.
+Vous l'avez sans doute créée avant de rejoindre la famille. Ouvrez-la, cliquez sur **Partager**, puis sur votre famille.
 
 **Je veux garder une recette pour moi.**
 Passez-la en **Brouillon**, ou modifiez-la et retirez toutes les familles dans **Partagé avec**. Dans ce second cas, vérifiez aussi qu'elle ne se trouve pas dans une collection partagée et que vous ne partagez pas tout votre carnet : la page **Partage** montre tout cela.
