@@ -2,7 +2,7 @@
 
 ## Create your account
 
-1. On the sign-in page, click **Create an account**.
+1. Open the address of your Flav, click **Sign in** at the top of the page, then **Create an account**.
 2. Fill in your email address, first name and last name.
 3. Choose a password of at least 8 characters and type it a second time.
 4. Click **Create my account**, then sign in.

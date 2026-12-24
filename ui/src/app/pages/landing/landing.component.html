@@ -1,0 +1,98 @@
+<header class="amber -mb-px">
+  <nav class="wrap flex items-center gap-3 py-4" [attr.aria-label]="'landing.nav' | translate">
+    <span class="flex items-center gap-2 text-xl font-extrabold tracking-tight mr-auto">
+      <img src="logo.png" alt="" width="40" height="40" class="w-10 h-10" />
+      Flav
+    </span>
+    <a [href]="repository" aria-label="GitHub" class="group inline-flex items-center justify-center gap-2 min-w-11 min-h-11 px-2 font-semibold">
+      <i class="pi pi-github !text-xl" aria-hidden="true"></i>
+      <span class="hidden sm:inline group-hover:underline underline-offset-4">GitHub</span>
+    </a>
+    <a routerLink="/login" class="cta !min-h-11 !px-5">{{ 'auth.login.submit' | translate }}</a>
+  </nav>
+</header>
+
+<main>
+  <section class="amber">
+    <div class="wrap pt-6 pb-12 lg:pt-8 lg:pb-16">
+      <h1>{{ 'landing.hero.title' | translate }}</h1>
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
+        <p class="lead flex-1 basis-80">{{ 'landing.hero.lead' | translate }}</p>
+        <a href="#install" (click)="install.scrollIntoView(); $event.preventDefault()" class="cta cta-main">{{ 'landing.hero.install' | translate }}</a>
+      </div>
+
+      <div class="hero-shots mt-10 lg:mt-12">
+        <img class="screen" [src]="'assets/landing/recipes-' + lang() + '.webp'" [alt]="'landing.hero.alt' | translate" width="1920" height="1200" />
+        <img class="phone" [src]="'assets/landing/recipe-phone-' + lang() + '.webp'" [alt]="'landing.hero.phoneAlt' | translate" width="780" height="1600" />
+      </div>
+    </div>
+  </section>
+
+  <section class="bg-surface-0 dark:bg-surface-950 py-20 lg:py-28">
+    <div class="wrap">
+      <h2>{{ 'landing.plan.title' | translate }}</h2>
+      <p class="lead mt-5">{{ 'landing.plan.text' | translate }}</p>
+      <img class="screen mt-12" [src]="'assets/landing/plan-' + lang() + '.webp'" [alt]="'landing.plan.alt' | translate" width="1920" height="1200" loading="lazy" />
+    </div>
+  </section>
+
+  <section class="ink py-20 lg:py-28">
+    <div class="wrap grid gap-x-16 gap-y-16 md:grid-cols-2">
+      @for (scene of [{ key: 'shop', image: 'list' }, { key: 'cook', image: 'cook' }]; track scene.key) {
+        <div class="flex flex-col gap-10" [class.md:pt-32]="scene.key === 'cook'">
+          <div>
+            <h2>{{ 'landing.' + scene.key + '.title' | translate }}</h2>
+            <p class="lead mt-5">{{ 'landing.' + scene.key + '.text' | translate }}</p>
+          </div>
+          <div class="w-full max-w-[21rem]">
+            <img class="phone" [src]="'assets/landing/' + scene.image + '-phone-' + lang() + '.webp'" [alt]="'landing.' + scene.key + '.alt' | translate" width="780" height="1600" loading="lazy" />
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="bg-surface-0 dark:bg-surface-950 py-20 lg:py-28">
+    <div class="wrap">
+      <div class="grid gap-x-16 gap-y-5 lg:grid-cols-2">
+        <h2>{{ 'landing.recipes.title' | translate }}</h2>
+        <p class="lead lg:pt-2">{{ 'landing.recipes.text' | translate }}</p>
+      </div>
+      <img class="screen mt-12" [src]="'assets/landing/recipe-' + lang() + '.webp'" [alt]="'landing.recipes.alt' | translate" width="1920" height="1650" loading="lazy" />
+
+      <dl class="m-0 mt-20 grid gap-x-16 gap-y-10 md:grid-cols-2">
+        @for (key of more; track key) {
+          <div>
+            <dt class="text-xl font-bold tracking-tight">{{ 'landing.more.' + key + '.title' | translate }}</dt>
+            <dd class="lead mt-2 !text-base text-surface-500 dark:text-surface-400">{{ 'landing.more.' + key + '.text' | translate }}</dd>
+          </div>
+        }
+      </dl>
+    </div>
+  </section>
+
+  <section #install id="install" class="amber py-20 lg:py-28">
+    <div class="wrap">
+      <h2>{{ 'landing.install.title' | translate }}</h2>
+      <p class="lead mt-5">{{ 'landing.install.text' | translate }}</p>
+      <pre class="ink mt-10 mb-0 p-6 rounded-2xl overflow-x-auto text-[0.95rem] leading-8" tabindex="0" [attr.aria-label]="'landing.install.commands' | translate"><code>{{ commands }}</code></pre>
+      <div class="mt-8 flex flex-wrap gap-4">
+        <a [href]="guide" class="cta cta-main">{{ 'landing.install.guide' | translate }}</a>
+        <a routerLink="/login" class="cta">{{ 'landing.install.signIn' | translate }}</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="amber">
+  <div class="wrap pb-10 flex flex-wrap items-center justify-between gap-4">
+    <p class="font-medium">{{ 'landing.footer' | translate }}</p>
+    <div class="flex items-center gap-4">
+      <a [href]="repository" class="group inline-flex items-center gap-2 min-h-11 font-semibold">
+        <i class="pi pi-github !text-xl" aria-hidden="true"></i>
+        <span class="group-hover:underline underline-offset-4">GitHub</span>
+      </a>
+      <app-language-selector />
+    </div>
+  </div>
+</footer>

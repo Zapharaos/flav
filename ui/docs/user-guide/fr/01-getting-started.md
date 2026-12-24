@@ -2,7 +2,7 @@
 
 ## Créer votre compte
 
-1. Sur la page de connexion, cliquez sur **Créer un compte**.
+1. Ouvrez l'adresse de votre Flav, cliquez sur **Se connecter** en haut de la page, puis sur **Créer un compte**.
 2. Indiquez votre adresse e-mail, votre prénom et votre nom.
 3. Choisissez un mot de passe d'au moins 8 caractères et saisissez-le une seconde fois.
 4. Cliquez sur **Créer mon compte**, puis connectez-vous.

@@ -280,6 +280,62 @@
     "sso-role-unknown": "La correspondance des rôles cite un rôle Flav qui n'existe pas.",
     "sso-client-secret-required": "Saisissez à nouveau le secret client quand vous changez d'émetteur."
   },
+  "landing": {
+    "nav": "Principale",
+    "hero": {
+      "title": "Vos recettes, vos menus et vos courses au même endroit",
+      "lead": "Flav est le carnet de recettes de toute la maison. Prévoyez la semaine, obtenez la liste de courses, cuisinez. Il tourne sur votre propre serveur.",
+      "install": "Installer Flav",
+      "alt": "La liste des recettes dans Flav, avec une photo de chaque plat",
+      "phoneAlt": "Une recette dans Flav sur un téléphone"
+    },
+    "plan": {
+      "title": "Toute la semaine sur un écran",
+      "text": "Placez des recettes sur un jour, ou écrivez simplement « restes ». Quand le menu vous convient, un bouton le transforme en liste de courses. Toute la famille voit la même semaine.",
+      "alt": "Un menu dans Flav : sept jours, avec les recettes prévues le midi et le soir"
+    },
+    "shop": {
+      "title": "Au magasin, une ligne par ingrédient",
+      "text": "Cinq recettes demandent des oignons ? Vous lisez un seul total, et vous le cochez une fois. Flav s'installe sur votre téléphone comme une application.",
+      "alt": "La liste de courses sur un téléphone, groupée par ingrédient, avec deux articles cochés"
+    },
+    "cook": {
+      "title": "Aux fourneaux, rien que la recette",
+      "text": "Le mode cuisine garde les ingrédients et les étapes, en grands caractères. Les quantités suivent le nombre de personnes.",
+      "alt": "Le mode cuisine sur un téléphone : les ingrédients et les étapes numérotées d'une chakchouka"
+    },
+    "recipes": {
+      "title": "Vos recettes entrent, et peuvent sortir",
+      "text": "Collez le lien d'une page de recette et Flav remplit le formulaire. Exportez une recette en PDF, ou toutes en zip, quand vous voulez.",
+      "alt": "Une recette de chakchouka dans Flav : photo, ingrédients et étapes"
+    },
+    "more": {
+      "family": {
+        "title": "Partagé comme vous le décidez",
+        "text": "Partagez une recette, un menu ou une liste avec votre famille ou avec une seule personne, en lecture ou en modification."
+      },
+      "wishes": {
+        "title": "Une réponse à « on mange quoi ? »",
+        "text": "Chacun ajoute ce qui lui fait envie. Un souhait devient un repas du menu ou une liste de courses en un clic."
+      },
+      "ai": {
+        "title": "Ouvert à votre assistant IA",
+        "text": "Un serveur MCP intégré permet à Claude et à d'autres clients de lire et d'écrire vos recettes, menus et listes, avec un jeton que vous pouvez révoquer."
+      },
+      "security": {
+        "title": "Prêt pour un vrai serveur",
+        "text": "Connexion unique avec OpenID Connect, double authentification, rôles, permissions et journal d'audit."
+      }
+    },
+    "install": {
+      "title": "Installez-le chez vous",
+      "text": "Il vous faut Docker avec Compose et un reverse proxy en HTTPS. Remplissez les secrets dans .env avant la dernière commande.",
+      "commands": "Commandes d'installation",
+      "guide": "Lire le guide complet",
+      "signIn": "Se connecter à ce serveur"
+    },
+    "footer": "Flav est un logiciel libre sous licence MIT."
+  },
   "auth": {
     "login": {
       "title": "Connexion",

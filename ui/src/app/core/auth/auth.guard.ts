@@ -25,22 +25,26 @@ export const authGuard: CanActivateFn = () => {
 };
 
 /**
- * Protects guest-only routes (login / register). Redirects already-authenticated
- * users into the app; a stale-but-present token is validated first.
+ * Protects guest-only routes. Redirects already-authenticated users to `home`; a
+ * stale-but-present token is validated first.
  */
-export const guestGuard: CanActivateFn = () => {
+const guestOnly = (home: string): CanActivateFn => () => {
   const auth = inject(AuthService);
-  const router = inject(Router);
-
-  const home = router.createUrlTree(['/app/profile']);
+  const target = inject(Router).createUrlTree([home]);
 
   if (auth.isAuthenticated()) {
-    return of(home);
+    return of(target);
   }
 
   if (auth.hasToken()) {
-    return hydrateFromToken(auth).pipe(map((ok) => (ok ? home : true)));
+    return hydrateFromToken(auth).pipe(map((ok) => (ok ? target : true)));
   }
 
   return of(true);
 };
+
+/** Login and register. */
+export const guestGuard = guestOnly('/app/profile');
+
+/** Public home page. */
+export const landingGuard = guestOnly('/app/dashboard');

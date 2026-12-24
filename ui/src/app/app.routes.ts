@@ -1,10 +1,17 @@
 import { Routes } from '@angular/router';
 
 import { adminGuard } from '@core/admin';
-import { authGuard, guestGuard } from '@core/auth';
+import { authGuard, guestGuard, landingGuard } from '@core/auth';
 import { unsavedChangesGuard } from '@shared/utils/unsaved-changes.guard';
 
 export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [landingGuard],
+    loadComponent: () =>
+      import('@pages/landing/landing.component').then((m) => m.LandingComponent),
+  },
   {
     path: 'login',
     canActivate: [guestGuard],
@@ -300,7 +307,6 @@ export const routes: Routes = [
           },
         ],
       },
-      { path: '', pathMatch: 'full', redirectTo: 'app/dashboard' },
     ],
   },
   { path: '**', redirectTo: 'app/dashboard' },
