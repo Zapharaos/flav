@@ -585,6 +585,7 @@
       "reference_update": "Type de cuisine ou étiquette modifié",
       "reference_delete": "Type de cuisine ou étiquette supprimé",
       "ingredient_create": "Ingrédient créé",
+      "ingredient_image_add": "Photo d'ingrédient ajoutée",
       "utensil_create": "Ustensile créé",
       "wish_create": "Souhait créé",
       "wish_update": "Souhait modifié",

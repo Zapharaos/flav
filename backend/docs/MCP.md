@@ -174,10 +174,11 @@ even when it is shared; publish it to let families and recipients see it.
 |---|---|---|
 | `ingredient_list` | List/search the shared ingredient library | `query?`, `limit?` |
 | `ingredient_create` | Add an ingredient by name (idempotent) | `name` |
+| `ingredient_image_add` | Give an ingredient its image, downloaded from a public web address. Fails if it already has one | `id`, `url` |
 | `utensil_list` | List/search the shared utensil library | `query?`, `limit?` |
 | `utensil_create` | Add a utensil by name (idempotent) | `name` |
 
-Editing and deleting library entries (and managing ingredient images) is admin-only
+Editing and deleting library entries (and replacing or removing their images) is admin-only
 via the HTTP API.
 
 ### Families

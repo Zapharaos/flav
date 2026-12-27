@@ -18,6 +18,7 @@ import (
 	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/family"
 	"github.com/Zapharaos/flav/backend/internal/planning"
+	"github.com/Zapharaos/flav/backend/internal/recipes"
 	"github.com/google/uuid"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -311,6 +312,52 @@ func TestProtocolImages(t *testing.T) {
 	if list := mustCall[imageListOutput](t, s, "image_list", args{"recipeId": recipeID}); len(list.Images) != 0 {
 		t.Fatalf("after delete: image_list = %+v", list)
 	}
+}
+
+func TestProtocolImagesFromURL(t *testing.T) {
+	_, userID := setupMCP(t)
+	s := connect(t, userID)
+	png, err := base64.StdEncoding.DecodeString(pngBase64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const good, page = "https://example.com/a.png", "https://example.com/page"
+	original := download
+	defer func() { download = original }()
+	download = func(ctx context.Context, link string, maxBytes int64) ([]byte, error) {
+		switch link {
+		case good:
+			return png, nil
+		case page:
+			return []byte("<html></html>"), nil
+		}
+		return original(ctx, link, maxBytes)
+	}
+
+	recipeID := mustCall[recipeOutput](t, s, "recipe_create", args{"title": "Soup"}).Recipe.ID
+	image := mustCall[imageOutput](t, s, "image_upload", args{"recipeId": recipeID, "fileName": "a.png", "url": good}).Image
+	if got := mustCall[imageReadOutput](t, s, "image_read", args{"imageId": image.ID}); got.ContentBase64 != pngBase64 {
+		t.Error("image_upload did not store the downloaded file")
+	}
+
+	id := mustCall[ingredientOutput](t, s, "ingredient_create", args{"name": "Leek-" + uuid.NewString()}).Ingredient.ID
+	fails := func(id, url, want string) {
+		t.Helper()
+		if _, got := call[args](t, s, "ingredient_image_add", args{"id": id, "url": url}); !strings.Contains(got, want) {
+			t.Errorf("ingredient_image_add(%s): error = %q, want it to contain %q", url, got, want)
+		}
+	}
+	fails(uuid.NewString(), good, "ingredient not found")
+	fails(id, page, "accepted: image/jpeg")
+	fails(id, "file:///etc/passwd", "invalid url")
+	fails(id, "http://127.0.0.1/a.png", "could not be downloaded")
+
+	mustCall[ingredientOutput](t, s, "ingredient_image_add", args{"id": id, "url": good})
+	images, err := recipes.R().ListIngredientImages(uuid.MustParse(id))
+	if err != nil || len(images) != 1 || images[0].MimeType != "image/png" || images[0].SizeBytes != int64(len(png)) {
+		t.Fatalf("images = %+v, %v", images, err)
+	}
+	fails(id, good, "already has an image")
 }
 
 func TestProtocolImageUpdate(t *testing.T) {

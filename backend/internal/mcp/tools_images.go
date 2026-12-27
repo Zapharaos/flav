@@ -153,6 +153,21 @@ func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageReadI
 	}, nil
 }
 
+// download is replaced in the tests: it refuses the private address of a test server.
+var download = recipeimport.Download
+
+// downloadFile returns the file at a web address, or an error that guides the agent.
+func downloadFile(ctx context.Context, url string, maxBytes int64) ([]byte, error) {
+	data, err := download(ctx, url, maxBytes)
+	if errors.Is(err, recipeimport.ErrLinkInvalid) {
+		return nil, errors.New("invalid url: it must be a complete http or https address")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the file could not be downloaded from url: the address must be public and the file at most %d bytes", maxBytes)
+	}
+	return data, nil
+}
+
 func toolImageUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageUploadInput) (*mcpsdk.CallToolResult, imageOutput, error) {
 	user, ok := userFromCtx(ctx)
 	if !ok {
@@ -193,12 +208,8 @@ func toolImageUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageUpl
 	}
 	var data []byte
 	if in.URL != "" {
-		data, err = recipeimport.Download(ctx, in.URL, maxBytes)
-		if errors.Is(err, recipeimport.ErrLinkInvalid) {
-			return nil, imageOutput{}, errors.New("invalid url: it must be a complete http or https address")
-		}
-		if err != nil {
-			return nil, imageOutput{}, fmt.Errorf("the file could not be downloaded from url: the address must be public and the file at most %d bytes", maxBytes)
+		if data, err = downloadFile(ctx, in.URL, maxBytes); err != nil {
+			return nil, imageOutput{}, err
 		}
 	} else if data, err = base64.StdEncoding.DecodeString(in.ContentBase64); err != nil {
 		return nil, imageOutput{}, fmt.Errorf("invalid base64 content: %w", err)

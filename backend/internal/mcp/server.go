@@ -178,6 +178,11 @@ func registerTools(s toolRegistry) {
 		Annotations: idempotent,
 	}, toolIngredientCreate)
 	addTool(s, &mcpsdk.Tool{
+		Name:        "ingredient_image_add",
+		Description: "Give an ingredient of the shared library its image, from a web address (url). Fails if it already has one: replacing it is admin-only. All users see the image.",
+		Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: &no}, // it can reach the web
+	}, toolIngredientImageAdd)
+	addTool(s, &mcpsdk.Tool{
 		Name:        "utensil_list",
 		Description: "List/search the shared utensil library.",
 		Annotations: readOnly,
