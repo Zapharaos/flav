@@ -61,6 +61,8 @@ var Units = []string{
 	"mg", "g", "kg", "oz", "lb",
 	// Volume
 	"ml", "cl", "dl", "l", "tsp", "tbsp", "cup", "fl_oz", "pint", "quart", "gallon",
+	// Length (a piece of ginger)
+	"cm",
 	// Count
 	"piece", "dozen",
 	// Small cooking amounts

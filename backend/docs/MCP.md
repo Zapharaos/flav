@@ -155,7 +155,7 @@ even when it is shared; publish it to let families and recipients see it.
 **Difficulty:** `easy`, `medium`, `hard`. **Price level:** `low`, `medium`, `high`.
 **Course:** `aperitif`, `starter`, `main`, `dessert`, `side`, `drink`, `breakfast`, `snack`.
 **Diets:** `vegan`, `vegetarian`, `pescatarian`, `meat`, `fish`, `seafood`, `gluten_free`, `dairy_free`.
-**Units (suggested, free-form):** `mg`, `g`, `kg`, `oz`, `lb`, `ml`, `cl`, `dl`, `l`, `tsp`, `tbsp`, `cup`, `fl_oz`, `pint`, `quart`, `gallon`, `piece`, `dozen`, `pinch`, `dash`, `drop`, `splash`, `drizzle`, `handful`, `knob`, `to_taste`, `slice`, `clove`, `sprig`, `bunch`, `stalk`, `stick`, `leaf`, `head`, `fillet`, `cube`, `wedge`, `zest`, `ball`, `scoop`, `roll`, `sheet`, `strip`, `can`, `jar`, `bottle`, `glass`, `packet`, `sachet`, `bag`, `box`, `carton`.
+**Units (suggested, free-form):** `mg`, `g`, `kg`, `oz`, `lb`, `ml`, `cl`, `dl`, `l`, `tsp`, `tbsp`, `cup`, `fl_oz`, `pint`, `quart`, `gallon`, `cm`, `piece`, `dozen`, `pinch`, `dash`, `drop`, `splash`, `drizzle`, `handful`, `knob`, `to_taste`, `slice`, `clove`, `sprig`, `bunch`, `stalk`, `stick`, `leaf`, `head`, `fillet`, `cube`, `wedge`, `zest`, `ball`, `scoop`, `roll`, `sheet`, `strip`, `can`, `jar`, `bottle`, `glass`, `packet`, `sachet`, `bag`, `box`, `carton`.
 
 ### References (per-user taxonomy)
 

@@ -1023,6 +1023,7 @@
       "pint": "pint",
       "quart": "quart",
       "gallon": "gallon",
+      "cm": "cm",
       "piece": "piece",
       "dozen": "dozen",
       "pinch": "pinch",
