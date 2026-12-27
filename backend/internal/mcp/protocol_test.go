@@ -216,6 +216,10 @@ func TestProtocolErrorsGuideTheAgent(t *testing.T) {
 		{"image_upload", "accepted: image/jpeg", args{"recipeId": recipeID, "fileName": "a.png", "contentBase64": text}},
 		{"image_upload", "recipe not found", args{"recipeId": unknown, "fileName": "a.png", "contentBase64": pngBase64}},
 		{"image_upload", "not one of its steps", args{"recipeId": recipeID, "role": "step", "stepId": unknown, "fileName": "a.png", "contentBase64": pngBase64}},
+		{"image_upload", "either url or contentBase64", args{"recipeId": recipeID, "fileName": "a.png"}},
+		{"image_upload", "either url or contentBase64", args{"recipeId": recipeID, "fileName": "a.png", "url": "https://example.com/a.png", "contentBase64": pngBase64}},
+		{"image_upload", "invalid url", args{"recipeId": recipeID, "fileName": "a.png", "url": "file:///etc/passwd"}},
+		{"image_upload", "could not be downloaded", args{"recipeId": recipeID, "fileName": "a.png", "url": "http://127.0.0.1/a.png"}},
 		{"wish_to_meal_plan", "meal-plan-not-found", args{"id": wishID, "mealPlanId": unknown}},
 	} {
 		if _, got := call[args](t, s, tc.tool, tc.in); !strings.Contains(got, tc.want) {

@@ -271,12 +271,13 @@ in the app. Adding the same recipe or plan twice adds its ingredients twice.
 |---|---|---|
 | `image_list` | List a recipe's images | `recipeId` |
 | `image_read` | Read bytes (base64) + metadata | `imageId`, `recipeId?` (required for a recipe of someone else) |
-| `image_upload` | Attach a base64 image | `recipeId`, `fileName`, `contentBase64`, `role?`, `stepId?`, `mimeType?` |
+| `image_upload` | Attach an image, from its web address or as base64 | `recipeId`, `fileName`, `url` or `contentBase64`, `role?`, `stepId?`, `mimeType?` |
 | `image_update` | Make an image the cover, send it back to the gallery, or move it. Returns the images in order | `imageId`, `role?` (`cover`, `gallery`), `position?` (rank from 0) |
 | `image_delete` | Delete an image | `imageId` |
 
 `role` ∈ `cover`, `gallery`, `step` (default `gallery`). Use `role: "step"` with a
-`stepId` to attach an image to a specific step. The per-file size limit is
+`stepId` to attach an image to a specific step. With `url`, the server downloads the file itself:
+the address must be public (`http` or `https`), private networks are refused. The per-file size limit is
 `storage.max_upload_mb` (default 10 MB); files larger than that are rejected by
 `image_read` — download them over the HTTP API
 (`GET /api/v1/user/recipes/{id}/images/{imageId}`) instead.
@@ -310,7 +311,7 @@ recipe_create {
 // 2. Attach a cover image
 image_upload {
   "recipeId": "…", "fileName": "mousse.jpg", "role": "cover",
-  "mimeType": "image/jpeg", "contentBase64": "/9j/4AAQ…"
+  "url": "https://example.com/mousse.jpg"
 }
 
 // 3. Attach an image to the first step

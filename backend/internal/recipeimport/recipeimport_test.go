@@ -46,6 +46,29 @@ func TestFromURLRefusesPrivateAddresses(t *testing.T) {
 	}
 }
 
+func TestDownload(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("photo")) }))
+	defer srv.Close()
+
+	if _, err := Download(t.Context(), srv.URL, 5); !errors.Is(err, ErrUnreachable) {
+		t.Errorf("private address: %v, want %v", err, ErrUnreachable)
+	}
+	if _, err := Download(t.Context(), "file:///etc/passwd", 5); !errors.Is(err, ErrLinkInvalid) {
+		t.Errorf("file address: %v, want %v", err, ErrLinkInvalid)
+	}
+
+	// The test server is on a private address
+	guarded := client
+	client = srv.Client()
+	defer func() { client = guarded }()
+	if data, err := Download(t.Context(), srv.URL, 5); err != nil || string(data) != "photo" {
+		t.Errorf("Download = %q, %v", data, err)
+	}
+	if _, err := Download(t.Context(), srv.URL, 4); !errors.Is(err, ErrUnreachable) {
+		t.Errorf("file too large: %v, want %v", err, ErrUnreachable)
+	}
+}
+
 func TestIngredient(t *testing.T) {
 	for in, want := range map[string]string{
 		"200 g de farine":                     "200|g|farine|",

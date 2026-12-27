@@ -376,8 +376,8 @@ func registerTools(s toolRegistry) {
 	}, toolImageRead)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "image_upload",
-		Description: "Attach an image to a recipe by uploading base64-encoded bytes. role defaults to 'gallery'; use role='step' with a stepId to attach it to a specific step.",
-		Annotations: additive,
+		Description: "Attach an image to a recipe, from its web address (url) or as base64-encoded bytes (contentBase64). Prefer url when the image is online. role defaults to 'gallery'; use role='step' with a stepId to attach it to a specific step.",
+		Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: &no}, // it can reach the web
 	}, toolImageUpload)
 	addTool(s, &mcpsdk.Tool{
 		Name:        "image_update",
