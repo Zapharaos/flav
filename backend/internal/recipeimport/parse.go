@@ -205,12 +205,13 @@ var unitWords = []struct{ unit, words string }{
 	{"lb", `lbs?|pounds?|livres?`},
 	{"cup", `cups?|tasses?`},
 	{"pint", `pints?|pintes?`},
+	{"cm", `cm|centim[èe]tres?|centimeters?`},
 	{"dozen", `dozens?|douzaines?`},
 	{"pinch", `pinch(?:es)?|pinc[ée]es?|pinc`},
 	{"dash", `dash(?:es)?`},
 	{"drop", `drops?|gouttes?`},
 	{"handful", `handfuls?|poign[ée]es?`},
-	{"slice", `slices?|tranches?`},
+	{"slice", `slices?|tranches?|tran`},
 	{"clove", `cloves?|gousses?|gou`},
 	{"sprig", `sprigs?|brins?|branches?`},
 	{"bunch", `bunch(?:es)?|bottes?`},
@@ -233,6 +234,8 @@ var (
 	quantity  = regexp.MustCompile(`^(` + figure + `)(?:\s*(?:-|–|à|to|ou|or)\s*(` + figure + `))?\s*`)
 	brackets  = regexp.MustCompile(`\s*\(([^()]*)\)`)
 	connector = regexp.MustCompile(`(?i)^(?:de la\s+|de l'\s*|d'\s*|du\s+|des\s+|de\s+|of\s+)`)
+	// "noix" and "noisette" are units only before a fat: "2 noisettes" are nuts
+	knob      = regexp.MustCompile(`(?i)^(?:noix|noisettes?)\s+(?:de\s+)?((?:beurre|margarine)\b.*)`)
 	unitExprs = func() []*regexp.Regexp {
 		out := make([]*regexp.Regexp, len(unitWords))
 		for i, u := range unitWords {
@@ -261,6 +264,9 @@ func ingredient(s string) recipes.IngredientInput {
 		notes = append(notes, strings.TrimSpace(m[1]))
 	}
 	s = strings.TrimSpace(brackets.ReplaceAllString(s, ""))
+	if m := knob.FindStringSubmatch(s); in.Quantity != nil && m != nil {
+		in.Unit, s = "knob", m[1]
+	}
 	if in.Quantity != nil {
 		for i, u := range unitWords {
 			// "4 cubes" alone is an ingredient without a name: keep the word

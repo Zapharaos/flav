@@ -46,6 +46,29 @@ func TestFromURLRefusesPrivateAddresses(t *testing.T) {
 	}
 }
 
+func TestDownload(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("photo")) }))
+	defer srv.Close()
+
+	if _, err := Download(t.Context(), srv.URL, 5); !errors.Is(err, ErrUnreachable) {
+		t.Errorf("private address: %v, want %v", err, ErrUnreachable)
+	}
+	if _, err := Download(t.Context(), "file:///etc/passwd", 5); !errors.Is(err, ErrLinkInvalid) {
+		t.Errorf("file address: %v, want %v", err, ErrLinkInvalid)
+	}
+
+	// The test server is on a private address
+	guarded := client
+	client = srv.Client()
+	defer func() { client = guarded }()
+	if data, err := Download(t.Context(), srv.URL, 5); err != nil || string(data) != "photo" {
+		t.Errorf("Download = %q, %v", data, err)
+	}
+	if _, err := Download(t.Context(), srv.URL, 4); !errors.Is(err, ErrUnreachable) {
+		t.Errorf("file too large: %v, want %v", err, ErrUnreachable)
+	}
+}
+
 func TestIngredient(t *testing.T) {
 	for in, want := range map[string]string{
 		"200 g de farine":                     "200|g|farine|",
@@ -57,19 +80,25 @@ func TestIngredient(t *testing.T) {
 		"0.6666667 l d'eau":                   "0.667|l|eau|",
 		"2 cuillères à soupe d'huile d'olive": "2|tbsp|huile d'olive|",
 		"1 cuillère à café de sel (ou de miso)": "1|tsp|sel|ou de miso",
-		"1/2 càs Miel":           "0.5|tbsp|Miel|",
-		"1 c. à c. de cumin":     "1|tsp|cumin|",
-		"1/2 gou. Ail":           "0.5|clove|Ail|",
-		"1   Fromage (boule)":    "1||Fromage|boule",
-		"1 ½ cups sugar, sifted": "1.5|cup|sugar|sifted",
-		"1 1/2 cups of milk":     "1.5|cup|milk|",
-		"2-3 tomatoes":           "2||tomatoes|2-3",
-		"2 à 3 gousses d'ail":    "2|clove|ail|2 à 3",
-		"1 (400 g) can beans":    "1|can|beans|400 g",
-		"4 cubes":                "4||cubes|",
-		"5 citrons":              "5||citrons|",
-		"1 grosse carotte":       "1||grosse carotte|",
-		"1/0 g de rien":          "-||g de rien|",
+		"1/2 càs Miel":            "0.5|tbsp|Miel|",
+		"1 c. à c. de cumin":      "1|tsp|cumin|",
+		"1/2 gou. Ail":            "0.5|clove|Ail|",
+		"1   Fromage (boule)":     "1||Fromage|boule",
+		"1 ½ cups sugar, sifted":  "1.5|cup|sugar|sifted",
+		"1 1/2 cups of milk":      "1.5|cup|milk|",
+		"2-3 tomatoes":            "2||tomatoes|2-3",
+		"2 à 3 gousses d'ail":     "2|clove|ail|2 à 3",
+		"1 (400 g) can beans":     "1|can|beans|400 g",
+		"4 cubes":                 "4||cubes|",
+		"1 cm Gingembre (frais)":  "1|cm|Gingembre|frais",
+		"1.5 Tran. Saumon (fumé)": "1.5|slice|Saumon|fumé",
+		"2 Noisette Beurre":       "2|knob|Beurre|",
+		"1 noix de beurre":        "1|knob|beurre|",
+		"10 noisettes concassées": "10||noisettes concassées|",
+		"2 noix de coco":          "2||noix de coco|",
+		"5 citrons":               "5||citrons|",
+		"1 grosse carotte":        "1||grosse carotte|",
+		"1/0 g de rien":           "-||g de rien|",
 	} {
 		got := ingredient(in)
 		q := "-"

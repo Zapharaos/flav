@@ -87,11 +87,10 @@ var client = &http.Client{
 
 // FromURL reads the recipe of a web page and downloads its picture.
 func FromURL(ctx context.Context, link string) (Result, error) {
-	u, err := url.Parse(link)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
-		return Result{}, ErrLinkInvalid
+	u, err := parseLink(link)
+	if err != nil {
+		return Result{}, err
 	}
-	u.Fragment = ""
 
 	page, final, err := get(ctx, u.String(), maxPageBytes)
 	if err != nil {
@@ -114,6 +113,29 @@ func FromURL(ctx context.Context, link string) (Result, error) {
 		}
 	}
 	return res, nil
+}
+
+// Download returns the file at a public web address chosen by a user.
+func Download(ctx context.Context, link string, maxBytes int64) ([]byte, error) {
+	u, err := parseLink(link)
+	if err != nil {
+		return nil, err
+	}
+	data, _, err := get(ctx, u.String(), maxBytes)
+	if err != nil {
+		zap.L().Info("Download failed", zap.String("host", u.Hostname()), zap.Error(err))
+		return nil, ErrUnreachable
+	}
+	return data, nil
+}
+
+func parseLink(link string) (*url.URL, error) {
+	u, err := url.Parse(link)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+		return nil, ErrLinkInvalid
+	}
+	u.Fragment = ""
+	return u, nil
 }
 
 // get returns the content of an address, and that address after the redirects.

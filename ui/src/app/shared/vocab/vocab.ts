@@ -38,6 +38,7 @@ export const SCORES = ['A', 'B', 'C', 'D', 'E'] as const;
 export const UNITS = [
   'mg', 'g', 'kg', 'oz', 'lb',
   'ml', 'cl', 'dl', 'l', 'tsp', 'tbsp', 'cup', 'fl_oz', 'pint', 'quart', 'gallon',
+  'cm',
   'piece', 'dozen',
   'pinch', 'dash', 'drop', 'splash', 'drizzle', 'handful', 'knob', 'to_taste',
   'slice', 'clove', 'sprig', 'bunch', 'stalk', 'stick', 'leaf', 'head', 'fillet',

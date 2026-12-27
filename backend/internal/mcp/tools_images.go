@@ -14,6 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/Zapharaos/flav/backend/internal/imagesvc"
+	"github.com/Zapharaos/flav/backend/internal/recipeimport"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
 	"github.com/Zapharaos/flav/backend/internal/storage"
 	"github.com/google/uuid"
@@ -49,7 +50,8 @@ type imageUploadInput struct {
 	StepID        string `json:"stepId,omitempty" jsonschema:"Step id (UUID); required when role=step"`
 	FileName      string `json:"fileName" jsonschema:"Original file name, e.g. dish.jpg or clip.mp4"`
 	MimeType      string `json:"mimeType,omitempty" jsonschema:"MIME type, e.g. image/jpeg or video/mp4"`
-	ContentBase64 string `json:"contentBase64" jsonschema:"Base64-encoded image or video bytes"`
+	URL           string `json:"url,omitempty" jsonschema:"Public http(s) address of the file, which the server downloads; send either url or contentBase64"`
+	ContentBase64 string `json:"contentBase64,omitempty" jsonschema:"Base64-encoded image or video bytes; send either url or contentBase64"`
 }
 
 type imageUpdateInput struct {
@@ -151,6 +153,21 @@ func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageReadI
 	}, nil
 }
 
+// download is replaced in the tests: it refuses the private address of a test server.
+var download = recipeimport.Download
+
+// downloadFile returns the file at a web address, or an error that guides the agent.
+func downloadFile(ctx context.Context, url string, maxBytes int64) ([]byte, error) {
+	data, err := download(ctx, url, maxBytes)
+	if errors.Is(err, recipeimport.ErrLinkInvalid) {
+		return nil, errors.New("invalid url: it must be a complete http or https address")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the file could not be downloaded from url: the address must be public and the file at most %d bytes", maxBytes)
+	}
+	return data, nil
+}
+
 func toolImageUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageUploadInput) (*mcpsdk.CallToolResult, imageOutput, error) {
 	user, ok := userFromCtx(ctx)
 	if !ok {
@@ -181,14 +198,21 @@ func toolImageUpload(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageUpl
 		return nil, imageOutput{}, errors.New("stepId is required when role=step")
 	}
 
-	data, err := base64.StdEncoding.DecodeString(in.ContentBase64)
-	if err != nil {
-		return nil, imageOutput{}, fmt.Errorf("invalid base64 content: %w", err)
+	if (in.URL == "") == (in.ContentBase64 == "") {
+		return nil, imageOutput{}, errors.New("send either url or contentBase64")
 	}
 	isVideo := in.Role == recipes.ImageVideo
 	maxBytes := imagesvc.MaxImageBytes()
 	if isVideo {
 		maxBytes = imagesvc.MaxVideoBytes()
+	}
+	var data []byte
+	if in.URL != "" {
+		if data, err = downloadFile(ctx, in.URL, maxBytes); err != nil {
+			return nil, imageOutput{}, err
+		}
+	} else if data, err = base64.StdEncoding.DecodeString(in.ContentBase64); err != nil {
+		return nil, imageOutput{}, fmt.Errorf("invalid base64 content: %w", err)
 	}
 	if int64(len(data)) > maxBytes {
 		return nil, imageOutput{}, fmt.Errorf("file too large (max %d bytes)", maxBytes)

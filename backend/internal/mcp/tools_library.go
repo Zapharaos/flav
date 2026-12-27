@@ -1,12 +1,17 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"slices"
 	"strings"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/Zapharaos/flav/backend/internal/imagesvc"
 	"github.com/Zapharaos/flav/backend/internal/recipes"
 )
 
@@ -20,6 +25,11 @@ type librarySearchInput struct {
 
 type nameCreateInput struct {
 	Name string `json:"name" jsonschema:"Name to add to the shared library"`
+}
+
+type ingredientImageAddInput struct {
+	ID  string `json:"id" jsonschema:"The ingredient id (UUID)"`
+	URL string `json:"url" jsonschema:"Public http(s) address of the image, which the server downloads"`
 }
 
 type ingredientListOutput struct {
@@ -68,6 +78,47 @@ func toolIngredientCreate(ctx context.Context, _ *mcpsdk.CallToolRequest, in nam
 	}
 	if !found {
 		return nil, ingredientOutput{}, errors.New("ingredient not found")
+	}
+	return nil, ingredientOutput{Ingredient: ingredientDTO{ID: ing.ID.String(), Name: ing.Name}}, nil
+}
+
+// toolIngredientImageAdd follows the rule of the app: any user can add the missing image of an
+// ingredient, replacing one is reserved to admins.
+func toolIngredientImageAdd(ctx context.Context, _ *mcpsdk.CallToolRequest, in ingredientImageAddInput) (*mcpsdk.CallToolResult, ingredientOutput, error) {
+	user, ok := userFromCtx(ctx)
+	if !ok {
+		return nil, ingredientOutput{}, errUnauthenticated
+	}
+	id, err := parseID("id", in.ID)
+	if err != nil {
+		return nil, ingredientOutput{}, err
+	}
+	ing, found, err := recipes.R().GetIngredient(id)
+	if err != nil {
+		return nil, ingredientOutput{}, toolErr(err, "ingredient_image_add")
+	}
+	if !found {
+		return nil, ingredientOutput{}, errors.New("ingredient not found")
+	}
+	has, err := recipes.R().LibraryHasImage(recipes.LibraryIngredient, id)
+	if err != nil {
+		return nil, ingredientOutput{}, toolErr(err, "ingredient_image_add")
+	}
+	if has {
+		return nil, ingredientOutput{}, errors.New("the ingredient already has an image, which only an admin can replace in the app")
+	}
+
+	data, err := downloadFile(ctx, in.URL, imagesvc.MaxImageBytes())
+	if err != nil {
+		return nil, ingredientOutput{}, err
+	}
+	mime := http.DetectContentType(data)
+	if allowed := imagesvc.AllowedImageMIMEs(); !slices.Contains(allowed, mime) {
+		return nil, ingredientOutput{}, fmt.Errorf("%w, accepted: %s", recipes.ErrMIMENotAllowed, strings.Join(allowed, ", "))
+	}
+	fileName := "image." + strings.TrimPrefix(mime, "image/")
+	if _, err := imagesvc.UploadIngredientImage(user.ID, id, fileName, mime, bytes.NewReader(data)); err != nil {
+		return nil, ingredientOutput{}, toolErr(err, "ingredient_image_add")
 	}
 	return nil, ingredientOutput{Ingredient: ingredientDTO{ID: ing.ID.String(), Name: ing.Name}}, nil
 }

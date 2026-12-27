@@ -155,7 +155,7 @@ even when it is shared; publish it to let families and recipients see it.
 **Difficulty:** `easy`, `medium`, `hard`. **Price level:** `low`, `medium`, `high`.
 **Course:** `aperitif`, `starter`, `main`, `dessert`, `side`, `drink`, `breakfast`, `snack`.
 **Diets:** `vegan`, `vegetarian`, `pescatarian`, `meat`, `fish`, `seafood`, `gluten_free`, `dairy_free`.
-**Units (suggested, free-form):** `mg`, `g`, `kg`, `oz`, `lb`, `ml`, `cl`, `dl`, `l`, `tsp`, `tbsp`, `cup`, `fl_oz`, `pint`, `quart`, `gallon`, `piece`, `dozen`, `pinch`, `dash`, `drop`, `splash`, `drizzle`, `handful`, `knob`, `to_taste`, `slice`, `clove`, `sprig`, `bunch`, `stalk`, `stick`, `leaf`, `head`, `fillet`, `cube`, `wedge`, `zest`, `ball`, `scoop`, `roll`, `sheet`, `strip`, `can`, `jar`, `bottle`, `glass`, `packet`, `sachet`, `bag`, `box`, `carton`.
+**Units (suggested, free-form):** `mg`, `g`, `kg`, `oz`, `lb`, `ml`, `cl`, `dl`, `l`, `tsp`, `tbsp`, `cup`, `fl_oz`, `pint`, `quart`, `gallon`, `cm`, `piece`, `dozen`, `pinch`, `dash`, `drop`, `splash`, `drizzle`, `handful`, `knob`, `to_taste`, `slice`, `clove`, `sprig`, `bunch`, `stalk`, `stick`, `leaf`, `head`, `fillet`, `cube`, `wedge`, `zest`, `ball`, `scoop`, `roll`, `sheet`, `strip`, `can`, `jar`, `bottle`, `glass`, `packet`, `sachet`, `bag`, `box`, `carton`.
 
 ### References (per-user taxonomy)
 
@@ -174,10 +174,11 @@ even when it is shared; publish it to let families and recipients see it.
 |---|---|---|
 | `ingredient_list` | List/search the shared ingredient library | `query?`, `limit?` |
 | `ingredient_create` | Add an ingredient by name (idempotent) | `name` |
+| `ingredient_image_add` | Give an ingredient its image, downloaded from a public web address. Fails if it already has one | `id`, `url` |
 | `utensil_list` | List/search the shared utensil library | `query?`, `limit?` |
 | `utensil_create` | Add a utensil by name (idempotent) | `name` |
 
-Editing and deleting library entries (and managing ingredient images) is admin-only
+Editing and deleting library entries (and replacing or removing their images) is admin-only
 via the HTTP API.
 
 ### Families
@@ -271,12 +272,13 @@ in the app. Adding the same recipe or plan twice adds its ingredients twice.
 |---|---|---|
 | `image_list` | List a recipe's images | `recipeId` |
 | `image_read` | Read bytes (base64) + metadata | `imageId`, `recipeId?` (required for a recipe of someone else) |
-| `image_upload` | Attach a base64 image | `recipeId`, `fileName`, `contentBase64`, `role?`, `stepId?`, `mimeType?` |
+| `image_upload` | Attach an image, from its web address or as base64 | `recipeId`, `fileName`, `url` or `contentBase64`, `role?`, `stepId?`, `mimeType?` |
 | `image_update` | Make an image the cover, send it back to the gallery, or move it. Returns the images in order | `imageId`, `role?` (`cover`, `gallery`), `position?` (rank from 0) |
 | `image_delete` | Delete an image | `imageId` |
 
 `role` ∈ `cover`, `gallery`, `step` (default `gallery`). Use `role: "step"` with a
-`stepId` to attach an image to a specific step. The per-file size limit is
+`stepId` to attach an image to a specific step. With `url`, the server downloads the file itself:
+the address must be public (`http` or `https`), private networks are refused. The per-file size limit is
 `storage.max_upload_mb` (default 10 MB); files larger than that are rejected by
 `image_read` — download them over the HTTP API
 (`GET /api/v1/user/recipes/{id}/images/{imageId}`) instead.
@@ -310,7 +312,7 @@ recipe_create {
 // 2. Attach a cover image
 image_upload {
   "recipeId": "…", "fileName": "mousse.jpg", "role": "cover",
-  "mimeType": "image/jpeg", "contentBase64": "/9j/4AAQ…"
+  "url": "https://example.com/mousse.jpg"
 }
 
 // 3. Attach an image to the first step
