@@ -86,13 +86,11 @@ export class LibraryDetailComponent implements OnInit {
     ),
   );
 
-  protected imgLoader(img: LibraryImage): (() => Observable<Blob>) | null {
-    if (!img.id) {
-      return null;
-    }
-    const imageId = img.id;
-    return () => this.api.downloadImage(this.kind(), this.id(), imageId);
-  }
+  /** Computed: a new function on each render would download the image again, endlessly. */
+  protected readonly imgLoader = computed<(() => Observable<Blob>) | null>(() => {
+    const imageId = this.image()?.id;
+    return imageId ? () => this.api.downloadImage(this.kind(), this.id(), imageId) : null;
+  });
 
   protected rename(): void {
     if (this.name.invalid || this.saving()) {
