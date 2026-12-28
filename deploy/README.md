@@ -58,6 +58,17 @@ Check: `curl https://flav.example.com/api/v1/health` answers 200 (503 when the d
 
 Only `flav-ui` publishes a port. The database sits on an internal network that only `flav` can reach.
 
+The `flav` container starts as root for a moment, to give the `attachments` and `logs` volumes to an unprivileged user, also
+named `flav` (uid 1000), then runs the app as that user. An install made with an older image, which ran as root, needs no
+manual step: the first start changes the owner of the existing photos, and rolling back still works.
+
+- `docker compose exec flav ...` still opens a root shell; add `-u flav` to act as the app. `docker compose top flav` shows
+  the user of the app.
+- A file you mount yourself (`config.prod.yml`, the GeoLite2 database) must be readable by uid 1000: `chmod 644` it.
+  Otherwise the app starts without it, and only the logs say so.
+- Do not set `user:` or drop the capabilities of `flav` in `compose.override.yml` before that first start: the owner could
+  not be changed, and new photos would be refused.
+
 ## Update
 
 ```sh
@@ -92,8 +103,10 @@ is gone from the app, but stays in that last dump.
 
   ```sh
   docker compose exec -T flav tar -cz -C /root/data attachments > attachments.tar.gz    # back up
-  docker compose exec -T flav tar -xz -C /root/data < attachments.tar.gz                # restore
+  docker compose exec -T -u flav flav tar -xz -C /root/data < attachments.tar.gz        # restore
   ```
+
+  Without `-u flav`, the restored files can belong to root and new photos are refused until `docker compose restart flav`.
 
   Copy them at the same time as the database: the database only stores their names.
 - `.env`
