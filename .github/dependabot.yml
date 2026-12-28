@@ -17,6 +17,10 @@ updates:
       angular:
         patterns:
           - "@angular/*"
+      # The loader requires the matching core version
+      ngx-translate:
+        patterns:
+          - "@ngx-translate/*"
     # These majors must be upgraded together, with `ng update`: do them by hand
     ignore:
       - dependency-name: "@angular/*"
