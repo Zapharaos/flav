@@ -37,7 +37,7 @@ docker compose -f ../backend/docker-compose.dev.yml exec postgres createdb -U po
 
 ## Authentication
 
-The backend issues a 12-hour JWT, without refresh token, in an HttpOnly cookie: the app cannot read it, and the browser
+The backend issues a 30-day JWT, without refresh token, in an HttpOnly cookie: the app cannot read it, and the browser
 sends it with the API requests. `localStorage` only remembers that a session was opened (`flav_signed_in`). A 401 logs the user out and returns to `/login`.
 
 ## Docker image

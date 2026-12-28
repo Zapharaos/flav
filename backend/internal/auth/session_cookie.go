@@ -11,7 +11,7 @@ import (
 
 const (
 	sessionCookie = "flav_session"
-	sessionTTL    = 12 * time.Hour
+	sessionTTL    = 30 * 24 * time.Hour
 )
 
 // setSessionCookie gives the JWT to the browser out of reach of JavaScript. An empty one removes it.
