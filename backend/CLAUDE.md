@@ -66,6 +66,10 @@ only course and diet are controlled this way.
 - A change of email or password, and the setup of two-factor authentication, go through
   `reauthenticate` (current password, then second factor). `PUT /user/me` has no email on purpose. Answer 400, not 401, to a wrong code: the
   UI logs out on a 401.
+- **Session cookie** (`internal/auth/session_cookie.go`): every login answers with `renderLogin`, which puts the
+  JWT in the HttpOnly cookie `flav_session` and only shows it to scripts, which use the `Authorization` header. Never
+  send it to a page. `router.crossOriginProtection` refuses the writes from other sites, so a GET must not change
+  anything.
 - A change of password goes through `auth.SignOutEverywhere` (sessions and MCP tokens). A revoked
   session is refused from `user_sessions`: the in-memory key-value store does not outlive a restart.
 - An administrator cannot give, take away or act on more rights than their own: a new route on

@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { catchError, finalize, map, switchMap, tap } from 'rxjs/operators';
 
 import {
@@ -18,12 +18,14 @@ import {
 import { environment } from '@environments/environment';
 
 import { isApiError } from './api-error';
-import { TokenStorage } from './token-storage.service';
+
+/** Tells that a session was opened: its cookie cannot be read from here. */
+const SESSION_KEY = 'flav_signed_in';
 
 /**
  * Single source of truth for the authentication state.
  *
- * The JWT itself is attached to outgoing API requests by the auth interceptor;
+ * The session itself is an HttpOnly cookie the browser sends with the API requests;
  * this service owns the *user* state (signals) and the auth lifecycle
  * (login / register / SSO / profile / password / sessions / logout).
  */
@@ -31,7 +33,6 @@ import { TokenStorage } from './token-storage.service';
 export class AuthService {
   private readonly authApi = inject(AuthApiService);
   private readonly usersApi = inject(UsersApiService);
-  private readonly tokenStorage = inject(TokenStorage);
   private readonly router = inject(Router);
 
   private readonly _currentUser = signal<UsersUserWithRoles | null>(null);
@@ -51,15 +52,6 @@ export class AuthService {
   readonly avatarVersion = this._avatarVersion.asReadonly();
   /** True once a user object has been resolved into memory. */
   readonly isAuthenticated = computed(() => this._currentUser() !== null);
-  /**
-   * The current JWT as a reactive signal. Re-evaluates whenever the user
-   * session changes (login / logout / forceLogout), making it safe to read
-   * inside template expressions.
-   */
-  readonly token = computed(() => {
-    this._currentUser(); // dependency: re-run whenever the session changes
-    return this.tokenStorage.get();
-  });
   /** Whether the account is linked to an external identity provider (SSO). */
   readonly isSso = computed(() => !!this._currentUser()?.isSso);
   /**
@@ -109,9 +101,13 @@ export class AuthService {
     return perms.has('*') || permissions.some((p) => perms.has(p));
   }
 
-  /** Is a JWT present in storage (even if the user is not yet hydrated). */
-  hasToken(): boolean {
-    return !!this.tokenStorage.get();
+  constructor() {
+    localStorage.removeItem('flav_token'); // where the session was before the cookie
+  }
+
+  /** Was a session opened in this browser (it may have expired, and the user may not be hydrated yet). */
+  hasSession(): boolean {
+    return localStorage.getItem(SESSION_KEY) === 'true';
   }
 
   /** What the login and register pages offer: open signups, SSO providers. */
@@ -120,7 +116,7 @@ export class AuthService {
   }
 
   /**
-   * Password login: exchange credentials for a JWT then hydrate the user.
+   * Password login: open a session then hydrate the user.
    * Emits false when the second factor is still required (see `challenge`).
    */
   login(email: string, password: string): Observable<boolean> {
@@ -148,7 +144,7 @@ export class AuthService {
   }
 
   /**
-   * Exchange the one-time SSO handoff code for a JWT then hydrate the user.
+   * Exchange the one-time SSO handoff code for a session then hydrate the user.
    * Emits false when the second factor is still required (see `challenge`).
    */
   ssoExchange(code: string): Observable<boolean> {
@@ -229,17 +225,17 @@ export class AuthService {
     return this.authApi.revokeUserSession(jti);
   }
 
-  /** Terminate the current session server-side, then wipe local state. */
+  /** Terminate the session, then wipe local state. On an error the user stays signed in: only the server can remove the cookie. */
   logout(): Observable<unknown> {
-    return this.authApi.logoutUser().pipe(finalize(() => this.resetSession()));
+    return this.authApi.logoutUser().pipe(tap(() => this.resetSession()));
   }
 
   /** Permanently delete the account; sessions are invalidated server-side. */
   deleteAccount(): Observable<unknown> {
-    return this.usersApi.deleteUserSelf().pipe(finalize(() => this.resetSession()));
+    return this.usersApi.deleteUserSelf().pipe(tap(() => this.resetSession()));
   }
 
-  /** Clear local state without navigating (used by guards on invalid tokens). */
+  /** Clear local state without navigating (used by guards on an expired session). */
   invalidateSession(): void {
     this.resetSession();
   }
@@ -255,16 +251,13 @@ export class AuthService {
       this.challenge.set(res.challengeToken);
       return of(false);
     }
-    if (!res.token) {
-      return throwError(() => new Error('missing-token'));
-    }
     this.challenge.set(null);
-    this.tokenStorage.set(res.token);
+    localStorage.setItem(SESSION_KEY, 'true');
     return this.loadMe().pipe(map(() => true));
   }
 
   private resetSession(): void {
-    this.tokenStorage.clear();
+    localStorage.removeItem(SESSION_KEY);
     this._currentUser.set(null);
     this._loaded.set(true);
     this._sessionEnded.next();
@@ -272,11 +265,11 @@ export class AuthService {
 }
 
 /**
- * Shared guard helper: hydrate the user from an existing token.
- * Resolves to true on success, false on failure. The token is only cleared when the
+ * Shared guard helper: hydrate the user from an open session.
+ * Resolves to true on success, false on failure. The session is only forgotten when the
  * server refuses it: it is still valid if the server is merely unavailable.
  */
-export function hydrateFromToken(auth: AuthService): Observable<boolean> {
+export function hydrateSession(auth: AuthService): Observable<boolean> {
   return auth.loadMe().pipe(
     map(() => true),
     catchError((err: unknown) => {

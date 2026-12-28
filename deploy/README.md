@@ -118,6 +118,8 @@ is gone from the app, but stays in that last dump.
 
 - Everything in [`backend/config/config.yaml`](../backend/config/config.yaml) can be overridden from `.env` with the
   `FLAV_` prefix: `logger.level` becomes `FLAV_LOGGER_LEVEL`. Lists are separated by spaces.
+- Open the app at `FLAV_PUBLIC_URL` only. When it is `https`, signing in through a plain `http` address does not work: the
+  browser does not keep the session.
 - Sign-up is closed in `.env.example` (`FLAV_AUTH_REGISTRATION_ENABLED=false`), which also locks the **Signups** switch of the
   administration. Set it to `true` to open sign-up, then close and reopen it with that switch. Single sign-on creates accounts
   at the first login either way, unless the switch is off.

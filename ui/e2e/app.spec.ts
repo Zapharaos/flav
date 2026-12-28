@@ -49,6 +49,36 @@ test('logs in, without contacting another site', async ({ page, baseURL }) => {
   expect(external).toEqual([]);
 });
 
+test('keeps the session out of reach of the page, until the sign-out', async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem('flav_token', 'old')); // left by an older version
+  const answered = page.waitForResponse((r) => r.url().endsWith('/auth/token'));
+  await login(page);
+  expect(await (await answered).json()).toEqual({});
+  const session = (await context.cookies()).find((c) => c.name === 'flav_session')!;
+  expect(session).toMatchObject({ httpOnly: true, sameSite: 'Strict' });
+  expect(await page.evaluate(() => document.cookie + JSON.stringify(localStorage))).not.toMatch(/eyJ|flav_token|flav_session/);
+
+  await page.goto('/app/profile/account');
+  await page.reload();
+  const signOut = page.getByRole('main').getByRole('button', { name: 'Sign out' });
+  await page.route('**/me/logout', (route) => route.abort());
+  await signOut.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Something went wrong' })).toBeVisible(); // still signed in, and told so
+  await page.unroute('**/me/logout');
+  await signOut.click();
+  await expect(page).toHaveURL(/\/login/);
+  expect((await context.cookies()).map((c) => c.name)).not.toContain('flav_session');
+  const reused = await page.request.get('/api/v1/user/me', { headers: { Cookie: `flav_session=${session.value}` } });
+  expect(reused.status()).toBe(401);
+
+  await login(page);
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('sign out');
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect((await context.cookies()).map((c) => c.name)).not.toContain('flav_session');
+});
+
 test('creates a recipe', async ({ page }) => {
   const title = unique('Apple pie');
   await login(page);
@@ -150,16 +180,14 @@ test('goes from a menu to a shopping list', async ({ page, request }) => {
   await expect(line.getByRole('checkbox')).toBeChecked();
 });
 
-test('chooses the families that see a wish or a recipe', async ({ page, request }) => {
+test('chooses the families that see a wish or a recipe', async ({ page }) => {
   const label = unique('Curry');
   const [home, parents] = [unique('Home'), unique('Parents')];
-  const signedIn = page.waitForResponse((r) => r.url().endsWith('/auth/token'));
-  await login(page); // its token is reused below: sign-ins are limited per minute
-  const { token } = await (await signedIn).json();
-  const headers = { Authorization: `Bearer ${token}` };
+  await login(page);
+  const request = page.request; // shares the session of the page
   const families: string[] = [];
   for (const name of [home, parents]) {
-    families.push((await (await request.post('/api/v1/user/families', { headers, data: { name } })).json()).id);
+    families.push((await (await request.post('/api/v1/user/families', { data: { name } })).json()).id);
   }
 
   try {
@@ -182,25 +210,25 @@ test('chooses the families that see a wish or a recipe', async ({ page, request 
     const saved = page.waitForResponse((r) => r.url().endsWith('/wishes') && r.request().method() === 'POST');
     await page.keyboard.press('Enter');
     const wish = await (await saved).json();
-    const shares = await request.get(`/api/v1/user/wishes/${wish.id}/family-shares`, { headers });
+    const shares = await request.get(`/api/v1/user/wishes/${wish.id}/family-shares`);
     expect(await shares.json()).toContain(families[0]);
     expect(await shares.json()).not.toContain(families[1]);
-    await request.delete(`/api/v1/user/wishes/${wish.id}`, { headers });
+    await request.delete(`/api/v1/user/wishes/${wish.id}`);
 
     // Same chips in the share dialog, where each click is saved at once
-    const recipe = await (await request.post('/api/v1/user/recipes', { headers, data: { title: label, status: 'published' } })).json();
+    const recipe = await (await request.post('/api/v1/user/recipes', { data: { title: label, status: 'published' } })).json();
     await page.goto(`/app/recipes/${recipe.id}`);
     await page.getByRole('button', { name: 'Sharing', exact: true }).first().click();
     const parentsChip = page.getByRole('dialog').getByRole('button', { name: parents });
     await expect(parentsChip).toHaveAttribute('aria-pressed', 'true');
     await parentsChip.click();
     await expect(parentsChip).toHaveAttribute('aria-pressed', 'false');
-    const recipeShares = await request.get(`/api/v1/user/recipes/${recipe.id}/family-shares`, { headers });
+    const recipeShares = await request.get(`/api/v1/user/recipes/${recipe.id}/family-shares`);
     expect(await recipeShares.json()).not.toContain(families[1]);
-    await request.delete(`/api/v1/user/recipes/${recipe.id}`, { headers });
+    await request.delete(`/api/v1/user/recipes/${recipe.id}`);
   } finally {
     // The database is kept between runs: leftover families would pile up in every selector
-    for (const id of families) await request.delete(`/api/v1/user/families/${id}`, { headers });
+    for (const id of families) await request.delete(`/api/v1/user/families/${id}`);
   }
 });
 
@@ -212,14 +240,12 @@ test('offers to share the existing recipes when joining a family', async ({ page
   });
   expect(registered.status()).toBe(201);
 
-  const signedIn = page.waitForResponse((r) => r.url().endsWith('/auth/token'));
   await page.goto('/login');
   await fillLogin(page, guest.password, guest.email);
-  const headers = { Authorization: `Bearer ${(await (await signedIn).json()).token}` };
   await expect(page).toHaveURL(/\/app\//);
   const recipes: string[] = [];
   for (const title of ['Tart', 'Crème brûlée']) {
-    recipes.push((await (await request.post('/api/v1/user/recipes', { headers, data: { title, status: 'published' } })).json()).id);
+    recipes.push((await (await page.request.post('/api/v1/user/recipes', { data: { title, status: 'published' } })).json()).id);
   }
 
   const login = await request.post('/api/v1/auth/token', { data: admin });
@@ -233,7 +259,7 @@ test('offers to share the existing recipes when joining a family', async ({ page
     const question = page.getByRole('dialog', { name: `Share your recipes with ${family}?` });
     await expect(question).toContainText('You have 2 recipes.');
     const shares = async (recipe: string) =>
-      (await request.get(`/api/v1/user/recipes/${recipe}/family-shares`, { headers })).json();
+      (await page.request.get(`/api/v1/user/recipes/${recipe}/family-shares`)).json();
     expect(await shares(recipes[0])).toEqual([]);
 
     // Everything is ticked at first; the search ignores accents and keeps the ticks it hides
@@ -264,6 +290,6 @@ test('offers to share the existing recipes when joining a family', async ({ page
     await request.delete(`/api/v1/user/recipes/${original.id}`, { headers: asAdmin });
   } finally {
     await request.delete(`/api/v1/user/families/${id}`, { headers: asAdmin });
-    for (const recipe of recipes) await request.delete(`/api/v1/user/recipes/${recipe}`, { headers });
+    for (const recipe of recipes) await page.request.delete(`/api/v1/user/recipes/${recipe}`);
   }
 });

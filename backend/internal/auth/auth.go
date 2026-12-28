@@ -29,6 +29,7 @@ const CheckHeader = 1
 // JwtToken is the answer of a login: either the JWT, or a challenge to complete with
 // POST /auth/token/2fa when the account has two-factor authentication.
 type JwtToken struct {
+	// Token is left out for a browser, which gets it in an HttpOnly cookie
 	Token             string `json:"token,omitempty"`
 	TwoFactorRequired bool   `json:"twoFactorRequired,omitempty"`
 	ChallengeToken    string `json:"challengeToken,omitempty"`
@@ -95,7 +96,7 @@ func (a *Auth) Authenticate(user users.UserFormSignIn) (JwtToken, error) {
 // (JWT ID) claim so individual sessions can be tracked and revoked.
 func (a *Auth) GenerateToken(user users.User) (JwtToken, error) {
 	jti := uuid.New()
-	exp := time.Now().Add(time.Hour * 12)
+	exp := time.Now().Add(sessionTTL)
 	claims := &jwt.MapClaims{
 		"exp": jwt.NewNumericDate(exp),
 		"iat": jwt.NewNumericDate(time.Now()),
@@ -165,12 +166,17 @@ func (a *Auth) ValidateToken(tokenString string) (jwt.MapClaims, error) {
 // Middleware is a middleware to authenticate and validate JWT tokens
 func (a *Auth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Header only: a URL ends up in the logs and the browser history.
+		// Never from the URL, which ends up in the logs and the browser history.
 		var tokenString string
 		if a.checks&CheckHeader != 0 {
 			tokenString = r.Header.Get("Authorization")
 			// Strip "Bearer " prefix per RFC 7235 — clients may send either format.
 			tokenString = strings.TrimPrefix(tokenString, "Bearer ")
+		}
+		if tokenString == "" {
+			if cookie, err := r.Cookie(sessionCookie); err == nil {
+				tokenString = cookie.Value
+			}
 		}
 
 		if tokenString == "" {
@@ -250,6 +256,9 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		// Without an Authorization header, a shared cache may otherwise keep the answer.
+		w.Header().Set("Cache-Control", "private")
+
 		go func() {
 			if err := users.R().UpdateLastActivity(userId); err != nil {
 				zap.L().Warn("failed to update last_activity_at", zap.String("userID", userId.String()), zap.Error(err))
@@ -276,7 +285,7 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 //
 //	@ID				GetToken
 //	@Summary		Get a JWT token (authenticate)
-//	@Description	Authenticates a user with email + password and returns a JWT token.
+//	@Description	Authenticates a user with email + password. The JWT is set in the HttpOnly cookie flav_session, and returned in the body when the request does not come from a browser.
 //	@Description	When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa.
 //	@Description	After repeated failed attempts from one address, or many more from any, HTTP 429 is returned with a Retry-After header (seconds).
 //	@Tags			Auth
@@ -362,7 +371,7 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	render.JSON(w, r, token)
+	renderLogin(w, r, token)
 }
 
 // CompleteLogin performs the post-authentication steps shared by every login
