@@ -102,7 +102,7 @@ func htmlToPDF(ctx context.Context, browser, htmlPath, pdfPath string) error {
 		"--print-to-pdf=" + pdfPath,
 	}
 	if os.Geteuid() == 0 {
-		// Chromium refuses to start as root (the Docker image) with its sandbox on.
+		// Chromium refuses to start as root with its sandbox on.
 		args = append(args, "--no-sandbox")
 	}
 	args = append(args, fileURL)

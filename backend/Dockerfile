@@ -25,11 +25,18 @@ FROM alpine:3.25
 WORKDIR /root/
 
 # Install tzdata so time.LoadLocation works for IANA timezones (e.g. "Europe/Paris")
-# and Chromium with a font for the recipe PDF export
-RUN apk --no-cache add tzdata ca-certificates chromium font-noto
+# and Chromium with a font for the recipe PDF export. su-exec drops root in the entrypoint
+RUN apk --no-cache add tzdata ca-certificates chromium font-noto su-exec
 
-# Create logs directory
-RUN mkdir -p /root/logs
+# The app runs as "flav". It stays in /root, where the volumes of existing installs are mounted,
+# so that user must be able to enter it (700 by default)
+RUN adduser -D -u 1000 flav && \
+    chmod 755 /root && \
+    mkdir -p logs data/attachments && \
+    chown flav:flav logs data/attachments
+
+# Docker blocks the user namespaces that the sandbox of Chromium needs. Read by Alpine's launcher
+ENV CHROMIUM_USER_FLAGS=--no-sandbox
 
 # Copy the binary from the build stage
 COPY --from=build /app/bin/flav-backend .
@@ -46,5 +53,8 @@ EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
     CMD wget -q -O /dev/null http://127.0.0.1:3000/api/v1/health || exit 1
 
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/
+
 # Command to run
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["./flav-backend"]
