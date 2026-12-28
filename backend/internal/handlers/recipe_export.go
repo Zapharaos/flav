@@ -227,7 +227,7 @@ func allOwnRecipes(userID uuid.UUID) ([]recipes.RecipeWithRelations, error) {
 func writeRecipePDF(w http.ResponseWriter, r *http.Request, recipe recipes.RecipeWithRelations) {
 	cover := loadCoverImage(recipe)
 
-	pdfPath, cleanup, err := recipeexport.RecipePDF(recipe, cover, recipeexport.Language(r.Header.Get("Accept-Language")))
+	pdfPath, cleanup, err := recipeexport.RecipePDF(r.Context(), recipe, cover, recipeexport.Language(r.Header.Get("Accept-Language")))
 	if err != nil {
 		if errors.Is(err, recipeexport.ErrNoBrowser) {
 			render.NotImplemented(w, r)

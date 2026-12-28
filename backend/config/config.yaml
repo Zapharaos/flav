@@ -246,9 +246,8 @@ redis:
   # Whether to use Redis for the ephemeral key-value store (JWT revocation, SSO
   # login flow state, failed-login throttle). When false (default), an in-process
   # store is used instead: no Redis container needed — lighter to run on a small
-  # host. Trade-offs of the in-process store: state is lost on restart (a revoked
-  # but unexpired JWT could work again until it expires; in-flight SSO logins must
-  # be retried; soft-lock counters reset) and it is NOT shared across replicas.
+  # host. Trade-offs of the in-process store: state is lost on restart (in-flight SSO
+  # logins must be retried; soft-lock counters reset) and it is NOT shared across replicas.
   # Enable this only when running multiple backend instances behind a load balancer.
   # Default value: false
   enabled: false
@@ -378,17 +377,22 @@ mcp:
 # Security configuration
 security:
 
-  # Soft lock: temporarily lock an account after repeated failed login attempts.
+  # Soft lock: temporarily refuse the logins to an account after repeated failed attempts.
   soft_lock:
 
-    # Number of failed login attempts within the window before the account is locked.
+    # Failed attempts within the window, from one address, before the account is locked for that address.
     # Default value: 5
     failed_attempts: 5
+
+    # Failed attempts within the window, from all addresses, before the account is locked for everyone.
+    # Low, it lets anyone lock someone else out.
+    # Default value: 50
+    account_failed_attempts: 50
 
     # Rolling window (in minutes) during which failures are counted.
     # Default value: 15
     window_minutes: 15
 
-    # How long the account is locked after reaching the threshold (in minutes).
+    # How long the lock lasts after reaching either threshold (in minutes).
     # Default value: 30
     lock_duration_minutes: 30

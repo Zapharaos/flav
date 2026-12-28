@@ -276,6 +276,7 @@ func (r *PostgresRepository) ListWishes(viewerID uuid.UUID, filter WishFilter) (
 	if limit == 0 {
 		limit = defaultLimit
 	}
+	limit = min(limit, maxLimit)
 	rows, err := r.conn.Query(
 		fmt.Sprintf(`SELECT `+wishSelect+wishJoins+`
 		 WHERE `+where+`

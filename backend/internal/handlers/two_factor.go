@@ -274,6 +274,9 @@ func DisableAdminUserTwoFactor(w http.ResponseWriter, r *http.Request) {
 		render.BadRequest(w, r, ErrOwnAccount)
 		return
 	}
+	if !canManageUser(w, r, userID) {
+		return
+	}
 	enabled, err := twofactor.Enabled(userID)
 	if err == nil && !enabled {
 		err = twofactor.ErrNotEnabled

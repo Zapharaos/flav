@@ -125,7 +125,7 @@ export class AuthService extends BaseService {
 
     /**
      * Change the authenticated user\&#39;s password
-     * Updates the password of the currently authenticated user. The current password must be supplied along with the new password and its confirmation, plus a code (authenticator app or recovery code) when two-factor authentication is enabled. All existing sessions are invalidated on success. SSO users cannot use this endpoint.
+     * Updates the password of the currently authenticated user. The current password must be supplied along with the new password and its confirmation, plus a code (authenticator app or recovery code) when two-factor authentication is enabled. All existing sessions and MCP tokens are revoked on success. SSO users cannot use this endpoint.
      * @endpoint put /api/v1/user/me/password
      * @param body current password + new password + confirmation
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -248,7 +248,7 @@ export class AuthService extends BaseService {
 
     /**
      * Get a JWT token (authenticate)
-     * Authenticates a user with email + password and returns a JWT token. When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa. After repeated failed attempts the account is soft-locked and HTTP 429 is returned with a Retry-After header (seconds).
+     * Authenticates a user with email + password and returns a JWT token. When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa. After repeated failed attempts from one address, or many more from any, HTTP 429 is returned with a Retry-After header (seconds).
      * @endpoint post /api/v1/auth/token
      * @param user email &amp; password (json)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

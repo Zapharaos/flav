@@ -904,22 +904,6 @@ func (mr *MockRepositoryMockRecorder) ListReferences(userID, kind any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListReferences", reflect.TypeOf((*MockRepository)(nil).ListReferences), userID, kind)
 }
 
-// ListSharedWithMe mocks base method.
-func (m *MockRepository) ListSharedWithMe(viewerID uuid.UUID, filter recipes.ListFilter) ([]recipes.SharedRecipe, int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListSharedWithMe", viewerID, filter)
-	ret0, _ := ret[0].([]recipes.SharedRecipe)
-	ret1, _ := ret[1].(int64)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
-}
-
-// ListSharedWithMe indicates an expected call of ListSharedWithMe.
-func (mr *MockRepositoryMockRecorder) ListSharedWithMe(viewerID, filter any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSharedWithMe", reflect.TypeOf((*MockRepository)(nil).ListSharedWithMe), viewerID, filter)
-}
-
 // ListUtensilImages mocks base method.
 func (m *MockRepository) ListUtensilImages(utensilID uuid.UUID) ([]recipes.UtensilImage, error) {
 	m.ctrl.T.Helper()
@@ -1050,6 +1034,22 @@ func (m *MockRepository) RecipeCovers(ids []uuid.UUID, limit int) ([]recipes.Col
 func (mr *MockRepositoryMockRecorder) RecipeCovers(ids, limit any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecipeCovers", reflect.TypeOf((*MockRepository)(nil).RecipeCovers), ids, limit)
+}
+
+// RecipeOwner mocks base method.
+func (m *MockRepository) RecipeOwner(viewerID, recipeID uuid.UUID) (uuid.UUID, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RecipeOwner", viewerID, recipeID)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// RecipeOwner indicates an expected call of RecipeOwner.
+func (mr *MockRepositoryMockRecorder) RecipeOwner(viewerID, recipeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecipeOwner", reflect.TypeOf((*MockRepository)(nil).RecipeOwner), viewerID, recipeID)
 }
 
 // RecipeVersions mocks base method.

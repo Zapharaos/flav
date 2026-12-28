@@ -17,7 +17,7 @@ Saisissez votre adresse e-mail et votre mot de passe, puis cliquez sur **Se conn
 
 - **Se connecter avec…** : si votre Flav est relié à un autre service de connexion, un bouton à son nom apparaît sous le formulaire. Il vous envoie vers ce service, puis vous ramène dans Flav, déjà connecté. La première fois, si un compte Flav protégé par l'authentification à deux facteurs utilise déjà votre adresse e-mail, Flav demande son code une seule fois.
 - **Authentification à deux facteurs** : si vous l'avez activée, saisissez le code à 6 chiffres affiché par votre application d'authentification. Sans votre téléphone, cliquez sur **Utiliser un code de récupération** et saisissez l'un des codes que vous avez conservés : chacun ne sert qu'une fois. Voir [Profil, paramètres et notifications](10-profile-settings-notifications.md).
-- **Trop d'essais** : après plusieurs mots de passe erronés, le compte est verrouillé un moment. Le message vous indique quand réessayer.
+- **Trop d'essais** : après plusieurs mots de passe erronés, vous ne pouvez plus vous connecter depuis le même endroit pendant un moment. Après beaucoup d'autres, d'où qu'ils viennent, le compte est verrouillé pour tout le monde. Le message vous indique quand réessayer.
 
 ## Mot de passe oublié
 

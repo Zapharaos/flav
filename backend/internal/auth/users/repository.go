@@ -72,6 +72,9 @@ type Repository interface {
 	// should only be logged.
 	TouchUserSession(jti uuid.UUID) error
 
+	// IsSessionRevoked reports whether a session was revoked (false when it is unknown).
+	IsSessionRevoked(jti uuid.UUID) (bool, error)
+
 	// RevokeUserSession marks a session as revoked scoped to userID. Returns
 	// the session's expires_at so the caller can set a Redis TTL.
 	// Returns sql.ErrNoRows if the session does not exist or is already revoked.

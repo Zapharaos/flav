@@ -44,6 +44,7 @@ export * from './handlersTwoFactorCodeRequest';
 export * from './handlersTwoFactorSetupRequest';
 export * from './handlersUpdateSSORequest';
 export * from './handlersUpdateSignupRequest';
+export * from './handlersVideoTicket';
 export * from './handlersWishListResult';
 export * from './handlersWishToMealPlanResult';
 export * from './handlersWishToShoppingListResult';

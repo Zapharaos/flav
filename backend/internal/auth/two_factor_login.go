@@ -138,7 +138,7 @@ func (a *Auth) GetTokenTwoFactor(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	go clearFailedLoginCounter(context.WithoutCancel(ctx), user.Email)
+	go clearFailedLoginCounter(r, user.Email)
 	token, err := a.CompleteLogin(r, user)
 	if err != nil {
 		render.Error(w, r, err, "GetTokenTwoFactor")

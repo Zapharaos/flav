@@ -16,6 +16,11 @@ func UploadUtensilImage(userID, utensilID uuid.UUID, fileName, mimeType string, 
 		return recipes.UtensilImage{}, ErrStorageUnavailable
 	}
 
+	mimeType, src = sniffMIME(mimeType, src)
+	if !containsMIME(AllowedImageMIMEs(), mimeType) {
+		return recipes.UtensilImage{}, recipes.ErrMIMENotAllowed
+	}
+
 	fileName = SanitizeFileName(fileName)
 	imgID := uuid.New()
 	key := "utensils/" + utensilID.String() + "/" + imgID.String() + filepath.Ext(fileName)

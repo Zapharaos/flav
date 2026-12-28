@@ -19,14 +19,14 @@ Recherchez un utilisateur et ouvrez sa fiche pour :
 
 - corriger son nom ou son adresse e-mail ;
 - choisir ses **rôles** ;
-- **réinitialiser son mot de passe** : saisissez-en un nouveau et transmettez-le-lui vous-même, car Flav n'envoie pas d'e-mail. Tous ses appareils sont déconnectés ;
+- **réinitialiser son mot de passe** : saisissez-en un nouveau et transmettez-le-lui vous-même, car Flav n'envoie pas d'e-mail. Tous ses appareils sont déconnectés et les jetons de ses assistants IA sont révoqués ;
 - **désactiver l'authentification à deux facteurs**, si la personne a perdu à la fois son téléphone et ses codes de récupération. Vérifiez que la demande vient bien d'elle : le mot de passe suffit ensuite pour se connecter ;
 - voir ses sessions et les **révoquer** ;
 - **supprimer** le compte. C'est définitif.
 
 Pour votre propre adresse e-mail, votre mot de passe et votre authentification à deux facteurs, passez par l'onglet **Sécurité** de votre profil.
 
-Un utilisateur marqué **Verrouillé** a saisi trop de mots de passe erronés. Le compte se déverrouille tout seul après un moment.
+Un utilisateur marqué **Verrouillé** a reçu un très grand nombre de mots de passe erronés, saisis par lui ou par quelqu'un d'autre. Le compte se déverrouille tout seul après un moment.
 
 ## Inscriptions
 
@@ -48,13 +48,15 @@ Un **rôle** est un ensemble de permissions que l'on donne à des utilisateurs. 
 
 Les permissions correspondent à des fonctions de Flav : en créer ou en supprimer une n'ajoute ni ne retire aucune fonction. En général, il suffit de travailler avec les rôles.
 
-> **Attention à `admin.settings.update`.** Cette permission donne presque tous les pouvoirs : la personne qui l'a peut régler l'authentification unique pour qu'un rôle du fournisseur rende ses membres administrateurs. Ne la donnez qu'à des personnes à qui vous confieriez l'administration.
+Vous ne pouvez pas donner une permission que vous n'avez pas, ni modifier le compte, le mot de passe ou les rôles d'une personne qui a plus de permissions que vous.
 
 ## Authentification unique
 
+Seul un super administrateur (permission `*`) peut modifier ces réglages : le fournisseur décide qui se connecte, et avec quels rôles. Avec `admin.settings.read`, vous pouvez seulement les voir.
+
 Vous pouvez relier Flav à un fournisseur OpenID Connect (Authelia, Authentik, Keycloak…), pour que chacun se connecte avec son compte habituel.
 
-1. Chez le fournisseur, créez un client pour Flav et déclarez l'adresse de redirection : l'adresse publique de l'API de Flav suivie de `/api/v1/auth/sso/panel/callback`.
+1. Chez le fournisseur, créez un client pour Flav et déclarez l'adresse de redirection : l'adresse publique de Flav, celle que vos utilisateurs ouvrent, suivie de `/api/v1/auth/sso/panel/callback`.
 2. Dans **Authentification unique**, remplissez **Nom du fournisseur (bouton de connexion)**, **URL de l'émetteur**, **ID client**, **Secret client** et **URL de redirection**.
 3. Si besoin, sous **Rôles**, choisissez les **Rôles autorisés**, les **Rôles administrateur** et la **Correspondance des rôles** entre le fournisseur et Flav.
 4. Activez **Activer l'authentification unique** et enregistrez.

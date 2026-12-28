@@ -201,10 +201,9 @@ type Repository interface {
 	// GetSharedRecipe returns a recipe the viewer can access (owner or shared) with
 	// the viewer's effective permission. found is false when there is no access.
 	GetSharedRecipe(viewerID, recipeID uuid.UUID) (RecipeWithRelations, string, bool, error)
-	// ListSharedWithMe returns a filtered, sorted, paginated page of the recipes
-	// shared with the viewer (recipe-, notebook- or collection-level), annotated with
-	// the owner and effective permission, plus the total match count.
-	ListSharedWithMe(viewerID uuid.UUID, filter ListFilter) ([]SharedRecipe, int64, error)
+	// RecipeOwner returns the owner of a recipe the viewer can access, without loading the
+	// recipe. found is false when there is no access.
+	RecipeOwner(viewerID, recipeID uuid.UUID) (ownerID uuid.UUID, found bool, err error)
 	// ListAccessibleRecipes returns a filtered, sorted, paginated page of every recipe
 	// the viewer can access (owned + shared), deduplicated, plus the total match count.
 	// excludeIDs drops recipes already used; a SortRandom sort shuffles the rows (used by

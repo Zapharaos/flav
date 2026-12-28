@@ -100,7 +100,7 @@
             <h2 class="text-base font-semibold m-0">{{ 'admin.users.sessions' | translate }}</h2>
             <p class="text-xs text-surface-500 m-0">{{ 'admin.users.sessionsDesc' | translate }}</p>
           </div>
-          @if (sessions().length) {
+          @if (canUpdate && sessions().length) {
             <p-button size="small" severity="danger" [outlined]="true" icon="pi pi-ban" [label]="'admin.users.revokeAll' | translate" [loading]="revokingAll()" (onClick)="confirmRevokeAll()" />
           }
         </div>
@@ -137,7 +137,7 @@
                       }
                     </td>
                     <td class="px-4 py-3 text-right">
-                      @if (!s.revokedAt && s.jti; as jti) {
+                      @if (canUpdate && !s.revokedAt && s.jti; as jti) {
                         <p-button size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="'admin.users.revoke' | translate" [loading]="revokingJti() === jti" (onClick)="revokeSession(jti)" />
                       }
                     </td>

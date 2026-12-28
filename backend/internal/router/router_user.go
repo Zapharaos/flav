@@ -211,10 +211,9 @@ func (router *Router) buildRecipeDetails() func(r chi.Router) {
 		r.Route("/images", func(r chi.Router) {
 			r.Get("/", handlers.ListRecipeImages)
 			r.Post("/", handlers.UploadRecipeImage)
-			// GET /{imageId} is mounted at the router level with MediaMiddleware
-			// so that <video src="...?token=..."> can stream without an
-			// Authorization header; only Patch and Delete live here.
 			r.Route("/{imageId}", func(r chi.Router) {
+				r.Get("/", handlers.DownloadRecipeImage)
+				r.Post("/ticket", handlers.CreateVideoTicket)
 				r.Patch("/", handlers.PatchRecipeImage)
 				r.Delete("/", handlers.DeleteRecipeImage)
 			})

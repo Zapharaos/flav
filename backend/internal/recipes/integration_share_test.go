@@ -191,7 +191,7 @@ func TestRepoListAccessibleRecipes(t *testing.T) {
 
 // TestRepoShareNoteFollowsAccess pins the rule that replaced the per-grant include_note
 // opt-in (dropped 2026-07-10): the note is part of the recipe, so any recipient who can
-// read the recipe reads its note — through GetSharedRecipe, ListSharedWithMe and a copy.
+// read the recipe reads its note — through GetSharedRecipe, the listing and a copy.
 // A user with no grant reaches neither.
 func TestRepoShareNoteFollowsAccess(t *testing.T) {
 	repo, owner := newTestRepo(t)
@@ -241,9 +241,9 @@ func TestRepoShareNoteFollowsAccess(t *testing.T) {
 		t.Fatalf("re-share: created=%v err=%v", created, err)
 	}
 
-	shared, _, err := repo.ListSharedWithMe(viewer, ListFilter{})
+	shared, _, err := repo.ListAccessibleRecipes(viewer, ListFilter{Sources: []string{SourceShared}}, nil)
 	if err != nil {
-		t.Fatalf("ListSharedWithMe: %v", err)
+		t.Fatalf("ListAccessibleRecipes: %v", err)
 	}
 	var seen bool
 	for _, s := range shared {
@@ -255,7 +255,7 @@ func TestRepoShareNoteFollowsAccess(t *testing.T) {
 		}
 	}
 	if !seen {
-		t.Error("shared recipe missing from ListSharedWithMe")
+		t.Error("shared recipe missing from the listing")
 	}
 }
 
@@ -309,23 +309,12 @@ func TestRepoNotebookShare(t *testing.T) {
 		t.Errorf("effective perm = %q, want edit (max of read+edit)", perm)
 	}
 
-	// ListSharedWithMe returns both recipes for the viewer.
-	shared, total, err := repo.ListSharedWithMe(viewer, ListFilter{})
+	_, total, err := repo.ListAccessibleRecipes(viewer, ListFilter{Sources: []string{SourceShared}}, nil)
 	if err != nil {
-		t.Fatalf("ListSharedWithMe: %v", err)
+		t.Fatalf("ListAccessibleRecipes: %v", err)
 	}
 	if total != 2 {
-		t.Errorf("ListSharedWithMe total = %d, want 2", total)
-	}
-	seen := map[uuid.UUID]string{}
-	for _, s := range shared {
-		seen[s.ID] = s.Permission
-		if s.OwnerEmail == "" {
-			t.Errorf("shared recipe %s missing owner email", s.ID)
-		}
-	}
-	if seen[first] != SharePermEdit || seen[second] != SharePermRead {
-		t.Errorf("ListSharedWithMe perms: first=%q second=%q", seen[first], seen[second])
+		t.Errorf("shared recipes: total = %d, want 2", total)
 	}
 
 	// Revoking the notebook share leaves the recipe-level edit grant intact.

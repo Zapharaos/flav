@@ -10,6 +10,7 @@ const (
 	usersTable  = "users"
 
 	defaultLimit = 50
+	maxLimit     = 200
 )
 
 // PostgresRepository implements Repository against a PostgreSQL database.

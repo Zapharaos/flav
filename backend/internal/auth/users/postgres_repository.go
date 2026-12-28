@@ -254,6 +254,9 @@ func (r *PostgresRepository) GetAll() ([]User, error) {
 func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.UUID) error {
 	ctx := context.Background()
 	tx, err := r.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
 	result, err := dbutils.NewTransactionStatement(tx).Delete("user_roles").Where("user_id = ?", userUUID).Exec()
 	if err != nil {
 		tx.Rollback()
@@ -262,8 +265,7 @@ func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.U
 
 	// If no roles are provided, we can commit and return
 	if len(roleUUIDs) == 0 {
-		tx.Commit()
-		return nil
+		return tx.Commit()
 	}
 
 	stmt := dbutils.NewTransactionStatement(tx).Insert("user_roles").Columns("user_id", "role_id")
@@ -279,9 +281,12 @@ func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.U
 		tx.Rollback()
 		return err
 	}
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
+
+// noPasswordHash is compared when there is no password to check, so that the time of the answer
+// does not tell whether the account exists. Same cost as the real ones.
+const noPasswordHash = "$2a$12$gbJqFGKjvpoqMQ/2A5KlV.Wg5spxF.R2JdHYQKtUs4Gl7Nv3pqYlm"
 
 // Authenticate returns a User from the repository by its email and password
 func (r *PostgresRepository) Authenticate(email string, password Password) (User, bool, error) {
@@ -296,9 +301,9 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 	}
 	defer rows.Close()
 	var user User
+	var currentPass sql.NullString // NULL for an account that only logs in with SSO
 
 	if rows.Next() {
-		var currentPass string
 		err = rows.Scan(&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.LockedUntil, &user.AvatarKey, &user.AvatarMime, &user.UpdatedAt, &user.CreatedAt, &currentPass)
 
 		if err != nil {
@@ -312,11 +317,14 @@ func (r *PostgresRepository) Authenticate(email string, password Password) (User
 		}
 
 		user.HasAvatar = user.AvatarKey != nil && *user.AvatarKey != ""
+	}
 
-		err = bcrypt.CompareHashAndPassword([]byte(currentPass), []byte(password))
-		if err == nil {
-			return user, true, nil
-		}
+	hash := noPasswordHash
+	if currentPass.Valid {
+		hash = currentPass.String
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err == nil && currentPass.Valid {
+		return user, true, nil
 	}
 
 	return user, false, ErrInvalidCredentials
@@ -491,10 +499,18 @@ func (r *PostgresRepository) ListActiveUserSessions(userID uuid.UUID) ([]UserSes
 
 func (r *PostgresRepository) TouchUserSession(jti uuid.UUID) error {
 	_, err := r.conn.Exec(
-		`UPDATE user_sessions SET last_seen_at = NOW() WHERE jti = $1 AND revoked_at IS NULL`,
+		`UPDATE user_sessions SET last_seen_at = NOW()
+		 WHERE jti = $1 AND revoked_at IS NULL AND last_seen_at < NOW() - INTERVAL '1 minute'`,
 		jti,
 	)
 	return err
+}
+
+func (r *PostgresRepository) IsSessionRevoked(jti uuid.UUID) (bool, error) {
+	var revoked bool
+	err := r.conn.Get(&revoked,
+		`SELECT EXISTS(SELECT 1 FROM user_sessions WHERE jti = $1 AND revoked_at IS NOT NULL)`, jti)
+	return revoked, err
 }
 
 func (r *PostgresRepository) RevokeUserSession(jti, userID uuid.UUID) (time.Time, error) {

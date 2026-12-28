@@ -28,6 +28,7 @@ export default defineConfig({
         FLAV_SERVER_PORT: String(apiPort),
         FLAV_POSTGRES_DBNAME: 'flav_e2e',
         FLAV_LOGGER_LEVEL: 'warn',
+        FLAV_RATE_LIMIT_ENABLED: 'false', // each test logs in, all from one address
       },
     },
     {

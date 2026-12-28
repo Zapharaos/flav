@@ -753,6 +753,11 @@ definitions:
       enabled:
         type: boolean
     type: object
+  handlers.videoTicket:
+    properties:
+      ticket:
+        type: string
+    type: object
   handlers.wishListResult:
     properties:
       total:
@@ -3918,7 +3923,8 @@ paths:
       consumes:
       - application/json
       description: 'Applies to the next login, without a restart. An empty clientSecret
-        keeps the stored one, unless the issuer changes. (Permission: <b>admin.settings.update</b>)'
+        keeps the stored one, unless the issuer changes. (Permission: <b>*</b>, since
+        the provider decides who logs in and with which roles)'
       operationId: UpdateSSOSettings
       parameters:
       - description: settings
@@ -4166,8 +4172,8 @@ paths:
       - application/json
       description: 'Sets a new password for the target user without requiring the
         current one. Refused on one''s own account, unless it is an SSO one. All active
-        sessions are revoked and tokens are bulk-invalidated. Works for SSO users
-        too (adds a local credential). (Permission: <b>admin.users.password</b>)'
+        sessions and MCP tokens are revoked. Works for SSO users too (adds a local
+        credential). (Permission: <b>admin.users.password</b>)'
       operationId: ResetUserPassword
       parameters:
       - description: user ID
@@ -4291,7 +4297,7 @@ paths:
   /api/v1/admin/users/{id}/sessions:
     delete:
       description: 'Revokes every active session for the target user, immediately
-        invalidating all their tokens. (Permission: <b>admin.users.read</b>)'
+        invalidating all their tokens. (Permission: <b>admin.users.update</b>)'
       operationId: RevokeAdminUserSessions
       parameters:
       - description: user ID
@@ -4363,7 +4369,7 @@ paths:
       - Admin
   /api/v1/admin/users/{id}/sessions/{jti}:
     delete:
-      description: 'Admin revokes any user''s JWT session by JTI. (Permission: admin.users.read)'
+      description: 'Admin revokes any user''s JWT session by JTI. (Permission: admin.users.update)'
       operationId: RevokeAdminUserSession
       parameters:
       - description: user id
@@ -4943,7 +4949,7 @@ paths:
           schema:
             $ref: '#/definitions/render.ErrorResponse'
         "401":
-          description: invalid or expired code
+          description: invalid or expired code, or not the browser that logged in
           schema:
             type: string
         "404":
@@ -4965,7 +4971,7 @@ paths:
       description: |-
         Authenticates a user with email + password and returns a JWT token.
         When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa.
-        After repeated failed attempts the account is soft-locked and HTTP 429 is returned with a Retry-After header (seconds).
+        After repeated failed attempts from one address, or many more from any, HTTP 429 is returned with a Retry-After header (seconds).
       operationId: GetToken
       parameters:
       - description: email & password (json)
@@ -7477,8 +7483,8 @@ paths:
       description: Updates the password of the currently authenticated user. The current
         password must be supplied along with the new password and its confirmation,
         plus a code (authenticator app or recovery code) when two-factor authentication
-        is enabled. All existing sessions are invalidated on success. SSO users cannot
-        use this endpoint.
+        is enabled. All existing sessions and MCP tokens are revoked on success. SSO
+        users cannot use this endpoint.
       operationId: ChangePassword
       parameters:
       - description: current password + new password + confirmation
@@ -9463,6 +9469,50 @@ paths:
       security:
       - Bearer: []
       summary: Patch a recipe image
+      tags:
+      - Recipes
+      - Images
+  /api/v1/user/recipes/{id}/images/{imageId}/ticket:
+    post:
+      description: Returns a ticket for GET /videos, valid 12 hours for this video
+        only and until the session ends. It lets a video element stream the file,
+        which it cannot do with an Authorization header.
+      operationId: CreateVideoTicket
+      parameters:
+      - description: recipe id
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: video id
+        format: uuid
+        in: path
+        name: imageId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: ticket
+          schema:
+            $ref: '#/definitions/handlers.videoTicket'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      security:
+      - Bearer: []
+      summary: Create a link to play a recipe video
       tags:
       - Recipes
       - Images
@@ -12424,6 +12474,36 @@ paths:
       summary: List the authors of the wishes you can see
       tags:
       - Wishes
+  /api/v1/videos:
+    get:
+      description: Streams the video of a ticket from POST /user/recipes/{id}/images/{imageId}/ticket.
+        Range requests are supported.
+      operationId: StreamVideo
+      parameters:
+      - description: video ticket
+        in: query
+        name: ticket
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: file
+          schema:
+            type: file
+        "404":
+          description: Unknown or expired ticket
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/render.ErrorResponse'
+      summary: Play a recipe video
+      tags:
+      - Recipes
+      - Images
 securityDefinitions:
   Bearer:
     in: header

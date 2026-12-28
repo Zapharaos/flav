@@ -190,10 +190,10 @@ func TestChallengeAttemptsAreLimited(t *testing.T) {
 	if status, _, _ := codeStep(t, a, challenge, u.code(t, 0)); status != http.StatusUnauthorized {
 		t.Errorf("attempt over the limit accepted: %d", status)
 	}
-	// The failures also lock the account, like wrong passwords.
+	// The failures also lock the login, like wrong passwords.
 	waitFor(t, func() bool {
-		_, _, err := users.R().Authenticate(u.Email, testPassword)
-		return errors.Is(err, users.ErrAccountLocked)
+		status, _, _ := post(t, a.GetToken, map[string]string{"email": u.Email, "password": testPassword})
+		return status == http.StatusTooManyRequests
 	})
 }
 

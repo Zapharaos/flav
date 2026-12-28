@@ -15,7 +15,7 @@ Cliquez sur votre nom en bas du menu (ou sur votre photo, sur téléphone).
 ### Sécurité
 
 - **Adresse e-mail** : cliquez sur **Modifier**, saisissez la nouvelle adresse et votre mot de passe actuel, puis cliquez sur **Changer l'e-mail**. Cette adresse vous sert à vous connecter, et les autres l'utilisent pour partager avec vous. Flav n'envoie pas d'e-mail de confirmation : relisez-la avant de valider.
-- **Mot de passe** : cliquez sur **Modifier**, puis saisissez le mot de passe actuel et deux fois le nouveau. Vous êtes déconnecté de tous vos appareils : reconnectez-vous avec le nouveau mot de passe.
+- **Mot de passe** : cliquez sur **Modifier**, puis saisissez le mot de passe actuel et deux fois le nouveau. Vous êtes déconnecté de tous vos appareils : reconnectez-vous avec le nouveau mot de passe. Les jetons de vos [assistants IA](11-ai-assistant.md) sont aussi révoqués : créez-en de nouveaux.
 - **Authentification à deux facteurs** et **Codes de récupération** : voir ci-dessous.
 
 Si l'authentification à deux facteurs est activée, il faut aussi un code pour changer votre adresse e-mail ou votre mot de passe.

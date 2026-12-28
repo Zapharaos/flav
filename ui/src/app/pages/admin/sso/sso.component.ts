@@ -8,7 +8,6 @@ import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 
 import { SettingsService, SsoSettingsView } from '@core/api';
-import { PERM } from '@core/admin';
 import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
@@ -30,7 +29,8 @@ export class AdminSsoComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
 
-  protected readonly canUpdate = inject(AuthService).hasPermission(PERM.settings.update);
+  /** Super administrators only: the provider decides who logs in and with which roles. */
+  protected readonly canUpdate = inject(AuthService).hasPermission('*');
   protected readonly settings = signal<SsoSettingsView | null>(null);
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);

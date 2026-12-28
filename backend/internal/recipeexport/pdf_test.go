@@ -24,7 +24,7 @@ func TestRecipePDFEndToEnd(t *testing.T) {
 	rec := sampleRecipe()
 	rec.TotalTimeMinutes = rec.PrepTimeMinutes + rec.CookTimeMinutes
 
-	pdfPath, cleanup, err := RecipePDF(rec, nil, langEnglish)
+	pdfPath, cleanup, err := RecipePDF(t.Context(), rec, nil, langEnglish)
 	if err != nil {
 		t.Fatalf("RecipePDF: %v", err)
 	}

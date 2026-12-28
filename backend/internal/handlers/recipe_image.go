@@ -60,7 +60,8 @@ func UploadRecipeImage(w http.ResponseWriter, r *http.Request) {
 
 	maxBytes := maxUploadBodyBytes()
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
-	if err := r.ParseMultipartForm(maxBytes); err != nil {
+	// Beyond 8 MB, a video goes to a temporary file instead of the memory.
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		render.TooLarge(w, r, errors.New("file too large or invalid multipart form"), "FILE_TOO_LARGE")
 		return
 	}
@@ -198,7 +199,7 @@ func ListRecipeImages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rec, _, found, err := recipes.R().GetSharedRecipe(userID, recipeID)
+	ownerID, found, err := recipes.R().RecipeOwner(userID, recipeID)
 	if err != nil {
 		render.Error(w, r, err, "List recipe images")
 		return
@@ -208,7 +209,7 @@ func ListRecipeImages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	images, err := recipes.R().ListRecipeImages(rec.UserID, recipeID)
+	images, err := recipes.R().ListRecipeImages(ownerID, recipeID)
 	if err != nil {
 		render.Error(w, r, err, "List recipe images")
 		return
@@ -246,8 +247,12 @@ func DownloadRecipeImage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	serveRecipeImage(w, r, userID, recipeID, imageID)
+}
 
-	rec, _, found, err := recipes.R().GetSharedRecipe(userID, recipeID)
+// serveRecipeImage sends an image or a video of a recipe that userID can read.
+func serveRecipeImage(w http.ResponseWriter, r *http.Request, userID, recipeID, imageID uuid.UUID) {
+	ownerID, found, err := recipes.R().RecipeOwner(userID, recipeID)
 	if err != nil {
 		render.Error(w, r, err, "Download recipe image")
 		return
@@ -257,7 +262,7 @@ func DownloadRecipeImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	img, rc, err := imagesvc.OpenRecipeImage(rec.UserID, imageID)
+	img, rc, err := imagesvc.OpenRecipeImage(ownerID, imageID)
 	if err != nil {
 		if errors.Is(err, recipes.ErrRecipeImageNotFound) {
 			w.WriteHeader(http.StatusNotFound)

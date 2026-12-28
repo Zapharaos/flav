@@ -959,7 +959,7 @@ export class UsersService extends BaseService {
 
     /**
      * Reset a user\&#39;s password (admin)
-     * Sets a new password for the target user without requiring the current one. Refused on one\&#39;s own account, unless it is an SSO one. All active sessions are revoked and tokens are bulk-invalidated. Works for SSO users too (adds a local credential). (Permission: &lt;b&gt;admin.users.password&lt;/b&gt;)
+     * Sets a new password for the target user without requiring the current one. Refused on one\&#39;s own account, unless it is an SSO one. All active sessions and MCP tokens are revoked. Works for SSO users too (adds a local credential). (Permission: &lt;b&gt;admin.users.password&lt;/b&gt;)
      * @endpoint put /api/v1/admin/users/{id}/password
      * @param id user ID
      * @param body new password
@@ -1033,7 +1033,7 @@ export class UsersService extends BaseService {
 
     /**
      * Revoke all sessions for a user (admin)
-     * Revokes every active session for the target user, immediately invalidating all their tokens. (Permission: &lt;b&gt;admin.users.read&lt;/b&gt;)
+     * Revokes every active session for the target user, immediately invalidating all their tokens. (Permission: &lt;b&gt;admin.users.update&lt;/b&gt;)
      * @endpoint delete /api/v1/admin/users/{id}/sessions
      * @param id user ID
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

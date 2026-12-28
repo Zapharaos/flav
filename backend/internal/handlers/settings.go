@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/Zapharaos/flav/backend/internal/auth/permissions"
 	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 	"github.com/Zapharaos/flav/backend/internal/auth/sso"
 	"github.com/Zapharaos/flav/backend/internal/handlers/render"
@@ -113,7 +114,7 @@ type updateSSORequest struct {
 //
 //	@ID				UpdateSSOSettings
 //	@Summary		Update the single sign-on settings (admin)
-//	@Description	Applies to the next login, without a restart. An empty clientSecret keeps the stored one, unless the issuer changes. (Permission: <b>admin.settings.update</b>)
+//	@Description	Applies to the next login, without a restart. An empty clientSecret keeps the stored one, unless the issuer changes. (Permission: <b>*</b>, since the provider decides who logs in and with which roles)
 //	@Tags			Settings
 //	@Accept			json
 //	@Produce		json
@@ -127,6 +128,10 @@ type updateSSORequest struct {
 //	@Router			/api/v1/admin/settings/sso [put]
 func UpdateSSOSettings(w http.ResponseWriter, r *http.Request) {
 	if !CheckPermission(w, r, "admin.settings.update") {
+		return
+	}
+	// The provider says who logs in and with which roles: whoever sets it can become anyone.
+	if !holdsPermissions(w, r, []permissions.Permission{{Value: "*"}}) {
 		return
 	}
 	var req updateSSORequest

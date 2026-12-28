@@ -15,7 +15,7 @@ Click your name at the bottom of the menu (or your picture, on a phone).
 ### Security
 
 - **Email address**: click **Change**, enter the new address and your current password, then click **Change the email**. This is the address you sign in with, and the one others use to share with you. Flav sends no confirmation email: check the address before you confirm.
-- **Password**: click **Change**, then enter the current password and the new one twice. You are signed out of all your devices: sign in again with the new password.
+- **Password**: click **Change**, then enter the current password and the new one twice. You are signed out of all your devices: sign in again with the new password. The tokens of your [AI assistants](11-ai-assistant.md) are revoked too: create new ones.
 - **Two-factor authentication** and **Recovery codes**: see below.
 
 If two-factor authentication is on, changing your email address or your password also requires a code.

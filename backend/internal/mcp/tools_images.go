@@ -90,14 +90,14 @@ func toolImageList(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageListI
 
 // recipeOwner returns the owner of a recipe the user can read. The images are stored under it.
 func recipeOwner(userID, recipeID uuid.UUID, op string) (uuid.UUID, error) {
-	rec, _, found, err := recipes.R().GetSharedRecipe(userID, recipeID)
+	ownerID, found, err := recipes.R().RecipeOwner(userID, recipeID)
 	if err != nil {
 		return uuid.Nil, toolErr(err, op)
 	}
 	if !found {
 		return uuid.Nil, errors.New("recipe not found")
 	}
-	return rec.UserID, nil
+	return ownerID, nil
 }
 
 func toolImageRead(ctx context.Context, _ *mcpsdk.CallToolRequest, in imageReadInput) (*mcpsdk.CallToolResult, imageReadOutput, error) {

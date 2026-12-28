@@ -141,6 +141,10 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !canManageUser(w, r, userId) {
+		return
+	}
+
 	err = users.R().Update(user)
 	if err != nil {
 		zap.L().Error("PutUser.Update", zap.Error(err))
@@ -207,6 +211,10 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !canManageUser(w, r, userID) {
+		return
+	}
+
 	if err := users.R().Delete(userID); err != nil {
 		zap.L().Error("DeleteUser", zap.Error(err))
 		render.Error(w, r, err, "")
@@ -251,6 +259,10 @@ func SetUserRoles(w http.ResponseWriter, r *http.Request) {
 
 	for _, role := range user.Roles {
 		roleUUIDs = append(roleUUIDs, role.Id)
+	}
+
+	if !canManageUser(w, r, userId) || !canManageRoles(w, r, roleUUIDs...) {
+		return
 	}
 
 	err = users.R().SetUserRoles(userId, roleUUIDs)

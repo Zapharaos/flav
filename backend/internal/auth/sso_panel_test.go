@@ -102,9 +102,15 @@ func (idp *fakeIDP) login(t *testing.T, a *Auth, claims jwt.MapClaims) url.Value
 	r := chi.NewRouter()
 	r.Get("/{provider}/login", a.SSOLogin)
 	r.Get("/{provider}/callback", a.SSOCallback)
+	var cookies []*http.Cookie
 	follow := func(target string) *url.URL {
 		rec := httptest.NewRecorder()
-		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		r.ServeHTTP(rec, req)
+		cookies = rec.Result().Cookies()
 		if rec.Code != http.StatusFound {
 			t.Fatalf("%s: %d %s", target, rec.Code, rec.Body.String())
 		}
@@ -116,14 +122,26 @@ func (idp *fakeIDP) login(t *testing.T, a *Auth, claims jwt.MapClaims) url.Value
 	for k, v := range claims {
 		idp.claims[k] = v
 	}
-	return follow("/panel/callback?code=c&state=" + url.QueryEscape(q.Get("state"))).Query()
+	answer := follow("/panel/callback?code=c&state=" + url.QueryEscape(q.Get("state"))).Query()
+	if code := answer.Get("code"); code != "" && (len(cookies) != 1 || cookies[0].Name != browserCookiePrefix+code || !cookies[0].HttpOnly) {
+		t.Errorf("handoff code not tied to the browser: %v", cookies)
+	}
+	return answer
 }
 
 func exchange(t *testing.T, a *Auth, code string) JwtToken {
 	t.Helper()
-	status, token, body := post(t, a.SSOExchange, ssoExchangeRequest{Code: code})
-	if status != http.StatusOK {
-		t.Fatalf("exchange: %d %s", status, body)
+	// Someone who was only sent the link: refused, and the code still works for its owner.
+	if status, _, _ := post(t, a.SSOExchange, ssoExchangeRequest{Code: code}); status != http.StatusUnauthorized {
+		t.Fatalf("exchange from another browser: %d, want 401", status)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"code":"`+code+`"}`))
+	req.AddCookie(&http.Cookie{Name: browserCookiePrefix + code, Value: "1"})
+	rec := httptest.NewRecorder()
+	a.SSOExchange(rec, req)
+	var token JwtToken
+	if err := json.Unmarshal(rec.Body.Bytes(), &token); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("exchange: %d %s", rec.Code, rec.Body)
 	}
 	return token
 }
@@ -284,6 +302,30 @@ func TestFirstSSOLinkDropsTheLocalCredentials(t *testing.T) {
 	idp.login(t, a, c)
 	if n := count(t, db, `SELECT COUNT(*) FROM mcp_tokens WHERE user_id = $1 AND revoked_at IS NULL`, id); n != 1 {
 		t.Error("MCP token revoked by a later login")
+	}
+}
+
+// A callback link sent by someone else must not log the visitor in to that person's account.
+func TestSSOCallbackNeedsTheBrowserOfTheLogin(t *testing.T) {
+	a, _, idp := newSSOTest(t)
+	if err := sso.SaveSettings(idp.settings(), panelSecret); err != nil {
+		t.Fatal(err)
+	}
+	r := chi.NewRouter()
+	r.Get("/{provider}/login", a.SSOLogin)
+	r.Get("/{provider}/callback", a.SSOCallback)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/panel/login", nil))
+	location, _ := url.Parse(rec.Header().Get("Location"))
+	state := location.Query().Get("state")
+
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/panel/callback?code=c&state="+state, nil))
+	if got := rec.Header().Get("Location"); !strings.Contains(got, "error=sso-failed") {
+		t.Errorf("redirected to %s", got)
+	}
+	if _, ok, _ := sso.PopState(context.Background(), state); !ok {
+		t.Error("the refused callback spent the login of the real browser")
 	}
 }
 
