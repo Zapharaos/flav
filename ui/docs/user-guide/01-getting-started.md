@@ -26,3 +26,5 @@ Flav does not send emails, so there is no "forgotten password" link. Ask an admi
 ## Sign out
 
 Open your profile (your name at the bottom of the menu), then click **Sign out** in the **Account** tab. To sign out another device, use the **Sessions** tab.
+
+Otherwise, you stay signed in for 30 days: remember to sign out on a shared device.

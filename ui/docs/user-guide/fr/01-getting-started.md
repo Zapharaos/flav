@@ -26,3 +26,5 @@ Flav n'envoie aucun e-mail : il n'y a donc pas de lien « mot de passe oublié �
 ## Se déconnecter
 
 Ouvrez votre profil (votre nom, en bas du menu), puis cliquez sur **Se déconnecter** dans l'onglet **Compte**. Pour déconnecter un autre appareil, passez par l'onglet **Sessions**.
+
+Sinon, vous restez connecté pendant 30 jours : pensez à vous déconnecter sur un appareil partagé.

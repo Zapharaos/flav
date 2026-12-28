@@ -9,7 +9,7 @@ MCP server, on top of PostgreSQL.
   `config.prod.yml` when `APP_ENV=prod`) with `FLAV_`-prefixed env overrides.
 - **App bootstrap** — logger, Postgres init and health monitoring, an in-process
   (or optional Redis-backed) key-value store, GeoIP.
-- **Auth** — email/password login issuing a JWT, per-session tracking &
+- **Auth** — email/password login issuing a JWT (HttpOnly cookie in a browser), per-session tracking &
   revocation, bulk token invalidation, per-IP rate limiting, soft-lock on
   repeated failures, and a login audit trail (`auth/events`).
 - **SSO (OIDC)** — backend-driven Authorization Code + PKCE login against any

@@ -1,4 +1,4 @@
-﻿import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+﻿import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -170,7 +170,7 @@ export class AccountComponent {
         this.exportSummary.set(summary);
         this.exportOpen.set(true);
       },
-      error: (err: ApiError) => this.exportFailed(err),
+      error: (err: ApiError) => this.failed(this.exporting, err),
     });
   }
 
@@ -186,12 +186,12 @@ export class AccountComponent {
         link.download = '';
         link.click();
       },
-      error: (err: ApiError) => this.exportFailed(err),
+      error: (err: ApiError) => this.failed(this.exporting, err),
     });
   }
 
-  private exportFailed(err: ApiError): void {
-    this.exporting.set(false);
+  private failed(busy: WritableSignal<boolean>, err: ApiError): void {
+    busy.set(false);
     this.messages.add({
       severity: 'error',
       summary: this.translate.instant('toast.error'),
@@ -206,7 +206,7 @@ export class AccountComponent {
     this.loggingOut.set(true);
     this.auth.logout().subscribe({
       next: () => this.leave('shell.loggedOut'),
-      error: () => this.leave('shell.loggedOut'),
+      error: (err: ApiError) => this.failed(this.loggingOut, err),
     });
   }
 
@@ -226,7 +226,7 @@ export class AccountComponent {
     this.deleting.set(true);
     this.auth.deleteAccount().subscribe({
       next: () => this.leave('profile.deleted'),
-      error: () => this.leave('profile.deleted'),
+      error: (err: ApiError) => this.failed(this.deleting, err),
     });
   }
 

@@ -86,8 +86,8 @@ func TestValidateToken_RejectsNotYetValid(t *testing.T) {
 	}
 }
 
-// TestGenerateToken_ExpiryWindow ensures issued tokens carry a bounded (~12h)
-// expiry and a jti, and are accepted by ValidateToken.
+// TestGenerateToken_ExpiryWindow ensures issued tokens carry a bounded
+// expiry (sessionTTL) and a jti, and are accepted by ValidateToken.
 func TestGenerateToken_ExpiryWindow(t *testing.T) {
 	a := newTestAuth(t)
 	tok, err := a.GenerateToken(users.User{ID: uuid.New()})
@@ -107,7 +107,7 @@ func TestGenerateToken_ExpiryWindow(t *testing.T) {
 	if exp <= now {
 		t.Fatal("exp must be in the future")
 	}
-	if exp > now+13*3600 {
+	if exp > now+int64(sessionTTL.Seconds()) {
 		t.Fatalf("exp too far in the future: %d seconds ahead", exp-now)
 	}
 

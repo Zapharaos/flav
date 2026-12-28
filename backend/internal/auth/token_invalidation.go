@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const tokenInvalidationTTL = 13 * time.Hour // slightly longer than JWT expiry (12h)
+const tokenInvalidationTTL = sessionTTL + time.Hour // must outlive every JWT it refuses
 
 func buildTokenInvalidationKey(userID string) string {
 	return fmt.Sprintf("token-invalidated:%s", userID)

@@ -3,10 +3,10 @@ import { CanActivateFn, Router } from '@angular/router';
 import { map } from 'rxjs/operators';
 import { of } from 'rxjs';
 
-import { AuthService, hydrateFromToken } from './auth.service';
+import { AuthService, hydrateSession } from './auth.service';
 
 /**
- * Protects authenticated routes. If a token is present but the user is not yet
+ * Protects authenticated routes. If a session is open but the user is not yet
  * loaded, it hydrates via loadMe first; otherwise redirects to /login.
  */
 export const authGuard: CanActivateFn = () => {
@@ -17,8 +17,8 @@ export const authGuard: CanActivateFn = () => {
     return true;
   }
 
-  if (auth.hasToken()) {
-    return hydrateFromToken(auth).pipe(map((ok) => ok || router.createUrlTree(['/login'])));
+  if (auth.hasSession()) {
+    return hydrateSession(auth).pipe(map((ok) => ok || router.createUrlTree(['/login'])));
   }
 
   return of(router.createUrlTree(['/login']));
@@ -26,7 +26,7 @@ export const authGuard: CanActivateFn = () => {
 
 /**
  * Protects guest-only routes. Redirects already-authenticated users to `home`; a
- * stale-but-present token is validated first.
+ * session that may have expired is validated first.
  */
 const guestOnly = (home: string): CanActivateFn => () => {
   const auth = inject(AuthService);
@@ -36,8 +36,8 @@ const guestOnly = (home: string): CanActivateFn => () => {
     return of(target);
   }
 
-  if (auth.hasToken()) {
-    return hydrateFromToken(auth).pipe(map((ok) => (ok ? target : true)));
+  if (auth.hasSession()) {
+    return hydrateSession(auth).pipe(map((ok) => (ok ? target : true)));
   }
 
   return of(true);
