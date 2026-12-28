@@ -24,10 +24,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const (
-	CheckHeader = 1 << iota
-	CheckQuery
-)
+const CheckHeader = 1
 
 // JwtToken is the answer of a login: either the JWT, or a challenge to complete with
 // POST /auth/token/2fa when the account has two-factor authentication.
@@ -168,19 +165,12 @@ func (a *Auth) ValidateToken(tokenString string) (jwt.MapClaims, error) {
 // Middleware is a middleware to authenticate and validate JWT tokens
 func (a *Auth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Extract token: header first, then query param (if CheckQuery is set).
-		// Query-string tokens are intentionally gated behind CheckQuery because
-		// they appear in server logs, browser history and HTTP Referer headers.
-		// Only enable CheckQuery on specific endpoints that require it
-		// (e.g. media download, where <video src> cannot send headers).
+		// Header only: a URL ends up in the logs and the browser history.
 		var tokenString string
 		if a.checks&CheckHeader != 0 {
 			tokenString = r.Header.Get("Authorization")
 			// Strip "Bearer " prefix per RFC 7235 — clients may send either format.
 			tokenString = strings.TrimPrefix(tokenString, "Bearer ")
-		}
-		if tokenString == "" && a.checks&CheckQuery != 0 {
-			tokenString = r.URL.Query().Get("token")
 		}
 
 		if tokenString == "" {
@@ -232,6 +222,19 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
+			// The key-value store may have lost it: in memory, it does not outlive a restart.
+			if id, err := uuid.Parse(jti); err == nil {
+				revoked, err := users.R().IsSessionRevoked(id)
+				if err != nil {
+					zap.L().Error("Cannot check the session", zap.Error(err))
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				if revoked {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+			}
 		}
 
 		// get the user from the repository
@@ -269,22 +272,13 @@ func (a *Auth) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// MediaMiddleware is like Middleware but also accepts the JWT via a ?token=
-// query parameter. Use only on GET download endpoints where the browser's
-// native media element (<video src="...">) cannot inject an Authorization header.
-// The token still undergoes the same full validation as the header path.
-func (a *Auth) MediaMiddleware(next http.Handler) http.Handler {
-	media := &Auth{signingKey: a.signingKey, checks: CheckHeader | CheckQuery}
-	return media.Middleware(next)
-}
-
 // GetToken godoc
 //
 //	@ID				GetToken
 //	@Summary		Get a JWT token (authenticate)
 //	@Description	Authenticates a user with email + password and returns a JWT token.
 //	@Description	When the account has two-factor authentication, no JWT is issued: the answer is twoFactorRequired with a short-lived challengeToken for POST /auth/token/2fa.
-//	@Description	After repeated failed attempts the account is soft-locked and HTTP 429 is returned with a Retry-After header (seconds).
+//	@Description	After repeated failed attempts from one address, or many more from any, HTTP 429 is returned with a Retry-After header (seconds).
 //	@Tags			Auth
 //	@Accept			json
 //	@Produce		json
@@ -312,7 +306,13 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	found, ok, err := users.R().Authenticate(credentials.Email, credentials.Password)
+	var found users.User
+	var ok bool
+	if loginLocked(r, credentials.Email) {
+		err = users.ErrAccountLocked
+	} else {
+		found, ok, err = users.R().Authenticate(credentials.Email, credentials.Password)
+	}
 	if err != nil || !ok {
 		if errors.Is(err, users.ErrAccountLocked) {
 			// Account is soft-locked — return 429 with a Retry-After hint.
@@ -353,7 +353,7 @@ func (a *Auth) GetToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Successful login: clear the failed-attempt counter.
-	go clearFailedLoginCounter(context.WithoutCancel(r.Context()), credentials.Email)
+	go clearFailedLoginCounter(r, credentials.Email)
 
 	token, err := a.CompleteLogin(r, found)
 	if err != nil {
@@ -398,7 +398,10 @@ func recordLogin(r *http.Request, user users.User, country string) {
 	events.LogSuccess(r, user.Email, user.ID, country)
 }
 
-const failedLoginKeyPrefix = "failed-login:"
+const (
+	failedLoginKeyPrefix = "failed-login:"
+	loginLockPrefix      = "login-locked:"
+)
 
 // hashKey returns a plain SHA-256 hex of s for use as a key suffix. Not
 // security-sensitive — used only for key namespacing, not token storage.
@@ -407,46 +410,61 @@ func hashKey(s string) string {
 	return fmt.Sprintf("%x", h)
 }
 
-// handleFailedLoginAttempt increments the per-account failure counter and soft-locks
-// the account once the threshold is reached.
+// fromAddress is the key of an email tried from the address of the request.
+func fromAddress(r *http.Request, email string) string {
+	ip, _ := httputils.RateLimitKey(r)
+	return hashKey(email + "|" + ip)
+}
+
+// loginLocked reports whether the email is locked for this address, or for all when it has no
+// account. The lock of a real account is in the database, see users.Authenticate.
+func loginLocked(r *http.Request, email string) bool {
+	for _, key := range []string{fromAddress(r, email), hashKey(email)} {
+		if locked, _ := kvstore.R().Exists(r.Context(), loginLockPrefix+key); locked {
+			return true
+		}
+	}
+	return false
+}
+
+// handleFailedLoginAttempt counts the failures of an email, per address and in total. The address
+// is locked first: with a low limit on the account itself, anyone could lock someone else out.
 func handleFailedLoginAttempt(r *http.Request, email string) {
 	ctx := context.WithoutCancel(r.Context())
-	attempts := viper.GetInt("security.soft_lock.failed_attempts")
-	if attempts <= 0 {
-		attempts = 5
+	setting := func(name string, fallback int) int {
+		if n := viper.GetInt("security.soft_lock." + name); n > 0 {
+			return n
+		}
+		return fallback
 	}
-	windowMinutes := viper.GetInt("security.soft_lock.window_minutes")
-	if windowMinutes <= 0 {
-		windowMinutes = 15
-	}
-	lockMinutes := viper.GetInt("security.soft_lock.lock_duration_minutes")
-	if lockMinutes <= 0 {
-		lockMinutes = 30
+	window := time.Duration(setting("window_minutes", 15)) * time.Minute
+	lock := time.Duration(setting("lock_duration_minutes", 30)) * time.Minute
+
+	address := fromAddress(r, email)
+	if n, err := kvstore.R().Incr(ctx, failedLoginKeyPrefix+address, window); err == nil && int(n) >= setting("failed_attempts", 5) {
+		_ = kvstore.R().Set(ctx, loginLockPrefix+address, "1", lock)
 	}
 
-	key := failedLoginKeyPrefix + hashKey(email)
-	count, err := kvstore.R().Incr(ctx, key, time.Duration(windowMinutes)*time.Minute)
+	n, err := kvstore.R().Incr(ctx, failedLoginKeyPrefix+hashKey(email), window)
+	if err != nil || int(n) < setting("account_failed_attempts", 50) {
+		return
+	}
+	u, found, err := users.R().GetByEmail(email)
 	if err != nil {
 		return
 	}
-	if int(count) < attempts {
+	if !found {
+		// Like a real account: the answers of the login must not tell which emails have one.
+		_ = kvstore.R().Set(ctx, loginLockPrefix+hashKey(email), "1", lock)
 		return
 	}
-
-	// Threshold reached — look up user to get the ID.
-	u, found, err := users.R().GetByEmail(email)
-	if err != nil || !found {
-		return
-	}
-
-	until := time.Now().Add(time.Duration(lockMinutes) * time.Minute)
-	if err := users.R().SetSoftLock(u.ID, until); err != nil {
+	if err := users.R().SetSoftLock(u.ID, time.Now().Add(lock)); err != nil {
 		zap.L().Error("auth: SetSoftLock failed", zap.Error(err))
-		return
 	}
 }
 
-func clearFailedLoginCounter(ctx context.Context, email string) {
-	key := failedLoginKeyPrefix + hashKey(email)
-	_ = kvstore.R().Del(ctx, key)
+func clearFailedLoginCounter(r *http.Request, email string) {
+	ctx := context.WithoutCancel(r.Context())
+	_ = kvstore.R().Del(ctx, failedLoginKeyPrefix+fromAddress(r, email))
+	_ = kvstore.R().Del(ctx, failedLoginKeyPrefix+hashKey(email))
 }

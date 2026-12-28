@@ -15,7 +15,7 @@ import (
 //
 //	@ID			ResetUserPassword
 //	@Summary	Reset a user's password (admin)
-//	@Description	Sets a new password for the target user without requiring the current one. Refused on one's own account, unless it is an SSO one. All active sessions are revoked and tokens are bulk-invalidated. Works for SSO users too (adds a local credential). (Permission: <b>admin.users.password</b>)
+//	@Description	Sets a new password for the target user without requiring the current one. Refused on one's own account, unless it is an SSO one. All active sessions and MCP tokens are revoked. Works for SSO users too (adds a local credential). (Permission: <b>admin.users.password</b>)
 //	@Tags		Users
 //	@Accept		json
 //	@Param		id		path	string					true	"user ID"	format(uuid)
@@ -53,6 +53,10 @@ func ResetUserPassword(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if !canManageUser(w, r, userID) {
+		return
+	}
+
 	var form users.UserAdminPassword
 	if err := json.NewDecoder(r.Body).Decode(&form); err != nil {
 		render.BadRequest(w, r, nil)
@@ -69,9 +73,8 @@ func ResetUserPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Force-logout: bulk-invalidate all tokens issued before now.
-	if err := auth.InvalidateUserTokens(r.Context(), userID.String()); err != nil {
-		zap.L().Warn("ResetUserPassword: InvalidateUserTokens failed", zap.Error(err))
+	if err := auth.SignOutEverywhere(r.Context(), userID); err != nil {
+		zap.L().Error("ResetUserPassword: failed to sign out everywhere", zap.Error(err))
 	}
 
 	w.WriteHeader(http.StatusNoContent)
@@ -81,7 +84,7 @@ func ResetUserPassword(w http.ResponseWriter, r *http.Request) {
 //
 //	@ID			RevokeAdminUserSessions
 //	@Summary	Revoke all sessions for a user (admin)
-//	@Description	Revokes every active session for the target user, immediately invalidating all their tokens. (Permission: <b>admin.users.read</b>)
+//	@Description	Revokes every active session for the target user, immediately invalidating all their tokens. (Permission: <b>admin.users.update</b>)
 //	@Tags		Users
 //	@Param		id	path	string	true	"user ID"	format(uuid)
 //	@Security	Bearer
@@ -93,7 +96,7 @@ func ResetUserPassword(w http.ResponseWriter, r *http.Request) {
 //	@Router		/api/v1/admin/users/{id}/sessions [delete]
 func RevokeAdminUserSessions(w http.ResponseWriter, r *http.Request) {
 	userID, ok := ParseParamUUID(w, r, "id")
-	if !ok || !CheckPermission(w, r, "admin.users.read") {
+	if !ok || !CheckPermission(w, r, "admin.users.update") {
 		return
 	}
 

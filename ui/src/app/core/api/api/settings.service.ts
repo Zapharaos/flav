@@ -99,7 +99,7 @@ export class SettingsService extends BaseService {
 
     /**
      * Update the single sign-on settings (admin)
-     * Applies to the next login, without a restart. An empty clientSecret keeps the stored one, unless the issuer changes. (Permission: &lt;b&gt;admin.settings.update&lt;/b&gt;)
+     * Applies to the next login, without a restart. An empty clientSecret keeps the stored one, unless the issuer changes. (Permission: &lt;b&gt;*&lt;/b&gt;, since the provider decides who logs in and with which roles)
      * @endpoint put /api/v1/admin/settings/sso
      * @param body settings
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

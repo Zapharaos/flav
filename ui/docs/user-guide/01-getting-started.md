@@ -17,7 +17,7 @@ Enter your email address and password, then click **Sign in**.
 
 - **Sign in with…**: if your Flav is connected to another sign-in service, a button with its name appears below the form. It takes you to that service and brings you back signed in. The first time, if a Flav account with two-factor authentication already uses your email address, Flav asks for its code once.
 - **Two-factor authentication**: if you turned it on, enter the 6-digit code shown by your authenticator app. Without your phone, click **Use a recovery code** and enter one of the codes you saved: each one works only once. See [Profile, settings and notifications](10-profile-settings-notifications.md).
-- **Too many attempts**: after several wrong passwords, the account is locked for a while. The message tells you when to try again.
+- **Too many attempts**: after several wrong passwords, you cannot log in from the same place for a while. After many more, wherever they come from, the account is locked for everyone. The message tells you when to try again.
 
 ## Forgotten password
 

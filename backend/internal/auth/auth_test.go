@@ -111,6 +111,8 @@ type stubUsers struct {
 
 func (s stubUsers) Get(uuid.UUID) (users.User, bool, error) { return users.User{}, false, s.err }
 
+func (s stubUsers) IsSessionRevoked(uuid.UUID) (bool, error) { return false, s.err }
+
 func (s stubUsers) Authenticate(string, users.Password) (users.User, bool, error) {
 	return users.User{}, false, s.err
 }

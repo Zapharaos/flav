@@ -67,6 +67,21 @@ test('creates a recipe', async ({ page }) => {
   await expect(page.getByText('Slice the apples')).toBeVisible();
 });
 
+test('plays a video without putting the session in its address', async ({ page }) => {
+  const title = unique('Filmed pie');
+  await login(page);
+  await page.goto('/app/recipes/new');
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  const webm = 'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIxEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggEiTbuMU6uEHFO7a1OsggIb7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBNgIRMYXZmV0GETGF2ZkSJiECPQAAAAAAAFlSua9euAQAAAAAAAE7XgQFzxYgAAAAAAAAAAZyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhAvrwgDgkLCBELqBEJqBAlWwhFW5gQFV7oEA7AEAAAAAAAACAAASVMNn0HNzzWPAi2PFiAAAAAAAAAABZ8iYRaOHRU5DT0RFUkSHi0xhdmMgbGlidnB4Z8ihRaOIRFVSQVRJT05Eh5MwMDowMDowMS4wMDAwMDAwMDAAH0O2dUCe54EAo72BAACA8AIAnQEqEAAQAABHCIWFiIWEiAICAnWqA/gD+gINTRgA/v1u8//jmTcwxP+Obf/xYTwOKMj/8VEAo5WBAMgAsQEABRCsABgAGFgv9AAIAACjlYEBkACxAQAFEKwAGAAYWC/0AAgAAKOVgQJYALEBAAUQrAAYABhYL/QACAAAo5WBAyAAsQEABRCsABgAGFgv9AAIAAAcU7trkbuPs4EAt4r3gQHxggF38IED';
+  await page.locator('input[type="file"][accept*="video"]').setInputFiles({ name: 'pie.webm', mimeType: 'video/webm', buffer: Buffer.from(webm, 'base64') });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+
+  const video = page.locator('video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(1, 0);
+  expect(await video.getAttribute('src')).toMatch(/\/api\/v1\/videos\?ticket=[A-Z0-9]+$/);
+});
+
 test('imports a recipe from a link, then exports it', async ({ page }) => {
   const title = unique('Lemon tart');
   // The backend refuses local addresses, so its answer is simulated: no test depends on another site

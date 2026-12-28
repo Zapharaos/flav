@@ -66,6 +66,20 @@ only course and diet are controlled this way.
 - A change of email or password, and the setup of two-factor authentication, go through
   `reauthenticate` (current password, then second factor). `PUT /user/me` has no email on purpose. Answer 400, not 401, to a wrong code: the
   UI logs out on a 401.
+- A change of password goes through `auth.SignOutEverywhere` (sessions and MCP tokens). A revoked
+  session is refused from `user_sessions`: the in-memory key-value store does not outlive a restart.
+- An administrator cannot give, take away or act on more rights than their own: a new route on
+  users, roles or permissions calls `canManageUser`, `canManageRoles` or `holdsPermissions`.
+- Whoever sets the SSO provider can log in as anyone: `PUT /admin/settings/sso` takes `*`.
+- What SSO puts in a link (state, handoff code) only works in the browser it was made for
+  (`bindToBrowser`), or a link sent to someone would log them in to the sender's account.
+- `router.limitBody` caps every body at 1 MB; a new upload route must be excluded there and set
+  its own limit.
+- Repeated wrong passwords block the email **for the address they come from** (key-value store). The
+  whole account (`users.locked_until`) is only locked at `security.soft_lock.account_failed_attempts`,
+  much higher, or anyone could lock someone else out.
+- The JWT is never accepted in a URL. A `<video>` cannot send it, so it plays a `videoTicket`
+  (`handlers/recipe_video.go`): one video, one session, access checked again at each request.
 - **Secrets at rest** use `internal/secrets` (AES-GCM, `auth.encryption_key`). Production
   boots without a key, but the features storing a secret answer 503 `encryption-key-missing`.
   Changing the key makes the stored secrets unreadable: there is no rotation.
@@ -187,7 +201,7 @@ only course and diet are controlled this way.
   (`20260710130000_drop_share_include_note.sql`, three columns). It only ever applied to
   user-to-user grants — family grants always exposed the note — and the asymmetry cost a
   `noteVisible` value threaded through `recipeAccess` / `collectionAccess` /
-  `GetSharedRecipe` / `ListSharedWithMe` / `CopyRecipe`, plus a boolean on every share
+  `GetSharedRecipe` / `CopyRecipe`, plus a boolean on every share
   endpoint, all to gate one string. There is now **no note blanking anywhere**: not in the
   discovery feed, not in favorites, not in a copy. A note you do not want shared belongs
   in a recipe you do not share. Do not reintroduce a per-grant flag.

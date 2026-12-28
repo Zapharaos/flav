@@ -43,7 +43,7 @@ func permissionRank(p string) int {
 	}
 }
 
-// permissionFromRank maps the SQL-computed rank (see ListSharedWithMe) back to a
+// permissionFromRank maps the SQL-computed rank (see SharingOverview) back to a
 // permission string. Only read/edit ranks are produced there.
 func permissionFromRank(rank int) string {
 	if rank >= 2 {
@@ -90,15 +90,6 @@ type NotebookShare struct {
 
 	SharedWithEmail string `json:"sharedWithEmail" db:"shared_with_email"`
 	SharedWithName  string `json:"sharedWithName" db:"shared_with_name"`
-}
-
-// SharedRecipe is a recipe accessible to a viewer through a share, annotated with
-// the owner's identity and the viewer's effective permission on it.
-type SharedRecipe struct {
-	RecipeWithRelations
-	OwnerEmail string `json:"ownerEmail"`
-	OwnerName  string `json:"ownerName"`
-	Permission string `json:"permission"`
 }
 
 // recipeToInput flattens a fully-loaded recipe back into a create payload, so a

@@ -79,7 +79,7 @@ func reauthenticate(w http.ResponseWriter, r *http.Request, user users.User, pas
 //
 //	@ID			ChangePassword
 //	@Summary	Change the authenticated user's password
-//	@Description	Updates the password of the currently authenticated user. The current password must be supplied along with the new password and its confirmation, plus a code (authenticator app or recovery code) when two-factor authentication is enabled. All existing sessions are invalidated on success. SSO users cannot use this endpoint.
+//	@Description	Updates the password of the currently authenticated user. The current password must be supplied along with the new password and its confirmation, plus a code (authenticator app or recovery code) when two-factor authentication is enabled. All existing sessions and MCP tokens are revoked on success. SSO users cannot use this endpoint.
 //	@Tags		Auth
 //	@Accept		json
 //	@Produce	json
@@ -130,9 +130,9 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Invalidate all existing sessions after a password change.
-	if err := auth.InvalidateUserTokens(r.Context(), user.ID.String()); err != nil {
-		zap.L().Warn("ChangePassword: failed to invalidate tokens", zap.Error(err))
+	// Whoever knew the old password must lose every access.
+	if err := auth.SignOutEverywhere(r.Context(), user.ID); err != nil {
+		zap.L().Error("ChangePassword: failed to sign out everywhere", zap.Error(err))
 	}
 
 	w.WriteHeader(http.StatusNoContent)

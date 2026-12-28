@@ -54,7 +54,7 @@ export class AuthService {
   /**
    * The current JWT as a reactive signal. Re-evaluates whenever the user
    * session changes (login / logout / forceLogout), making it safe to read
-   * inside template expressions for authenticated URLs (e.g. ?token= params).
+   * inside template expressions.
    */
   readonly token = computed(() => {
     this._currentUser(); // dependency: re-run whenever the session changes

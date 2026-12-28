@@ -28,7 +28,6 @@ import {
 import { ApiError, AuthService } from '@core/auth';
 import { LibraryImageService, LibraryLookupService, UploadLimitsService } from '@core/recipes';
 import { IMAGE_MEDIUM } from '@core/images/image-cache.service';
-import { environment } from '@environments/environment';
 import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
@@ -39,6 +38,7 @@ import { LibraryThumbComponent } from '@shared/components/library-thumb/library-
 import { FormDetailSkeletonComponent } from '@shared/components/form-detail-skeleton/form-detail-skeleton.component';
 import { UnsavedChanges } from '@shared/utils/unsaved-changes.guard';
 import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
+import { RecipeVideoComponent } from './recipe-video.component';
 
 @Component({
   selector: 'app-recipe-form',
@@ -58,6 +58,7 @@ import { VocabOption, VocabService } from '@shared/vocab/vocab.service';
     InfoHintComponent,
     AuthImageComponent,
     LibraryThumbComponent,
+    RecipeVideoComponent,
     FormDetailSkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -563,19 +564,6 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
     const input = event.target as HTMLInputElement;
     this.addFiles(input.files ? Array.from(input.files) : []);
     input.value = '';
-  }
-
-  /**
-   * Streamed URL for an existing video, authenticated via `?token=` so a native
-   * `<video src>` can issue Range requests. Reading `authService.token()` here keeps
-   * it reactive — the URL regenerates if the JWT changes.
-   */
-  protected mediaUrl(img: RecipesRecipeImage): string {
-    const token = this.authService.token();
-    const path = `/api/v1/user/recipes/${this.id()}/images/${img.id}`;
-    return token
-      ? `${environment.apiUrl}${path}?token=${encodeURIComponent(token)}`
-      : `${environment.apiUrl}${path}`;
   }
 
   /**

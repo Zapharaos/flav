@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	"sync"
 	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/auth/sso"
@@ -51,21 +52,28 @@ func Init(version, buildDate string) {
 	}, "Initializing Postgres")
 
 	// Start Postgres health monitoring
-	database.StartHealthMonitoring("Postgres", 30*time.Second, database.DB().Postgres(), func() {
+	database.StartHealthMonitoring("Postgres", 30*time.Second, func() bool { return database.DB().Postgres().IsHealthy() }, func() {
 		if InitPostgres() {
-			utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
+			onPostgresReady()
 		}
 	})
 
 	if database.DB().Postgres().IsHealthy() {
-		utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
-		utils.RunInitWithTime(createSuperUser, "Create Postgres superuser")
-		startJanitor()
+		onPostgresReady()
 	}
 
 	// Initialize the ephemeral key-value store (JWT revocation, SSO flow state,
 	// login throttle). In-memory by default; Redis when redis.enabled is true.
 	utils.RunInitWithTime(initKVStore, "Initializing key-value store")
+}
+
+var janitorOnce sync.Once
+
+// onPostgresReady runs at startup, or later when Postgres was not up yet, and after each reconnection.
+func onPostgresReady() {
+	utils.RunInitWithTime(initPostgresRepositories, "Initializing Postgres Repositories")
+	utils.RunInitWithTime(createSuperUser, "Create Postgres superuser")
+	janitorOnce.Do(startJanitor)
 }
 
 // initKVStore selects the key-value backend. When redis.enabled is false (the
@@ -91,7 +99,7 @@ func initKVStore() {
 		return database.DB().Redis().Client
 	}))
 
-	database.StartHealthMonitoring("Redis", 30*time.Second, database.DB().Redis(), func() {
+	database.StartHealthMonitoring("Redis", 30*time.Second, func() bool { return database.DB().Redis().IsHealthy() }, func() {
 		InitRedis()
 	})
 }

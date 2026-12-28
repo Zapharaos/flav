@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/app"
+	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/auth/permissions"
 	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 	"github.com/Zapharaos/flav/backend/internal/auth/twofactor"
@@ -46,6 +47,8 @@ func newTestDB(t *testing.T) *sqlx.DB {
 	viper.Set("auth.encryption_key", secrets.DevKey)
 	t.Cleanup(users.ReplaceGlobals(users.NewPostgresRepository(db)))
 	t.Cleanup(roles.ReplaceGlobals(roles.NewPostgresRepository(db)))
+	t.Cleanup(permissions.ReplaceGlobals(permissions.NewPostgresRepository(db)))
+	t.Cleanup(mcptokens.ReplaceGlobals(mcptokens.NewPostgresRepository(db)))
 	t.Cleanup(twofactor.ReplaceGlobals(twofactor.NewPostgresRepository(db)))
 	t.Cleanup(kvstore.ReplaceGlobals(kvstore.NewMemoryStore()))
 	return db
@@ -208,6 +211,7 @@ func TestSettingsPermissionsAndSignupEnforcement(t *testing.T) {
 	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM app_settings`) })
 	viper.Set("auth.registration.enabled", true)
 	user, reader, admin := newTestUser(t), newTestUser(t, "admin.settings.read"), newTestUser(t, "admin.settings.update")
+	super := newTestUser(t, "*")
 	register := func() *httptest.ResponseRecorder {
 		return call(RegisterUser, users.UserWithRoles{}, "", `{"email":"`+uuid.NewString()+`@test.local","firstName":"Al","lastName":"Ice","password":"newpass12","confirmation":"newpass12"}`)
 	}
@@ -216,8 +220,9 @@ func TestSettingsPermissionsAndSignupEnforcement(t *testing.T) {
 	wantAnswer(t, call(GetSSOSettings, reader, "", ""), 200, "clientSecretSet")
 	wantAnswer(t, call(UpdateSSOSettings, reader, "", "{}"), 403, "")
 	wantAnswer(t, call(UpdateSignupSettings, reader, "", `{"enabled":false}`), 403, "")
-	wantAnswer(t, call(UpdateSSOSettings, admin, "", `{"roleMapping":["a:no-such-role"]}`), 400, "sso-role-unknown")
-	wantAnswer(t, call(UpdateSSOSettings, admin, "", `{"roleMapping":["malformed"]}`), 400, "sso-role-mapping-invalid")
+	wantAnswer(t, call(UpdateSSOSettings, admin, "", "{}"), 403, "insufficient-privileges")
+	wantAnswer(t, call(UpdateSSOSettings, super, "", `{"roleMapping":["a:no-such-role"]}`), 400, "sso-role-unknown")
+	wantAnswer(t, call(UpdateSSOSettings, super, "", `{"roleMapping":["malformed"]}`), 400, "sso-role-mapping-invalid")
 
 	wantAnswer(t, register(), 201, "")
 	wantAnswer(t, call(UpdateSignupSettings, admin, "", `{}`), 400, "")

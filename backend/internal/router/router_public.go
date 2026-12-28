@@ -6,6 +6,7 @@ import (
 
 	"github.com/Zapharaos/flav/backend/internal/audit"
 	"github.com/Zapharaos/flav/backend/internal/auth"
+	"github.com/Zapharaos/flav/backend/internal/database"
 	"github.com/Zapharaos/flav/backend/internal/handlers"
 	"github.com/Zapharaos/flav/backend/internal/utils/httputils"
 	"github.com/go-chi/chi/v5"
@@ -15,8 +16,12 @@ import (
 
 func (router *Router) buildPublic(auth *auth.Auth) func(r chi.Router) {
 	return func(r chi.Router) {
-		// Health
+		// Health: nothing works without the database
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+			if !database.DB().Postgres().IsHealthy() {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			w.WriteHeader(http.StatusOK)
 		})
 
@@ -25,6 +30,9 @@ func (router *Router) buildPublic(auth *auth.Auth) func(r chi.Router) {
 
 		// Download opened by the browser itself, without a JWT: its single-use ticket is the authorization.
 		r.Get("/exports/recipes", handlers.DownloadRecipesExport)
+
+		// Played by a <video>, which cannot send a JWT: its ticket is the authorization.
+		r.Get("/videos", handlers.StreamVideo)
 
 		// Auth (token, registration)
 		r.Route("/auth", func(r chi.Router) {

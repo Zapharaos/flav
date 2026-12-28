@@ -23,10 +23,9 @@ import {
   RecipesVersionRef,
   WishesService,
 } from '@core/api';
-import { ApiError, AuthService } from '@core/auth';
+import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { IMAGE_MEDIUM } from '@core/images/image-cache.service';
-import { environment } from '@environments/environment';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
 import { LibraryThumbComponent } from '@shared/components/library-thumb/library-thumb.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
@@ -37,6 +36,7 @@ import { VocabService } from '@shared/vocab/vocab.service';
 import { LanguageService } from '@core/i18n/language.service';
 import { RecipeCoverComponent } from './recipe-cover.component';
 import { LightboxSlide, RecipeLightboxComponent } from './recipe-lightbox.component';
+import { RecipeVideoComponent } from './recipe-video.component';
 import { CookIngredientLine, RecipeCookModeComponent } from './recipe-cook-mode.component';
 import { AddTargetKind, RecipeAddTargetDialogComponent } from './recipe-add-target-dialog.component';
 
@@ -73,6 +73,7 @@ interface TimeRow {
 @Component({
   selector: 'app-recipe-view',
   imports: [
+    RecipeVideoComponent,
     DatePipe,
     RouterLink,
     TranslatePipe,
@@ -93,7 +94,6 @@ interface TimeRow {
 export class RecipeViewComponent {
   private readonly recipesApi = inject(RecipesService);
   private readonly wishesApi = inject(WishesService);
-  private readonly authService = inject(AuthService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
   protected readonly vocab = inject(VocabService);
@@ -221,7 +221,7 @@ export class RecipeViewComponent {
       ...media.filter((m) => m.role === 'video'),
     ].map((m) =>
       m.role === 'video'
-        ? { id: m.id!, videoUrl: this.mediaUrl(recipeId, m.id!) }
+        ? { id: m.id!, videoOf: recipeId }
         : { id: m.id!, load: () => this.recipesApi.downloadRecipeImage(recipeId, m.id!) },
     );
   });
@@ -485,19 +485,5 @@ export class RecipeViewComponent {
 
   protected imgLoader(img: RecipesRecipeImage): (() => Observable<Blob>) | null {
     return img.id ? this.imgLoaders().get(img.id) ?? null : null;
-  }
-
-  /**
-   * Builds an authenticated media URL using the ?token= query param so that
-   * <video src> can stream with native Range request support. Reading
-   * authService.token() inside a template expression makes this reactive —
-   * the URL regenerates automatically when the JWT changes (login / logout).
-   */
-  protected mediaUrl(recipeId: string, imageId: string): string {
-    const token = this.authService.token();
-    const path = `/api/v1/user/recipes/${recipeId}/images/${imageId}`;
-    return token
-      ? `${environment.apiUrl}${path}?token=${encodeURIComponent(token)}`
-      : `${environment.apiUrl}${path}`;
   }
 }

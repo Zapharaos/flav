@@ -162,6 +162,8 @@ func UploadIngredientImage(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, recipes.ErrIngredientNotFound):
 			w.WriteHeader(http.StatusNotFound)
+		case errors.Is(err, recipes.ErrMIMENotAllowed):
+			render.UnsupportedMediaType(w, r, err, "MIME_NOT_ALLOWED")
 		case errors.Is(err, imagesvc.ErrStorageUnavailable):
 			render.Error(w, r, err, "")
 		default:
@@ -362,6 +364,8 @@ func UploadUtensilImage(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, recipes.ErrUtensilNotFound):
 			w.WriteHeader(http.StatusNotFound)
+		case errors.Is(err, recipes.ErrMIMENotAllowed):
+			render.UnsupportedMediaType(w, r, err, "MIME_NOT_ALLOWED")
 		case errors.Is(err, imagesvc.ErrStorageUnavailable):
 			render.Error(w, r, err, "")
 		default:

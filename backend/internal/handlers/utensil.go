@@ -224,6 +224,10 @@ func UploadUtensilImageUser(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
+		if errors.Is(err, recipes.ErrMIMENotAllowed) {
+			render.UnsupportedMediaType(w, r, err, "MIME_NOT_ALLOWED")
+			return
+		}
 		render.Error(w, r, err, "Upload utensil image")
 		return
 	}

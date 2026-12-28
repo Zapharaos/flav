@@ -54,6 +54,9 @@ func TestRepoDraftIsPrivate(t *testing.T) {
 
 			assertReach := func(who string, user uuid.UUID, want int64) {
 				t.Helper()
+				if _, found, err := repo.RecipeOwner(user, id); err != nil || found != (want == 1) {
+					t.Errorf("%s RecipeOwner: found=%v err=%v, want %d", who, found, err, want)
+				}
 				if _, _, found, err := repo.GetSharedRecipe(user, id); err != nil || found != (want == 1) {
 					t.Errorf("%s GetSharedRecipe: found=%v err=%v, want %d", who, found, err, want)
 				}

@@ -32,18 +32,7 @@ func UploadRecipeImage(userID, recipeID uuid.UUID, stepID *uuid.UUID, role, file
 		return recipes.RecipeImage{}, ErrStorageUnavailable
 	}
 
-	// Server-side MIME sniffing: read the first 512 bytes, reconstruct the reader.
-	buf := make([]byte, 512)
-	n, _ := io.ReadFull(src, buf)
-	detected := http.DetectContentType(buf[:n])
-	src = io.MultiReader(bytes.NewReader(buf[:n]), src)
-
-	// If detection is specific, prefer it over the client-supplied type.
-	if detected != "application/octet-stream" {
-		mimeType = detected
-	} else if mimeType == "" {
-		mimeType = "application/octet-stream"
-	}
+	mimeType, src = sniffMIME(mimeType, src)
 
 	// Validate against the MIME whitelist (images + videos).
 	isVideo := role == recipes.ImageVideo
@@ -122,6 +111,17 @@ func UploadRecipeImage(userID, recipeID uuid.UUID, stepID *uuid.UUID, role, file
 	return img, nil
 }
 
+// sniffMIME returns the type detected from the content, or the one given by the client when the
+// content says nothing, and a reader over the whole content.
+func sniffMIME(mimeType string, src io.Reader) (string, io.Reader) {
+	buf := make([]byte, 512)
+	n, _ := io.ReadFull(src, buf)
+	if detected := http.DetectContentType(buf[:n]); detected != "application/octet-stream" || mimeType == "" {
+		mimeType = detected
+	}
+	return mimeType, io.MultiReader(bytes.NewReader(buf[:n]), src)
+}
+
 // containsMIME reports whether mime is in the allowed list.
 func containsMIME(allowed []string, mime string) bool {
 	for _, a := range allowed {
@@ -157,6 +157,11 @@ func OpenRecipeImage(userID, imageID uuid.UUID) (recipes.RecipeImage, io.ReadClo
 func UploadIngredientImage(userID, ingredientID uuid.UUID, fileName, mimeType string, src io.Reader) (recipes.IngredientImage, error) {
 	if storage.R() == nil {
 		return recipes.IngredientImage{}, ErrStorageUnavailable
+	}
+
+	mimeType, src = sniffMIME(mimeType, src)
+	if !containsMIME(AllowedImageMIMEs(), mimeType) {
+		return recipes.IngredientImage{}, recipes.ErrMIMENotAllowed
 	}
 
 	fileName = SanitizeFileName(fileName)

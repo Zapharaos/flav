@@ -12,12 +12,13 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
+import { RecipeVideoComponent } from './recipe-video.component';
 
-/** A photo (loaded through the API) or a video (streamed from its URL). */
+/** A photo (loaded through the API) or a video of the recipe `videoOf`. */
 export interface LightboxSlide {
   id: string;
   load?: () => Observable<Blob>;
-  videoUrl?: string;
+  videoOf?: string;
 }
 
 /**
@@ -27,7 +28,7 @@ export interface LightboxSlide {
  */
 @Component({
   selector: 'app-recipe-lightbox',
-  imports: [TranslatePipe, AuthImageComponent],
+  imports: [TranslatePipe, AuthImageComponent, RecipeVideoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dialog
@@ -44,8 +45,8 @@ export interface LightboxSlide {
         @for (slide of slides(); track slide.id; let i = $index) {
           <div class="w-full h-full shrink-0 snap-center snap-always flex items-center justify-center py-16 sm:px-16" [attr.inert]="i === index() ? null : ''">
             @if (seen().has(i)) {
-              @if (slide.videoUrl) {
-                <video [src]="slide.videoUrl" class="max-w-full max-h-full" controls playsinline preload="metadata"></video>
+              @if (slide.videoOf) {
+                <app-recipe-video [recipeId]="slide.videoOf" [videoId]="slide.id" videoClass="max-w-full max-h-full" />
               } @else if (slide.load) {
                 <app-auth-image
                   class="block w-full h-full"

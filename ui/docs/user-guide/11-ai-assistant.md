@@ -59,4 +59,4 @@ In the **MCP** tab, click **Activity** next to a token: the list shows the last 
 
 ## Remove access
 
-In the **MCP** tab, click **Revoke** next to the token. The assistant loses access immediately. The list also shows when each token was last used.
+In the **MCP** tab, click **Revoke** next to the token. The assistant loses access immediately. Changing your password revokes all your tokens. The list also shows when each token was last used.

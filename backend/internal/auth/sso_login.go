@@ -8,17 +8,35 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
-	"github.com/Zapharaos/flav/backend/internal/auth/mcptokens"
 	"github.com/Zapharaos/flav/backend/internal/auth/roles"
 	"github.com/Zapharaos/flav/backend/internal/auth/sso"
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
 	"github.com/Zapharaos/flav/backend/internal/handlers/render"
 	"github.com/Zapharaos/flav/backend/internal/settings"
+	"github.com/Zapharaos/flav/backend/internal/utils"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
+
+const browserCookiePrefix = "flav_sso_"
+
+// bindToBrowser ties a value sent back in a link (state, handoff code) to this browser: without
+// it, someone could send their own link and log a victim in to the wrong account. One cookie per
+// value, for two tabs at once.
+func bindToBrowser(w http.ResponseWriter, value string, ttl time.Duration) {
+	http.SetCookie(w, &http.Cookie{
+		Name: browserCookiePrefix + value, Value: "1", Path: "/", MaxAge: int(ttl.Seconds()),
+		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(utils.BaseURL(""), "https://"),
+	})
+}
+
+func boundToBrowser(r *http.Request, value string) bool {
+	_, err := r.Cookie(browserCookiePrefix + value)
+	return err == nil
+}
 
 // SSOLogin starts the OIDC Authorization Code + PKCE flow for {provider}: it
 // generates the CSRF state, nonce and PKCE verifier, stores them in Redis and
@@ -63,6 +81,7 @@ func (a *Auth) SSOLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	bindToBrowser(w, state, sso.StateTTL)
 	http.Redirect(w, r, provider.AuthURL(state, nonce, verifier), http.StatusFound)
 }
 
@@ -92,6 +111,12 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 	code, state := q.Get("code"), q.Get("state")
 	if code == "" || state == "" {
 		// Typically a login cancelled at the provider.
+		ssoFailed(w, r, errSSOFailed)
+		return
+	}
+
+	if !boundToBrowser(r, state) {
+		zap.L().Warn("SSO callback: not the browser that started the login")
 		ssoFailed(w, r, errSSOFailed)
 		return
 	}
@@ -190,6 +215,7 @@ func (a *Auth) SSOCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	bindToBrowser(w, ticket, sso.TicketTTL)
 	http.Redirect(w, r, appendParam(sso.PostLoginRedirect(), "code", ticket), http.StatusFound)
 }
 
@@ -227,10 +253,7 @@ func dropCredentials(ctx context.Context, userID uuid.UUID) error {
 	if err := users.R().ClearPassword(userID); err != nil {
 		return err
 	}
-	if err := InvalidateUserTokens(ctx, userID.String()); err != nil {
-		return err
-	}
-	return mcptokens.R().RevokeAll(userID)
+	return SignOutEverywhere(ctx, userID)
 }
 
 // apply links the identity to the account (no-op when it already is) and synchronizes the
@@ -290,7 +313,7 @@ func (g ssoGrant) apply(userID uuid.UUID) error {
 //	@Param			request	body		auth.ssoExchangeRequest		true	"one-time handoff code"
 //	@Success		200		{object}	auth.JwtToken				"JWT token, or second factor required"
 //	@Failure		400		{object}	render.ErrorResponse		"missing code"
-//	@Failure		401		{string}	string						"invalid or expired code"
+//	@Failure		401		{string}	string						"invalid or expired code, or not the browser that logged in"
 //	@Failure		404		{string}	string						"SSO disabled"
 //	@Failure		500		{object}	render.ErrorResponse		"Internal Server Error"
 //	@Router			/api/v1/auth/sso/exchange [post]
@@ -302,6 +325,11 @@ func (a *Auth) SSOExchange(w http.ResponseWriter, r *http.Request) {
 	var req ssoExchangeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Code == "" {
 		render.BadRequest(w, r, errors.New("missing code"))
+		return
+	}
+	if !boundToBrowser(r, req.Code) {
+		zap.L().Warn("SSO exchange: not the browser that logged in")
+		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 

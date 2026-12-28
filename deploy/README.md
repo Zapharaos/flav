@@ -40,13 +40,15 @@ Compose refuses to start while a required secret is empty.
 ./deploy.sh <version>   # a release tag, or sha-<commit>
 ```
 
-The app listens on `FLAV_PORT` (default `8080`). Log in with `admin` / `admin` and **change that password right away**,
-before you point your reverse proxy to the app: until then, anyone who can reach it is an administrator.
+The app listens on `127.0.0.1`, port `FLAV_PORT` (default `8080`): only the server itself can reach it. From your computer,
+open a tunnel with `ssh -L 8080:127.0.0.1:8080 <server>`, then go to `http://localhost:8080`. Log in with `admin` / `admin`
+and **change that password right away**, before you point your reverse proxy to the app: until then, anyone who can reach it
+is an administrator.
 
 **Back up `FLAV_AUTH_ENCRYPTION_KEY` outside the server.** It encrypts two-factor secrets and the SSO client secret:
 without it, users with two-factor can only log in with a recovery code, or once an administrator turns it off for them.
 
-Check: `curl https://flav.example.com/api/v1/health` answers 200.
+Check: `curl https://flav.example.com/api/v1/health` answers 200 (503 when the database does not answer).
 
 ## How it starts
 
@@ -79,8 +81,13 @@ is gone from the app, but stays in that last dump.
 
 `deploy.sh` only dumps the **database**, and to the same disk. Schedule your own copy of these four things to another machine:
 
-- `backups/`: run a deployment of the current tag, or dump at any time with
-  `docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' | gzip > flav.sql.gz`
+- `backups/`: run a deployment of the current tag, or dump at any time. If this command fails, it does not touch `flav.sql.gz`:
+
+  ```sh
+  (umask 077; docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --compress=gzip' > flav.sql.gz.tmp) \
+    && mv flav.sql.gz.tmp flav.sql.gz
+  ```
+
 - **Uploaded photos and videos**, in the `flav-prod_attachments` volume. No dump contains them:
 
   ```sh
@@ -115,7 +122,17 @@ The login rate limit, the session list and the audit log need the real client IP
 proxy it is `2`. Add 1 per extra proxy (tunnel, CDN).
 
 Too low, all users share a proxy's IP: ten logins per minute for everyone together, and the same address on every session.
-Too high, a client can forge its IP.
+Too high, a client can forge its IP. So can anyone who reaches the app without going through your reverse proxy: this is why
+its port is only open to the server itself. If your reverse proxy runs in a container, use its network (see
+[Host-specific settings](#host-specific-settings)). If it runs on another machine, open the port in `compose.override.yml`,
+and let only that machine reach it with your firewall (Docker bypasses `ufw` rules):
+
+```yaml
+services:
+  flav-ui:
+    ports: !override
+      - "192.168.1.10:8080:4000"   # the address of this server on your private network
+```
 
 ## Single sign-on
 

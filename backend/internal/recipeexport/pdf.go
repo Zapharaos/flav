@@ -25,16 +25,26 @@ const defaultPDFTimeout = 60 * time.Second
 // pdfWriteGrace bounds the wait for the file once the browser process has exited.
 const pdfWriteGrace = 15 * time.Second
 
+// pdfSlots limits how many browsers run at once: each takes hundreds of megabytes.
+var pdfSlots = make(chan struct{}, 2)
+
 // RecipePDF renders a recipe to a PDF file on disk. It returns the path of the
 // generated PDF and a cleanup function that removes every temporary file it
 // created; the caller MUST invoke cleanup once it is done streaming the file.
 //
 // The pipeline is go-spit (print-ready HTML) → headless Chromium (PDF). When no
 // browser is found it returns ErrNoBrowser without creating any files.
-func RecipePDF(rec recipes.RecipeWithRelations, cover *CoverImage, lang string) (string, func(), error) {
+func RecipePDF(ctx context.Context, rec recipes.RecipeWithRelations, cover *CoverImage, lang string) (string, func(), error) {
 	browser := findBrowser()
 	if browser == "" {
 		return "", nil, ErrNoBrowser
+	}
+
+	select {
+	case pdfSlots <- struct{}{}:
+		defer func() { <-pdfSlots }()
+	case <-ctx.Done():
+		return "", nil, ctx.Err()
 	}
 
 	dir, err := os.MkdirTemp("", "flav-recipe-pdf-")
@@ -61,7 +71,7 @@ func RecipePDF(rec recipes.RecipeWithRelations, cover *CoverImage, lang string) 
 	}
 
 	pdfPath := filepath.Join(dir, "recipe.pdf")
-	if err := htmlToPDF(browser, htmlPath, pdfPath); err != nil {
+	if err := htmlToPDF(ctx, browser, htmlPath, pdfPath); err != nil {
 		cleanup()
 		return "", nil, err
 	}
@@ -71,7 +81,7 @@ func RecipePDF(rec recipes.RecipeWithRelations, cover *CoverImage, lang string) 
 // htmlToPDF renders a local HTML file to a PDF using a headless Chromium-based
 // browser, invoked through os/exec so go-spit adds no Go dependency. The HTML is
 // fully self-contained (no external resources), so the browser needs no network.
-func htmlToPDF(browser, htmlPath, pdfPath string) error {
+func htmlToPDF(ctx context.Context, browser, htmlPath, pdfPath string) error {
 	fileURL := "file:///" + filepath.ToSlash(htmlPath)
 
 	// Throwaway profile dir so we never touch the user's real browser profile.
@@ -81,7 +91,7 @@ func htmlToPDF(browser, htmlPath, pdfPath string) error {
 	}
 	defer func() { go removeProfile(profileDir) }()
 
-	ctx, cancel := context.WithTimeout(context.Background(), pdfTimeout())
+	ctx, cancel := context.WithTimeout(ctx, pdfTimeout())
 	defer cancel()
 
 	args := []string{

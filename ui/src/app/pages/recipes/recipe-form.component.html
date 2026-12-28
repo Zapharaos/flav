@@ -363,7 +363,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   @for (vid of formVideos(); track vid.id) {
                     <div class="relative group rounded-lg overflow-hidden border border-surface-200 dark:border-surface-800">
-                      <video [src]="mediaUrl(vid)" class="w-full max-h-64" controls preload="metadata"></video>
+                      <app-recipe-video [recipeId]="id()!" [videoId]="vid.id!" videoClass="w-full max-h-64" />
                       <button type="button" class="absolute top-1 right-1 w-6 h-6 rounded bg-black/60 text-white hover-reveal transition-opacity" [attr.aria-label]="'common.delete' | translate" (click)="deleteImage(vid)"><i class="pi pi-times text-xs"></i></button>
                     </div>
                   }

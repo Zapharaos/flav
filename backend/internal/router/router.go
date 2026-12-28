@@ -3,6 +3,7 @@ package router
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Zapharaos/flav/backend/internal/audit"
@@ -61,8 +62,7 @@ func New(auth *auth.Auth) *Router {
 	}
 
 	r.Route("/api/v1", func(r chi.Router) {
-		// Upper bound for every body, uploads included; the upload handlers set lower ones
-		r.Use(mcpapi.LimitBody)
+		r.Use(limitBody)
 
 		// Public routes
 		r.Group(router.buildPublic(auth))
@@ -70,16 +70,7 @@ func New(auth *auth.Auth) *Router {
 		// MCP endpoint — authenticated via MCP tokens (not the JWT middleware).
 		// RateLimiter throttles per client IP and per token (protecting the token lookup too).
 		mcpHandler := mcpapi.NewHandler()
-		r.With(mcpapi.RateLimiter(), mcpapi.Middleware).Handle("/mcp", mcpHandler)
-
-		// Media download routes: JWT accepted via Authorization header OR ?token=
-		// query param so that <video src="...?token=..."> works in browsers
-		// (which cannot inject headers on media element requests).
-		// Registered before the standard auth group so chi routes them independently.
-		r.Group(func(r chi.Router) {
-			r.Use(auth.MediaMiddleware)
-			r.Get("/user/recipes/{id}/images/{imageId}", handlers.DownloadRecipeImage)
-		})
+		r.With(mcpapi.RateLimiter(), mcpapi.LimitBody, mcpapi.Middleware).Handle("/mcp", mcpHandler)
 
 		// All other authenticated routes: header-only JWT.
 		r.Group(func(r chi.Router) {
@@ -98,6 +89,21 @@ func New(auth *auth.Auth) *Router {
 	})
 
 	return router
+}
+
+// maxBodyBytes is plenty for any JSON body of the API.
+const maxBodyBytes = 1 << 20
+
+// limitBody caps the request bodies: the login reads one before knowing who sends it. The MCP
+// endpoint and the uploads take files, so they set their own limit, after authentication.
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimSuffix(r.URL.Path, "/")
+		if !strings.HasSuffix(path, "/mcp") && !strings.HasSuffix(path, "/images") && !strings.HasSuffix(path, "/avatar") {
+			r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // PrintAllRoutes prints all routes to the console

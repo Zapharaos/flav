@@ -59,4 +59,4 @@ Dans l'onglet **MCP**, cliquez sur **Activité** à côté d'un jeton : la liste
 
 ## Retirer l'accès
 
-Dans l'onglet **MCP**, cliquez sur **Révoquer** à côté du jeton. L'assistant perd l'accès immédiatement. La liste indique aussi la dernière utilisation de chaque jeton.
+Dans l'onglet **MCP**, cliquez sur **Révoquer** à côté du jeton. L'assistant perd l'accès immédiatement. Changer votre mot de passe révoque tous vos jetons. La liste indique aussi la dernière utilisation de chaque jeton.

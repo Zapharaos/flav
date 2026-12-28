@@ -331,7 +331,7 @@
         }
         @for (vid of mediaVideos(); track vid.id) {
           <div class="max-sm:col-span-2 h-64 rounded-lg overflow-hidden border border-surface-200 dark:border-surface-800">
-            <video [src]="mediaUrl(r.id!, vid.id!)" class="w-full h-full" controls preload="metadata"></video>
+            <app-recipe-video [recipeId]="r.id!" [videoId]="vid.id!" />
           </div>
         }
       </div>

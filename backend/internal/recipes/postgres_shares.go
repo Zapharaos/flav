@@ -275,6 +275,12 @@ func (r *PostgresRepository) recipeAccess(viewerID, recipeID uuid.UUID) (ownerID
 	return ownerID, best, true, nil
 }
 
+// RecipeOwner returns the owner of a recipe the viewer can access.
+func (r *PostgresRepository) RecipeOwner(viewerID, recipeID uuid.UUID) (uuid.UUID, bool, error) {
+	ownerID, _, found, err := r.recipeAccess(viewerID, recipeID)
+	return ownerID, found, err
+}
+
 // GetSharedRecipe returns a recipe the viewer can access (as owner or via a share)
 // together with the viewer's effective permission, note included. found is false when
 // there is no such recipe or the viewer has no access.
@@ -366,12 +372,6 @@ func RecipeAccessibleSQL(recipeIDExpr, ownerExpr, viewerExpr string) string {
 	           WHERE ci.recipe_id = %[1]s AND cs.shared_with_id = %[3]s)
 	))
 )`, recipeIDExpr, ownerExpr, viewerExpr)
-}
-
-// sharedScope is the union of explicitShareScope and familyScope — every row the
-// viewer can access as a non-owner. Used by ListSharedWithMe (spans all groups).
-func sharedScope(viewerID uuid.UUID) sq.Sqlizer {
-	return sq.Or{explicitShareScope(viewerID), familyScope(viewerID, nil)}
 }
 
 // accessScope builds the WHERE predicate for ListAccessibleRecipes based on which
@@ -642,106 +642,6 @@ func (r *PostgresRepository) expandReferenceIDsByName(viewerID uuid.UUID, ids []
 			return nil, err
 		}
 		out = append(out, id)
-	}
-	return out, rows.Err()
-}
-
-// ListSharedWithMe returns a filtered, sorted, paginated page of the recipes shared
-// with viewerID — through a single-recipe, whole-notebook or named-collection grant
-// — each annotated with the owner and the viewer's effective permission, plus the
-// total match count.
-func (r *PostgresRepository) ListSharedWithMe(viewerID uuid.UUID, filter ListFilter) ([]SharedRecipe, int64, error) {
-	filter.Normalize()
-	where := append(sq.And{
-		sq.Eq{"deleted_at": nil},
-		sq.NotEq{"user_id": viewerID},
-		sharedScope(viewerID),
-	}, filter.predicates()...)
-	if len(filter.AuthorIDs) == 0 {
-		where = append(where, withoutVersions(viewerID))
-	}
-
-	recs, total, err := r.pageRecipesWhere(where, filter)
-	if err != nil {
-		return nil, 0, err
-	}
-	if len(recs) == 0 {
-		return []SharedRecipe{}, total, nil
-	}
-
-	ids := make([]uuid.UUID, len(recs))
-	for i := range recs {
-		ids[i] = recs[i].ID
-	}
-	meta, err := r.sharedRecipeMeta(viewerID, ids)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	familyMemberIDs, err := r.familyMemberUserIDsOf(viewerID)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	out := make([]SharedRecipe, len(recs))
-	for i := range recs {
-		m := meta[recs[i].ID]
-		rec := recs[i]
-		if _, isFamilyMember := familyMemberIDs[rec.UserID]; isFamilyMember {
-			rec.Source = SourceFamily
-		} else {
-			rec.Source = SourceShared
-		}
-		out[i] = SharedRecipe{
-			RecipeWithRelations: rec,
-			OwnerEmail:          m.email,
-			OwnerName:           m.name,
-			Permission:          m.perm,
-		}
-	}
-	return out, total, nil
-}
-
-// sharedMeta carries the per-recipe owner identity and the viewer's effective
-// permission — the annotations layered onto a shared recipe on top of its plain fields.
-type sharedMeta struct {
-	email, name, perm string
-}
-
-// sharedRecipeMeta resolves, for a page of accessible recipe ids, the owner identity and
-// the viewer's effective permission, in a single query.
-func (r *PostgresRepository) sharedRecipeMeta(viewerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]sharedMeta, error) {
-	rows, err := r.conn.Query(
-		`SELECT r.id, ou.email,
-		        (ou.first_name || ' ' || ou.last_name) AS owner_name,
-		        (SELECT MAX(CASE permission WHEN 'edit' THEN 2 ELSE 1 END) FROM (
-		             SELECT permission FROM `+shareTable+` WHERE recipe_id = r.id AND shared_with_id = $1
-		             UNION ALL
-		             SELECT permission FROM `+notebookShareTable+` WHERE owner_id = r.user_id AND shared_with_id = $1
-		             UNION ALL
-		             SELECT cs.permission FROM `+collectionShareTable+` cs
-		                 JOIN `+collectionItemTable+` ci ON ci.collection_id = cs.collection_id
-		                 WHERE ci.recipe_id = r.id AND cs.shared_with_id = $1
-		         ) g) AS perm_rank
-		 FROM `+table+` r
-		 JOIN users ou ON ou.id = r.user_id
-		 WHERE r.id = ANY($2)`,
-		viewerID, pq.Array(ids),
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := make(map[uuid.UUID]sharedMeta, len(ids))
-	for rows.Next() {
-		var id uuid.UUID
-		var email, name string
-		var rank int
-		if err := rows.Scan(&id, &email, &name, &rank); err != nil {
-			return nil, err
-		}
-		out[id] = sharedMeta{email: email, name: name, perm: permissionFromRank(rank)}
 	}
 	return out, rows.Err()
 }

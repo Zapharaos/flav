@@ -1,9 +1,7 @@
 package imagesvc
 
 import (
-	"bytes"
 	"io"
-	"net/http"
 	"path/filepath"
 
 	"github.com/Zapharaos/flav/backend/internal/auth/users"
@@ -23,17 +21,7 @@ func UploadUserAvatar(userID uuid.UUID, fileName, mimeType string, src io.Reader
 		return users.User{}, ErrStorageUnavailable
 	}
 
-	// Server-side MIME sniffing: read the first 512 bytes, reconstruct the reader.
-	buf := make([]byte, 512)
-	n, _ := io.ReadFull(src, buf)
-	detected := http.DetectContentType(buf[:n])
-	src = io.MultiReader(bytes.NewReader(buf[:n]), src)
-
-	if detected != "application/octet-stream" {
-		mimeType = detected
-	} else if mimeType == "" {
-		mimeType = "application/octet-stream"
-	}
+	mimeType, src = sniffMIME(mimeType, src)
 
 	if !containsMIME(AllowedImageMIMEs(), mimeType) {
 		return users.User{}, recipes.ErrMIMENotAllowed

@@ -19,14 +19,14 @@ Search for a user and open their page to:
 
 - correct their name or email address;
 - choose their **roles**;
-- **reset their password**: enter a new one and give it to them yourself, since Flav does not send emails. All their devices are signed out;
+- **reset their password**: enter a new one and give it to them yourself, since Flav does not send emails. All their devices are signed out and their AI assistant tokens are revoked;
 - **turn off two-factor authentication** with **Disable two-factor**, if they lost both their phone and their recovery codes. Make sure the request really comes from them: the password alone is then enough to sign in;
 - see their sessions and **revoke** them;
 - **delete** the account. This is permanent.
 
 For your own email address, password and two-factor authentication, use the **Security** tab of your profile.
 
-A user marked **Locked** entered too many wrong passwords. The account unlocks by itself after a while.
+A user marked **Locked** received a very large number of wrong passwords, typed by them or by someone else. The account unlocks by itself after a while.
 
 ## Signups
 
@@ -48,13 +48,15 @@ A **role** is a set of permissions given to users. The `super_admin` role has th
 
 Permissions correspond to features of Flav: creating or deleting one does not add or remove a feature. In general, you only need to work with roles.
 
-> **Be careful with `admin.settings.update`.** It gives almost full power: whoever has it can set up single sign-on so that a role of the provider makes its members administrators. Only give it to people you would trust as administrators.
+You cannot give a permission you do not have yourself, nor change the account, password or roles of someone who has more permissions than you.
 
 ## Single sign-on
 
+Only a super administrator (permission `*`) can change these settings: the provider decides who signs in, and with which roles. With `admin.settings.read`, you can only see them.
+
 You can connect Flav to an OpenID Connect provider (Authelia, Authentik, Keycloak…), so that everyone signs in with their usual account.
 
-1. At the provider, create a client for Flav and register the redirect address: the public address of the Flav API followed by `/api/v1/auth/sso/panel/callback`.
+1. At the provider, create a client for Flav and register the redirect address: the public address of Flav, the one your users open, followed by `/api/v1/auth/sso/panel/callback`.
 2. In **Single sign-on**, fill in the **Provider name (login button)**, **Issuer URL**, **Client ID**, **Client secret** and **Redirect URL**.
 3. If needed, under **Roles**, choose the **Allowed roles**, the **Admin roles** and the **Role mapping** between the provider and Flav.
 4. Turn on **Enable single sign-on** and save.

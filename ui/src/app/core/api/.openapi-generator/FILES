@@ -79,6 +79,7 @@ model/handlersTwoFactorCodeRequest.ts
 model/handlersTwoFactorSetupRequest.ts
 model/handlersUpdateSSORequest.ts
 model/handlersUpdateSignupRequest.ts
+model/handlersVideoTicket.ts
 model/handlersWishListResult.ts
 model/handlersWishToMealPlanResult.ts
 model/handlersWishToShoppingListResult.ts
