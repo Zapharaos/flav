@@ -33,7 +33,7 @@ export class VocabService {
   private readonly recipesApi = inject(RecipesService);
   private readonly auth = inject(AuthService);
 
-  private readonly lang = signal(this.translate.currentLang ?? this.translate.getDefaultLang());
+  private readonly lang = signal(this.translate.getCurrentLang() ?? this.translate.getFallbackLang() ?? 'fr');
   /** Server-provided vocabulary, or null before it has loaded. */
   private readonly vocabulary = signal<RecipesVocabulary | null>(null);
   private loading = false;

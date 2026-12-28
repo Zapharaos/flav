@@ -101,7 +101,7 @@ export class UserDetailComponent implements OnInit {
     return flagUrl(s.countryCode);
   }
   protected country(s: UsersUserSession): string {
-    return countryName(s.countryCode, this.translate.currentLang || 'fr') || this.translate.instant('admin.users.unknown');
+    return countryName(s.countryCode, this.translate.getCurrentLang() || 'fr') || this.translate.instant('admin.users.unknown');
   }
   protected device(s: UsersUserSession): string {
     const { browser, os } = parseUserAgent(s.userAgent);
