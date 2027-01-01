@@ -6,6 +6,8 @@ La page **Recettes** rassemble toutes les recettes que vous pouvez voir : les v�
 
 Tapez un mot dans la recherche (une partie du titre, de la description, de la note ou d'un ingrédient, avec ou sans accents), changez le **Tri** ou ouvrez les **Filtres** : origine, famille, type de plat, régime, tags et temps total. **Plus de filtres** ajoute l'auteur, le statut, le type de cuisine, la difficulté, le prix, les scores et les calories. Si vous cochez plusieurs régimes, seules les recettes qui les respectent tous s'affichent. **Réinitialiser** efface les filtres. Quand vous ouvrez une recette puis revenez en arrière, vous retrouvez votre recherche et votre place dans la liste.
 
+Les pastilles au-dessus de la liste activent ou retirent en un clic les filtres les plus courants : 15 ou 30 minutes maximum, viande, poisson ou végétarien, puis les types de plat autres que le plat principal, et les brouillons. Viande, poisson et végétarien viennent du **Régime** de chaque recette : renseignez-le pour que les pastilles les trouvent.
+
 ## Écrire une recette
 
 Cliquez sur **Nouvelle recette**. Seul le titre est obligatoire ; vous pourrez compléter le reste plus tard.
@@ -19,11 +21,11 @@ Cliquez sur **Nouvelle recette**. Seul le titre est obligatoire ; vous pourrez c
 - **Source** et **Note** : d'où vient la recette, et vos remarques.
 - **Partagé avec** : les familles qui peuvent voir la recette. Celles avec qui vous [partagez d'office](06-family-and-sharing.md) sont déjà cochées.
 
-Faites glisser les ingrédients, les ustensiles et les étapes par leur poignée pour changer leur ordre. Terminez par **Enregistrer**. Si vous quittez la page avant, Flav vous prévient que vos modifications seront perdues.
+Faites glisser les ingrédients, les ustensiles et les étapes par leur poignée pour changer leur ordre. Terminez par **Enregistrer**. D'ici là, Flav garde ce que vous tapez sur cet appareil : si vous quittez la page ou fermez le navigateur, vous le retrouvez en revenant au formulaire. **Annuler** l'abandonne, et se déconnecter aussi. Les nouvelles photos ne sont pas gardées : Flav vous prévient avant de les perdre.
 
 > **Votre note n'est pas privée.** Toute personne qui peut voir la recette peut aussi lire sa note.
 
-Le **statut** vous aide à vous organiser. Un **brouillon** reste privé, quels que soient ses partages : le partage commence à la publication. Les recettes publiées et archivées sont visibles par les personnes avec qui elles sont partagées. Pour en garder une pour vous, retirez les familles dans **Partagé avec**.
+Le **statut** vous aide à vous organiser. Un **brouillon** reste privé, quels que soient ses partages : le partage commence à la publication. Une nouvelle recette est publiée : les familles de **Partagé avec** la voient dès que vous enregistrez. Choisissez **Brouillon** pour la garder pour vous en attendant ; un cadenas signale les brouillons dans les listes. Les recettes publiées et archivées sont visibles par les personnes avec qui elles sont partagées. Pour en garder une pour vous, retirez les familles dans **Partagé avec**.
 
 ### Importer depuis un lien
 

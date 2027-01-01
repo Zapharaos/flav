@@ -144,8 +144,17 @@ func ParseParamString(w http.ResponseWriter, r *http.Request, key string) (strin
 
 // ParseParamUUID parses an uuid from the request parameters (using key parameter)
 func ParseParamUUID(w http.ResponseWriter, r *http.Request, key string) (uuid.UUID, bool) {
-	value := chi.URLParam(r, key)
+	return parseUUID(w, r, key, chi.URLParam(r, key))
+}
 
+// parseImageID reads the "imageId" of a download. The web app adds ".jpg" to it, whatever the
+// format: without an extension, a page of photos looks like a crawl to tools such as CrowdSec,
+// which then block the visitor.
+func parseImageID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	return parseUUID(w, r, "imageId", strings.TrimSuffix(chi.URLParam(r, "imageId"), ".jpg"))
+}
+
+func parseUUID(w http.ResponseWriter, r *http.Request, key, value string) (uuid.UUID, bool) {
 	result, err := uuid.Parse(value)
 	if err != nil {
 		zap.L().Debug("Parse uuid", zap.String("key", key), zap.Error(err))

@@ -12,6 +12,13 @@
         {{ (id() ? 'recipes.form.editTitle' : 'recipes.form.createTitle') | translate }}
       </h1>
 
+      @if (restored(); as state) {
+        <div role="status" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-primary-300 dark:border-primary-800 bg-primary-500/10 px-4 py-2.5 text-sm">
+          <span>{{ (state === 'changed' ? 'recipes.form.restoredChanged' : 'recipes.form.restored') | translate }}</span>
+          <p-button type="button" size="small" severity="secondary" [outlined]="true" [label]="'recipes.form.discard' | translate" (onClick)="discard(false)" />
+        </div>
+      }
+
       @if (!id()) {
         <section class="rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 p-6 flex flex-col gap-3">
           <div class="flex flex-col gap-0.5">
@@ -495,7 +502,7 @@
             <h2 class="text-base font-semibold m-0">{{ 'recipes.form.sectionClassification' | translate }}</h2>
             <div class="flex flex-col gap-1.5">
               <label id="recipe-form-diets" class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.diets' | translate }}<app-info-hint [text]="'recipes.hint.diets' | translate" /></label>
-              <p-multiselect ariaLabelledBy="recipe-form-diets" size="small" display="chip" [options]="vocab.dietOptions()" optionLabel="label" optionValue="value" [(ngModel)]="diets" [ngModelOptions]="{ standalone: true }" styleClass="w-full" [placeholder]="'recipes.field.diets' | translate" />
+              <p-multiselect ariaLabelledBy="recipe-form-diets" size="small" display="chip" [options]="vocab.dietOptions()" optionLabel="label" optionValue="value" [ngModel]="diets()" (ngModelChange)="diets.set($event)" [ngModelOptions]="{ standalone: true }" styleClass="w-full" [placeholder]="'recipes.field.diets' | translate" />
             </div>
             <div class="flex flex-col gap-1.5">
               <label for="recipe-form-tags" class="text-xs font-medium uppercase tracking-wide text-surface-500">{{ 'recipes.field.tags' | translate }}</label>
@@ -540,8 +547,11 @@
            shell's own padding (px-4 sm:px-10). -mx-5 overran it by 3px a side and
            made the whole page scroll sideways. -->
       <!-- Above the bottom navigation on mobile (3.5rem high). -->
-      <div class="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-0 z-20 -mx-4 sm:-mx-10 -mb-10 px-4 sm:px-10 py-4 flex justify-end gap-2 border-t border-surface-200 dark:border-surface-800 bg-surface-50/90 dark:bg-surface-950/90 backdrop-blur">
-        <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" [routerLink]="id() ? ['/app/recipes', id()] : ['/app/recipes']" />
+      <div class="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-0 z-20 -mx-4 sm:-mx-10 -mb-10 px-4 sm:px-10 py-4 flex items-center justify-end gap-2 border-t border-surface-200 dark:border-surface-800 bg-surface-50/90 dark:bg-surface-950/90 backdrop-blur">
+        @if (kept()) {
+          <span class="mr-auto min-w-0 text-xs text-surface-500">{{ 'recipes.form.kept' | translate }}</span>
+        }
+        <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="discard(true)" />
         <p-button type="submit" [label]="'common.save' | translate" [loading]="saving()" [disabled]="saving() || form.invalid" />
       </div>
     </form>

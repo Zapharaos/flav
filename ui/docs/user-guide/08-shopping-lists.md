@@ -5,7 +5,7 @@
 The quickest way is to open a [menu](07-meal-plans.md) and click **Add to shopping list**. You can also:
 
 - click **New list** on the **Shopping lists** page: it opens at once, named after today and shared with your families. Then type an item in **Add an item…**: the quantity and the unit appear next to it;
-- in an open list, open **Import**, then choose **From a recipe** or **From a menu**;
+- in an open list, click **Recipe** or **Menu** next to the field where you type an item, to add all its ingredients;
 - start from a recipe with **Add to a shopping list**.
 
 A list can mix several recipes, several menus and items added by hand. With a single list in progress, **Shopping lists** opens it directly; **All lists** shows the others and the history.
@@ -33,7 +33,7 @@ In the **By recipe** view:
 - click the number of people to change it. The ticks of that recipe are reset;
 - **Remove this recipe** removes all its ingredients at once.
 
-Changing a recipe does not change the lists already created: remove the recipe from the list and import it again.
+Changing a recipe does not change the lists already created: remove the recipe from the list and add it again.
 
 ## Finish a list
 

@@ -97,6 +97,46 @@ test('creates a recipe', async ({ page }) => {
   await expect(page.getByText('Slice the apples')).toBeVisible();
 });
 
+test('keeps a recipe being written until it is saved', async ({ page }) => {
+  const title = unique('Half-written pie');
+  await login(page);
+  const field = page.getByLabel('Title', { exact: true });
+  const back = page.getByText('Your unsaved changes are back.');
+  await page.goto('/app/recipes/new');
+  await field.fill(title);
+  await page.getByRole('textbox', { name: 'Ingredient', exact: true }).fill('Pear');
+  await expect(page.getByText('Changes kept on this device')).toBeVisible();
+
+  await page.reload();
+  await expect(back).toBeVisible();
+  await expect(field).toHaveValue(title);
+  await expect(page.getByRole('textbox', { name: 'Ingredient', exact: true })).toHaveValue('Pear');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/recipes\/[0-9a-f-]{36}$/);
+  const url = page.url();
+  const recipe = await (await page.request.get(`/api/v1/user/recipes/${url.split('/').pop()}`)).json();
+  expect(recipe.status).toBe('published');
+
+  await page.goto('/app/recipes/new'); // saved: nothing left to bring back
+  await expect(field).toHaveValue('');
+  await expect(back).toHaveCount(0);
+
+  await page.goto(`${url}/edit`);
+  await expect(field).toHaveValue(title);
+  await field.fill('Another title');
+  await page.getByRole('link', { name: 'Back' }).click(); // leaves without a question
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await page.goto(`${url}/edit`);
+  await expect(back).toBeVisible();
+  await expect(field).toHaveValue('Another title');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard the changes' }).click();
+  await expect(page).toHaveURL(url);
+  await page.goto(`${url}/edit`);
+  await expect(field).toHaveValue(title);
+  await expect(back).toHaveCount(0);
+});
+
 test('plays a video without putting the session in its address', async ({ page }) => {
   const title = unique('Filmed pie');
   await login(page);
@@ -133,8 +173,12 @@ test('imports a recipe from a link, then exports it', async ({ page }) => {
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
 
   const uploaded = page.waitForResponse((r) => r.url().endsWith('/images') && r.request().method() === 'POST');
+  // The extension tells security tools this is a photo, "private" keeps it out of shared caches
+  const shown = page.waitForResponse((r) => /\/images\/[0-9a-f-]{36}\.jpg(\?|$)/.test(r.url()));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await uploaded).ok()).toBeTruthy();
+  expect((await shown).ok()).toBeTruthy();
+  expect((await shown).headers()['cache-control']).toContain('private');
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: /3\s+Lemon/ })).toBeVisible();
 
@@ -292,4 +336,119 @@ test('offers to share the existing recipes when joining a family', async ({ page
     await request.delete(`/api/v1/user/families/${id}`, { headers: asAdmin });
     for (const recipe of recipes) await page.request.delete(`/api/v1/user/recipes/${recipe}`);
   }
+});
+
+test('publishes the drafts shared with a new family', async ({ page, request }) => {
+  const guest = { email: `founder-${Date.now()}@example.com`, password: 'guest-password' };
+  await request.post('/api/v1/auth/register', {
+    data: { email: guest.email, firstName: 'Zoe', lastName: 'Guest', password: guest.password, confirmation: guest.password },
+  });
+  await page.goto('/login');
+  await fillLogin(page, guest.password, guest.email);
+  await expect(page).toHaveURL(/\/app\//);
+  const { id } = await (await page.request.post('/api/v1/user/recipes', { data: { title: 'Secret stew', status: 'draft' } })).json();
+  const family = unique('Nest');
+
+  await page.goto('/app/family');
+  await page.getByRole('button', { name: 'Create a family' }).first().click();
+  await page.getByRole('dialog').getByRole('textbox').fill(family);
+  await page.keyboard.press('Enter');
+  const question = page.getByRole('dialog', { name: `Share your recipes with ${family}?` });
+  await expect(question.getByRole('checkbox', { name: 'Also publish 1 draft' })).toBeChecked();
+  await question.getByRole('button', { name: 'Share all' }).click();
+  await expect(page.getByText('Recipes shared with the family.')).toBeVisible();
+
+  const recipe = await (await page.request.get(`/api/v1/user/recipes/${id}`)).json();
+  expect(recipe.status).toBe('published');
+  const families = await (await page.request.get('/api/v1/user/families')).json();
+  const shares = await page.request.get(`/api/v1/user/recipes/${id}/family-shares`);
+  expect(await shares.json()).toEqual([families[0].id]);
+
+  // Offered again later, for the recipes still in draft at the time
+  await page.goto(`/app/family/${families[0].id}`);
+  await page.getByRole('button', { name: 'Share my recipes…' }).click();
+  await expect(question).toBeVisible();
+  await expect(question.getByRole('checkbox')).toHaveCount(0);
+  await page.request.delete(`/api/v1/user/families/${families[0].id}`);
+});
+
+test('drags recipes and meals in a menu', async ({ page }) => {
+  const title = unique('Dragged curry');
+  await login(page);
+  await page.request.post('/api/v1/user/recipes', { data: { title, status: 'published', course: 'main' } });
+  const plan = await (await page.request.post('/api/v1/user/meal-plans', { data: { name: unique('Week') } })).json();
+  const entry = async () =>
+    (await (await page.request.get(`/api/v1/user/meal-plans/${plan.id}`)).json()).entries[0];
+
+  await page.goto(`/app/meal-plans/${plan.id}`);
+  const shelf = page.getByRole('region', { name: 'Your recipes' });
+  await shelf.getByPlaceholder('Search a recipe…').fill(title);
+  const days = page.getByRole('main').locator('ol > li');
+  const saved = () => page.waitForResponse((r) => r.url().includes('/entries') && r.ok());
+
+  const suggested = page.waitForResponse((r) => r.url().includes('/recipes/suggestions') && r.url().includes(plan.id));
+  await shelf.getByRole('button', { name: 'Suggestions' }).click();
+  expect((await suggested).ok()).toBeTruthy();
+
+  let response = saved();
+  await shelf.getByTitle(title, { exact: true }).dragTo(days.nth(1));
+  await response;
+  await expect(days.nth(1).getByRole('link', { name: title })).toBeVisible();
+  expect(new Date((await entry()).scheduledAt).getHours()).toBe(19);
+
+  // Grabbed by its link, as people do; the time is kept
+  response = saved();
+  await days.nth(1).getByRole('link', { name: title }).dragTo(days.nth(4));
+  await response;
+  await expect(days.nth(4).getByRole('link', { name: title })).toBeVisible();
+  await expect(days.nth(1).getByRole('link', { name: title })).toHaveCount(0);
+  const moved = new Date((await entry()).scheduledAt);
+  expect([moved.getDay(), moved.getHours()]).toEqual([5, 19]);
+  await page.request.delete(`/api/v1/user/meal-plans/${plan.id}`);
+});
+
+test('filters the recipes with a chip', async ({ page }) => {
+  await login(page);
+  await page.goto('/app/recipes');
+  const chip = page.getByRole('button', { name: 'Dessert', exact: true });
+  const filtered = page.waitForRequest((r) => r.url().includes('course=dessert'));
+  await chip.click();
+  await filtered;
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('filters on one kind of meal at a time', async ({ page }) => {
+  await login(page);
+  await page.goto('/app/recipes');
+  const chip = (name: string) => page.getByRole('button', { name, exact: true });
+  await chip('Meat').click();
+  const filtered = page.waitForRequest((r) => r.url().includes('diet=fish') && r.url().includes('maxTotalTime=15'));
+  await chip('Fish').click();
+  await chip('15 min max').click();
+  await filtered;
+  await expect(chip('Meat')).toHaveAttribute('aria-pressed', 'false');
+  await expect(chip('Main')).toHaveCount(0);
+});
+
+test('adds a recipe to a shopping list from the list', async ({ page }) => {
+  await login(page);
+  const title = unique('Listed soup');
+  const recipe = await page.request.post('/api/v1/user/recipes', {
+    data: { title, servings: 2, ingredients: [{ name: 'Leek', quantity: 2 }] },
+  });
+  expect(recipe.ok()).toBeTruthy();
+  const created = await page.request.post('/api/v1/user/shopping-lists', { data: { name: unique('Groceries') } });
+  const list = await created.json();
+  await page.goto(`/app/shopping-lists/${list.id}`);
+  await page.getByRole('button', { name: 'Add a menu' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add a menu' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add a recipe' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a recipe' });
+  await dialog.getByPlaceholder(/search/i).fill(title);
+  await dialog.getByText(title).first().click();
+  await expect(page.getByText('Leek').first()).toBeVisible();
+  await page.request.delete(`/api/v1/user/shopping-lists/${list.id}`);
 });

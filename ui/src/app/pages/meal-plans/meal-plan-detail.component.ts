@@ -37,10 +37,11 @@ import { absoluteUrl } from '@shared/utils/url';
 import { canEdit, isOwner } from '@shared/utils/permission';
 import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 import { RecipePickerDialogComponent } from '../recipes/recipe-picker-dialog.component';
-import { addDays, startOfWeek } from './week';
+import { RecipeShelfComponent } from './recipe-shelf.component';
+import { addDays, moveToDay, startOfWeek } from './week';
 
-/** Time given to a meal added straight to a day; the entry dialog changes it. */
-const DEFAULT_MEAL_HOUR = 19;
+/** What is being dragged: a meal of the plan, or a recipe to add. */
+type Dragged = { entry: PlanningMealPlanEntry } | { recipe: RecipesRecipeWithRelations };
 
 @Component({
   selector: 'app-meal-plan-detail',
@@ -64,6 +65,7 @@ const DEFAULT_MEAL_HOUR = 19;
     SwipeRowComponent,
     RecipeCoverComponent,
     RecipePickerDialogComponent,
+    RecipeShelfComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './meal-plan-detail.component.html',
@@ -247,9 +249,106 @@ export class MealPlanDetailComponent implements OnInit {
 
   private pickedDate(): { scheduledAt?: string } {
     const day = this.pickDay();
-    return day
-      ? { scheduledAt: new Date(new Date(day).setHours(DEFAULT_MEAL_HOUR)).toISOString() }
-      : {};
+    return day ? { scheduledAt: moveToDay(day).toISOString() } : {};
+  }
+
+  // ── Drag and drop (native HTML5), onto a day or the meals without a date ──
+  private readonly dragged = signal<Dragged | null>(null);
+  protected readonly draggedEntry = computed(() => {
+    const d = this.dragged();
+    return d && 'entry' in d ? d.entry : null;
+  });
+  /** Time of the day hovered, null for the meals without a date, undefined for none. */
+  private readonly dropTarget = signal<number | null | undefined>(undefined);
+
+  protected onDragStart(event: DragEvent, item: Dragged): void {
+    const data = event.dataTransfer;
+    if (data) {
+      data.effectAllowed = 'entry' in item ? 'move' : 'copy';
+      // Firefox refuses to start a drag unless data is set.
+      data.setData('text/plain', ('entry' in item ? item.entry.recipeTitle : item.recipe.title) ?? '');
+      // Grabbed by its link, the browser would show the address instead of the card.
+      if (event.currentTarget instanceof HTMLElement) {
+        data.setDragImage(event.currentTarget, 20, 20);
+      }
+    }
+    this.dragged.set(item);
+  }
+
+  protected onDragOver(event: DragEvent, day: Date | null): void {
+    const item = this.dragged();
+    if (!item) {
+      return; // a file or a text from elsewhere
+    }
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'entry' in item ? 'move' : 'copy';
+    }
+    this.dropTarget.set(day && day.getTime());
+  }
+
+  protected onDragLeave(event: DragEvent): void {
+    if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
+      this.dropTarget.set(undefined);
+    }
+  }
+
+  protected onDrop(event: DragEvent, day: Date | null): void {
+    const item = this.dragged();
+    this.onDragEnd();
+    if (!item) {
+      return;
+    }
+    event.preventDefault();
+    if ('entry' in item) {
+      this.moveEntry(item.entry, day);
+    } else {
+      this.addRecipe(item.recipe, day);
+    }
+  }
+
+  protected onDragEnd(): void {
+    this.dragged.set(null);
+    this.dropTarget.set(undefined);
+  }
+
+  protected dropClass(day: Date | null): string {
+    return this.dropTarget() === (day && day.getTime())
+      ? 'bg-primary-500/10 ring-2 ring-primary-400'
+      : '';
+  }
+
+  /** Move a meal to a day, at the same time, or take its date away. Shown at once, undone on failure. */
+  private moveEntry(e: PlanningMealPlanEntry, day: Date | null): void {
+    const from = e.scheduledAt ? new Date(e.scheduledAt) : undefined;
+    const scheduledAt = day ? moveToDay(day, from).toISOString() : undefined;
+    const before = this.plan();
+    if (!e.id || !before || from?.toISOString() === scheduledAt) {
+      return;
+    }
+    this.plan.set({
+      ...before,
+      entries: before.entries?.map((other) => (other.id === e.id ? { ...other, scheduledAt } : other)),
+    });
+    this.api
+      .updateMealPlanEntry(this.id(), e.id, {
+        recipeId: e.recipeId,
+        label: e.label,
+        scheduledAt,
+        servings: e.servings,
+      })
+      .subscribe({
+        next: (detail) => this.plan.set(detail),
+        error: (err: ApiError) => {
+          this.plan.set(before);
+          this.error(err);
+        },
+      });
+  }
+
+  protected addRecipe(r: RecipesRecipeWithRelations, day: Date | null): void {
+    this.pickDay.set(day);
+    this.onPickRecipe(r);
   }
 
   /** recipeId → full recipe, so entries (which only carry id/title) can show a cover. */

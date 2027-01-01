@@ -607,11 +607,6 @@ export class ShoppingListDetailComponent implements OnInit {
     });
   }
 
-  /** Open the recipe picker to browse accessible-recipe suggestions. */
-  protected openRecipeSuggestions(): void {
-    this.recipePickerOpen.set(true);
-  }
-
   protected openMealPlanPicker(): void {
     this.mealPlanSearch.set('');
     this.mealPlanArchived.set(false);
@@ -694,22 +689,6 @@ export class ShoppingListDetailComponent implements OnInit {
       });
     }
     return items;
-  });
-
-  protected readonly importItems = computed<CardMenuItem[]>(() => {
-    this.language.current(); // re-translate the labels on language change
-    return [
-      {
-        label: this.translate.instant('shoppingLists.fromRecipe'),
-        icon: 'pi pi-book',
-        action: () => this.openRecipeSuggestions(),
-      },
-      {
-        label: this.translate.instant('shoppingLists.fromMealPlan'),
-        icon: 'pi pi-calendar',
-        action: () => this.openMealPlanPicker(),
-      },
-    ];
   });
 
   /** Lines left to buy. */

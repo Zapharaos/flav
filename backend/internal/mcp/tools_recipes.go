@@ -110,7 +110,7 @@ type recipeCreateInput struct {
 	FiberG        *float64 `json:"fiberG,omitempty"`
 	SaltG         *float64 `json:"saltG,omitempty"`
 
-	Status     string `json:"status,omitempty" jsonschema:"draft, published or archived (default draft)"`
+	Status     string `json:"status,omitempty" jsonschema:"draft, published or archived (default published: the families it is shared with see it at once; draft keeps it private)"`
 	SourceLink string `json:"sourceLink,omitempty"`
 	Note       string `json:"note,omitempty"`
 

@@ -9,7 +9,7 @@ func TestRecipeInputNormalizeDefaults(t *testing.T) {
 	var in RecipeInput
 	in.Title = "Soup"
 	in.Normalize()
-	if in.Difficulty != DifficultyEasy || in.PriceLevel != PriceLow || in.Status != StatusDraft {
+	if in.Difficulty != DifficultyEasy || in.PriceLevel != PriceLow || in.Status != StatusPublished {
 		t.Fatalf("Normalize defaults wrong: %+v", in)
 	}
 }

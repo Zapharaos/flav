@@ -6,6 +6,8 @@ The **Recipes** page lists every recipe you can see: yours, those your families 
 
 Type a word in the search box (part of a title, a description, a note or an ingredient, with or without accents), change the **Sort** order, or open **Filters**: origin, family, course, diet, tags and total time. **More filters** adds author, status, cuisine type, difficulty, price, scores and calories. With several diets ticked, only recipes that match all of them are shown. **Reset** clears the filters. When you open a recipe and go back, you find your search and your place in the list again.
 
+The chips above the list turn the most common filters on and off in one click: 15 or 30 minutes at most, meat, fish or vegetarian, then the courses other than the main one, and the drafts. Meat, fish and vegetarian come from the **Diet** of each recipe: fill it in so the chips find them.
+
 ## Write a recipe
 
 Click **New recipe**. Only the title is required; everything else can be added later.
@@ -19,11 +21,11 @@ Click **New recipe**. Only the title is required; everything else can be added l
 - **Source link** and **Note**: where the recipe comes from, and your remarks.
 - **Shared with**: the families that can see the recipe. Those you [share with by default](06-family-and-sharing.md) are already ticked.
 
-Drag ingredients, utensils and steps by their handle to reorder them. Finish with **Save**. If you leave the page before saving, Flav warns you that your changes will be lost.
+Drag ingredients, utensils and steps by their handle to reorder them. Finish with **Save**. Until then, Flav keeps what you type on this device: if you leave the page or close the browser, you find it again when you come back to the form. **Cancel** drops it, and so does signing out. New photos are not kept: Flav warns you before you lose them.
 
 > **Your note is not private.** Anyone who can see the recipe can also read its note.
 
-The **status** helps you sort your recipes. A **draft** stays private, whoever it is shared with: sharing starts when you publish it. Published and archived recipes are visible to the people they are shared with. To keep one of those to yourself, remove the families in **Shared with**.
+The **status** helps you sort your recipes. A **draft** stays private, whoever it is shared with: sharing starts when you publish it. A new recipe is published: the families in **Shared with** see it as soon as you save. Choose **Draft** to keep it to yourself until it is ready; the lists mark drafts with a padlock. Published and archived recipes are visible to the people they are shared with. To keep one of those to yourself, remove the families in **Shared with**.
 
 ### Import from a link
 

@@ -37,7 +37,9 @@
       "leave": "Quitter sans enregistrer",
       "stay": "Rester sur la page"
     },
-    "swipeHint": "Glissez une ligne vers la gauche pour la supprimer."
+    "swipeHint": "Glissez une ligne vers la gauche pour la supprimer.",
+    "scrollBack": "Défiler vers la gauche",
+    "scrollForward": "Défiler vers la droite"
   },
   "imageFetch": {
     "searching": "Recherche d’image en cours…",
@@ -215,7 +217,11 @@
       "selectAll": "Tout sélectionner",
       "noMatch": "Aucune recette ne correspond à votre recherche.",
       "reject": "Pas maintenant",
-      "done": "Recettes partagées avec la famille."
+      "done": "Recettes partagées avec la famille.",
+      "publishDrafts": "Publier aussi {{ count }} brouillon. Sinon, personne d’autre ne le verra. || Publier aussi {{ count }} brouillons. Sinon, personne d’autre ne les verra.",
+      "section": "Vos recettes existantes",
+      "sectionHint": "Celles écrites avant cette famille et vos brouillons ne sont pas partagés d’office.",
+      "open": "Partager mes recettes…"
     },
     "toast": {
       "created": "Famille créée.",
@@ -1336,6 +1342,13 @@
       "sectionClassification": "Classification",
       "sectionSource": "Source & note",
       "draftPrivate": "Un brouillon reste privé : le partage commence à la publication.",
+      "kept": "Modifications gardées sur cet appareil",
+      "restored": "Vos modifications non enregistrées sont de retour.",
+      "restoredChanged": "Vos modifications non enregistrées sont de retour, mais la recette a été modifiée ailleurs entre-temps. Enregistrer remplacera cette version.",
+      "discard": "Abandonner les modifications",
+      "discardMessage": "Ce que vous avez saisi depuis le dernier enregistrement sera perdu.",
+      "keepEditing": "Continuer",
+      "photosLost": "Si vous quittez cette page, les photos ajoutées seront perdues. Le reste est gardé sur cet appareil.",
       "removeIngredient": "Retirer l’ingrédient {{ number }}",
       "removeUtensil": "Retirer l’ustensile {{ number }}",
       "removeStep": "Retirer l’étape {{ number }}"
@@ -1403,7 +1416,12 @@
     "timerStop": "Arrêter le minuteur, reste {{ left }}",
     "openMedia": "Voir en plein écran",
     "previousMedia": "Précédente",
-    "nextMedia": "Suivante"
+    "nextMedia": "Suivante",
+    "quick": {
+      "label": "Filtres rapides",
+      "fast": "{{ minutes }} min max",
+      "drafts": "Brouillons"
+    }
   },
   "references": {
     "title": "Cuisines et tags",
@@ -1500,7 +1518,11 @@
     "short": "Menu",
     "addToShopping": "Ajouter aux courses",
     "nothingToAdd": "Rien à ajouter",
-    "alreadyOnList": "Les recettes de ce menu sont déjà dans la liste de courses."
+    "alreadyOnList": "Les recettes de ce menu sont déjà dans la liste de courses.",
+    "dropHere": "Déposez ici pour retirer la date",
+    "shelfTitle": "Vos recettes",
+    "addUnscheduled": "Ajouter {{ name }} sans date",
+    "shelfHint": "Glissez une recette sur un jour."
   },
   "shoppingLists": {
     "title": "Listes de courses",
@@ -1522,8 +1544,10 @@
     "unit": "Unité",
     "add": "Ajouter",
     "emptyItems": "Aucun article.",
-    "fromRecipe": "Depuis une recette",
-    "fromMealPlan": "Depuis un menu",
+    "recipe": "Recette",
+    "mealPlan": "Menu",
+    "addRecipe": "Ajouter une recette",
+    "addMealPlan": "Ajouter un menu",
     "generated": "Articles générés.",
     "addedCount": "{{count}} article ajouté. || {{count}} articles ajoutés.",
     "viewByRecipe": "Par recette",
@@ -1553,7 +1577,6 @@
     "servingsUpdated": "Portions mises à jour.",
     "stillToBuy": "encore {{qty}} {{unit}}",
     "addPlaceholder": "Ajouter un article…",
-    "import": "Importer",
     "all": "Toutes les listes",
     "remaining": "{{count}} article restant || {{count}} articles restants",
     "finishConfirmHeader": "Terminer la liste ?",

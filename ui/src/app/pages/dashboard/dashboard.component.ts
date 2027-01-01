@@ -14,6 +14,7 @@ import { RecipeCardSkeletonComponent } from '@pages/recipes/recipe-card-skeleton
 import { IMAGE_SMALL } from '@core/images/image-cache.service';
 import { RecipeCoverComponent, RecipeCoverData } from '@pages/recipes/recipe-cover.component';
 import { AuthImageComponent } from '@shared/components/auth-image/auth-image.component';
+import { ScrollerComponent } from '@shared/components/scroller/scroller.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
 import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
@@ -43,6 +44,7 @@ const REASON_KEYS: Record<string, string> = {
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
     RecipeCoverComponent,
+    ScrollerComponent,
     UserAvatarComponent,
     FamilyFilterComponent,
   ],

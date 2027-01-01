@@ -41,16 +41,20 @@ import { RecipeDensityService, RecipeFacade, RecipeQuery } from '@core/recipes';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { AuthorFilterComponent } from '@shared/components/author-filter/author-filter.component';
 import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
+import { QuickFilter, QuickFiltersComponent } from '@shared/components/quick-filters/quick-filters.component';
 import { SourceFilterComponent, SourceFilterValue } from '@shared/components/source-filter/source-filter.component';
 import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.directive';
 
 import { RecipeCardComponent } from './recipe-card.component';
 import { RecipeCardSkeletonComponent } from './recipe-card-skeleton.component';
 import { ListingMemory } from './listing-memory.service';
+import { quickRecipeFilters, QuickRecipeQuery, toggleQuickRecipeFilter } from './quick-recipe-filters';
 
 const PAGE_SIZE = 24;
 /** Most recipes the API returns at once. */
 const MAX_PAGE_SIZE = 200;
+/** Key of the chip that is not about the meal. */
+const DRAFTS = 'drafts';
 
 /** Filters kept in plain fields, saved and restored by name. */
 const FILTER_FIELDS = [
@@ -110,6 +114,7 @@ interface ListingState {
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
     InfiniteScrollDirective,
+    QuickFiltersComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-listing.component.html',
@@ -360,6 +365,36 @@ export class RecipeListingComponent implements OnInit {
         this.loadingMore.set(false);
       },
     });
+  }
+
+  /** The common filters as chips. They set the same fields as the drawer, so both always agree. */
+  protected quickFilters(): QuickFilter[] {
+    return [
+      ...quickRecipeFilters(this.quickQuery(), this.vocab, this.translate),
+      {
+        key: DRAFTS,
+        label: this.translate.instant('recipes.quick.drafts'),
+        active: this.statusFilter.includes('draft'),
+      },
+    ];
+  }
+
+  private quickQuery(): QuickRecipeQuery {
+    return { maxTotalTime: this.maxTotalTime, diet: this.dietFilter, course: this.courseFilter };
+  }
+
+  protected toggleQuick(key: string): void {
+    if (key === DRAFTS) {
+      this.statusFilter = this.statusFilter.includes('draft')
+        ? this.statusFilter.filter((s) => s !== 'draft')
+        : [...this.statusFilter, 'draft'];
+    } else {
+      const query = toggleQuickRecipeFilter(this.quickQuery(), key);
+      this.maxTotalTime = query.maxTotalTime;
+      this.dietFilter = query.diet;
+      this.courseFilter = query.course;
+    }
+    this.applyFilters();
   }
 
   /** Number of active filters, shown as a badge on the Filters button. */

@@ -14,6 +14,8 @@ import { ApiError, AuthService } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-avatar.component';
 import { FamilyRoleBadgeComponent } from '@shared/components/family-role-badge/family-role-badge.component';
+import { RecipeFacade } from '@core/recipes';
+import { ShareExistingDialogComponent } from '../notifications/share-existing-dialog.component';
 
 /**
  * Lists every family group the user belongs to, each linking to its own detail
@@ -32,6 +34,7 @@ import { FamilyRoleBadgeComponent } from '@shared/components/family-role-badge/f
     Skeleton,
     FamilyAvatarComponent,
     FamilyRoleBadgeComponent,
+    ShareExistingDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './family-page.component.html',
@@ -39,6 +42,7 @@ import { FamilyRoleBadgeComponent } from '@shared/components/family-role-badge/f
 export class FamilyPageComponent implements OnInit {
   private readonly facade = inject(FamilyFacade);
   private readonly store = inject(FamiliesStore);
+  private readonly recipes = inject(RecipeFacade);
   private readonly auth = inject(AuthService);
   private readonly translate = inject(TranslateService);
   private readonly messages = inject(MessageService);
@@ -52,6 +56,8 @@ export class FamilyPageComponent implements OnInit {
     validators: [Validators.required],
   });
   protected readonly createOpen = signal(false);
+  /** The family just created, while its owner is asked about the recipes they already have. */
+  protected readonly created = signal<{ id: string; name: string; recipes: number } | null>(null);
 
   protected openCreate(): void {
     this.createName.reset();
@@ -94,14 +100,20 @@ export class FamilyPageComponent implements OnInit {
       return;
     }
     this.busy.set(true);
-    this.facade.createFamily(this.createName.value.trim()).subscribe({
-      next: () => {
+    const name = this.createName.value.trim();
+    this.facade.createFamily(name).subscribe({
+      next: ({ id }) => {
         this.busy.set(false);
         this.createName.reset();
         this.createOpen.set(false);
         this.toast('family.toast.created');
         this.store.invalidate();
         this.load();
+        this.recipes.list({ limit: 1 }).subscribe(({ total }) => {
+          if (total) {
+            this.created.set({ id, name, recipes: total });
+          }
+        });
       },
       error: (err: ApiError) => {
         this.busy.set(false);

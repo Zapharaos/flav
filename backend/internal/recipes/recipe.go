@@ -243,7 +243,7 @@ func (in *RecipeInput) Normalize() {
 		in.PriceLevel = PriceLow
 	}
 	if in.Status == "" {
-		in.Status = StatusDraft
+		in.Status = StatusPublished
 	}
 }
 

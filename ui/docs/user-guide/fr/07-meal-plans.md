@@ -5,11 +5,13 @@ Un menu est la liste de ce que vous allez cuisiner : une semaine, un week-end en
 ## Préparer un menu
 
 1. Dans **Menus**, cliquez sur **Nouveau menu** : il s'ouvre aussitôt, avec la date du jour pour nom, et il est partagé avec vos familles. Le menu **⋮** permet de changer les deux.
-2. Cliquez sur **Ajouter une recette**, ou sur le **+** d'un jour pour prévoir le plat ce jour-là, à 19 h. Dans la fenêtre qui s'ouvre, vous pouvez :
+2. Cliquez sur **Ajouter une recette**, ou sur le bouton d'un jour pour prévoir le plat ce jour-là, à 19 h. Dans la fenêtre qui s'ouvre, vous pouvez :
    - choisir parmi les **suggestions** ou chercher par nom, avec des filtres ;
    - laisser faire le hasard avec **Au hasard** ;
    - ajouter un **Texte libre** pour ce qui n'est pas une recette : « restes », « restaurant »…
 3. Avec le crayon, indiquez le nombre de **Personnes** ainsi qu'une date et une heure pour chaque plat. Les deux sont facultatifs.
+
+Sur un ordinateur, glissez un plat sur un autre jour pour le déplacer : il garde son heure. Déposé sur **À planifier**, il perd sa date. Vos recettes sont listées sous la semaine, avec une recherche, des filtres et des **Suggestions** : glissez-en une sur un jour, ou cliquez sur son **+** pour l'ajouter sans date.
 
 Le menu affiche une semaine à la fois, du lundi au dimanche. Les flèches changent de semaine et **Aujourd'hui** revient à la semaine en cours. Si des plats sont prévus d'autres semaines, un lien vous y emmène. Les plats sans date sont regroupés sous **À planifier**. Cliquez sur un titre pour ouvrir la recette avec les bonnes quantités.
 
