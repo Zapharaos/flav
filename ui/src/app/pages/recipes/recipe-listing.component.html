@@ -51,7 +51,9 @@
       </ng-template>
 
       <!-- Filters drawer -->
+      <!-- "contents": closed, it must not count as a row of the page. -->
       <p-drawer
+        class="contents"
         [visible]="showFilters()"
         (visibleChange)="showFilters.set($event)"
         position="right"
@@ -151,6 +153,8 @@
           </div>
         </div>
       </p-drawer>
+
+      <app-quick-filters [filters]="quickFilters()" (toggle)="toggleQuick($event)" />
 
       <!-- Result count: a caption just above the grid, left-aligned -->
       @if (loaded()) {

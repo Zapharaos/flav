@@ -167,13 +167,13 @@
                 {{ 'dashboard.seeAll' | translate }}
               </a>
             </div>
-            <div class="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
+            <app-scroller>
               @for (r of d.newRecipes; track r.id) {
-                <div class="w-44 shrink-0">
+                <div class="w-44 shrink-0 mr-4 last:mr-0">
                   <app-recipe-card [recipe]="r" [link]="['/app/recipes', r.id]" />
                 </div>
               }
-            </div>
+            </app-scroller>
           </section>
         }
 
@@ -185,9 +185,9 @@
                 {{ 'dashboard.seeAll' | translate }}
               </a>
             </div>
-            <div class="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
+            <app-scroller>
               @for (s of d.suggestions; track s.id) {
-                <div class="relative w-44 shrink-0">
+                <div class="relative w-44 shrink-0 mr-4 last:mr-0">
                   <app-recipe-card [recipe]="s" [link]="['/app/recipes', s.id]" />
                   @if (reasonLabel(s.reason); as label) {
                     <span class="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-medium bg-primary-700 text-white">
@@ -196,7 +196,7 @@
                   }
                 </div>
               }
-            </div>
+            </app-scroller>
           </section>
         }
 

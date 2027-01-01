@@ -62,3 +62,7 @@
           [disabled]="createName.invalid" (onClick)="createFamily()" />
       </ng-template>
     </p-dialog>
+
+    @if (created(); as c) {
+      <app-share-existing-dialog [familyId]="c.id" [familyName]="c.name" [total]="c.recipes" (closed)="created.set(null)" />
+    }

@@ -18,6 +18,8 @@ export interface RecipeCardData {
   images?: RecipesRecipeImage[];
   isFavorite?: boolean;
   createdAt?: string;
+  /** A draft is flagged: nobody else sees it, whoever it is shared with. */
+  status?: string;
   /** Recipe owner id, used to fetch the author avatar. */
   userId?: string;
   /** Display name of the owner (populated by the backend on list paths). */

@@ -37,7 +37,9 @@
       "leave": "Leave without saving",
       "stay": "Stay on the page"
     },
-    "swipeHint": "Swipe a line to the left to delete it."
+    "swipeHint": "Swipe a line to the left to delete it.",
+    "scrollBack": "Scroll back",
+    "scrollForward": "Scroll forward"
   },
   "imageFetch": {
     "searching": "Searching for an image…",
@@ -215,7 +217,11 @@
       "selectAll": "Select all",
       "noMatch": "No recipe matches your search.",
       "reject": "Not now",
-      "done": "Recipes shared with the family."
+      "done": "Recipes shared with the family.",
+      "publishDrafts": "Also publish {{ count }} draft. Otherwise nobody else will see it. || Also publish {{ count }} drafts. Otherwise nobody else will see them.",
+      "section": "Recipes you already have",
+      "sectionHint": "Those written before this family, and your drafts, are not shared on their own.",
+      "open": "Share my recipes…"
     },
     "toast": {
       "created": "Family created.",
@@ -1403,7 +1409,12 @@
     "timerStop": "Stop the timer, {{ left }} left",
     "openMedia": "View full screen",
     "previousMedia": "Previous",
-    "nextMedia": "Next"
+    "nextMedia": "Next",
+    "quick": {
+      "label": "Quick filters",
+      "fast": "{{ minutes }} min or less",
+      "drafts": "Drafts"
+    }
   },
   "references": {
     "title": "Cuisines and tags",
@@ -1500,7 +1511,11 @@
     "short": "Menu",
     "addToShopping": "Add to shopping list",
     "nothingToAdd": "Nothing to add",
-    "alreadyOnList": "The recipes of this menu are already on the shopping list."
+    "alreadyOnList": "The recipes of this menu are already on the shopping list.",
+    "dropHere": "Drop here to remove the date",
+    "shelfTitle": "Your recipes",
+    "addUnscheduled": "Add {{ name }} without a date",
+    "shelfHint": "Drag a recipe onto a day."
   },
   "shoppingLists": {
     "title": "Shopping lists",

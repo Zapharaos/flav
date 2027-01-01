@@ -22,6 +22,8 @@ import { apiErrorMessage } from '@core/i18n/error-message';
 import { FamilyAvatarComponent } from '@shared/components/family-avatar/family-avatar.component';
 import { FamilyRoleBadgeComponent } from '@shared/components/family-role-badge/family-role-badge.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
+import { RecipeFacade } from '@core/recipes';
+import { ShareExistingDialogComponent } from '../notifications/share-existing-dialog.component';
 
 /**
  * One family group: name, members (with admin controls), pending invitations and
@@ -42,6 +44,7 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
     FamilyAvatarComponent,
     FamilyRoleBadgeComponent,
     UserAvatarComponent,
+    ShareExistingDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './family-detail.component.html',
@@ -49,6 +52,7 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
 export class FamilyDetailComponent implements OnInit {
   private readonly facade = inject(FamilyFacade);
   private readonly store = inject(FamiliesStore);
+  private readonly recipes = inject(RecipeFacade);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -64,6 +68,9 @@ export class FamilyDetailComponent implements OnInit {
   /** Null once loaded when the group does not exist or the user is not a member (404). */
   protected readonly family = signal<FamilyFamilyGroupDetail | null>(null);
   protected readonly busy = signal(false);
+  /** How many recipes the user has; sharing them is offered only when there are some. */
+  protected readonly recipeCount = signal(0);
+  protected readonly shareExistingOpen = signal(false);
 
   protected readonly inviteEmail = new FormControl('', {
     nonNullable: true,
@@ -84,6 +91,7 @@ export class FamilyDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.recipes.list({ limit: 1 }).subscribe(({ total }) => this.recipeCount.set(total ?? 0));
     // The message is about the address that was submitted; retyping invalidates it.
     this.inviteEmail.valueChanges.subscribe(() => this.inviteError.set(null));
   }

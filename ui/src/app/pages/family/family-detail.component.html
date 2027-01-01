@@ -114,7 +114,20 @@
             </div>
             <p-toggleswitch class="shrink-0" inputId="share-planning" [ngModel]="f.sharePlanning" (ngModelChange)="setShareDefaults({ sharePlanning: $event })" />
           </div>
+          @if (recipeCount()) {
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-surface-200 dark:border-surface-800 pt-4">
+              <div class="flex flex-col gap-0.5">
+                <span class="text-sm font-medium">{{ 'family.shareExisting.section' | translate }}</span>
+                <span class="text-xs text-surface-500">{{ 'family.shareExisting.sectionHint' | translate }}</span>
+              </div>
+              <p-button size="small" severity="secondary" [outlined]="true" icon="pi pi-share-ios" [label]="'family.shareExisting.open' | translate" (onClick)="shareExistingOpen.set(true)" />
+            </div>
+          }
         </section>
+
+        @if (shareExistingOpen()) {
+          <app-share-existing-dialog [familyId]="groupId()" [familyName]="f.name ?? ''" [total]="recipeCount()" (closed)="shareExistingOpen.set(false)" />
+        }
 
         <!-- Admin: invitations -->
         @if (isAdmin()) {

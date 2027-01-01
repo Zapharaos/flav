@@ -41,6 +41,7 @@ import { RecipeDensityService, RecipeFacade, RecipeQuery } from '@core/recipes';
 import { VocabService } from '@shared/vocab/vocab.service';
 import { AuthorFilterComponent } from '@shared/components/author-filter/author-filter.component';
 import { FamilyFilterComponent } from '@shared/components/family-filter/family-filter.component';
+import { QuickFilter, QuickFiltersComponent } from '@shared/components/quick-filters/quick-filters.component';
 import { SourceFilterComponent, SourceFilterValue } from '@shared/components/source-filter/source-filter.component';
 import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.directive';
 
@@ -51,6 +52,9 @@ import { ListingMemory } from './listing-memory.service';
 const PAGE_SIZE = 24;
 /** Most recipes the API returns at once. */
 const MAX_PAGE_SIZE = 200;
+
+/** Total time under which a recipe is quick, in minutes. */
+const QUICK_MINUTES = 30;
 
 /** Filters kept in plain fields, saved and restored by name. */
 const FILTER_FIELDS = [
@@ -110,6 +114,7 @@ interface ListingState {
     RecipeCardComponent,
     RecipeCardSkeletonComponent,
     InfiniteScrollDirective,
+    QuickFiltersComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recipe-listing.component.html',
@@ -360,6 +365,53 @@ export class RecipeListingComponent implements OnInit {
         this.loadingMore.set(false);
       },
     });
+  }
+
+  /** The common filters as chips. They set the same fields as the drawer, so both always agree. */
+  protected quickFilters(): QuickFilter[] {
+    return [
+      {
+        key: 'quick',
+        label: this.translate.instant('recipes.quick.fast', { minutes: QUICK_MINUTES }),
+        active: this.maxTotalTime === QUICK_MINUTES,
+      },
+      ...this.vocab.courseOptions().map((o) => ({
+        key: 'course:' + o.value,
+        label: o.label,
+        active: this.courseFilter.includes(o.value),
+      })),
+      {
+        key: 'diet:vegetarian',
+        label: this.vocab.label('vocab.diet.', 'vegetarian'),
+        active: this.dietFilter.includes('vegetarian'),
+      },
+      {
+        key: 'status:draft',
+        label: this.translate.instant('recipes.quick.drafts'),
+        active: this.statusFilter.includes('draft'),
+      },
+    ];
+  }
+
+  protected toggleQuick(key: string): void {
+    const [kind, value] = key.split(':');
+    const toggled = (values: string[]) =>
+      values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
+    switch (kind) {
+      case 'quick':
+        this.maxTotalTime = this.maxTotalTime === QUICK_MINUTES ? null : QUICK_MINUTES;
+        break;
+      case 'course':
+        this.courseFilter = toggled(this.courseFilter);
+        break;
+      case 'diet':
+        this.dietFilter = toggled(this.dietFilter);
+        break;
+      case 'status':
+        this.statusFilter = toggled(this.statusFilter);
+        break;
+    }
+    this.applyFilters();
   }
 
   /** Number of active filters, shown as a badge on the Filters button. */

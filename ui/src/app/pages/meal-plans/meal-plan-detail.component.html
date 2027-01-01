@@ -125,14 +125,15 @@
 
           <ol class="grid grid-cols-1 lg:grid-cols-7 gap-x-3 list-none p-0 m-0">
             @for (day of days(); track day.date.getTime()) {
-              <li class="flex flex-col gap-2 min-w-0 py-2 max-md:py-0.5 max-md:has-[ul]:pb-2 border-t border-surface-200 dark:border-surface-800" [attr.aria-current]="day.today ? 'date' : null">
+              <li class="flex flex-col gap-2 min-w-0 py-2 max-md:py-0.5 max-md:has-[ul]:pb-2 border-t border-surface-200 dark:border-surface-800 rounded-b-lg transition-colors" [attr.aria-current]="day.today ? 'date' : null"
+                [class]="dropClass(day.date)" (dragover)="onDragOver($event, day.date)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event, day.date)">
                 <div class="flex items-center justify-between gap-1 min-h-8">
                   <h3 class="text-sm m-0" [class]="day.today ? 'font-semibold text-primary-600 dark:text-primary-400' : 'font-medium'">
                     <span class="lg:hidden">{{ dayLabel(day.date, 'long') }}</span>
                     <span class="hidden lg:inline">{{ dayLabel(day.date) }}</span>
                   </h3>
                   @if (editable()) {
-                    <p-button size="small" [text]="true" severity="secondary" icon="pi pi-plus" [ariaLabel]="'mealPlans.addOn' | translate: { day: dayLabel(day.date, 'long') }" (onClick)="openPicker(day.date)" />
+                    <p-button class="lg:hidden" size="small" [text]="true" severity="secondary" icon="pi pi-plus" [ariaLabel]="'mealPlans.addOn' | translate: { day: dayLabel(day.date, 'long') }" (onClick)="openPicker(day.date)" />
                   }
                 </div>
                 @if (day.entries.length) {
@@ -142,14 +143,25 @@
                     }
                   </ul>
                 }
+                @if (editable()) {
+                  <button type="button" (click)="openPicker(day.date)" [attr.aria-label]="'mealPlans.addOn' | translate: { day: dayLabel(day.date, 'long') }"
+                    class="max-lg:hidden w-full rounded-lg text-sm text-surface-600 dark:text-surface-300 cursor-pointer transition-colors hover:bg-primary-500/10 hover:text-primary-700 dark:hover:text-primary-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                    [class]="day.entries.length ? 'h-9' : 'h-32 border border-dashed border-surface-300 dark:border-surface-700 hover:border-primary-400'">
+                    <i class="pi pi-plus !text-xs mr-1" aria-hidden="true"></i>{{ 'common.add' | translate }}
+                  </button>
+                }
               </li>
             }
           </ol>
         </section>
 
-        @if (unscheduled().length) {
-          <section class="flex flex-col gap-3">
+        @if (unscheduled().length || draggedEntry()?.scheduledAt) {
+          <section class="flex flex-col gap-3 rounded-lg transition-colors" [class]="dropClass(null)"
+            (dragover)="onDragOver($event, null)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event, null)">
             <h2 class="text-base font-semibold m-0">{{ 'mealPlans.unscheduled' | translate }}</h2>
+            @if (!unscheduled().length) {
+              <p class="m-0 py-6 rounded-lg border border-dashed border-surface-300 dark:border-surface-700 text-center text-sm text-surface-500">{{ 'mealPlans.dropHere' | translate }}</p>
+            }
             <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 list-none p-0 m-0">
               @for (e of unscheduled(); track e.id) {
                 <ng-container [ngTemplateOutlet]="meal" [ngTemplateOutletContext]="{ $implicit: e }" />
@@ -160,11 +172,16 @@
         @if (editable() && p.entries?.length) {
           <p class="hidden [@media(pointer:coarse)]:block m-0 -mt-2 text-center text-xs text-surface-500">{{ 'common.swipeHint' | translate }}</p>
         }
+        <!-- Below this width the days are stacked: the + of each day does it. -->
+        @if (editable() && !archived()) {
+          <app-recipe-shelf class="max-lg:hidden" (grab)="onDragStart($event.event, { recipe: $event.recipe })" (release)="onDragEnd()" (add)="addRecipe($event, null)" />
+        }
       </div>
 
       <!-- One meal: a row on small screens, a small card in the columns of the week. -->
       <ng-template #meal let-e>
-        <li class="rounded-lg border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 overflow-hidden min-w-0" [class.opacity-60]="cookedChecked(e)">
+        <li class="rounded-lg border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900/40 overflow-hidden min-w-0" [class.opacity-60]="cookedChecked(e) || draggedEntry() === e"
+          [class.cursor-grab]="editable()" [draggable]="editable()" (dragstart)="onDragStart($event, { entry: e })" (dragend)="onDragEnd()">
           <app-swipe-row [actions]="swipeActions(e)">
           <div class="flex items-start lg:flex-col lg:items-stretch gap-3 lg:gap-2 p-2">
           @if (e.recipeId) {

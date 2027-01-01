@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
@@ -6,9 +6,9 @@ import { ButtonModule } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
-import { concatMap, map, Observable, range, reduce, switchMap } from 'rxjs';
+import { concatMap, defaultIfEmpty, from, ignoreElements, map, mergeMap, Observable, range, reduce, switchMap } from 'rxjs';
 
-import { RecipeSharingService, RecipesRecipeWithRelations } from '@core/api';
+import { RecipeSharingService, RecipesRecipeWithRelations, RecipesService } from '@core/api';
 import { ApiError } from '@core/auth';
 import { apiErrorMessage } from '@core/i18n/error-message';
 import { IMAGE_SMALL } from '@core/images/image-cache.service';
@@ -20,9 +20,13 @@ import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 /** Most recipes the server returns at once. */
 const RECIPES_PER_REQUEST = 200;
 
+/** Most recipes published at the same time. */
+const PUBLISH_CONCURRENCY = 4;
+
 /**
- * Asked right after joining a family: only new recipes are shared by default, so the ones
- * written before can be shared here, all at once or picked from a list.
+ * Asked right after joining or creating a family, and on request from its page: only new
+ * recipes are shared by default, so the ones written before can be shared here, all at once
+ * or picked from a list. Drafts stay private even when shared, so it offers to publish them.
  */
 @Component({
   selector: 'app-share-existing-dialog',
@@ -78,6 +82,12 @@ const RECIPES_PER_REQUEST = 200;
       } @else {
         <p class="m-0">{{ 'family.shareExisting.message' | translate: { count: total() } }}</p>
       }
+      @if (draftCount(); as count) {
+        <label class="flex items-start gap-3 mt-4 text-sm cursor-pointer">
+          <p-checkbox [binary]="true" [ngModel]="publishDrafts()" (ngModelChange)="publishDrafts.set($event)" />
+          <span>{{ 'family.shareExisting.publishDrafts' | translate: { count } }}</span>
+        </label>
+      }
       <ng-template #footer>
         <div class="flex flex-wrap justify-end gap-2">
           <p-button size="small" severity="secondary" [text]="true" [label]="'family.shareExisting.reject' | translate" (onClick)="closed.emit()" />
@@ -93,9 +103,10 @@ const RECIPES_PER_REQUEST = 200;
     </p-dialog>
   `,
 })
-export class ShareExistingDialogComponent {
+export class ShareExistingDialogComponent implements OnInit {
   private readonly facade = inject(RecipeFacade);
   private readonly sharing = inject(RecipeSharingService);
+  private readonly recipesApi = inject(RecipesService);
   private readonly messages = inject(MessageService);
   private readonly translate = inject(TranslateService);
   private readonly vocab = inject(VocabService);
@@ -119,6 +130,22 @@ export class ShareExistingDialogComponent {
   protected readonly allShownSelected = computed(() =>
     this.shown().every((r) => this.selected().has(r.id!)),
   );
+
+  protected readonly publishDrafts = signal(true);
+  private readonly totalDrafts = signal(0);
+  /** Drafts about to be shared. */
+  protected readonly draftCount = computed(() => {
+    const all = this.recipes();
+    return all
+      ? all.filter((r) => r.status === 'draft' && this.selected().has(r.id!)).length
+      : this.totalDrafts();
+  });
+
+  ngOnInit(): void {
+    this.facade
+      .list({ status: ['draft'], limit: 1 })
+      .subscribe(({ total }) => this.totalDrafts.set(total ?? 0));
+  }
 
   /** Course, cuisine and time, to tell apart recipes with close names. */
   protected details(r: RecipesRecipeWithRelations): string {
@@ -156,11 +183,11 @@ export class ShareExistingDialogComponent {
   }
 
   protected shareAll(): void {
-    this.run(this.loadAll().pipe(switchMap((all) => this.share(all.map((r) => r.id!)))));
+    this.run(this.loadAll().pipe(switchMap((all) => this.share(all))));
   }
 
   protected shareSelected(): void {
-    this.run(this.share([...this.selected()]));
+    this.run(this.share((this.recipes() ?? []).filter((r) => this.selected().has(r.id!))));
   }
 
   private loadAll(): Observable<RecipesRecipeWithRelations[]> {
@@ -173,8 +200,18 @@ export class ShareExistingDialogComponent {
     );
   }
 
-  private share(recipeIds: string[]): Observable<unknown> {
-    return this.sharing.bulkShareRecipes({ recipeIds, familyIds: [this.familyId()] });
+  private share(recipes: RecipesRecipeWithRelations[]): Observable<unknown> {
+    const drafts = this.publishDrafts() ? recipes.filter((r) => r.status === 'draft') : [];
+    return this.sharing
+      .bulkShareRecipes({ recipeIds: recipes.map((r) => r.id!), familyIds: [this.familyId()] })
+      .pipe(switchMap((result) => this.publish(drafts).pipe(defaultIfEmpty(result))));
+  }
+
+  private publish(drafts: RecipesRecipeWithRelations[]): Observable<never> {
+    return from(drafts).pipe(
+      mergeMap((r) => this.recipesApi.patchRecipe(r.id!, { status: 'published' }), PUBLISH_CONCURRENCY),
+      ignoreElements(),
+    );
   }
 
   private run(action: Observable<unknown>): void {

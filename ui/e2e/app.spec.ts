@@ -293,3 +293,80 @@ test('offers to share the existing recipes when joining a family', async ({ page
     for (const recipe of recipes) await page.request.delete(`/api/v1/user/recipes/${recipe}`);
   }
 });
+
+test('publishes the drafts shared with a new family', async ({ page, request }) => {
+  const guest = { email: `founder-${Date.now()}@example.com`, password: 'guest-password' };
+  await request.post('/api/v1/auth/register', {
+    data: { email: guest.email, firstName: 'Zoe', lastName: 'Guest', password: guest.password, confirmation: guest.password },
+  });
+  await page.goto('/login');
+  await fillLogin(page, guest.password, guest.email);
+  await expect(page).toHaveURL(/\/app\//);
+  const { id } = await (await page.request.post('/api/v1/user/recipes', { data: { title: 'Secret stew' } })).json();
+  const family = unique('Nest');
+
+  await page.goto('/app/family');
+  await page.getByRole('button', { name: 'Create a family' }).first().click();
+  await page.getByRole('dialog').getByRole('textbox').fill(family);
+  await page.keyboard.press('Enter');
+  const question = page.getByRole('dialog', { name: `Share your recipes with ${family}?` });
+  await expect(question.getByRole('checkbox', { name: 'Also publish 1 draft' })).toBeChecked();
+  await question.getByRole('button', { name: 'Share all' }).click();
+  await expect(page.getByText('Recipes shared with the family.')).toBeVisible();
+
+  const recipe = await (await page.request.get(`/api/v1/user/recipes/${id}`)).json();
+  expect(recipe.status).toBe('published');
+  const families = await (await page.request.get('/api/v1/user/families')).json();
+  const shares = await page.request.get(`/api/v1/user/recipes/${id}/family-shares`);
+  expect(await shares.json()).toEqual([families[0].id]);
+
+  // Offered again later, for the recipes still in draft at the time
+  await page.goto(`/app/family/${families[0].id}`);
+  await page.getByRole('button', { name: 'Share my recipes…' }).click();
+  await expect(question).toBeVisible();
+  await expect(question.getByRole('checkbox')).toHaveCount(0);
+  await page.request.delete(`/api/v1/user/families/${families[0].id}`);
+});
+
+test('drags recipes and meals in a menu', async ({ page }) => {
+  const title = unique('Dragged curry');
+  await login(page);
+  await page.request.post('/api/v1/user/recipes', { data: { title, status: 'published', course: 'main' } });
+  const plan = await (await page.request.post('/api/v1/user/meal-plans', { data: { name: unique('Week') } })).json();
+  const entry = async () =>
+    (await (await page.request.get(`/api/v1/user/meal-plans/${plan.id}`)).json()).entries[0];
+
+  await page.goto(`/app/meal-plans/${plan.id}`);
+  const shelf = page.getByRole('region', { name: 'Your recipes' });
+  await shelf.getByPlaceholder('Search a recipe…').fill(title);
+  const days = page.getByRole('main').locator('ol > li');
+  const saved = () => page.waitForResponse((r) => r.url().includes('/entries') && r.ok());
+
+  let response = saved();
+  await shelf.getByTitle(title, { exact: true }).dragTo(days.nth(1));
+  await response;
+  await expect(days.nth(1).getByRole('link', { name: title })).toBeVisible();
+  expect(new Date((await entry()).scheduledAt).getHours()).toBe(19);
+
+  // Grabbed by its link, as people do; the time is kept
+  response = saved();
+  await days.nth(1).getByRole('link', { name: title }).dragTo(days.nth(4));
+  await response;
+  await expect(days.nth(4).getByRole('link', { name: title })).toBeVisible();
+  await expect(days.nth(1).getByRole('link', { name: title })).toHaveCount(0);
+  const moved = new Date((await entry()).scheduledAt);
+  expect([moved.getDay(), moved.getHours()]).toEqual([5, 19]);
+  await page.request.delete(`/api/v1/user/meal-plans/${plan.id}`);
+});
+
+test('filters the recipes with a chip', async ({ page }) => {
+  await login(page);
+  await page.goto('/app/recipes');
+  const chip = page.getByRole('button', { name: 'Dessert', exact: true });
+  const filtered = page.waitForRequest((r) => r.url().includes('course=dessert'));
+  await chip.click();
+  await filtered;
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'false');
+});

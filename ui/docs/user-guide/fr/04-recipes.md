@@ -6,6 +6,8 @@ La page **Recettes** rassemble toutes les recettes que vous pouvez voir : les v�
 
 Tapez un mot dans la recherche (une partie du titre, de la description, de la note ou d'un ingrédient, avec ou sans accents), changez le **Tri** ou ouvrez les **Filtres** : origine, famille, type de plat, régime, tags et temps total. **Plus de filtres** ajoute l'auteur, le statut, le type de cuisine, la difficulté, le prix, les scores et les calories. Si vous cochez plusieurs régimes, seules les recettes qui les respectent tous s'affichent. **Réinitialiser** efface les filtres. Quand vous ouvrez une recette puis revenez en arrière, vous retrouvez votre recherche et votre place dans la liste.
 
+Les pastilles au-dessus de la liste activent ou retirent en un clic les filtres les plus courants : 30 minutes ou moins, type de plat, végétarien, brouillons.
+
 ## Écrire une recette
 
 Cliquez sur **Nouvelle recette**. Seul le titre est obligatoire ; vous pourrez compléter le reste plus tard.
@@ -23,7 +25,7 @@ Faites glisser les ingrédients, les ustensiles et les étapes par leur poignée
 
 > **Votre note n'est pas privée.** Toute personne qui peut voir la recette peut aussi lire sa note.
 
-Le **statut** vous aide à vous organiser. Un **brouillon** reste privé, quels que soient ses partages : le partage commence à la publication. Les recettes publiées et archivées sont visibles par les personnes avec qui elles sont partagées. Pour en garder une pour vous, retirez les familles dans **Partagé avec**.
+Le **statut** vous aide à vous organiser. Un **brouillon** reste privé, quels que soient ses partages : le partage commence à la publication. Une nouvelle recette est d'abord un brouillon, signalé par un cadenas dans les listes. Les recettes publiées et archivées sont visibles par les personnes avec qui elles sont partagées. Pour en garder une pour vous, retirez les familles dans **Partagé avec**.
 
 ### Importer depuis un lien
 

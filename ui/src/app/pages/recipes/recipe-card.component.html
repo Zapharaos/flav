@@ -1,7 +1,11 @@
 <ng-template #body>
   <div class="relative aspect-[4/3] w-full shrink-0 bg-surface-100 dark:bg-surface-800">
     <app-recipe-cover class="absolute inset-0" [recipe]="recipe()" [alt]="recipe().title ?? ''" iconClass="text-3xl" />
-    @if (isNew()) {
+    @if (recipe().status === 'draft') {
+      <span class="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface-900/80 text-white shadow-sm" [title]="'recipes.form.draftPrivate' | translate">
+        <i class="pi pi-lock !text-[9px]" aria-hidden="true"></i>{{ 'vocab.status.draft' | translate }}
+      </span>
+    } @else if (isNew()) {
       <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-600 text-white shadow-sm">
         {{ 'recipes.new' | translate }}
       </span>
