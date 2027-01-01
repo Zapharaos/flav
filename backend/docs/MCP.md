@@ -151,7 +151,8 @@ curl -s -X POST http://localhost:3000/api/v1/mcp \
 | `recipe_vocabulary` | List valid statuses / difficulties / price levels / courses / diets / units / scores / kinds / roles / sort fields | — |
 
 **Status workflow:** `draft → published → archived`. A draft is visible to its owner only,
-even when it is shared; publish it to let families and recipients see it.
+even when it is shared; publish it to let families and recipients see it. A new recipe is
+published unless `status` says otherwise.
 **Difficulty:** `easy`, `medium`, `hard`. **Price level:** `low`, `medium`, `high`.
 **Course:** `aperitif`, `starter`, `main`, `dessert`, `side`, `drink`, `breakfast`, `snack`.
 **Diets:** `vegan`, `vegetarian`, `pescatarian`, `meat`, `fish`, `seafood`, `gluten_free`, `dairy_free`.

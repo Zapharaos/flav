@@ -108,13 +108,16 @@
               [idResolver]="ingredientIdResolver"
               [placeholder]="'shoppingLists.addPlaceholder' | translate" />
             @if (newName().trim()) {
-              <div class="flex items-center gap-2 order-last w-full sm:order-none sm:w-auto">
+              <div class="flex items-center gap-2 w-full sm:w-auto">
                 <p-inputnumber class="flex-1 min-w-0 sm:flex-none" [(ngModel)]="newQty" styleClass="w-full sm:w-24" inputStyleClass="w-full" [maxFractionDigits]="3" [placeholder]="'shoppingLists.qty' | translate" [ariaLabel]="'shoppingLists.qty' | translate" (keydown.enter)="addItem()" />
                 <p-select [ariaLabel]="'shoppingLists.unit' | translate" size="small" [options]="vocab.unitOptions()" optionLabel="label" optionValue="value" [(ngModel)]="newUnit" appendTo="body" [filter]="true" [placeholder]="'shoppingLists.unit' | translate" class="flex-1 min-w-0 sm:flex-none" styleClass="w-full sm:w-28" />
                 <p-button size="small" icon="pi pi-plus" [label]="'shoppingLists.add' | translate" (onClick)="addItem()" />
               </div>
             }
-            <app-card-menu [label]="'shoppingLists.import' | translate" [items]="importItems()" />
+            <div class="flex gap-2 w-full lg:w-auto">
+              <p-button class="flex-1 lg:flex-none" styleClass="w-full" size="small" severity="secondary" icon="pi pi-plus" [label]="'shoppingLists.recipe' | translate" [ariaLabel]="'shoppingLists.addRecipe' | translate" (onClick)="recipePickerOpen.set(true)" />
+              <p-button class="flex-1 lg:flex-none" styleClass="w-full" size="small" severity="secondary" icon="pi pi-plus" [label]="'shoppingLists.mealPlan' | translate" [ariaLabel]="'shoppingLists.addMealPlan' | translate" (onClick)="openMealPlanPicker()" />
+            </div>
           </div>
         }
 
@@ -389,7 +392,7 @@
       <app-recipe-picker-dialog
         [visible]="recipePickerOpen()"
         (visibleChange)="recipePickerOpen.set($event)"
-        [header]="'shoppingLists.fromRecipe' | translate"
+        [header]="'shoppingLists.addRecipe' | translate"
         [addedIds]="listRecipeIds()"
         source="accessible"
         [enableRandom]="true"
@@ -398,7 +401,7 @@
         (select)="generateFromRecipe($event)" />
 
       <!-- Meal plan picker: search + active/archived filter + per-plan summary -->
-      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="mealPlanPickerOpen()" (visibleChange)="mealPlanPickerOpen.set($event)" [modal]="true" [dismissableMask]="true" [style]="{ width: '34rem' }" [header]="'shoppingLists.fromMealPlan' | translate">
+      <p-dialog [draggable]="false" [dismissableMask]="true" [visible]="mealPlanPickerOpen()" (visibleChange)="mealPlanPickerOpen.set($event)" [modal]="true" [dismissableMask]="true" [style]="{ width: '34rem' }" [header]="'shoppingLists.addMealPlan' | translate">
         <div class="flex flex-col gap-3">
           <span class="relative w-full">
             <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-xs"></i>

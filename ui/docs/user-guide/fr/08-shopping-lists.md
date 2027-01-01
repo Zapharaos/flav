@@ -5,7 +5,7 @@
 Le plus rapide est d'ouvrir un [menu](07-meal-plans.md) et de cliquer sur **Ajouter aux courses**. Vous pouvez aussi :
 
 - cliquer sur **Nouvelle liste** dans la page **Listes de courses** : elle s'ouvre aussitôt, avec la date du jour pour nom, et elle est partagée avec vos familles. Il reste à taper un article dans **Ajouter un article…** : la quantité et l'unité apparaissent à côté ;
-- dans une liste ouverte, ouvrir **Importer**, puis choisir **Depuis une recette** ou **Depuis un menu** ;
+- dans une liste ouverte, cliquer sur **Recette** ou **Menu**, à côté du champ où l'on tape un article, pour ajouter tous ses ingrédients ;
 - partir d'une recette, avec **Ajouter à une liste de courses**.
 
 Une même liste peut réunir plusieurs recettes, plusieurs menus et des articles ajoutés à la main. Si une seule liste est en cours, **Listes de courses** l'ouvre directement ; **Toutes les listes** affiche les autres et l'historique.
@@ -33,7 +33,7 @@ Dans l'affichage **Par recette** :
 - cliquez sur le nombre de personnes pour le changer. Les articles cochés de cette recette sont alors réinitialisés ;
 - **Retirer cette recette** enlève d'un coup tous ses ingrédients.
 
-Modifier une recette ne modifie pas les listes déjà créées : retirez la recette de la liste, puis importez-la à nouveau.
+Modifier une recette ne modifie pas les listes déjà créées : retirez la recette de la liste, puis ajoutez-la à nouveau.
 
 ## Terminer une liste
 

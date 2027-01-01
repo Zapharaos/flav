@@ -48,13 +48,13 @@ import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.dire
 import { RecipeCardComponent } from './recipe-card.component';
 import { RecipeCardSkeletonComponent } from './recipe-card-skeleton.component';
 import { ListingMemory } from './listing-memory.service';
+import { quickRecipeFilters, QuickRecipeQuery, toggleQuickRecipeFilter } from './quick-recipe-filters';
 
 const PAGE_SIZE = 24;
 /** Most recipes the API returns at once. */
 const MAX_PAGE_SIZE = 200;
-
-/** Total time under which a recipe is quick, in minutes. */
-const QUICK_MINUTES = 30;
+/** Key of the chip that is not about the meal. */
+const DRAFTS = 'drafts';
 
 /** Filters kept in plain fields, saved and restored by name. */
 const FILTER_FIELDS = [
@@ -370,46 +370,29 @@ export class RecipeListingComponent implements OnInit {
   /** The common filters as chips. They set the same fields as the drawer, so both always agree. */
   protected quickFilters(): QuickFilter[] {
     return [
+      ...quickRecipeFilters(this.quickQuery(), this.vocab, this.translate),
       {
-        key: 'quick',
-        label: this.translate.instant('recipes.quick.fast', { minutes: QUICK_MINUTES }),
-        active: this.maxTotalTime === QUICK_MINUTES,
-      },
-      ...this.vocab.courseOptions().map((o) => ({
-        key: 'course:' + o.value,
-        label: o.label,
-        active: this.courseFilter.includes(o.value),
-      })),
-      {
-        key: 'diet:vegetarian',
-        label: this.vocab.label('vocab.diet.', 'vegetarian'),
-        active: this.dietFilter.includes('vegetarian'),
-      },
-      {
-        key: 'status:draft',
+        key: DRAFTS,
         label: this.translate.instant('recipes.quick.drafts'),
         active: this.statusFilter.includes('draft'),
       },
     ];
   }
 
+  private quickQuery(): QuickRecipeQuery {
+    return { maxTotalTime: this.maxTotalTime, diet: this.dietFilter, course: this.courseFilter };
+  }
+
   protected toggleQuick(key: string): void {
-    const [kind, value] = key.split(':');
-    const toggled = (values: string[]) =>
-      values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
-    switch (kind) {
-      case 'quick':
-        this.maxTotalTime = this.maxTotalTime === QUICK_MINUTES ? null : QUICK_MINUTES;
-        break;
-      case 'course':
-        this.courseFilter = toggled(this.courseFilter);
-        break;
-      case 'diet':
-        this.dietFilter = toggled(this.dietFilter);
-        break;
-      case 'status':
-        this.statusFilter = toggled(this.statusFilter);
-        break;
+    if (key === DRAFTS) {
+      this.statusFilter = this.statusFilter.includes('draft')
+        ? this.statusFilter.filter((s) => s !== 'draft')
+        : [...this.statusFilter, 'draft'];
+    } else {
+      const query = toggleQuickRecipeFilter(this.quickQuery(), key);
+      this.maxTotalTime = query.maxTotalTime;
+      this.dietFilter = query.diet;
+      this.courseFilter = query.course;
     }
     this.applyFilters();
   }

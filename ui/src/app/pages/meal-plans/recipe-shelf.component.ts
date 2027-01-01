@@ -1,20 +1,22 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
-import { Subscription } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { Observable, Subscription } from 'rxjs';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
 
-import { RecipesRecipeWithRelations } from '@core/api';
+import { RecipesListResult, RecipesRecipeWithRelations } from '@core/api';
 import { RecipeFacade } from '@core/recipes';
 import { QuickFilter, QuickFiltersComponent } from '@shared/components/quick-filters/quick-filters.component';
 import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.directive';
 import { VocabService } from '@shared/vocab/vocab.service';
+import { quickRecipeFilters, QuickRecipeQuery, toggleQuickRecipeFilter } from '../recipes/quick-recipe-filters';
 import { RecipeCoverComponent } from '../recipes/recipe-cover.component';
 
 const PAGE_SIZE = 24;
+const SUGGESTIONS = 'suggestions';
 
 /** The recipes the user can see, under the week, to drag onto a day. */
 @Component({
@@ -41,7 +43,7 @@ const PAGE_SIZE = 24;
           <input pInputText pSize="small" [formControl]="search" class="w-full !pl-9"
             [placeholder]="'recipes.searchPlaceholder' | translate" [attr.aria-label]="'recipes.searchPlaceholder' | translate" />
         </span>
-        <app-quick-filters class="flex-1" [filters]="filters()" (toggle)="toggleCourse($event)" />
+        <app-quick-filters class="flex-1" [filters]="filters()" (toggle)="toggleFilter($event)" />
       </div>
       <!-- Its own scroll: a long list would push the week out of reach of a drag. -->
       <div class="h-[26rem] overflow-y-auto overscroll-y-contain [scrollbar-width:thin] transition-opacity" [class.opacity-60]="loading()">
@@ -74,16 +76,20 @@ const PAGE_SIZE = 24;
 export class RecipeShelfComponent implements OnInit {
   private readonly facade = inject(RecipeFacade);
   private readonly vocab = inject(VocabService);
+  private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private request?: Subscription;
 
+  /** The suggestions leave out what this menu already has, and vary from it. */
+  readonly mealPlanId = input.required<string>();
   readonly grab = output<{ event: DragEvent; recipe: RecipesRecipeWithRelations }>();
   readonly release = output<void>();
   /** Add without a date, for those who do not drag. */
   readonly add = output<RecipesRecipeWithRelations>();
 
   protected readonly search = new FormControl('', { nonNullable: true });
-  private readonly courses = signal<string[]>([]);
+  private readonly query = signal<QuickRecipeQuery>({ maxTotalTime: null, diet: [], course: [] });
+  private readonly suggesting = signal(false);
   protected readonly recipes = signal<RecipesRecipeWithRelations[]>([]);
   protected readonly total = signal(0);
   protected readonly loading = signal(false);
@@ -97,37 +103,48 @@ export class RecipeShelfComponent implements OnInit {
   }
 
   protected filters(): QuickFilter[] {
-    return this.vocab
-      .courseOptions()
-      .map((o) => ({ key: o.value, label: o.label, active: this.courses().includes(o.value) }));
+    return [
+      { key: SUGGESTIONS, label: this.translate.instant('recipes.picker.sortSuggestions'), active: this.suggesting() },
+      ...quickRecipeFilters(this.query(), this.vocab, this.translate),
+    ];
   }
 
-  protected toggleCourse(course: string): void {
-    this.courses.update((all) =>
-      all.includes(course) ? all.filter((c) => c !== course) : [...all, course],
-    );
+  protected toggleFilter(key: string): void {
+    if (key === SUGGESTIONS) {
+      this.suggesting.update((on) => !on);
+    } else {
+      this.query.update((q) => toggleQuickRecipeFilter(q, key));
+    }
     this.load(false);
   }
 
   protected load(append: boolean): void {
     this.request?.unsubscribe();
     this.loading.set(true);
-    this.request = this.facade
-      .accessible({
-        q: this.search.value.trim() || undefined,
-        course: this.courses(),
-        sortBy: 'title',
-        sortDir: 'asc',
-        limit: PAGE_SIZE,
-        offset: append ? this.recipes().length : 0,
-      })
-      .subscribe({
-        next: ({ items, total }) => {
-          this.recipes.update((all) => (append ? [...all, ...(items ?? [])] : (items ?? [])));
-          this.total.set(total ?? 0);
-          this.loading.set(false);
-        },
-        error: () => this.loading.set(false),
-      });
+    const { maxTotalTime, ...filters } = this.query();
+    const query = {
+      ...filters,
+      maxTotalTime: maxTotalTime ?? undefined,
+      q: this.search.value.trim() || undefined,
+      limit: PAGE_SIZE,
+    };
+    const page: Observable<RecipesListResult> = this.suggesting()
+      ? this.facade
+          .suggestions({ ...query, mealPlanId: this.mealPlanId() })
+          .pipe(map((items) => ({ items, total: items.length })))
+      : this.facade.accessible({
+          ...query,
+          sortBy: 'title',
+          sortDir: 'asc',
+          offset: append ? this.recipes().length : 0,
+        });
+    this.request = page.subscribe({
+      next: ({ items, total }) => {
+        this.recipes.update((all) => (append ? [...all, ...(items ?? [])] : (items ?? [])));
+        this.total.set(total ?? 0);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
+    });
   }
 }

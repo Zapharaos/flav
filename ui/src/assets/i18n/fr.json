@@ -1342,6 +1342,13 @@
       "sectionClassification": "Classification",
       "sectionSource": "Source & note",
       "draftPrivate": "Un brouillon reste privé : le partage commence à la publication.",
+      "kept": "Modifications gardées sur cet appareil",
+      "restored": "Vos modifications non enregistrées sont de retour.",
+      "restoredChanged": "Vos modifications non enregistrées sont de retour, mais la recette a été modifiée ailleurs entre-temps. Enregistrer remplacera cette version.",
+      "discard": "Abandonner les modifications",
+      "discardMessage": "Ce que vous avez saisi depuis le dernier enregistrement sera perdu.",
+      "keepEditing": "Continuer",
+      "photosLost": "Si vous quittez cette page, les photos ajoutées seront perdues. Le reste est gardé sur cet appareil.",
       "removeIngredient": "Retirer l’ingrédient {{ number }}",
       "removeUtensil": "Retirer l’ustensile {{ number }}",
       "removeStep": "Retirer l’étape {{ number }}"
@@ -1412,7 +1419,7 @@
     "nextMedia": "Suivante",
     "quick": {
       "label": "Filtres rapides",
-      "fast": "{{ minutes }} min ou moins",
+      "fast": "{{ minutes }} min max",
       "drafts": "Brouillons"
     }
   },
@@ -1537,8 +1544,10 @@
     "unit": "Unité",
     "add": "Ajouter",
     "emptyItems": "Aucun article.",
-    "fromRecipe": "Depuis une recette",
-    "fromMealPlan": "Depuis un menu",
+    "recipe": "Recette",
+    "mealPlan": "Menu",
+    "addRecipe": "Ajouter une recette",
+    "addMealPlan": "Ajouter un menu",
     "generated": "Articles générés.",
     "addedCount": "{{count}} article ajouté. || {{count}} articles ajoutés.",
     "viewByRecipe": "Par recette",
@@ -1568,7 +1577,6 @@
     "servingsUpdated": "Portions mises à jour.",
     "stillToBuy": "encore {{qty}} {{unit}}",
     "addPlaceholder": "Ajouter un article…",
-    "import": "Importer",
     "all": "Toutes les listes",
     "remaining": "{{count}} article restant || {{count}} articles restants",
     "finishConfirmHeader": "Terminer la liste ?",

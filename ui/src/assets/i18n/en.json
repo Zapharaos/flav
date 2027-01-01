@@ -1342,6 +1342,13 @@
       "sectionClassification": "Classification",
       "sectionSource": "Source & note",
       "draftPrivate": "A draft stays private: sharing starts when you publish it.",
+      "kept": "Changes kept on this device",
+      "restored": "Your unsaved changes are back.",
+      "restoredChanged": "Your unsaved changes are back, but the recipe was changed elsewhere since. Saving replaces that version.",
+      "discard": "Discard the changes",
+      "discardMessage": "What you typed since the last save will be lost.",
+      "keepEditing": "Keep editing",
+      "photosLost": "If you leave this page, the photos you added will be lost. The rest is kept on this device.",
       "removeIngredient": "Remove ingredient {{ number }}",
       "removeUtensil": "Remove utensil {{ number }}",
       "removeStep": "Remove step {{ number }}"
@@ -1412,7 +1419,7 @@
     "nextMedia": "Next",
     "quick": {
       "label": "Quick filters",
-      "fast": "{{ minutes }} min or less",
+      "fast": "{{ minutes }} min max",
       "drafts": "Drafts"
     }
   },
@@ -1537,8 +1544,10 @@
     "unit": "Unit",
     "add": "Add",
     "emptyItems": "No items yet.",
-    "fromRecipe": "From a recipe",
-    "fromMealPlan": "From a menu",
+    "recipe": "Recipe",
+    "mealPlan": "Menu",
+    "addRecipe": "Add a recipe",
+    "addMealPlan": "Add a menu",
     "generated": "Items generated.",
     "addedCount": "{{count}} item added. || {{count}} items added.",
     "viewByRecipe": "By recipe",
@@ -1568,7 +1577,6 @@
     "servingsUpdated": "Servings updated.",
     "stillToBuy": "{{qty}} {{unit}} left",
     "addPlaceholder": "Add an item…",
-    "import": "Import",
     "all": "All lists",
     "remaining": "{{count}} item left || {{count}} items left",
     "finishConfirmHeader": "Finish the list?",

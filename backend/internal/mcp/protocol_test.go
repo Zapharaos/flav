@@ -685,7 +685,7 @@ func TestProtocolMealPlans(t *testing.T) {
 	}
 
 	stranger := func() *mcpsdk.ClientSession { _, id := setupMCP(t); return connect(t, id) }()
-	private := mustCall[recipeOutput](t, bob, "recipe_create", args{"title": "Draft"}).Recipe.ID
+	private := mustCall[recipeOutput](t, bob, "recipe_create", args{"title": "Draft", "status": "draft"}).Recipe.ID
 	for _, tc := range []struct {
 		s          *mcpsdk.ClientSession
 		tool, want string

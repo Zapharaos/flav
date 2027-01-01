@@ -11,7 +11,7 @@ A menu is the list of what you are going to cook: a week, a weekend with friends
    - add **Free text** for anything that is not a recipe: "leftovers", "restaurant"…
 3. With the pencil, set the number of **Persons** and a date and time for each dish. Both are optional.
 
-On a computer, drag a dish to another day to move it: it keeps its time. Dropped on **To schedule**, it loses its date. Your recipes are listed under the week, with a search and filters: drag one onto a day, or click its **+** to add it without a date.
+On a computer, drag a dish to another day to move it: it keeps its time. Dropped on **To schedule**, it loses its date. Your recipes are listed under the week, with a search, filters and **Suggestions**: drag one onto a day, or click its **+** to add it without a date.
 
 The menu shows one week at a time, from Monday to Sunday. The arrows change week and **Today** comes back to the current one. If dishes are planned in other weeks, a link takes you there. Dishes without a date are grouped under **To schedule**. Click a title to open the recipe with the right quantities.
 

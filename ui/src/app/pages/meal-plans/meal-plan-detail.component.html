@@ -174,7 +174,7 @@
         }
         <!-- Below this width the days are stacked: the + of each day does it. -->
         @if (editable() && !archived()) {
-          <app-recipe-shelf class="max-lg:hidden" (grab)="onDragStart($event.event, { recipe: $event.recipe })" (release)="onDragEnd()" (add)="addRecipe($event, null)" />
+          <app-recipe-shelf class="max-lg:hidden" [mealPlanId]="id()" (grab)="onDragStart($event.event, { recipe: $event.recipe })" (release)="onDragEnd()" (add)="addRecipe($event, null)" />
         }
       </div>
 

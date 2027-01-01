@@ -15,6 +15,7 @@ import {
   UsersUserUpdateSelf,
   UsersUserWithRoles,
 } from '@core/api';
+import { clearKeptForms } from '@core/recipes/kept-recipe-form';
 import { environment } from '@environments/environment';
 
 import { isApiError } from './api-error';
@@ -227,12 +228,12 @@ export class AuthService {
 
   /** Terminate the session, then wipe local state. On an error the user stays signed in: only the server can remove the cookie. */
   logout(): Observable<unknown> {
-    return this.authApi.logoutUser().pipe(tap(() => this.resetSession()));
+    return this.authApi.logoutUser().pipe(tap(() => this.endSession()));
   }
 
   /** Permanently delete the account; sessions are invalidated server-side. */
   deleteAccount(): Observable<unknown> {
-    return this.usersApi.deleteUserSelf().pipe(tap(() => this.resetSession()));
+    return this.usersApi.deleteUserSelf().pipe(tap(() => this.endSession()));
   }
 
   /** Clear local state without navigating (used by guards on an expired session). */
@@ -254,6 +255,12 @@ export class AuthService {
     this.challenge.set(null);
     localStorage.setItem(SESSION_KEY, 'true');
     return this.loadMe().pipe(map(() => true));
+  }
+
+  /** The user chose to leave this browser. */
+  private endSession(): void {
+    clearKeptForms();
+    this.resetSession();
   }
 
   private resetSession(): void {

@@ -7,9 +7,10 @@ import {
   Validators,
 } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin, Observable } from 'rxjs';
+import { debounceTime, forkJoin, merge, Observable } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
@@ -26,7 +27,7 @@ import {
   RecipesService,
 } from '@core/api';
 import { ApiError, AuthService } from '@core/auth';
-import { LibraryImageService, LibraryLookupService, UploadLimitsService } from '@core/recipes';
+import { keptFormKey, LibraryImageService, LibraryLookupService, UploadLimitsService } from '@core/recipes';
 import { IMAGE_MEDIUM } from '@core/images/image-cache.service';
 import { FamiliesStore } from '@core/family';
 import { apiErrorMessage } from '@core/i18n/error-message';
@@ -112,7 +113,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
   private imported: RecipesRecipeInput = {};
   /** Edit mode fetches the recipe first; true until it arrives (always false when creating). */
   protected readonly loading = signal(false);
-  protected diets: string[] = [];
+  protected readonly diets = signal<string[]>([]);
   protected readonly cuisineValue = signal('');
   protected readonly tags = signal<string[]>([]);
 
@@ -169,7 +170,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
   protected readonly form = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     description: new FormControl('', { nonNullable: true }),
-    status: new FormControl('draft', { nonNullable: true }),
+    status: new FormControl('published', { nonNullable: true }),
     course: new FormControl('', { nonNullable: true }),
     difficulty: new FormControl<string | null>(null),
     priceLevel: new FormControl<string | null>(null),
@@ -197,8 +198,25 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
     return this.form.controls.steps;
   }
 
-  /** What the form held when it was loaded or saved, to notice unsaved changes. */
+  /** What the form held when it was loaded or saved, to notice unsaved changes. Empty until then. */
   private saved = '';
+  private savedPhotos = '';
+  /** The recipe on the server, empty when creating. */
+  private base: RecipesRecipeWithRelations = {};
+  private keptKey = '';
+  /** The unsaved changes are kept in this browser. */
+  protected readonly kept = signal(false);
+  /** They come from an earlier visit; `changed` when the recipe was saved elsewhere since. */
+  protected readonly restored = signal<'same' | 'changed' | null>(null);
+
+  constructor() {
+    merge(
+      this.form.valueChanges,
+      toObservable(computed(() => [this.cuisineValue(), this.tags(), this.diets(), this.familyIdsSel()])),
+    )
+      .pipe(debounceTime(500), takeUntilDestroyed())
+      .subscribe(() => this.keep());
+  }
 
   private discardStaged(): void {
     for (const store of [this.stagedIngredientImages, this.stagedUtensilImages]) {
@@ -218,7 +236,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
     if (!url.trim() || this.importing()) {
       return;
     }
-    if (!this.hasUnsavedChanges()) {
+    if (!this.isDirty()) {
       this.runImport(url);
       return;
     }
@@ -242,7 +260,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
         this.discardStaged();
         this.patchFrom({
           ...recipe,
-          status: 'draft',
+          status: this.form.controls.status.value,
           cuisine: { name: recipe.cuisine },
           tags: [],
           utensils: [],
@@ -267,20 +285,137 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
     });
   }
 
-  private snapshot(): string {
-    return JSON.stringify([
-      this.form.getRawValue(),
-      this.cuisineValue(),
-      this.tags(),
-      this.diets,
-      this.familyIdsSel(),
-      this.stagedFiles().map((s) => s.url),
-      [...this.stagedIngredientImages().values(), ...this.stagedUtensilImages().values()].map((s) => s.url),
-    ]);
+  private content(): string {
+    return JSON.stringify({
+      form: this.form.getRawValue(),
+      cuisine: this.cuisineValue(),
+      tags: this.tags(),
+      diets: this.diets(),
+      familyIds: this.familyIdsSel(),
+      imported: this.imported,
+    });
   }
 
+  /** The photos waiting for the save: too heavy for the browser storage, they are not kept. */
+  private photos(): string {
+    return [
+      ...this.stagedFiles(),
+      ...this.stagedIngredientImages().values(),
+      ...this.stagedUtensilImages().values(),
+    ]
+      .map((s) => s.url)
+      .join();
+  }
+
+  private markSaved(): void {
+    this.saved = this.content();
+    this.savedPhotos = this.photos();
+    this.restored.set(null);
+    this.keep();
+  }
+
+  private isDirty(): boolean {
+    return !!this.saved && (this.content() !== this.saved || this.photos() !== this.savedPhotos);
+  }
+
+  /**
+   * Keeps the changes in this browser. Not on the server: the family would see a published
+   * recipe half written, and the shared library would fill with names half typed.
+   * False when the browser refuses.
+   */
+  private keep(): boolean {
+    if (!this.saved || !this.authService.isAuthenticated()) {
+      return true;
+    }
+    const content = this.content();
+    try {
+      if (content !== this.saved) {
+        localStorage.setItem(this.keptKey, JSON.stringify({ updatedAt: this.base.updatedAt, content }));
+        this.kept.set(true);
+      } else if (this.kept()) {
+        localStorage.removeItem(this.keptKey);
+        this.kept.set(false);
+      }
+      return true;
+    } catch {
+      this.kept.set(false);
+      return false;
+    }
+  }
+
+  /** Fills the form with the recipe of the server (or nothing), then with the changes kept earlier. */
+  private start(base: RecipesRecipeWithRelations): void {
+    this.base = base;
+    this.reset();
+    try {
+      const kept = JSON.parse(localStorage.getItem(this.keptKey) ?? 'null');
+      if (!kept) {
+        return;
+      }
+      const { form, cuisine, tags, diets, familyIds, imported } = JSON.parse(kept.content);
+      this.patchFrom({
+        ...base,
+        ...form,
+        cuisine: { name: cuisine },
+        tags: tags.map((name: string) => ({ name })),
+        diets,
+      });
+      this.familyIdsSel.set(familyIds);
+      this.imported = imported;
+      this.kept.set(true);
+      this.restored.set(kept.updatedAt === base.updatedAt ? 'same' : 'changed');
+    } catch {
+      this.reset(); // unreadable: written by another version of the app
+    }
+  }
+
+  /** Back to what the server holds. */
+  private reset(): void {
+    this.discardStaged();
+    this.imported = {};
+    this.patchFrom(this.base);
+    if (!this.id()) {
+      this.familyIdsSel.set(null);
+    }
+    this.markSaved();
+  }
+
+  /** Drops the changes, after a confirmation, then leaves the form when asked to. */
+  protected discard(leave: boolean): void {
+    const done = (): void => {
+      if (leave) {
+        void this.router.navigate(this.id() ? ['/app/recipes', this.id()] : ['/app/recipes']);
+      }
+    };
+    if (!this.isDirty()) {
+      done();
+      return;
+    }
+    this.confirmation.confirm({
+      header: this.translate.instant('recipes.form.discard'),
+      message: this.translate.instant('recipes.form.discardMessage'),
+      acceptLabel: this.translate.instant('recipes.form.discard'),
+      rejectLabel: this.translate.instant('recipes.form.keepEditing'),
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
+      accept: () => {
+        this.base = { ...this.base, images: this.formImages() }; // those are saved at once
+        this.reset();
+        done();
+      },
+    });
+  }
+
+  /** Would leaving lose something? */
   hasUnsavedChanges(): boolean {
-    return !this.loading() && this.authService.isAuthenticated() && this.snapshot() !== this.saved;
+    if (!this.saved || !this.authService.isAuthenticated()) {
+      return false;
+    }
+    return !this.keep() || this.photos() !== this.savedPhotos;
+  }
+
+  unsavedMessage(): string {
+    return this.keep() ? 'recipes.form.photosLost' : 'common.unsaved.message';
   }
 
   /** Same question from the browser, when the tab is closed or reloaded. */
@@ -294,23 +429,24 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
   ngOnInit(): void {
     this.families.ensureLoaded();
     this.uploadLimits.load();
-    this.destroyRef.onDestroy(() => this.discardStaged());
+    this.destroyRef.onDestroy(() => {
+      this.keep();
+      this.discardStaged();
+    });
     this.loadSuggestions();
     const id = this.id();
+    this.keptKey = keptFormKey(this.authService.currentUser()?.id ?? '', id);
     if (id) {
       this.loading.set(true);
       this.recipesApi.getRecipe(id).subscribe({
         next: (r) => {
-          this.patchFrom(r);
-          this.saved = this.snapshot();
+          this.start(r);
           this.loading.set(false);
         },
         error: () => this.loading.set(false),
       });
     } else {
-      this.addIngredient();
-      this.addStep();
-      this.saved = this.snapshot();
+      this.start({});
     }
   }
 
@@ -807,6 +943,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
       return;
     }
     this.saving.set(true);
+    this.keep();
     const payload = this.buildPayload();
     const id = this.id();
     const req = id ? this.recipesApi.patchRecipe(id, payload) : this.recipesApi.createRecipe(payload);
@@ -816,7 +953,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
         const finish = (): void => {
           this.saving.set(false);
           this.toast(id ? 'recipes.updated' : 'recipes.created');
-          this.saved = this.snapshot();
+          this.markSaved();
           // Replaced, so that Back does not return to the form.
           void this.router.navigate(['/app/recipes', r.id], { replaceUrl: true });
         };
@@ -878,7 +1015,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
       ...(this.canShareFamilies() && this.familyIdsSel() !== null
         ? { familyIds: this.familyIdsSel()! }
         : {}),
-      diets: this.diets as RecipesRecipeInput.DietsEnum[],
+      diets: this.diets() as RecipesRecipeInput.DietsEnum[],
       tags: this.tags(),
       utensils: this.utensils.getRawValue()
         .filter((u) => (u['name'] as string)?.trim())
@@ -908,7 +1045,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
     this.form.patchValue({
       title: r.title ?? '',
       description: r.description ?? '',
-      status: r.status ?? 'draft',
+      status: r.status ?? 'published',
       course: r.course ?? '',
       difficulty: r.difficulty ?? null,
       priceLevel: r.priceLevel ?? null,
@@ -926,7 +1063,7 @@ export class RecipeFormComponent implements OnInit, UnsavedChanges {
     this.familyIdsSel.set(r.familyIds ?? []);
     this.cuisineValue.set(r.cuisine?.name ?? '');
     this.formImages.set(r.images ?? []);
-    this.diets = [...(r.diets ?? [])];
+    this.diets.set([...(r.diets ?? [])]);
     this.tags.set((r.tags ?? []).map((t) => t.name ?? '').filter(Boolean));
     this.utensils.clear();
     for (const u of [...(r.utensils ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))) {

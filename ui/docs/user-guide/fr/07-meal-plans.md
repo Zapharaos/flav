@@ -11,7 +11,7 @@ Un menu est la liste de ce que vous allez cuisiner : une semaine, un week-end en
    - ajouter un **Texte libre** pour ce qui n'est pas une recette : « restes », « restaurant »…
 3. Avec le crayon, indiquez le nombre de **Personnes** ainsi qu'une date et une heure pour chaque plat. Les deux sont facultatifs.
 
-Sur un ordinateur, glissez un plat sur un autre jour pour le déplacer : il garde son heure. Déposé sur **À planifier**, il perd sa date. Vos recettes sont listées sous la semaine, avec une recherche et des filtres : glissez-en une sur un jour, ou cliquez sur son **+** pour l'ajouter sans date.
+Sur un ordinateur, glissez un plat sur un autre jour pour le déplacer : il garde son heure. Déposé sur **À planifier**, il perd sa date. Vos recettes sont listées sous la semaine, avec une recherche, des filtres et des **Suggestions** : glissez-en une sur un jour, ou cliquez sur son **+** pour l'ajouter sans date.
 
 Le menu affiche une semaine à la fois, du lundi au dimanche. Les flèches changent de semaine et **Aujourd'hui** revient à la semaine en cours. Si des plats sont prévus d'autres semaines, un lien vous y emmène. Les plats sans date sont regroupés sous **À planifier**. Cliquez sur un titre pour ouvrir la recette avec les bonnes quantités.
 
