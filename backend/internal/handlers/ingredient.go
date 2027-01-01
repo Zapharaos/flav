@@ -168,7 +168,7 @@ func DownloadIngredientImage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	imageID, ok := ParseParamUUID(w, r, "imageId")
+	imageID, ok := parseImageID(w, r)
 	if !ok {
 		return
 	}

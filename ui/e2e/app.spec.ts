@@ -173,8 +173,12 @@ test('imports a recipe from a link, then exports it', async ({ page }) => {
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
 
   const uploaded = page.waitForResponse((r) => r.url().endsWith('/images') && r.request().method() === 'POST');
+  // The extension tells security tools this is a photo, "private" keeps it out of shared caches
+  const shown = page.waitForResponse((r) => /\/images\/[0-9a-f-]{36}\.jpg(\?|$)/.test(r.url()));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await uploaded).ok()).toBeTruthy();
+  expect((await shown).ok()).toBeTruthy();
+  expect((await shown).headers()['cache-control']).toContain('private');
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: /3\s+Lemon/ })).toBeVisible();
 
